@@ -41,6 +41,59 @@
   display: none;
 }
 
+/* ui/_5 sets Vazirmatn on every element, so its font-mono cells are not monospaced. */
+.invoice-page * {
+  font-family: 'Vazirmatn', sans-serif !important;
+}
+
+/* Invoice printing — the @media print block of ui/_5. */
+@media print {
+  .no-print,
+  header,
+  footer,
+  nav {
+    display: none !important;
+  }
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+  body,
+  main {
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  /* The layout spacer that reserves room for the fixed header. */
+  body [aria-hidden][style*='--header-h'] {
+    display: none !important;
+  }
+  #printable-invoice {
+    box-shadow: none !important;
+    border: 1px solid #e6ddd0 !important;
+    border-radius: 8px !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 24px !important;
+  }
+  /* The invoice's own <header> block is part of the document, not site chrome. */
+  #printable-invoice header {
+    display: flex !important;
+  }
+  .print-color-adjust {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  tr,
+  .avoid-break {
+    page-break-inside: avoid !important;
+  }
+  table {
+    page-break-inside: auto !important;
+  }
+}
+
 @layer components {
   /* Box model of the Material Symbols font span the exports used for icons. */
   /* The glyph box is 1em wide and one line tall: utilities such as `text-xl` that also set
