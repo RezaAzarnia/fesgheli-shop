@@ -104,7 +104,7 @@ export function CartPage() {
                       style={removing === row.id ? { opacity: 0, transform: 'scale(0.96)', transition: 'all 0.25s ease' } : undefined}
                     >
                       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                        <div className="flex items-center gap-4 flex-1 min-w-0">
+                        <div className="flex items-center gap-4 flex-1 min-w-0 w-full sm:w-auto">
                           <Link to={href} className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-surface-secondary/60 shrink-0 border border-border-warm/70">
                             <img alt={row.product.name} className="w-full h-full object-cover" src={row.product.image} />
                           </Link>

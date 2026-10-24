@@ -7,7 +7,7 @@ export function AboutPage() {
       <main className="main-trim w-full bg-bg-canvas min-h-screen">
         <div className="flex flex-col w-full">
           {/* SECTION 1: IMPRESSIVE EDITORIAL HERO */}
-          <section className="w-full py-space-xl lg:py-space-2xl px-margin md:px-margin-tablet lg:px-margin-desktop max-w-7xl mx-auto">
+          <section className="w-full py-space-xl lg:py-space-2xl px-margin md:px-margin-tablet lg:px-margin-desktop max-w-7xl mx-auto overflow-x-clip">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter lg:gap-gutter-desktop items-center">
               {/* Right: Editorial Typography (RTL Lead) */}
               <div className="lg:col-span-7 flex flex-col items-start gap-space-md order-2 lg:order-1">

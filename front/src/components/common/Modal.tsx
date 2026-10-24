@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { cx } from '../../lib/format'
 
 type ModalProps = {
@@ -28,7 +29,10 @@ export function Modal({ open, onClose, overlayClassName, label, children }: Moda
   }, [open, onClose])
 
   if (!open) return null
-  return (
+  // Portalled to <body> (where the exports place their modals): an ancestor such as the
+  // sticky account sidebar creates its own stacking context and would trap the overlay
+  // underneath later page content.
+  return createPortal(
     <div
       className={cx('fixed inset-0 z-[60] flex items-center justify-center', overlayClassName)}
       role="dialog"
@@ -37,6 +41,7 @@ export function Modal({ open, onClose, overlayClassName, label, children }: Moda
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       {children}
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -162,7 +162,7 @@ export function OrderDetailsPage() {
                 key={item.slug + item.size + item.color}
                 className="bg-surface-cream/50 rounded-xl p-space-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-space-md hover:bg-surface-cream transition-colors"
               >
-                <Link to={`/product/${item.slug}`} className="flex items-center gap-space-md min-w-0">
+                <Link to={`/product/${item.slug}`} className="flex items-center gap-space-md min-w-0 w-full sm:w-auto">
                   <img className="w-20 h-20 rounded-lg object-cover shadow-[0_2px_8px_rgba(56,37,30,0.06)] shrink-0" alt={p?.name} src={p?.image} />
                   <div className="flex flex-col min-w-0">
                     <h4 className="font-title-card text-title-card font-semibold text-text-espresso truncate">{p?.name}</h4>

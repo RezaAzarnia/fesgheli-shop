@@ -1,28 +1,36 @@
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useParams } from 'react-router'
 import { AccountLayout } from '../components/account/AccountLayout'
 import { AuthLayout } from '../components/layout/AuthLayout'
 import { StoreLayout } from '../components/layout/StoreLayout'
 import { getCategory } from '../data/categories'
-import { AboutPage } from '../pages/AboutPage'
-import { AccountOverviewPage } from '../pages/account/AccountOverviewPage'
-import { AddressesPage } from '../pages/account/AddressesPage'
-import { OrderDetailsPage } from '../pages/account/OrderDetailsPage'
-import { OrdersPage } from '../pages/account/OrdersPage'
-import { PersonalInfoPage } from '../pages/account/PersonalInfoPage'
-import { LoginPage } from '../pages/auth/LoginPage'
-import { OtpPage } from '../pages/auth/OtpPage'
-import { CartPage } from '../pages/CartPage'
-import { ContactPage } from '../pages/ContactPage'
 import { HomePage } from '../pages/HomePage'
-import { InvoicePage } from '../pages/InvoicePage'
 import { NotFoundPage } from '../pages/NotFoundPage'
-import { PaymentPage } from '../pages/PaymentPage'
-import { PaymentResultPage } from '../pages/PaymentResultPage'
-import { ProductPage } from '../pages/ProductPage'
-import { SearchPage } from '../pages/SearchPage'
-import { ShippingPage } from '../pages/ShippingPage'
-import { ShopPage } from '../pages/ShopPage'
-import { WishlistPage } from '../pages/WishlistPage'
+
+// Every page except the homepage is loaded on demand.
+const ShopPage = lazy(() => import('../pages/ShopPage').then((m) => ({ default: m.ShopPage })))
+const ProductPage = lazy(() => import('../pages/ProductPage').then((m) => ({ default: m.ProductPage })))
+const SearchPage = lazy(() => import('../pages/SearchPage').then((m) => ({ default: m.SearchPage })))
+const WishlistPage = lazy(() => import('../pages/WishlistPage').then((m) => ({ default: m.WishlistPage })))
+const AboutPage = lazy(() => import('../pages/AboutPage').then((m) => ({ default: m.AboutPage })))
+const ContactPage = lazy(() => import('../pages/ContactPage').then((m) => ({ default: m.ContactPage })))
+const CartPage = lazy(() => import('../pages/CartPage').then((m) => ({ default: m.CartPage })))
+const ShippingPage = lazy(() => import('../pages/ShippingPage').then((m) => ({ default: m.ShippingPage })))
+const PaymentPage = lazy(() => import('../pages/PaymentPage').then((m) => ({ default: m.PaymentPage })))
+const PaymentResultPage = lazy(() => import('../pages/PaymentResultPage').then((m) => ({ default: m.PaymentResultPage })))
+const AccountOverviewPage = lazy(() => import('../pages/account/AccountOverviewPage').then((m) => ({ default: m.AccountOverviewPage })))
+const OrdersPage = lazy(() => import('../pages/account/OrdersPage').then((m) => ({ default: m.OrdersPage })))
+const OrderDetailsPage = lazy(() => import('../pages/account/OrderDetailsPage').then((m) => ({ default: m.OrderDetailsPage })))
+const AddressesPage = lazy(() => import('../pages/account/AddressesPage').then((m) => ({ default: m.AddressesPage })))
+const PersonalInfoPage = lazy(() => import('../pages/account/PersonalInfoPage').then((m) => ({ default: m.PersonalInfoPage })))
+const InvoicePage = lazy(() => import('../pages/InvoicePage').then((m) => ({ default: m.InvoicePage })))
+const LoginPage = lazy(() => import('../pages/auth/LoginPage').then((m) => ({ default: m.LoginPage })))
+const OtpPage = lazy(() => import('../pages/auth/OtpPage').then((m) => ({ default: m.OtpPage })))
+
+/** Keeps the page area at least one screen tall while a route chunk loads. */
+function Page({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>{children}</Suspense>
+}
 
 function CategoryRoute() {
   const { slug } = useParams()
@@ -35,33 +43,33 @@ export function AppRoutes() {
     <Routes>
       <Route element={<StoreLayout />}>
         <Route index element={<HomePage />} />
-        <Route path="shop" element={<ShopPage scope={{ kind: 'shop' }} />} />
-        <Route path="category/:slug" element={<CategoryRoute />} />
-        <Route path="product/:slug" element={<ProductPage />} />
-        <Route path="search" element={<SearchPage />} />
-        <Route path="wishlist" element={<WishlistPage />} />
-        <Route path="about" element={<AboutPage />} />
-        <Route path="contact" element={<ContactPage />} />
-        <Route path="cart" element={<CartPage />} />
-        <Route path="checkout/shipping" element={<ShippingPage />} />
-        <Route path="checkout/payment" element={<PaymentPage />} />
-        <Route path="payment/success" element={<PaymentResultPage variant="success" />} />
-        <Route path="payment/failed" element={<PaymentResultPage variant="failed" />} />
+        <Route path="shop" element={<Page><ShopPage scope={{ kind: 'shop' }} /></Page>} />
+        <Route path="category/:slug" element={<Page><CategoryRoute /></Page>} />
+        <Route path="product/:slug" element={<Page><ProductPage /></Page>} />
+        <Route path="search" element={<Page><SearchPage /></Page>} />
+        <Route path="wishlist" element={<Page><WishlistPage /></Page>} />
+        <Route path="about" element={<Page><AboutPage /></Page>} />
+        <Route path="contact" element={<Page><ContactPage /></Page>} />
+        <Route path="cart" element={<Page><CartPage /></Page>} />
+        <Route path="checkout/shipping" element={<Page><ShippingPage /></Page>} />
+        <Route path="checkout/payment" element={<Page><PaymentPage /></Page>} />
+        <Route path="payment/success" element={<Page><PaymentResultPage variant="success" /></Page>} />
+        <Route path="payment/failed" element={<Page><PaymentResultPage variant="failed" /></Page>} />
         <Route path="account" element={<AccountLayout />}>
-          <Route index element={<AccountOverviewPage />} />
-          <Route path="orders" element={<OrdersPage />} />
-          <Route path="orders/:orderId" element={<OrderDetailsPage />} />
-          <Route path="addresses" element={<AddressesPage />} />
-          <Route path="personal-info" element={<PersonalInfoPage />} />
+          <Route index element={<Page><AccountOverviewPage /></Page>} />
+          <Route path="orders" element={<Page><OrdersPage /></Page>} />
+          <Route path="orders/:orderId" element={<Page><OrderDetailsPage /></Page>} />
+          <Route path="addresses" element={<Page><AddressesPage /></Page>} />
+          <Route path="personal-info" element={<Page><PersonalInfoPage /></Page>} />
         </Route>
-        <Route path="invoice/:orderId" element={<InvoicePage />} />
+        <Route path="invoice/:orderId" element={<Page><InvoicePage /></Page>} />
         <Route path="404" element={<NotFoundPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
       <Route path="auth" element={<AuthLayout />}>
         <Route index element={<Navigate to="/auth/login" replace />} />
-        <Route path="login" element={<LoginPage />} />
-        <Route path="otp" element={<OtpPage />} />
+        <Route path="login" element={<Page><LoginPage /></Page>} />
+        <Route path="otp" element={<Page><OtpPage /></Page>} />
       </Route>
     </Routes>
   )

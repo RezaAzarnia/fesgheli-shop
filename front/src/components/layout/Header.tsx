@@ -64,6 +64,20 @@ export function Header() {
     navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/shop')
   }
 
+  const searchForm = (
+    <form className="relative w-full" role="search" onSubmit={onSearch}>
+      <Icon name="search" className="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-cocoa text-[20px] pointer-events-none" />
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        aria-label="جستجو"
+        className="w-full bg-[#F5EDE4]/70 hover:bg-[#F5EDE4] focus:bg-white pl-4 pr-11 py-2 rounded-full border border-border-warm text-sm text-text-espresso placeholder-text-cocoa focus:outline-none focus:ring-1 focus:ring-accent-terracotta transition-all"
+        placeholder="جستجوی پیراهن، رامپر، سرهمی نخی..."
+      />
+    </form>
+  )
+
   const navLinks = (vertical: boolean) =>
     NAV.map((item) => {
       const active = item.isActive(pathname, params)
@@ -107,19 +121,9 @@ export function Header() {
                 </Link>
               </div>
             </div>
-            <div className="flex-1 max-w-xl mx-2 md:mx-6">
-              <form className="relative w-full" role="search" onSubmit={onSearch}>
-                <Icon name="search" className="absolute right-3.5 top-1/2 -translate-y-1/2 text-text-cocoa text-[20px] pointer-events-none" />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  aria-label="جستجو"
-                  className="w-full bg-[#F5EDE4]/70 hover:bg-[#F5EDE4] focus:bg-white pl-4 pr-11 py-2 rounded-full border border-border-warm text-sm text-text-espresso placeholder-text-cocoa focus:outline-none focus:ring-1 focus:ring-accent-terracotta transition-all"
-                  placeholder="جستجوی پیراهن، رامپر، سرهمی نخی..."
-                />
-              </form>
-            </div>
+            {/* Below `sm` the ui/index bar has no room for the search box (the export
+                pushes the icons off-screen), so on phones it moves into the menu overlay. */}
+            <div className="hidden sm:block flex-1 min-w-0 max-w-xl mx-2 md:mx-6">{searchForm}</div>
             <div className="flex items-center gap-1 sm:gap-2">
               <Link
                 to={loggedIn ? '/account' : '/auth/login'}
@@ -153,6 +157,7 @@ export function Header() {
       </div>
       {menuOpen && (
         <div className="xl:hidden absolute inset-x-0 top-full bg-surface-ivory/95 backdrop-blur-md border-b border-border-warm shadow-sm">
+          <div className="sm:hidden px-margin pt-3">{searchForm}</div>
           <nav className="max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-2 flex flex-col gap-1">{navLinks(true)}</nav>
         </div>
       )}
