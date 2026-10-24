@@ -506,7 +506,7 @@ function ProductView({ product }: { product: Product }) {
       </div>
 
       {/* SIZE GUIDE MODAL */}
-      <Modal open={sizeGuideOpen} onClose={() => setSizeGuide(false)} overlayClassName="bg-text-espresso/40 backdrop-blur-sm p-4 theme-product" label="راهنمای سایزبندی">
+      <Modal open={sizeGuideOpen} onClose={() => setSizeGuide(false)} overlayClassName="bg-black/50 backdrop-blur-sm p-4 theme-product" label="راهنمای سایزبندی">
         <div className="bg-surface-card rounded-2xl max-w-lg w-full p-6 border border-border-warm shadow-xl relative">
           <div className="flex items-center justify-between pb-3 border-b border-border-warm/60 mb-4">
             <div className="flex items-center gap-2">
@@ -555,7 +555,7 @@ function ProductView({ product }: { product: Product }) {
       </Modal>
 
       {/* IMAGE ZOOM MODAL */}
-      <Modal open={zoomOpen} onClose={() => setZoomOpen(false)} overlayClassName="bg-text-espresso/70 backdrop-blur-md p-4 theme-product" label="بزرگ‌نمایی تصویر">
+      <Modal open={zoomOpen} onClose={() => setZoomOpen(false)} overlayClassName="bg-black/75 backdrop-blur-md p-4 theme-product" label="بزرگ‌نمایی تصویر">
         <div className="bg-surface-card rounded-2xl max-w-2xl w-full p-4 border border-border-warm shadow-2xl relative">
           <div className="flex items-center justify-between pb-2 mb-2">
             <span className="text-xs font-semibold text-text-espresso">نمای بزرگ‌نمایی تار و پود بافت</span>

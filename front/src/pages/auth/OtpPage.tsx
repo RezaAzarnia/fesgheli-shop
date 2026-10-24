@@ -99,11 +99,11 @@ export function OtpPage() {
   return (
     <main className="main-trim w-full flex items-center justify-center font-['Vazirmatn']">
       <div className="relative w-full max-w-[460px] mx-auto">
-        <div className="absolute -inset-4 bg-gradient-to-tr from-[#F5EDE4]/70 via-[#FAF2E9]/40 to-[#EFE6DB]/50 rounded-[40px] blur-xl -z-10"></div>
-        <div className="w-full p-8 sm:p-10 rounded-3xl bg-[#FFFBF7] border border-[#E9D9CA] shadow-[0_12px_40px_rgba(56,37,30,0.07)] relative text-center flex flex-col items-center">
+        <div className="absolute -inset-4 bg-gradient-to-tr from-primary/10 via-primary/5 to-transparent rounded-[40px] blur-xl -z-10"></div>
+        <div className="w-full p-8 sm:p-10 rounded-3xl bg-surface-card border border-border-warm shadow-xl relative text-center flex flex-col items-center">
           <Link
             to={loginHref}
-            className="absolute top-6 right-6 w-10 h-10 rounded-full bg-[#F5EDE4] hover:bg-[#EFE6DB] text-[#38251E] flex items-center justify-center transition-all duration-200 border border-[#E9D9CA]/40"
+            className="absolute top-6 right-6 w-10 h-10 rounded-full bg-surface-container hover:bg-surface-container-high text-text-espresso flex items-center justify-center transition-all duration-200 border border-border-warm"
             aria-label="بازگشت"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -111,21 +111,21 @@ export function OtpPage() {
             </svg>
           </Link>
           <div className="flex flex-col items-center mt-2 mb-6">
-            <div className="w-16 h-16 rounded-full bg-[#AE6047] text-white flex items-center justify-center shadow-md mb-3">
+            <div className="w-16 h-16 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-md mb-3">
               <Icon name="child_care" className="text-[36px]" />
             </div>
-            <span className="font-bold text-2xl text-[#38251E] tracking-tight">فسقلی</span>
-            <span className="text-xs text-[#85736B] mt-0.5 font-medium">پوشاک لطیف نوزاد و کودک</span>
+            <span className="font-bold text-2xl text-text-espresso tracking-tight">فسقلی</span>
+            <span className="text-xs text-text-muted mt-0.5 font-medium">پوشاک لطیف نوزاد و کودک</span>
           </div>
           <div className="w-full mb-6">
-            <h1 className="font-bold text-2xl text-[#2C1810] mb-2">تأیید شماره موبایل</h1>
-            <div className="text-sm text-[#85736B] leading-relaxed flex items-center justify-center gap-1.5 flex-wrap">
+            <h1 className="font-bold text-2xl text-text-espresso mb-2">تأیید شماره موبایل</h1>
+            <div className="text-sm text-text-muted leading-relaxed flex items-center justify-center gap-1.5 flex-wrap">
               <span>کد پیامک‌شده به شماره</span>
-              <span className="font-bold text-[#2C1810] tracking-wider dir-ltr inline-block">{toFa(pendingPhone)}</span>
+              <span className="font-bold text-text-espresso tracking-wider dir-ltr inline-block">{toFa(pendingPhone)}</span>
               <span>را وارد کنید.</span>
               <Link
                 to={loginHref}
-                className="inline-flex items-center gap-1 text-[#AE6047] hover:underline text-xs font-semibold mr-1 bg-[#F5EDE4]/60 hover:bg-[#F5EDE4] px-2.5 py-1 rounded-full transition-colors"
+                className="inline-flex items-center gap-1 text-primary hover:underline text-xs font-semibold mr-1 bg-surface-container hover:bg-surface-container-high px-2.5 py-1 rounded-full transition-colors"
               >
                 <Icon name="edit" className="text-[13px]" />
                 <span>ویرایش شماره</span>
@@ -142,7 +142,7 @@ export function OtpPage() {
                   }}
                   autoComplete={i === 0 ? 'one-time-code' : 'off'}
                   aria-label={`رقم ${toFa(i + 1)} کد تأیید`}
-                  className="otp-digit w-12 sm:w-14 h-14 rounded-2xl bg-[#FFFDF9] border border-[#E5D5C5] focus:border-[#AE6047] focus:outline-none focus:ring-2 focus:ring-[#AE6047]/30 text-center font-bold text-2xl text-[#2C1810] shadow-sm transition-all"
+                  className="otp-digit w-12 sm:w-14 h-14 rounded-2xl bg-surface-container-low border border-border-warm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 text-center font-bold text-2xl text-text-espresso shadow-sm transition-all"
                   maxLength={1}
                   inputMode="numeric"
                   type="text"
@@ -155,22 +155,22 @@ export function OtpPage() {
               ))}
             </div>
             {error && (
-              <p className="text-xs text-[#ba1a1a] -mt-3" role="alert">
+              <p className="text-xs text-error -mt-3" role="alert">
                 لطفاً تمامی ارقام کد تأیید را وارد کنید.
               </p>
             )}
-            <p className="text-[11px] text-[#85736B] -mt-3">نسخه نمایشی: پیامکی ارسال نمی‌شود و هر کد ۵ رقمی پذیرفته می‌شود.</p>
-            <div className="flex items-center justify-center gap-1.5 text-xs text-[#85736B] py-0.5">
+            <p className="text-[11px] text-text-muted -mt-3">نسخه نمایشی: پیامکی ارسال نمی‌شود و هر کد ۵ رقمی پذیرفته می‌شود.</p>
+            <div className="flex items-center justify-center gap-1.5 text-xs text-text-muted py-0.5">
               {remaining > 0 ? (
                 <div className="inline-flex items-center gap-1.5">
-                  <Icon name="schedule" className="text-[16px] text-[#AE6047]" />
+                  <Icon name="schedule" className="text-[16px] text-primary" />
                   <span>ارسال مجدد کد تا</span>
-                  <span className="font-bold text-[#38251E] dir-ltr" aria-live="off">
+                  <span className="font-bold text-text-espresso dir-ltr" aria-live="off">
                     {formatTimer(remaining)}
                   </span>
                 </div>
               ) : (
-                <button type="button" onClick={resend} className="inline-flex items-center gap-1 text-[#AE6047] hover:underline font-semibold cursor-pointer">
+                <button type="button" onClick={resend} className="inline-flex items-center gap-1 text-primary hover:underline font-semibold cursor-pointer">
                   <Icon name="refresh" className="text-[15px]" />
                   <span>ارسال مجدد پیامک</span>
                 </button>
@@ -179,7 +179,7 @@ export function OtpPage() {
             <button
               type="submit"
               disabled={stage !== 'idle'}
-              className="w-full h-[52px] rounded-2xl bg-[#AE6047] hover:bg-[#8F3E29] text-white font-bold text-base shadow-[0_6px_20px_rgba(174,96,71,0.28)] hover:shadow-[0_8px_25px_rgba(174,96,71,0.38)] transition-all flex items-center justify-center gap-2"
+              className="w-full h-[52px] rounded-2xl bg-primary hover:bg-accent-terracotta-deep text-on-primary font-bold text-base shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
             >
               {stage === 'idle' && (
                 <>
@@ -201,9 +201,9 @@ export function OtpPage() {
               )}
             </button>
           </form>
-          <div className="mt-7 pt-5 border-t border-[#E9D9CA]/60 w-full flex items-center justify-center gap-1 text-xs text-[#85736B]">
+          <div className="mt-7 pt-5 border-t border-border-warm w-full flex items-center justify-center gap-1 text-xs text-text-muted">
             <span>کد تأیید را دریافت نکردید؟</span>
-            <a href="tel:02188990011" className="text-[#AE6047] hover:underline font-semibold">
+            <a href="tel:02188990011" className="text-primary hover:underline font-semibold">
               پشتیبانی تلفنی فسقلی
             </a>
           </div>

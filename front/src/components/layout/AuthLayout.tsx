@@ -6,7 +6,7 @@ import { Outlet } from 'react-router'
  */
 export function AuthLayout() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#FEF8F3] font-body-md text-[#38251E] antialiased p-4 relative overflow-x-hidden">
+    <div className="min-h-screen flex items-center justify-center bg-background font-body-md text-text-espresso antialiased p-4 relative overflow-x-hidden">
       <Outlet />
     </div>
   )

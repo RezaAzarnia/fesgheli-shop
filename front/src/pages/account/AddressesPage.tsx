@@ -277,7 +277,7 @@ export function AddressesPage() {
       </div>
 
       {/* Add / edit address */}
-      <Modal open={editing !== null} onClose={() => setEditing(null)} overlayClassName="theme-account tw-forms bg-text-espresso/40 backdrop-blur-sm p-4 overflow-y-auto" label="افزودن یا ویرایش آدرس">
+      <Modal open={editing !== null} onClose={() => setEditing(null)} overlayClassName="theme-account tw-forms bg-black/50 backdrop-blur-sm p-4 overflow-y-auto" label="افزودن یا ویرایش آدرس">
         {editing && (
           <div className="bg-surface-ivory rounded-[24px] max-w-xl w-full border border-border-warm shadow-boutique-lg overflow-hidden my-8 relative flex flex-col">
             <div className="px-6 py-4 bg-surface-cream/60 border-b border-border-warm/70 flex items-center justify-between">
@@ -421,7 +421,7 @@ export function AddressesPage() {
       </Modal>
 
       {/* Delete confirmation */}
-      <Modal open={deleting !== null} onClose={() => setDeleting(null)} overlayClassName="theme-account bg-text-espresso/40 backdrop-blur-sm p-4" label="حذف آدرس">
+      <Modal open={deleting !== null} onClose={() => setDeleting(null)} overlayClassName="theme-account bg-black/50 backdrop-blur-sm p-4" label="حذف آدرس">
         <div className="bg-surface-ivory rounded-[24px] max-w-sm w-full border border-border-warm shadow-boutique-lg p-6 text-center flex flex-col items-center gap-3">
           <div className="w-12 h-12 rounded-full bg-red-50 text-error flex items-center justify-center border border-error/20 mb-1">
             <svg className="w-6 h-6 stroke-current fill-none stroke-2" viewBox="0 0 24 24">

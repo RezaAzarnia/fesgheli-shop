@@ -202,7 +202,7 @@ export function AccountSidebar() {
       </div>
 
       {/* Logout confirmation — ui/_4 */}
-      <Modal open={logoutOpen} onClose={() => setLogoutOpen(false)} overlayClassName="theme-account p-4 bg-[#2C1810]/40 backdrop-blur-sm transition-opacity duration-300" label="خروج از حساب کاربری">
+      <Modal open={logoutOpen} onClose={() => setLogoutOpen(false)} overlayClassName="theme-account p-4 bg-black/50 backdrop-blur-sm transition-opacity duration-300" label="خروج از حساب کاربری">
         <div className="relative w-full max-w-[400px] bg-surface-ivory rounded-[20px] p-6 sm:p-7 border border-border-warm shadow-boutique text-center overflow-hidden transition-all duration-300 transform scale-100">
           <button
             aria-label="بستن پنجره"
