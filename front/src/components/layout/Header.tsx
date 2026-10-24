@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Icon } from '../common/Icon'
 import { useShop } from '../../context/shop'
 import { useAccount } from '../../context/account'
+import { useTheme } from '../../context/theme'
 import { cx, toFa } from '../../lib/format'
 
 type NavItem = { label: string; to: string; isActive: (path: string, params: URLSearchParams) => boolean }
@@ -22,7 +23,7 @@ const NAV: NavItem[] = [
 ]
 
 const PILL_ACTIVE = 'px-4 py-1.5 rounded-full bg-accent-terracotta text-white font-label-md text-label-md font-bold shadow-sm transition-all'
-const PILL_IDLE = 'px-4 py-1.5 rounded-full text-text-roasted hover:text-text-espresso hover:bg-surface-sand/60 font-label-md text-label-md transition-all'
+const PILL_IDLE = 'px-4 py-1.5 rounded-full text-text-roasted hover:text-text-espresso hover:bg-surface-container font-label-md text-label-md transition-all'
 
 /**
  * Global storefront header — reproduced from ui/index/code.html (the only authoritative
@@ -34,6 +35,7 @@ export function Header() {
   const navigate = useNavigate()
   const { totals, wishlist } = useShop()
   const { loggedIn } = useAccount()
+  const { theme, toggleTheme } = useTheme()
   const [query, setQuery] = useState(() => (pathname === '/search' ? (params.get('q') ?? '') : ''))
   const [menuOpen, setMenuOpen] = useState(false)
   const headerRef = useRef<HTMLElement>(null)
@@ -72,7 +74,7 @@ export function Header() {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         aria-label="جستجو"
-        className="w-full bg-[#F5EDE4]/70 hover:bg-[#F5EDE4] focus:bg-white pl-4 pr-11 py-2 rounded-full border border-border-warm text-sm text-text-espresso placeholder-text-cocoa focus:outline-none focus:ring-1 focus:ring-accent-terracotta transition-all"
+        className="w-full bg-surface-container-low hover:bg-surface-container focus:bg-surface-card pl-4 pr-11 py-2 rounded-full border border-border-warm text-sm text-text-espresso placeholder-text-cocoa focus:outline-none focus:ring-1 focus:ring-accent-terracotta transition-all"
         placeholder="جستجوی پیراهن، رامپر، سرهمی نخی..."
       />
     </form>
@@ -125,6 +127,17 @@ export function Header() {
                 pushes the icons off-screen), so on phones it moves into the menu overlay. */}
             <div className="hidden sm:block flex-1 min-w-0 max-w-xl mx-2 md:mx-6">{searchForm}</div>
             <div className="flex items-center gap-1 sm:gap-2">
+              <button
+                id="theme-toggle-btn"
+                data-testid="theme-toggle"
+                type="button"
+                onClick={toggleTheme}
+                className="p-2 text-text-espresso hover:text-accent-terracotta hover:bg-surface-container rounded-full transition-all duration-200 flex items-center justify-center cursor-pointer"
+                aria-label={theme === 'dark' ? 'تغییر به حالت روز' : 'تغییر به حالت شب'}
+                title={theme === 'dark' ? 'حالت روز' : 'حالت شب'}
+              >
+                <Icon name={theme === 'dark' ? 'light_mode' : 'dark_mode'} className="text-[22px]" />
+              </button>
               <Link
                 to={loggedIn ? '/account' : '/auth/login'}
                 className="p-2 text-text-espresso hover:text-accent-terracotta transition-colors flex items-center justify-center"
