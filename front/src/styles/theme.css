@@ -1,0 +1,172 @@
+/* Design-token colours as "r g b" triplets (consumed by tailwind.config.cjs).
+ * :root = ui/index palette (authoritative for Header, Footer and global theme).
+ * .theme-* = page families whose Stitch export declared different token values;
+ * only the content area of those pages carries the class. Generated from the
+ * tailwind.config blocks of the original exports. */
+:root {
+  --c-accent-caramel: 200 109 81;
+  --c-accent-terracotta: 174 96 71;
+  --c-accent-terracotta-deep: 142 76 55;
+  --c-background: 255 248 242;
+  --c-badge-discount: 148 57 34;
+  --c-badge-discount-bg: 249 236 232;
+  --c-bg-canvas: 250 246 240;
+  --c-border-subtle: 242 235 227;
+  --c-border-warm: 234 223 212;
+  --c-brand-border: 233 217 202;
+  --c-brand-card: 255 251 247;
+  --c-brand-cream: 254 248 243;
+  --c-brand-dark: 56 37 30;
+  --c-brand-muted: 122 105 92;
+  --c-brand-sage: 95 133 117;
+  --c-brand-sand: 247 237 228;
+  --c-brand-terracotta: 174 96 71;
+  --c-brand-terracotta-hover: 150 78 55;
+  --c-brand-terracotta-light: 253 243 238;
+  --c-error: 186 26 26;
+  --c-error-container: 255 218 214;
+  --c-footer-bg: 245 233 221;
+  --c-inverse-on-surface: 248 239 230;
+  --c-inverse-primary: 255 181 158;
+  --c-inverse-surface: 52 48 42;
+  --c-on-background: 30 27 22;
+  --c-on-error: 255 255 255;
+  --c-on-error-container: 147 0 10;
+  --c-on-primary: 255 255 255;
+  --c-on-primary-container: 255 205 190;
+  --c-on-primary-fixed: 57 11 0;
+  --c-on-primary-fixed-variant: 113 53 34;
+  --c-on-secondary: 255 255 255;
+  --c-on-secondary-container: 120 54 32;
+  --c-on-secondary-fixed: 58 11 0;
+  --c-on-secondary-fixed-variant: 117 51 30;
+  --c-on-surface: 30 27 22;
+  --c-on-surface-variant: 83 67 62;
+  --c-on-tertiary: 255 255 255;
+  --c-on-tertiary-container: 187 225 200;
+  --c-on-tertiary-fixed: 0 33 18;
+  --c-on-tertiary-fixed-variant: 44 77 59;
+  --c-outline: 134 115 109;
+  --c-outline-variant: 217 194 187;
+  --c-primary: 113 53 34;
+  --c-primary-container: 142 76 55;
+  --c-primary-fixed: 255 219 208;
+  --c-primary-fixed-dim: 255 181 158;
+  --c-secondary: 146 74 51;
+  --c-secondary-container: 254 161 132;
+  --c-secondary-fixed: 255 219 208;
+  --c-secondary-fixed-dim: 255 181 158;
+  --c-stock-in: 102 137 116;
+  --c-stock-in-bg: 239 245 241;
+  --c-stock-sage: 102 137 116;
+  --c-stock-sage-bg: 239 245 241;
+  --c-surface: 255 248 242;
+  --c-surface-beige: 241 231 220;
+  --c-surface-bright: 255 248 242;
+  --c-surface-card: 255 251 247;
+  --c-surface-container: 245 237 228;
+  --c-surface-container-high: 239 231 222;
+  --c-surface-container-highest: 233 225 216;
+  --c-surface-container-low: 250 242 233;
+  --c-surface-container-lowest: 255 255 255;
+  --c-surface-cream: 245 237 228;
+  --c-surface-dim: 224 217 208;
+  --c-surface-footer: 245 233 221;
+  --c-surface-ivory: 255 251 247;
+  --c-surface-page: 254 248 243;
+  --c-surface-sand: 239 230 219;
+  --c-surface-secondary: 247 237 226;
+  --c-surface-sidebar: 255 249 243;
+  --c-surface-tint: 142 76 55;
+  --c-surface-variant: 233 225 216;
+  --c-tertiary: 44 77 59;
+  --c-tertiary-container: 67 101 82;
+  --c-tertiary-fixed: 197 235 211;
+  --c-tertiary-fixed-dim: 170 207 183;
+  --c-text-cocoa: 133 115 107;
+  --c-text-espresso: 56 37 30;
+  --c-text-muted: 133 115 107;
+  --c-text-roasted: 74 53 37;
+}
+
+.theme-account {
+  --c-bg-canvas: 254 248 243; /* #FEF8F3 */
+  --c-surface-cream: 247 237 226; /* #F7EDE2 */
+  --c-surface-sand: 245 240 235; /* #F5F0EB */
+  --c-border-warm: 233 217 202; /* #E9D9CA */
+  --c-border-subtle: 241 229 218; /* #F1E5DA */
+  --c-text-cocoa: 122 105 92; /* #7A695C */
+  --c-text-roasted: 78 55 45; /* #4E372D */
+  --c-accent-terracotta-deep: 143 62 41; /* #8F3E29 */
+  --c-stock-sage: 87 122 101; /* #577A65 */
+  --c-stock-sage-bg: 238 245 240; /* #EEF5F0 */
+  --c-badge-discount-bg: 253 240 236; /* #FDF0EC */
+  --c-badge-discount: 158 65 42; /* #9E412A */
+  --c-primary: 143 62 41; /* #8F3E29 */
+  --c-error: 184 50 39; /* #B83227 */
+}
+
+.theme-shop {
+  --c-surface: 250 246 240; /* #FAF6F0 */
+  --c-surface-dim: 222 217 212; /* #ded9d4 */
+  --c-surface-bright: 250 246 240; /* #FAF6F0 */
+  --c-surface-sand: 239 233 224; /* #EFE9E0 */
+  --c-surface-beige: 241 231 220; /* #F1E7DC */
+  --c-border-subtle: 237 229 218; /* #EDE5DA */
+  --c-text-muted: 133 115 107; /* #85736B */
+  --c-stock-in: 102 137 116; /* #668974 */
+  --c-stock-in-bg: 239 245 241; /* #EFF5F1 */
+  --c-primary: 142 76 55; /* #8E4C37 */
+}
+
+.theme-payment {
+  --c-primary: 174 96 71; /* #AE6047 */
+  --c-accent-terracotta-deep: 143 69 47; /* #8F452F */
+  --c-surface: 254 248 243; /* #FEF8F3 */
+  --c-surface-cream: 247 237 226; /* #F7EDE2 */
+  --c-surface-card: 255 251 247; /* #FFFBF7 */
+  --c-surface-sand: 239 227 213; /* #EFE3D5 */
+  --c-border-warm: 233 217 202; /* #E9D9CA */
+  --c-text-muted: 117 94 84; /* #755E54 */
+  --c-stock-in: 79 115 89; /* #4F7359 */
+  --c-footer-bg: 245 233 221; /* #F5E9DD */
+}
+
+.theme-cart {
+  --c-surface-page: 254 248 243; /* #FEF8F3 */
+  --c-surface-secondary: 247 237 226; /* #F7EDE2 */
+  --c-surface-card: 255 251 247; /* #FFFBF7 */
+  --c-surface-footer: 245 233 221; /* #F5E9DD */
+  --c-border-warm: 233 217 202; /* #E9D9CA */
+  --c-border-subtle: 237 229 218; /* #EDE5DA */
+  --c-text-muted: 122 105 92; /* #7A695C */
+  --c-stock-in: 79 115 89; /* #4F7359 */
+  --c-stock-in-bg: 239 245 241; /* #EFF5F1 */
+}
+
+.theme-product {
+  --c-surface-page: 254 248 243; /* #FEF8F3 */
+  --c-surface-secondary: 247 237 226; /* #F7EDE2 */
+  --c-surface-card: 255 251 247; /* #FFFBF7 */
+  --c-surface-sidebar: 255 249 243; /* #FFF9F3 */
+  --c-surface-footer: 245 233 221; /* #F5E9DD */
+  --c-border-warm: 233 217 202; /* #E9D9CA */
+  --c-border-subtle: 237 229 218; /* #EDE5DA */
+  --c-text-muted: 122 105 92; /* #7A695C */
+  --c-accent-terracotta-deep: 143 62 41; /* #8F3E29 */
+  --c-stock-in: 79 115 89; /* #4F7359 */
+  --c-stock-in-bg: 239 245 241; /* #EFF5F1 */
+}
+
+.theme-shipping {
+  --c-brand-cream: 254 248 243; /* #FEF8F3 */
+  --c-brand-card: 255 251 247; /* #FFFBF7 */
+  --c-brand-border: 233 217 202; /* #E9D9CA */
+  --c-brand-dark: 56 37 30; /* #38251E */
+  --c-brand-muted: 122 105 92; /* #7A695C */
+  --c-brand-terracotta: 174 96 71; /* #AE6047 */
+  --c-brand-terracotta-hover: 150 78 55; /* #964E37 */
+  --c-brand-terracotta-light: 253 243 238; /* #FDF3EE */
+  --c-brand-sand: 247 237 228; /* #F7EDE4 */
+  --c-brand-sage: 95 133 117; /* #5F8575 */
+}

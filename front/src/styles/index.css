@@ -1,0 +1,66 @@
+/* Vazirmatn — the font every Stitch export loads from Google Fonts (weights 300–900). */
+@import '@fontsource/vazirmatn/300.css';
+@import '@fontsource/vazirmatn/400.css';
+@import '@fontsource/vazirmatn/500.css';
+@import '@fontsource/vazirmatn/600.css';
+@import '@fontsource/vazirmatn/700.css';
+@import '@fontsource/vazirmatn/800.css';
+@import '@fontsource/vazirmatn/900.css';
+@import './theme.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Global base — taken from ui/index/code.html (body + its <style> block). */
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    overscroll-behavior: none;
+    /* index: body.bg-bg-canvas overridden inline to rgb(254, 248, 243) */
+    background-color: rgb(254 248 243);
+    font-family: 'Vazirmatn', sans-serif;
+    color: rgb(var(--c-on-surface));
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  /* index: main>:first-child / main>:last-child — only on pages whose export had it */
+  .main-trim > :first-child {
+    margin-top: 0 !important;
+  }
+  .main-trim > :last-child {
+    margin-bottom: 0 !important;
+  }
+}
+
+::-webkit-scrollbar {
+  display: none;
+}
+
+@layer components {
+  /* Box model of the Material Symbols font span the exports used for icons. */
+  .msym {
+    display: inline-block;
+    font-size: 24px;
+    line-height: 1;
+    width: 1em;
+    height: 1em;
+    flex-shrink: 0;
+    direction: ltr;
+    font-weight: normal;
+    font-style: normal;
+  }
+  .msym > svg {
+    display: block;
+  }
+}
+
+@layer utilities {
+  .dir-ltr {
+    direction: ltr;
+  }
+}
