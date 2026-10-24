@@ -57,10 +57,47 @@
   .msym > svg {
     display: block;
   }
+
+  /* Shop price range (ui/_7): two invisible native range inputs stacked over the design's
+     own track/handles, so both thumbs stay draggable and keyboard-accessible. */
+  .dual-range {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    background: transparent;
+    appearance: none;
+    -webkit-appearance: none;
+    pointer-events: none;
+    opacity: 0;
+  }
+  .dual-range::-webkit-slider-runnable-track {
+    background: transparent;
+    height: 100%;
+  }
+  .dual-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    pointer-events: auto;
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+  }
+  .dual-range::-moz-range-thumb {
+    pointer-events: auto;
+    width: 20px;
+    height: 20px;
+    border: 0;
+    cursor: pointer;
+  }
 }
 
 @layer utilities {
   .dir-ltr {
     direction: ltr;
+  }
+  /* ui/v2, ui/v3_1 */
+  .price-num {
+    font-feature-settings: 'ss01';
   }
 }

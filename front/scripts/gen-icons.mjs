@@ -11,10 +11,10 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const srcDir = join(root, 'src')
 const svgDir = join(root, 'node_modules/@material-symbols/svg-400/outlined')
+// Glyphs the Stitch exports reference by names that the npm package has since renamed or
+// dropped; downloaded verbatim from Google's Material Symbols endpoint.
+const extraDir = join(root, 'scripts/icons-extra')
 const outFile = join(srcDir, 'components/common/iconPaths.ts')
-
-// Legacy Material Icons ligatures that the Symbols font still resolves.
-const ALIASES = { delete_outline: 'delete', favorite_border: 'favorite' }
 
 // Icons referenced dynamically (e.g. from data files) rather than as literal JSX.
 const EXTRA = []
@@ -40,7 +40,13 @@ for (const file of walk(srcDir)) {
     for (const s of m[1].matchAll(/'([a-z0-9_]+)'/g)) loose.add(s[1])
   }
 }
-for (const n of loose) if (existsSync(join(svgDir, `${ALIASES[n] ?? n}.svg`))) names.add(n)
+function glyphFile(name, fill) {
+  const file = `${name}${fill ? '-fill' : ''}.svg`
+  if (existsSync(join(extraDir, file))) return join(extraDir, file)
+  if (existsSync(join(svgDir, file))) return join(svgDir, file)
+  return null
+}
+for (const n of loose) if (glyphFile(n, false)) names.add(n)
 
 const pathOf = (file) => {
   const svg = readFileSync(file, 'utf8')
@@ -50,15 +56,14 @@ const pathOf = (file) => {
 const entries = []
 const missing = []
 for (const name of [...names].sort()) {
-  const real = ALIASES[name] ?? name
-  const outline = join(svgDir, `${real}.svg`)
-  const filled = join(svgDir, `${real}-fill.svg`)
-  if (!existsSync(outline)) {
+  const outline = glyphFile(name, false)
+  const filled = glyphFile(name, true)
+  if (!outline) {
     missing.push(name)
     continue
   }
   const o = pathOf(outline)
-  const f = existsSync(filled) ? pathOf(filled) : o
+  const f = filled ? pathOf(filled) : o
   entries.push(`  ${name}: [${JSON.stringify(o)}, ${JSON.stringify(f)}],`)
 }
 

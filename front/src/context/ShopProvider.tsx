@@ -80,7 +80,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         if (existing) return prev.map((l) => (l === existing ? { ...l, qty: Math.min(MAX_QTY, l.qty + qty) } : l))
         return [...prev, { id: `l${Date.now().toString(36)}`, slug, size, color, qty }]
       })
-      showToast('محصول به سبد خرید افزوده شد.')
+      if (!opts.silent) showToast('محصول به سبد خرید افزوده شد.')
     },
     [setLines, showToast],
   )

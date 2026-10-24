@@ -41,7 +41,8 @@ export type CheckoutInfo = {
 export type ShopState = {
   cart: CartRow[]
   totals: CartTotals
-  addToCart: (slug: string, opts?: { size?: string; color?: string; qty?: number }) => void
+  /** `silent` skips the global toast (for screens with their own inline feedback). */
+  addToCart: (slug: string, opts?: { size?: string; color?: string; qty?: number; silent?: boolean }) => void
   setQty: (lineId: string, qty: number) => void
   removeLine: (lineId: string) => void
   clearCart: () => void
