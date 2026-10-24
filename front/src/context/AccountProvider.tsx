@@ -30,13 +30,11 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   )
   const deleteAddress = useCallback(
     (id: string) => {
-      setAddresses((prev) => {
-        const next = prev.filter((a) => a.id !== id)
-        if (id === defaultAddressId && next[0]) setDefaultAddressId(next[0].id)
-        return next
-      })
+      const next = addresses.filter((a) => a.id !== id)
+      setAddresses(next)
+      if (id === defaultAddressId && next[0]) setDefaultAddressId(next[0].id)
     },
-    [defaultAddressId, setAddresses, setDefaultAddressId],
+    [addresses, defaultAddressId, setAddresses, setDefaultAddressId],
   )
 
   const getOrder = useCallback((id: string | undefined) => orders.find((o) => o.id === id), [orders])

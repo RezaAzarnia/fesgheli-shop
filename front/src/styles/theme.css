@@ -170,3 +170,44 @@
   --c-brand-sand: 247 237 228; /* #F7EDE4 */
   --c-brand-sage: 95 133 117; /* #5F8575 */
 }
+
+/* Re-applies the ui/index palette inside another family (e.g. ui/_2 content inside the account layout). */
+.theme-index {
+  --c-accent-terracotta-deep: 142 76 55;
+  --c-badge-discount: 148 57 34;
+  --c-badge-discount-bg: 249 236 232;
+  --c-bg-canvas: 250 246 240;
+  --c-border-subtle: 242 235 227;
+  --c-border-warm: 234 223 212;
+  --c-brand-border: 233 217 202;
+  --c-brand-card: 255 251 247;
+  --c-brand-cream: 254 248 243;
+  --c-brand-dark: 56 37 30;
+  --c-brand-muted: 122 105 92;
+  --c-brand-sage: 95 133 117;
+  --c-brand-sand: 247 237 228;
+  --c-brand-terracotta: 174 96 71;
+  --c-brand-terracotta-hover: 150 78 55;
+  --c-brand-terracotta-light: 253 243 238;
+  --c-error: 186 26 26;
+  --c-footer-bg: 245 233 221;
+  --c-primary: 113 53 34;
+  --c-stock-in: 102 137 116;
+  --c-stock-in-bg: 239 245 241;
+  --c-stock-sage: 102 137 116;
+  --c-stock-sage-bg: 239 245 241;
+  --c-surface: 255 248 242;
+  --c-surface-beige: 241 231 220;
+  --c-surface-bright: 255 248 242;
+  --c-surface-card: 255 251 247;
+  --c-surface-cream: 245 237 228;
+  --c-surface-dim: 224 217 208;
+  --c-surface-footer: 245 233 221;
+  --c-surface-page: 254 248 243;
+  --c-surface-sand: 239 230 219;
+  --c-surface-secondary: 247 237 226;
+  --c-surface-sidebar: 255 249 243;
+  --c-text-cocoa: 133 115 107;
+  --c-text-muted: 133 115 107;
+  --c-text-roasted: 74 53 37;
+}
