@@ -166,7 +166,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
               </nav>
               <div className="flex items-center gap-3">
                 <h1 className="text-2xl md:text-3xl font-extrabold text-text-espresso tracking-tight">{title}</h1>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F7EDE2] border border-[#E9D9CA] text-xs text-text-roasted font-medium shrink-0">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-secondary border border-border-warm text-xs text-text-roasted font-medium shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-stock-in"></span>
                   <span>{toFa(results.length)} محصول منتخب</span>
                 </span>
@@ -188,7 +188,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* DESKTOP FILTER SIDEBAR */}
           <aside className="hidden lg:block lg:col-span-4 xl:col-span-3.5">
-            <div className="bg-[#FAF6F0] rounded-2xl p-5 border border-border-warm shadow-sm space-y-5 sticky top-40" style={{ backgroundColor: 'rgb(255, 249, 243)', borderColor: 'rgb(233, 217, 202)' }}>
+            <div className="bg-surface-card rounded-2xl p-5 border border-border-warm shadow-sm space-y-5 sticky top-40">
               <div className="flex items-center justify-between pb-3.5 border-b border-border-warm/70">
                 <div className="flex items-center gap-2 text-text-espresso">
                   <Icon name="tune" className="text-accent-terracotta text-[20px]" />
@@ -218,7 +218,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
                       <input className={CHECKBOX} type="checkbox" checked={filters.categories.includes(slug)} onChange={() => update({ categories: toggleIn(filters.categories, slug) })} />
                       <span className="font-medium">{getCategory(slug)?.shopLabel}</span>
                     </span>
-                    <span className="text-[11px] text-text-muted bg-[#F7EDE2] px-2.5 py-0.5 rounded-full">{toFa(countIn(slug))}</span>
+                    <span className="text-[11px] text-text-muted bg-surface-secondary px-2.5 py-0.5 rounded-full">{toFa(countIn(slug))}</span>
                   </label>
                 ))}
               </Accordion>
@@ -256,7 +256,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
                         {fab.tag}
                       </span>
                     ) : (
-                      <span className="text-[11px] text-text-muted bg-[#F7EDE2] px-2 py-0.5 rounded-full">{fab.tag}</span>
+                      <span className="text-[11px] text-text-muted bg-surface-secondary px-2 py-0.5 rounded-full">{fab.tag}</span>
                     )}
                   </label>
                 ))}
@@ -353,7 +353,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
           {/* MAIN CATALOG LISTING SECTION */}
           <div id="shop-results" className="lg:col-span-8 xl:col-span-8.5 flex flex-col gap-5 scroll-mt-40">
             {badges.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 bg-[#FAF6F0] p-2.5 px-3.5 rounded-2xl border border-border-warm/80 text-xs" style={{ backgroundColor: 'rgb(255, 249, 243)', borderColor: 'rgb(233, 217, 202)' }}>
+              <div className="flex flex-wrap items-center gap-2 bg-surface-card p-2.5 px-3.5 rounded-2xl border border-border-warm text-xs">
                 <span className="text-text-muted font-normal">فیلترهای فعال:</span>
                 {badges.map((b) =>
                   b.accent ? (
@@ -448,7 +448,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
 
             {/* Pagination */}
             {pageCount > 1 && (
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#FAF6F0] px-5 py-3 rounded-2xl border border-border-warm mt-2" style={{ backgroundColor: 'rgb(255, 249, 243)', borderColor: 'rgb(233, 217, 202)' }}>
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-surface-card px-5 py-3 rounded-2xl border border-border-warm mt-2">
                 <button
                   className="w-full sm:w-auto px-4 py-2 bg-surface-ivory hover:bg-surface-cream text-text-espresso text-xs font-medium rounded-xl border border-border-warm/70 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                   type="button"
@@ -496,7 +496,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
 
       {/* MOBILE FILTER DRAWER */}
       <div className={cx('fixed inset-0 z-50 transition-opacity duration-300 lg:hidden', drawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0')} aria-hidden={!drawerOpen}>
-        <div className="absolute inset-0 bg-text-espresso/50 backdrop-blur-xs" onClick={() => setDrawerOpen(false)}></div>
+        <div className="absolute inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setDrawerOpen(false)}></div>
         <div
           className={cx(
             'absolute inset-y-0 right-0 w-full max-w-sm bg-surface-ivory p-6 shadow-2xl flex flex-col justify-between overflow-y-auto transition-transform duration-300',

@@ -16,7 +16,7 @@ const CITIES: Record<string, string[]> = {
   مازندران: ['ساری', 'بابل', 'آمل'],
 }
 
-const INPUT = 'w-full bg-[#FAF5F0] border-brand-border rounded-xl py-2.5 px-3.5 pl-10 text-sm text-brand-dark focus:border-brand-terracotta focus:ring-1 focus:ring-brand-terracotta'
+const INPUT = 'w-full bg-surface-container-low border border-brand-border rounded-xl py-2.5 px-3.5 pl-10 text-sm text-brand-dark focus:border-brand-terracotta focus:ring-1 focus:ring-brand-terracotta'
 const INVALID = '!border-rose-400'
 
 const TRUCK = (
@@ -144,7 +144,7 @@ export function ShippingPage() {
                       onClick={() => chooseAddress(a.id)}
                       className={cx(
                         'w-full text-right p-3 rounded-xl border transition-colors',
-                        checkout.addressId === a.id ? 'border-brand-terracotta bg-[#FFF8F4]' : 'border-transparent hover:bg-[#FAF5F0]',
+                        checkout.addressId === a.id ? 'border-brand-terracotta bg-brand-terracotta-light' : 'border-transparent hover:bg-surface-container',
                       )}
                     >
                       <span className="block text-xs font-bold text-brand-dark">{a.title}</span>
@@ -232,10 +232,10 @@ export function ShippingPage() {
                   </span>
                   <span className="text-[11px] text-brand-muted">جهت تحویل سریع‌تر و بدون خطا توسط سفیر</span>
                 </div>
-                <div className="border border-brand-border rounded-2xl overflow-hidden bg-[#FBF7F2] relative shadow-inner">
+                <div className="border border-brand-border rounded-2xl overflow-hidden bg-surface-secondary relative shadow-inner">
                   <div className="p-2.5 bg-brand-card/95 border-b border-brand-border flex flex-wrap gap-2 items-center justify-between z-10 relative">
                     <div className="relative flex-1 min-w-[200px]">
-                      <input className="w-full bg-[#FAF5F0] border-brand-border/80 focus:border-brand-terracotta rounded-lg py-1.5 pr-8 pl-3 text-xs text-brand-dark" placeholder="جستجوی نام محله، خیابان..." type="text" aria-label="جستجوی محله روی نقشه" />
+                      <input className="w-full bg-surface-container-low border border-brand-border/80 focus:border-brand-terracotta rounded-lg py-1.5 pr-8 pl-3 text-xs text-brand-dark" placeholder="جستجوی نام محله، خیابان..." type="text" aria-label="جستجوی محله روی نقشه" />
                       <Icon name="search" className="absolute right-2.5 top-2 text-brand-muted text-sm pointer-events-none" />
                     </div>
                     <button className="inline-flex items-center gap-1.5 bg-brand-sand hover:bg-brand-border/60 text-brand-dark px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors" type="button">
@@ -245,9 +245,9 @@ export function ShippingPage() {
                   </div>
                   <div className="h-48 w-full map-pattern relative flex items-center justify-center overflow-hidden">
                     <div className="absolute inset-0 opacity-20 pointer-events-none">
-                      <div className="w-full h-2 bg-[#D8C7B5] transform -rotate-12 translate-y-16"></div>
-                      <div className="w-full h-3 bg-[#D8C7B5] transform rotate-6 translate-y-32"></div>
-                      <div className="w-2 h-full bg-[#D8C7B5] transform rotate-45 translate-x-32"></div>
+                      <div className="w-full h-2 bg-brand-border transform -rotate-12 translate-y-16"></div>
+                      <div className="w-full h-3 bg-brand-border transform rotate-6 translate-y-32"></div>
+                      <div className="w-2 h-full bg-brand-border transform rotate-45 translate-x-32"></div>
                     </div>
                     <div className="absolute top-4 right-10 bg-emerald-100/80 text-emerald-800 text-[10px] font-medium px-2 py-0.5 rounded-md border border-emerald-200">بوستان گفتگو</div>
                     <div className="relative z-10 flex flex-col items-center">
@@ -256,7 +256,7 @@ export function ShippingPage() {
                       </div>
                       <div className="w-3 h-1 bg-brand-dark/20 rounded-full blur-[1px]"></div>
                     </div>
-                    <div className="absolute bottom-3 left-3 bg-white/95 rounded-lg border border-brand-border/80 shadow-sm flex flex-col">
+                    <div className="absolute bottom-3 left-3 bg-brand-card/95 rounded-lg border border-brand-border/80 shadow-sm flex flex-col">
                       <button className="p-1 hover:bg-brand-sand text-brand-dark border-b border-brand-border/60" title="بزرگ‌نمایی" type="button">
                         <Icon name="add" className="text-sm" />
                       </button>
@@ -319,7 +319,7 @@ export function ShippingPage() {
                 </div>
               </div>
             </div>
-            <div className="relative border-2 border-brand-terracotta bg-[#FFF8F4] rounded-2xl p-4 shadow-sm flex items-center justify-between mb-6 transition-all">
+            <div className="relative border-2 border-brand-terracotta bg-brand-terracotta-light rounded-2xl p-4 shadow-sm flex items-center justify-between mb-6 transition-all">
               <div className="flex items-center gap-3.5">
                 <div className="w-10 h-10 rounded-xl bg-brand-terracotta text-white flex items-center justify-center shadow-sm flex-shrink-0">
                   <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -368,7 +368,7 @@ export function ShippingPage() {
                       type="button"
                       role="radio"
                       aria-checked
-                      className="py-2.5 px-3 rounded-2xl border-2 border-brand-terracotta bg-[#FFF8F4] text-center shadow-sm relative group cursor-pointer text-right flex flex-col justify-center items-center"
+                      className="py-2.5 px-3 rounded-2xl border-2 border-brand-terracotta bg-brand-terracotta-light text-center shadow-sm relative group cursor-pointer text-right flex flex-col justify-center items-center"
                     >
                       <span className="text-[11px] font-semibold text-brand-terracotta">{d.weekday}</span>
                       <span className="text-sm font-extrabold text-brand-dark mt-0.5">{d.date}</span>
@@ -381,7 +381,7 @@ export function ShippingPage() {
                       role="radio"
                       aria-checked={false}
                       onClick={() => updateCheckout({ dayIndex: i })}
-                      className="py-2.5 px-3 rounded-2xl border border-brand-border bg-[#FAF5F0] hover:bg-white hover:border-brand-terracotta/50 text-center transition-all cursor-pointer flex flex-col justify-center items-center"
+                      className="py-2.5 px-3 rounded-2xl border border-brand-border bg-surface-container-low hover:bg-brand-card hover:border-brand-terracotta/50 text-center transition-all cursor-pointer flex flex-col justify-center items-center"
                     >
                       <span className="text-[11px] font-medium text-brand-muted">{d.weekday}</span>
                       <span className="text-sm font-bold text-brand-dark mt-0.5">{d.date}</span>
@@ -412,7 +412,7 @@ export function ShippingPage() {
                       className={
                         on
                           ? 'py-2 px-3 rounded-xl border-2 border-brand-terracotta bg-brand-terracotta text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-brand-terracotta/20 cursor-pointer'
-                          : 'py-2 px-3 rounded-xl border border-brand-border bg-[#FAF5F0] hover:bg-brand-sand text-brand-dark font-medium text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer'
+                          : 'py-2 px-3 rounded-xl border border-brand-border bg-surface-container-low hover:bg-brand-sand text-brand-dark font-medium text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer'
                       }
                     >
                       <svg className={cx('w-4 h-4', on ? 'text-white' : 'text-brand-muted')} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -437,7 +437,7 @@ export function ShippingPage() {
                 یادداشت برای سفیر ارسال (اختیاری):
               </label>
               <input
-                className="w-full bg-[#FAF5F0] border-brand-border rounded-xl py-2.5 px-3 text-xs text-brand-dark placeholder:text-brand-muted/70 focus:border-brand-terracotta focus:ring-1 focus:ring-brand-terracotta transition-colors"
+                className="w-full bg-surface-container-low border border-brand-border rounded-xl py-2.5 px-3 text-xs text-brand-dark placeholder:text-brand-muted/70 focus:border-brand-terracotta focus:ring-1 focus:ring-brand-terracotta transition-colors"
                 id="courier_note"
                 placeholder="مثال: لطفاً قبل از حرکت هماهنگ شود یا زنگ واحد ۳ خراب است."
                 type="text"
@@ -463,7 +463,7 @@ export function ShippingPage() {
               <div className="flex gap-2">
                 <input
                   id="promo"
-                  className="flex-1 min-w-0 bg-[#FAF5F0] border-brand-border rounded-xl py-2 px-3 text-xs text-brand-dark uppercase placeholder:text-brand-muted/70 focus:border-brand-terracotta focus:ring-1 focus:ring-brand-terracotta"
+                  className="flex-1 min-w-0 bg-surface-container-low border border-brand-border rounded-xl py-2 px-3 text-xs text-brand-dark uppercase placeholder:text-brand-muted/70 focus:border-brand-terracotta focus:ring-1 focus:ring-brand-terracotta"
                   placeholder="مثال: NOOR1403"
                   type="text"
                   value={code}
@@ -549,7 +549,7 @@ export function ShippingPage() {
               </span>
             </div>
           </div>
-          <div className="p-3.5 rounded-2xl bg-[#F7EDE4]/60 border border-brand-border text-xs text-brand-muted flex items-center justify-between gap-2">
+          <div className="p-3.5 rounded-2xl bg-surface-secondary border border-brand-border text-xs text-brand-muted flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Icon name="help_outline" className="text-brand-terracotta text-lg" />
               <span>سوالی درباره سایزبندی یا الیاف لباس دارید؟</span>
@@ -582,21 +582,21 @@ export function ShippingPage() {
         </div>
         <div className="flex flex-wrap items-start justify-start gap-4">
           {cart.map((row) => (
-            <div key={row.id} className="w-full sm:w-[190px] bg-[#FFFBF7] border border-[#E9D9CA] rounded-xl p-3 flex flex-col justify-between shadow-none">
+            <div key={row.id} className="w-full sm:w-[190px] bg-brand-card border border-brand-border rounded-xl p-3 flex flex-col justify-between shadow-none">
               <div>
-                <div className="w-full h-[125px] rounded-xl overflow-hidden bg-[#FAF5F0]">
+                <div className="w-full h-[125px] rounded-xl overflow-hidden bg-surface-container-low">
                   <img alt={row.product.name} className="w-full h-full object-cover" src={row.product.image} />
                 </div>
-                <h4 className="font-bold text-[14px] text-[#38251E] leading-snug line-clamp-2 min-h-[38px] mt-2" title={row.product.name}>
+                <h4 className="font-bold text-[14px] text-brand-dark leading-snug line-clamp-2 min-h-[38px] mt-2" title={row.product.name}>
                   {row.product.name}
                 </h4>
-                <p className="text-[12px] text-[#7A695C] mt-1 truncate">
+                <p className="text-[12px] text-brand-muted mt-1 truncate">
                   سایز: {row.size} · {row.color}
                 </p>
               </div>
               <div className="pt-2.5 mt-2.5 border-t border-brand-border/50 flex items-center justify-between">
-                <span className="bg-[#FAF5F0] border border-brand-border/60 px-2 py-0.5 rounded text-[11px] text-[#55433E] font-medium">تعداد: {toFa(row.qty)}</span>
-                <span className="font-bold text-[#A8523A] text-[15px]">
+                <span className="bg-surface-container-low border border-brand-border/60 px-2 py-0.5 rounded text-[11px] text-brand-dark font-medium">تعداد: {toFa(row.qty)}</span>
+                <span className="font-bold text-brand-terracotta text-[15px]">
                   {formatPrice(row.product.price * row.qty)} <span className="text-[11px] font-normal text-brand-muted">تومان</span>
                 </span>
               </div>
