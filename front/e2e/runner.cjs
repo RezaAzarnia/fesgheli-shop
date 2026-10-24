@@ -1,0 +1,133 @@
+// Minimal, hang-proof Playwright runner for the Fesgholi QA scripts.
+//  - every step is logged before/after and has its own timeout
+//  - suites are independent (fresh page + seeded storage), a failing step aborts only its suite
+//  - failures record the step, the Playwright error (incl. selector) and a screenshot
+//  - a hard wall-clock limit kills the whole run; the browser is always closed and the
+//    process always exits
+const { chromium } = require('playwright-core')
+const path = require('path')
+const fs = require('fs')
+
+const BASE = process.env.BASE || 'http://127.0.0.1:5173'
+const SHOTS = path.join(__dirname, 'artifacts')
+const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+fs.mkdirSync(SHOTS, { recursive: true })
+
+const log = (...a) => console.log(`[${new Date().toISOString().slice(11, 19)}]`, ...a)
+
+class AssertionFailed extends Error {}
+function expect(cond, message) {
+  if (!cond) throw new AssertionFailed(message)
+}
+
+function withTimeout(promise, ms, label) {
+  let t
+  return Promise.race([
+    promise.finally(() => clearTimeout(t)),
+    new Promise((_, rej) => {
+      t = setTimeout(() => rej(new Error(`step timeout after ${ms}ms: ${label}`)), ms)
+    }),
+  ])
+}
+
+async function run(suites, { hardLimitMs = 120000, stepTimeoutMs = 15000 } = {}) {
+  const results = [] // { suite, step, status, ms, error, shot }
+  let browser
+  let finished = false
+  const started = Date.now()
+
+  const report = (exitCode) => {
+    if (finished) return
+    finished = true
+    console.log('\n================ E2E REPORT ================')
+    for (const r of results) {
+      const line = `${r.status.padEnd(5)} ${r.suite} › ${r.step} (${r.ms}ms)`
+      console.log(line + (r.error ? `\n        → ${r.error}` : '') + (r.shot ? `\n        screenshot: ${r.shot}` : ''))
+    }
+    const pass = results.filter((r) => r.status === 'PASS').length
+    const fail = results.filter((r) => r.status === 'FAIL').length
+    const skip = results.filter((r) => r.status === 'SKIP').length
+    console.log(`\n${pass} passed, ${fail} failed, ${skip} skipped — ${((Date.now() - started) / 1000).toFixed(1)}s`)
+    process.exitCode = exitCode ?? (fail ? 1 : 0)
+  }
+
+  const hardTimer = setTimeout(async () => {
+    log(`HARD LIMIT ${hardLimitMs}ms reached — aborting run`)
+    results.push({ suite: 'runner', step: 'hard time limit', status: 'FAIL', ms: hardLimitMs, error: 'run exceeded hard limit' })
+    report(2)
+    try {
+      await withTimeout(browser?.close() ?? Promise.resolve(), 5000, 'browser.close')
+    } catch {}
+    process.exit(2)
+  }, hardLimitMs)
+
+  try {
+    browser = await withTimeout(chromium.launch({ executablePath: CHROME }), 20000, 'launch browser')
+    for (const suite of suites) {
+      const ctx = await browser.newContext({ viewport: suite.viewport ?? { width: 1440, height: 900 } })
+      if (suite.storage) await ctx.addInitScript((s) => { if (!sessionStorage.getItem('__seeded')) { localStorage.clear(); for (const k in s) localStorage.setItem(k, s[k]); sessionStorage.setItem('__seeded', '1') } }, suite.storage)
+      else await ctx.addInitScript(() => { if (!sessionStorage.getItem('__seeded')) { localStorage.clear(); sessionStorage.setItem('__seeded', '1') } })
+      const page = await ctx.newPage()
+      page.setDefaultTimeout(5000)
+      page.setDefaultNavigationTimeout(10000)
+      const consoleErrors = []
+      page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()))
+      page.on('pageerror', (e) => consoleErrors.push(String(e)))
+      const t = makeHelpers(page)
+      let aborted = false
+      log(`SUITE ${suite.name}`)
+      for (const [name, fn] of suite.steps) {
+        if (aborted) {
+          results.push({ suite: suite.name, step: name, status: 'SKIP', ms: 0 })
+          continue
+        }
+        const s0 = Date.now()
+        log(`  → ${name}`)
+        try {
+          await withTimeout(Promise.resolve().then(() => fn(t, page)), stepTimeoutMs, name)
+          results.push({ suite: suite.name, step: name, status: 'PASS', ms: Date.now() - s0 })
+          log(`  ✓ ${name} (${Date.now() - s0}ms)`)
+        } catch (e) {
+          const shot = path.join(SHOTS, `${suite.name}-${results.length}.png`.replace(/[^\w.-]+/g, '_'))
+          await withTimeout(page.screenshot({ path: shot }), 5000, 'failure screenshot').catch(() => {})
+          const msg = String(e.message || e).split('\n').filter((l) => l.trim() && !l.includes('====')).slice(0, 3).join(' | ')
+          results.push({ suite: suite.name, step: name, status: 'FAIL', ms: Date.now() - s0, error: msg, shot })
+          log(`  ✗ ${name}: ${msg}`)
+          aborted = !suite.continueOnFail
+        }
+      }
+      const s0 = Date.now()
+      results.push(
+        consoleErrors.length
+          ? { suite: suite.name, step: 'no console errors', status: 'FAIL', ms: 0, error: consoleErrors.slice(0, 3).join(' | ') }
+          : { suite: suite.name, step: 'no console errors', status: 'PASS', ms: Date.now() - s0 },
+      )
+      await withTimeout(ctx.close(), 5000, 'context.close').catch(() => {})
+    }
+  } catch (e) {
+    results.push({ suite: 'runner', step: 'infrastructure', status: 'FAIL', ms: 0, error: String(e.message || e).split('\n')[0] })
+  } finally {
+    clearTimeout(hardTimer)
+    await withTimeout(browser?.close() ?? Promise.resolve(), 10000, 'browser.close').catch(() => {})
+    report()
+    // Never leave the process hanging on a stray handle.
+    setTimeout(() => process.exit(process.exitCode ?? 0), 200).unref()
+  }
+}
+
+function makeHelpers(page) {
+  return {
+    BASE,
+    expect,
+    goto: (p) => page.goto(BASE + p, { waitUntil: 'domcontentloaded' }),
+    visible: async (sel, msg) => {
+      await page.locator(sel).first().waitFor({ state: 'visible', timeout: 6000 }).catch(() => {
+        throw new AssertionFailed(msg ?? `expected visible: ${sel}`)
+      })
+    },
+    badge: (title) => page.locator(`header a[title="${title}"] span.absolute`).textContent({ timeout: 1500 }).catch(() => null),
+    num: (s) => Number(String(s).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[^\d]/g, '')),
+  }
+}
+
+module.exports = { run, expect, BASE }
