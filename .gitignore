@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+build/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Caches & tooling
+.vite/
+*.tsbuildinfo
+.eslintcache
+coverage/
+.cache/
+
+# Logs & temp
+*.log
+npm-debug.log*
+*.tmp
+*.temp
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
