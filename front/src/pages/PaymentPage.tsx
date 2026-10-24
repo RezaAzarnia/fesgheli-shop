@@ -1,0 +1,356 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, Navigate, useNavigate } from 'react-router'
+import { useAccount } from '../context/account'
+import { useShop, type CheckoutInfo } from '../context/shop'
+import { isCheckoutComplete } from '../lib/checkout'
+import { buildOrder, deliveryLabel, fullAddress, NEW_ORDER_SHIPPING_METHOD } from '../lib/orders'
+import { cx, formatPhoneSpaced, formatPrice, toEn, toFa } from '../lib/format'
+
+type Method = CheckoutInfo['paymentMethod']
+
+const BANKS: { id: Method; title: string; text: string; recommended?: boolean; icon: ReactNode }[] = [
+  {
+    id: 'pasargad',
+    title: 'درگاه بانک پاسارگاد',
+    text: 'پرداخت آنلاین مستقیم و پایدار',
+    recommended: true,
+    icon: (
+      <>
+        <rect height="14" rx="2" width="20" x="2" y="5"></rect>
+        <line x1="2" x2="22" y1="10" y2="10"></line>
+        <circle cx="7" cy="15" r="1"></circle>
+      </>
+    ),
+  },
+  {
+    id: 'melli',
+    title: 'درگاه بانک ملی ایران',
+    text: 'پرداخت از طریق سداد ملی',
+    icon: (
+      <>
+        <line x1="3" x2="21" y1="22" y2="22"></line>
+        <line x1="6" x2="6" y1="18" y2="11"></line>
+        <line x1="10" x2="10" y1="18" y2="11"></line>
+        <line x1="14" x2="14" y1="18" y2="11"></line>
+        <line x1="18" x2="18" y1="18" y2="11"></line>
+        <polygon points="12 2 20 7 4 7"></polygon>
+      </>
+    ),
+  },
+  {
+    id: 'mellat',
+    title: 'درگاه به‌پرداخت ملت',
+    text: 'سرعت و پایداری بالا',
+    icon: (
+      <>
+        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+        <path d="M8 12h8"></path>
+        <path d="M12 8v8"></path>
+      </>
+    ),
+  },
+  {
+    id: 'shetab',
+    title: 'پرداخت مستقیم شتاب',
+    text: 'سایر کارت‌های عضو شتاب',
+    icon: (
+      <>
+        <rect height="14" rx="2" width="20" x="2" y="5"></rect>
+        <path d="M2 10h20"></path>
+        <path d="M6 15h2"></path>
+        <path d="M10 15h4"></path>
+      </>
+    ),
+  },
+]
+
+const CHECK = (
+  <svg className="w-4 h-4 text-[#4F7359]" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" viewBox="0 0 24 24">
+    <polyline points="20 6 9 17 4 12"></polyline>
+  </svg>
+)
+
+function formatPostal(code: string) {
+  const c = toEn(code)
+  return toFa(c.length === 10 ? `${c.slice(0, 5)}-${c.slice(5)}` : c)
+}
+
+/** «/checkout/payment» — ui/svg (step 3). Demo only: no payment gateway is contacted. */
+export function PaymentPage() {
+  const { cart, totals, checkout, updateCheckout, clearCart } = useShop()
+  const { addOrder } = useAccount()
+  const navigate = useNavigate()
+  const [stage, setStage] = useState<'idle' | 'processing'>('idle')
+  const [termsError, setTermsError] = useState(false)
+  const timer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  if (cart.length === 0 && stage === 'idle') return <Navigate to="/cart" replace />
+  if (!isCheckoutComplete(checkout)) return <Navigate to="/checkout/shipping" replace />
+
+  const onPay = () => {
+    if (!checkout.agreed) {
+      setTermsError(true)
+      return
+    }
+    setStage('processing')
+    timer.current = window.setTimeout(() => {
+      const order = buildOrder(cart, totals, checkout)
+      addOrder(order)
+      clearCart()
+      navigate(`/payment/success?order=${order.id}`, { replace: true })
+    }, 1200)
+  }
+
+  return (
+    <main className="theme-payment main-trim w-full flex-grow pb-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between gap-2 py-2 text-[13px] text-[#755E54] mb-3">
+          <div className="flex items-center gap-1.5">
+            <Link className="hover:text-[#AE6047] transition-colors" to="/">خانه</Link>
+            <span className="text-[#E9D9CA]">/</span>
+            <Link className="hover:text-[#AE6047] transition-colors" to="/cart">سبد خرید</Link>
+            <span className="text-[#E9D9CA]">/</span>
+            <span className="text-[#38251E] font-medium">پرداخت نهایی</span>
+          </div>
+          <Link className="text-[#755E54] hover:text-[#AE6047] inline-flex items-center gap-1.5 transition-colors" to="/checkout/shipping">
+            <svg className="w-4 h-4 text-current" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
+              <path d="M5 12h14"></path>
+              <path d="m12 5 7 7-7 7"></path>
+            </svg>
+            <span>بازگشت به اطلاعات ارسال</span>
+          </Link>
+        </div>
+
+        <section className="w-full bg-[#FFFBF7] rounded-2xl p-4 sm:p-5 border border-[#E9D9CA] shadow-sm mb-8">
+          <nav aria-label="روند خرید و تسویه‌حساب" className="flex items-center justify-center max-w-3xl mx-auto">
+            <div className="flex items-center justify-between w-full">
+              <Link to="/cart" className="flex items-center gap-2 text-[#4F7359]">
+                <span className="w-7 h-7 rounded-full bg-[#4F7359]/15 text-[#4F7359] flex items-center justify-center font-bold text-[14px]">{CHECK}</span>
+                <span className="text-[14px] font-semibold text-[#38251E]">۱. سبد خرید</span>
+              </Link>
+              <div className="flex-1 mx-3 sm:mx-6 h-[2px] bg-[#4F7359]/40 rounded-full"></div>
+              <Link to="/checkout/shipping" className="flex items-center gap-2 text-[#4F7359]">
+                <span className="w-7 h-7 rounded-full bg-[#4F7359]/15 text-[#4F7359] flex items-center justify-center font-bold text-[14px]">{CHECK}</span>
+                <span className="text-[14px] font-semibold text-[#38251E]">۲. مشخصات ارسال</span>
+              </Link>
+              <div className="flex-1 mx-3 sm:mx-6 h-[2px] bg-[#AE6047] rounded-full"></div>
+              <div className="flex items-center gap-2" aria-current="step">
+                <span className="w-7 h-7 rounded-full bg-[#AE6047] text-white flex items-center justify-center font-bold text-[13px] shadow-sm">۳</span>
+                <span className="text-[14px] font-bold text-[#AE6047]">۳. پرداخت نهایی</span>
+              </div>
+            </div>
+          </nav>
+        </section>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-8 flex flex-col gap-6">
+            <div className="bg-[#FFFBF7] rounded-2xl p-5 border border-[#E9D9CA] shadow-sm">
+              <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#E9D9CA]/70">
+                <div className="flex items-center gap-2 text-[#38251E]">
+                  <svg className="w-5 h-5 text-[#AE6047]" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
+                    <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"></path>
+                    <path d="M15 18H9"></path>
+                    <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14v10"></path>
+                    <circle cx="17" cy="18" r="2"></circle>
+                    <circle cx="7" cy="18" r="2"></circle>
+                  </svg>
+                  <h2 className="text-[16px] font-bold">خلاصه اطلاعات ارسال</h2>
+                </div>
+                <Link className="text-[13px] text-[#AE6047] hover:text-[#8F452F] font-medium transition-colors inline-flex items-center gap-1" to="/checkout/shipping">
+                  <svg className="w-3.5 h-3.5 text-current" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
+                    <path d="M12 20h9"></path>
+                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+                  </svg>
+                  <span>ویرایش مشخصات</span>
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[13px] text-[#755E54]">
+                <div className="bg-[#F7EDE2]/40 rounded-xl p-3 border border-[#E9D9CA]/60">
+                  <span className="block text-[11px] text-[#755E54]/80 mb-0.5">تحویل‌گیرنده:</span>
+                  <strong className="text-[#38251E] font-semibold text-[14px]">{checkout.recipient}</strong>
+                  <span className="block text-[12px] mt-0.5 font-medium text-right" dir="ltr">{formatPhoneSpaced(toEn(checkout.phone))}</span>
+                </div>
+                <div className="bg-[#F7EDE2]/40 rounded-xl p-3 border border-[#E9D9CA]/60">
+                  <span className="block text-[11px] text-[#755E54]/80 mb-0.5">روش ارسال:</span>
+                  <strong className="text-[#38251E] font-semibold text-[14px]">{NEW_ORDER_SHIPPING_METHOD}</strong>
+                  <span className="block text-[12px] text-[#4F7359] font-medium mt-0.5">
+                    {totals.freeShipping ? 'رایگان' : `${formatPrice(totals.shipping)} تومان`} • {deliveryLabel(checkout)}
+                  </span>
+                </div>
+                <div className="bg-[#F7EDE2]/40 rounded-xl p-3 border border-[#E9D9CA]/60 min-w-0">
+                  <span className="block text-[11px] text-[#755E54]/80 mb-0.5">آدرس تحویل:</span>
+                  <p className="text-[#38251E] font-medium leading-relaxed truncate" title={fullAddress(checkout)}>
+                    {fullAddress(checkout)}
+                  </p>
+                  <span className="block text-[11px] text-[#755E54] mt-0.5">کد پستی: {formatPostal(checkout.postalCode)}</span>
+                </div>
+              </div>
+            </div>
+
+            <section className="bg-[#FFFBF7] rounded-2xl p-6 border border-[#E9D9CA] shadow-sm">
+              <div className="pb-4 mb-5 border-b border-[#E9D9CA]/70 flex items-center justify-between">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <svg className="w-5 h-5 text-[#AE6047]" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
+                      <rect height="14" rx="2" width="20" x="2" y="5"></rect>
+                      <line x1="2" x2="22" y1="10" y2="10"></line>
+                    </svg>
+                    <h2 className="text-[18px] font-bold text-[#38251E]">انتخاب روش پرداخت</h2>
+                  </div>
+                  <p className="text-[13px] text-[#755E54] mt-1">کلیه کارت‌های بانکی عضو شبکه شتاب پشتیبانی می‌شوند</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {BANKS.map((b) => {
+                  const on = checkout.paymentMethod === b.id
+                  return (
+                    <label
+                      key={b.id}
+                      className={cx(
+                        'group relative flex items-center justify-between p-4 rounded-xl cursor-pointer transition-all duration-200',
+                        on ? 'border-2 border-[#AE6047] bg-[#F7EDE2]/50' : 'border border-[#E9D9CA] bg-[#FFFBF7] hover:bg-[#F7EDE2]/30',
+                      )}
+                    >
+                      <div className="flex items-center gap-3">
+                        <input
+                          checked={on}
+                          onChange={() => updateCheckout({ paymentMethod: b.id })}
+                          className="w-4 h-4 text-[#AE6047] accent-[#AE6047] cursor-pointer"
+                          name="bank_gateway"
+                          type="radio"
+                          value={b.id}
+                        />
+                        <div className="flex flex-col">
+                          {b.recommended ? (
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-[14px] text-[#38251E]">{b.title}</span>
+                              <span className="text-[10px] font-bold text-[#AE6047] bg-[#AE6047]/10 px-1.5 py-0.5 rounded-full">پیشنهادی</span>
+                            </div>
+                          ) : (
+                            <span className="font-semibold text-[14px] text-[#38251E]">{b.title}</span>
+                          )}
+                          <span className="text-[12px] text-[#755E54] mt-0.5">{b.text}</span>
+                        </div>
+                      </div>
+                      <div className={cx('w-9 h-9 rounded-lg flex items-center justify-center shrink-0', on ? 'bg-[#AE6047]/10 text-[#AE6047]' : 'bg-[#F7EDE2]/60 text-[#755E54]')}>
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
+                          {b.icon}
+                        </svg>
+                      </div>
+                    </label>
+                  )
+                })}
+              </div>
+              <div className="mt-5 pt-3.5 border-t border-[#E9D9CA]/70 flex items-center gap-2 text-[12px] text-[#755E54]">
+                <svg className="w-4 h-4 text-[#4F7359] shrink-0" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                  <path d="m9 12 2 2 4-4"></path>
+                </svg>
+                <span>تمامی تراکنش‌ها در بستر رمزنگاری شاپرک انجام شده و اطلاعات کارت شما ذخیره نمی‌گردد.</span>
+              </div>
+            </section>
+          </div>
+
+          <aside className="lg:col-span-4 lg:sticky top-36">
+            <div className="w-full bg-[#FFFBF7] rounded-2xl p-6 border border-[#E9D9CA] shadow-sm flex flex-col gap-4">
+              <div className="pb-3 border-b border-[#E9D9CA] flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <svg className="w-5 h-5 text-[#AE6047]" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" x2="8" y1="13" y2="13"></line>
+                    <line x1="16" x2="8" y1="17" y2="17"></line>
+                    <line x1="10" x2="8" y1="9" y2="9"></line>
+                  </svg>
+                  <h2 className="text-[17px] font-bold text-[#38251E]">خلاصه فاکتور سفارش</h2>
+                </div>
+                <span className="text-[12px] bg-[#F7EDE2] text-[#755E54] px-2.5 py-0.5 rounded-full font-semibold border border-[#E9D9CA]/80">{toFa(totals.count)} کالا</span>
+              </div>
+              <div className="flex flex-col gap-2.5 text-[14px] py-1 border-b border-[#E9D9CA]">
+                <div className="flex items-center justify-between text-[#755E54]">
+                  <span>قیمت کالاها ({toFa(totals.count)} قلم)</span>
+                  <span className="font-medium text-[#38251E]">{formatPrice(totals.subtotal)} تومان</span>
+                </div>
+                <div className="flex items-center justify-between text-[#AE6047]">
+                  <span className="flex items-center gap-1.5">
+                    <svg className="w-4 h-4 text-[#AE6047]" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <path d="m15 9-6 6"></path>
+                      <path d="M9 9h.01"></path>
+                      <path d="M15 15h.01"></path>
+                    </svg>
+                    <span>سود شما از خرید</span>
+                  </span>
+                  <span className="font-bold">{formatPrice(totals.discount + totals.promo)}- تومان</span>
+                </div>
+                <div className="flex items-center justify-between text-[#755E54]">
+                  <span>هزینه ارسال</span>
+                  {totals.freeShipping ? (
+                    <span className="font-semibold text-[#4F7359] bg-[#4F7359]/10 px-2 py-0.5 rounded text-[12px]">رایگان (سفارش بالای ۸۰۰ ت)</span>
+                  ) : (
+                    <span className="font-medium text-[#38251E]">{formatPrice(totals.shipping)} تومان</span>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-baseline justify-between pt-1">
+                <span className="text-[14px] font-medium text-[#755E54]">مبلغ نهایی قابل پرداخت:</span>
+                <div className="flex items-baseline gap-1">
+                  <span className="text-[24px] font-bold text-[#AE6047] tracking-tight">{formatPrice(totals.total)}</span>
+                  <span className="text-[13px] text-[#38251E] font-medium">تومان</span>
+                </div>
+              </div>
+              <div className="pt-1">
+                <label className="flex items-start gap-2 cursor-pointer text-[12px] text-[#755E54] leading-relaxed">
+                  <input
+                    checked={checkout.agreed}
+                    onChange={(e) => {
+                      updateCheckout({ agreed: e.target.checked })
+                      setTermsError(false)
+                    }}
+                    className="w-4 h-4 mt-0.5 rounded text-[#AE6047] accent-[#AE6047] cursor-pointer"
+                    type="checkbox"
+                  />
+                  <span>با ثبت سفارش، قوانین و مقررات خرید از فروشگاه فسقلی را می‌پذیرم.</span>
+                </label>
+                {termsError && (
+                  <p className="text-[12px] text-[#AE6047] mt-1.5 font-medium" role="alert">
+                    لطفاً جهت ادامه، تیک موافقت با قوانین و مقررات را فعال فرمایید.
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-col gap-2 pt-1">
+                <button
+                  className="w-full h-12 bg-[#AE6047] hover:bg-[#8F452F] text-white rounded-full text-[15px] font-semibold flex items-center justify-center gap-2 shadow-md shadow-[#AE6047]/20 transition-all duration-200 active:scale-[0.99] disabled:opacity-90"
+                  type="button"
+                  disabled={stage === 'processing'}
+                  onClick={onPay}
+                >
+                  {stage === 'processing' ? (
+                    <>
+                      <svg className="w-4 h-4 animate-spin text-white" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24">
+                        <path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
+                      </svg>
+                      <span>در حال ثبت سفارش (پرداخت نمایشی)...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>پرداخت و ثبت نهایی سفارش</span>
+                      <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24">
+                        <rect height="11" rx="2" ry="2" width="18" x="3" y="11"></rect>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                      </svg>
+                    </>
+                  )}
+                </button>
+                <Link className="text-center text-[12px] text-[#755E54] hover:text-[#AE6047] py-1 transition-colors" to="/cart">
+                  انصراف و بازگشت به سبد خرید
+                </Link>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </main>
+  )
+}

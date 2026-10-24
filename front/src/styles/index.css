@@ -43,12 +43,16 @@
 
 @layer components {
   /* Box model of the Material Symbols font span the exports used for icons. */
+  /* The glyph box is 1em wide and one line tall: utilities such as `text-xl` that also set
+     a line-height make the box taller with the glyph centred, exactly like the icon font. */
   .msym {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     font-size: 24px;
     line-height: 1;
     width: 1em;
-    height: 1em;
+    height: 1lh;
     flex-shrink: 0;
     direction: ltr;
     font-weight: normal;
@@ -56,6 +60,14 @@
   }
   .msym > svg {
     display: block;
+  }
+
+  /* ui/v3_2 — illustrative map canvas on the shipping step. */
+  .map-pattern {
+    background-color: #f8f4ee;
+    background-image: radial-gradient(#e8dece 0.75px, transparent 0.75px), linear-gradient(to right, rgba(233, 217, 202, 0.4) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(233, 217, 202, 0.4) 1px, transparent 1px);
+    background-size: 24px 24px, 48px 48px, 48px 48px;
   }
 
   /* Shop price range (ui/_7): two invisible native range inputs stacked over the design's
