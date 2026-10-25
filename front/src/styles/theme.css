@@ -1,9 +1,16 @@
 /* Design-token colours as "r g b" triplets (consumed by tailwind.config.cjs).
- * :root = Pristine WHITE LIGHT THEME (clean, modern fashion ecommerce aesthetic).
- * .dark = DEEP ELEGANT DARK MODE (sophisticated dark surfaces, high-contrast text).
+ * 1. WHITE LIGHT THEME (:root, [data-theme="white"]) — Pristine modern white fashion boutique.
+ * 2. ORIGINAL CREAM THEME ([data-theme="cream"], .cream) — The EXACT original Fesgholi identity from ui/index & Stitch.
+ * 3. DEEP ELEGANT DARK MODE ([data-theme="dark"], .dark) — Sophisticated night surfaces, high-contrast text.
  */
 
-:root {
+/* ==========================================================================
+   1. WHITE LIGHT THEME (:root / [data-theme="white"])
+   Pure white backgrounds, subtle neutral grays, clean modern typography.
+   ========================================================================== */
+:root,
+[data-theme="white"],
+html[data-theme="white"] {
   /* Brand terracotta & warm accents */
   --c-accent-caramel: 196 112 75;
   --c-accent-terracotta: 155 81 61; /* #9B513D */
@@ -54,7 +61,7 @@
   --c-on-error: 255 255 255;
   --c-on-error-container: 153 27 27;
 
-  /* Pure White Canvas & Surfaces (strictly replacing cream/beige) */
+  /* Pure White Canvas & Surfaces */
   --c-background: 255 255 255; /* #FFFFFF */
   --c-bg-canvas: 255 255 255; /* #FFFFFF */
   --c-surface: 255 255 255; /* #FFFFFF */
@@ -68,7 +75,7 @@
 
   /* Refined neutral secondary surfaces (soft, modern light gray #F6F7F9) */
   --c-surface-secondary: 246 247 249; /* #F6F7F9 */
-  --c-surface-cream: 246 247 249; /* Replaced cream with clean secondary neutral */
+  --c-surface-cream: 246 247 249;
   --c-surface-sand: 243 244 246; /* #F3F4F6 */
   --c-surface-beige: 246 247 249;
   --c-brand-sand: 246 247 249;
@@ -85,7 +92,7 @@
   --c-surface-variant: 243 244 246;
   --c-surface-tint: 155 81 61;
 
-  /* Modern Neutral Borders (no brown or warm tints) */
+  /* Modern Neutral Borders */
   --c-border-warm: 229 231 235; /* #E5E7EB */
   --c-border-subtle: 240 242 245; /* #F0F2F5 */
   --c-brand-border: 229 231 235; /* #E5E7EB */
@@ -110,9 +117,126 @@
 }
 
 /* ==========================================================================
-   DARK MODE TOKEN ARCHITECTURE (Class .dark on <html>)
+   2. ORIGINAL APPROVED CREAM THEME ([data-theme="cream"], .cream)
+   The EXACT original Fesgholi identity from ui/index & Stitch reference:
+   warm cream canvas (#FAF6F0), ivory cards (#FFFBF7), beige borders (#EADFD4),
+   terracotta accents (#AE6047), and brown typography (#38251E).
+   ========================================================================== */
+[data-theme="cream"],
+html[data-theme="cream"],
+.cream,
+html.cream {
+  /* Brand terracotta & warm accents (authentic original) */
+  --c-accent-caramel: 200 109 81;
+  --c-accent-terracotta: 174 96 71; /* #AE6047 */
+  --c-accent-terracotta-deep: 142 76 55; /* #8E4C37 */
+  --c-brand-terracotta: 174 96 71; /* #AE6047 */
+  --c-brand-terracotta-hover: 150 78 55; /* #964E37 */
+  --c-brand-terracotta-light: 253 243 238; /* #FDF3EE */
+
+  /* Primary action colours (authentic original) */
+  --c-primary: 113 53 34; /* #713522 */
+  --c-primary-container: 142 76 55;
+  --c-primary-fixed: 255 219 208;
+  --c-primary-fixed-dim: 255 181 158;
+  --c-on-primary: 255 255 255;
+  --c-on-primary-container: 255 205 190;
+  --c-on-primary-fixed: 57 11 0;
+  --c-on-primary-fixed-variant: 113 53 34;
+
+  --c-secondary: 146 74 51;
+  --c-secondary-container: 254 161 132;
+  --c-secondary-fixed: 255 219 208;
+  --c-secondary-fixed-dim: 255 181 158;
+  --c-on-secondary: 255 255 255;
+  --c-on-secondary-container: 120 54 32;
+  --c-on-secondary-fixed: 58 11 0;
+  --c-on-secondary-fixed-variant: 117 51 30;
+
+  /* Organic sage & stock indicators (authentic original) */
+  --c-brand-sage: 95 133 117;
+  --c-stock-in: 102 137 116;
+  --c-stock-in-bg: 239 245 241;
+  --c-stock-sage: 102 137 116;
+  --c-stock-sage-bg: 239 245 241;
+  --c-tertiary: 44 77 59;
+  --c-tertiary-container: 67 101 82;
+  --c-tertiary-fixed: 197 235 211;
+  --c-tertiary-fixed-dim: 170 207 183;
+  --c-on-tertiary: 255 255 255;
+  --c-on-tertiary-container: 187 225 200;
+  --c-on-tertiary-fixed: 0 33 18;
+  --c-on-tertiary-fixed-variant: 44 77 59;
+
+  /* Feedback: discounts & errors (authentic original) */
+  --c-badge-discount: 148 57 34; /* #943922 */
+  --c-badge-discount-bg: 249 236 232; /* #F9ECE8 */
+  --c-error: 186 26 26;
+  --c-error-container: 255 218 214;
+  --c-on-error: 255 255 255;
+  --c-on-error-container: 147 0 10;
+
+  /* Authentic Cream Canvas & Surfaces (Stitch approved ui/index palette) */
+  --c-background: 255 248 242; /* #FFF8F2 */
+  --c-bg-canvas: 250 246 240; /* #FAF6F0 */
+  --c-surface: 255 248 242; /* #FFF8F2 */
+  --c-surface-bright: 255 248 242;
+  --c-surface-card: 255 251 247; /* #FFFBF7 */
+  --c-surface-ivory: 255 251 247; /* #FFFBF7 */
+  --c-surface-page: 254 248 243; /* #FEF8F3 */
+  --c-surface-sidebar: 255 249 243; /* #FFF9F3 */
+  --c-brand-card: 255 251 247; /* #FFFBF7 */
+  --c-brand-cream: 254 248 243; /* #FEF8F3 */
+
+  /* Authentic Cream secondary surfaces & Footer */
+  --c-surface-secondary: 247 237 226; /* #F7EDE2 */
+  --c-surface-cream: 245 237 228; /* #F5EDE4 */
+  --c-surface-sand: 239 230 219; /* #EFE6DB */
+  --c-surface-beige: 241 231 220; /* #F1E7DC */
+  --c-brand-sand: 247 237 228; /* #F7EDE4 */
+  --c-surface-footer: 245 233 221; /* #F5E9DD */
+  --c-footer-bg: 245 233 221; /* #F5E9DD */
+  --c-surface-dim: 224 217 208; /* #E0D9D0 */
+
+  /* Authentic Surface Containers */
+  --c-surface-container-lowest: 255 255 255;
+  --c-surface-container-low: 250 242 233; /* #FAF2E9 */
+  --c-surface-container: 245 237 228; /* #F5EDE4 */
+  --c-surface-container-high: 239 231 222; /* #EFE7DE */
+  --c-surface-container-highest: 233 225 216; /* #E9E1D8 */
+  --c-surface-variant: 233 225 216;
+  --c-surface-tint: 142 76 55;
+
+  /* Authentic Beige Borders */
+  --c-border-warm: 234 223 212; /* #EADFD4 */
+  --c-border-subtle: 242 235 227; /* #F2EBE3 */
+  --c-brand-border: 233 217 202; /* #E9D9CA */
+  --c-outline: 134 115 109;
+  --c-outline-variant: 217 194 187;
+
+  /* Authentic Brown Typography */
+  --c-text-espresso: 56 37 30; /* #38251E */
+  --c-text-roasted: 74 53 37; /* #4A3525 */
+  --c-text-cocoa: 133 115 107; /* #85736B */
+  --c-text-muted: 133 115 107; /* #85736B */
+  --c-brand-dark: 56 37 30; /* #38251E */
+  --c-brand-muted: 122 105 92; /* #7A695C */
+  --c-on-background: 30 27 22;
+  --c-on-surface: 30 27 22;
+  --c-on-surface-variant: 83 67 62;
+
+  /* Inverse surfaces */
+  --c-inverse-surface: 52 48 42;
+  --c-inverse-on-surface: 248 239 230;
+  --c-inverse-primary: 255 181 158;
+}
+
+/* ==========================================================================
+   3. DEEP ELEGANT DARK MODE ([data-theme="dark"], .dark, html.dark)
    Deep, elegant, accessible night mode without inverted filters.
    ========================================================================== */
+[data-theme="dark"],
+html[data-theme="dark"],
 .dark,
 html.dark {
   /* Brand terracotta tuned for dark backgrounds */
@@ -222,17 +346,30 @@ html.dark {
 
 /* ==========================================================================
    PAGE-FAMILY CLASS COMPATIBILITY
-   Harmonize existing .theme-* classes with the White & Dark systems.
-   No cream or beige overrides!
    ========================================================================== */
+
+/* --- Default & White mode page-family overrides --- */
 .theme-account,
 .theme-shop,
 .theme-payment,
 .theme-cart,
 .theme-product,
 .theme-shipping,
-.theme-index {
-  /* Inherit pristine white mode from :root */
+.theme-index,
+[data-theme="white"] .theme-account,
+[data-theme="white"] .theme-shop,
+[data-theme="white"] .theme-payment,
+[data-theme="white"] .theme-cart,
+[data-theme="white"] .theme-product,
+[data-theme="white"] .theme-shipping,
+[data-theme="white"] .theme-index,
+html[data-theme="white"] .theme-account,
+html[data-theme="white"] .theme-shop,
+html[data-theme="white"] .theme-payment,
+html[data-theme="white"] .theme-cart,
+html[data-theme="white"] .theme-product,
+html[data-theme="white"] .theme-shipping,
+html[data-theme="white"] .theme-index {
   --c-bg-canvas: 255 255 255;
   --c-surface-cream: 246 247 249;
   --c-surface-sand: 243 244 246;
@@ -248,7 +385,158 @@ html.dark {
   --c-brand-border: 229 231 235;
 }
 
-/* Dark mode overrides for page-family classes */
+/* --- Cream mode authentic original page-family overrides (from main branch) --- */
+[data-theme="cream"] .theme-account,
+html[data-theme="cream"] .theme-account,
+.cream .theme-account,
+html.cream .theme-account {
+  --c-bg-canvas: 254 248 243; /* #FEF8F3 */
+  --c-surface-cream: 247 237 226; /* #F7EDE2 */
+  --c-surface-sand: 245 240 235; /* #F5F0EB */
+  --c-border-warm: 233 217 202; /* #E9D9CA */
+  --c-border-subtle: 241 229 218; /* #F1E5DA */
+  --c-text-cocoa: 122 105 92; /* #7A695C */
+  --c-text-roasted: 78 55 45; /* #4E372D */
+  --c-accent-terracotta-deep: 143 62 41; /* #8F3E29 */
+  --c-stock-sage: 87 122 101; /* #577A65 */
+  --c-stock-sage-bg: 238 245 240; /* #EEF5F0 */
+  --c-badge-discount-bg: 253 240 236; /* #FDF0EC */
+  --c-badge-discount: 158 65 42; /* #9E412A */
+  --c-primary: 143 62 41; /* #8F3E29 */
+  --c-error: 184 50 39; /* #B83227 */
+}
+
+[data-theme="cream"] .theme-shop,
+html[data-theme="cream"] .theme-shop,
+.cream .theme-shop,
+html.cream .theme-shop {
+  --c-surface: 250 246 240; /* #FAF6F0 */
+  --c-surface-dim: 222 217 212; /* #ded9d4 */
+  --c-surface-bright: 250 246 240; /* #FAF6F0 */
+  --c-surface-sand: 239 233 224; /* #EFE9E0 */
+  --c-surface-beige: 241 231 220; /* #F1E7DC */
+  --c-border-subtle: 237 229 218; /* #EDE5DA */
+  --c-text-muted: 133 115 107; /* #85736B */
+  --c-stock-in: 102 137 116; /* #668974 */
+  --c-stock-in-bg: 239 245 241; /* #EFF5F1 */
+  --c-primary: 142 76 55; /* #8E4C37 */
+}
+
+[data-theme="cream"] .theme-payment,
+html[data-theme="cream"] .theme-payment,
+.cream .theme-payment,
+html.cream .theme-payment {
+  --c-primary: 174 96 71; /* #AE6047 */
+  --c-accent-terracotta-deep: 143 69 47; /* #8F452F */
+  --c-surface: 254 248 243; /* #FEF8F3 */
+  --c-surface-cream: 247 237 226; /* #F7EDE2 */
+  --c-surface-card: 255 251 247; /* #FFFBF7 */
+  --c-surface-sand: 239 227 213; /* #EFE3D5 */
+  --c-border-warm: 233 217 202; /* #E9D9CA */
+  --c-text-muted: 117 94 84; /* #755E54 */
+  --c-stock-in: 79 115 89; /* #4F7359 */
+  --c-footer-bg: 245 233 221; /* #F5E9DD */
+}
+
+[data-theme="cream"] .theme-cart,
+html[data-theme="cream"] .theme-cart,
+.cream .theme-cart,
+html.cream .theme-cart {
+  --c-surface-page: 254 248 243; /* #FEF8F3 */
+  --c-surface-secondary: 247 237 226; /* #F7EDE2 */
+  --c-surface-card: 255 251 247; /* #FFFBF7 */
+  --c-surface-footer: 245 233 221; /* #F5E9DD */
+  --c-border-warm: 233 217 202; /* #E9D9CA */
+  --c-border-subtle: 237 229 218; /* #EDE5DA */
+  --c-text-muted: 122 105 92; /* #7A695C */
+  --c-stock-in: 79 115 89; /* #4F7359 */
+  --c-stock-in-bg: 239 245 241; /* #EFF5F1 */
+}
+
+[data-theme="cream"] .theme-product,
+html[data-theme="cream"] .theme-product,
+.cream .theme-product,
+html.cream .theme-product {
+  --c-surface-page: 254 248 243; /* #FEF8F3 */
+  --c-surface-secondary: 247 237 226; /* #F7EDE2 */
+  --c-surface-card: 255 251 247; /* #FFFBF7 */
+  --c-surface-sidebar: 255 249 243; /* #FFF9F3 */
+  --c-surface-footer: 245 233 221; /* #F5E9DD */
+  --c-border-warm: 233 217 202; /* #E9D9CA */
+  --c-border-subtle: 237 229 218; /* #EDE5DA */
+  --c-text-muted: 122 105 92; /* #7A695C */
+  --c-accent-terracotta-deep: 143 62 41; /* #8F3E29 */
+  --c-stock-in: 79 115 89; /* #4F7359 */
+  --c-stock-in-bg: 239 245 241; /* #EFF5F1 */
+}
+
+[data-theme="cream"] .theme-shipping,
+html[data-theme="cream"] .theme-shipping,
+.cream .theme-shipping,
+html.cream .theme-shipping {
+  --c-brand-cream: 254 248 243; /* #FEF8F3 */
+  --c-brand-card: 255 251 247; /* #FFFBF7 */
+  --c-brand-border: 233 217 202; /* #E9D9CA */
+  --c-brand-dark: 56 37 30; /* #38251E */
+  --c-brand-muted: 122 105 92; /* #7A695C */
+  --c-brand-terracotta: 174 96 71; /* #AE6047 */
+  --c-brand-terracotta-hover: 150 78 55; /* #964E37 */
+  --c-brand-terracotta-light: 253 243 238; /* #FDF3EE */
+  --c-brand-sand: 247 237 228; /* #F7EDE4 */
+  --c-brand-sage: 95 133 117; /* #5F8575 */
+}
+
+[data-theme="cream"] .theme-index,
+html[data-theme="cream"] .theme-index,
+.cream .theme-index,
+html.cream .theme-index {
+  --c-accent-terracotta-deep: 142 76 55;
+  --c-badge-discount: 148 57 34;
+  --c-badge-discount-bg: 249 236 232;
+  --c-bg-canvas: 250 246 240;
+  --c-border-subtle: 242 235 227;
+  --c-border-warm: 234 223 212;
+  --c-brand-border: 233 217 202;
+  --c-brand-card: 255 251 247;
+  --c-brand-cream: 254 248 243;
+  --c-brand-dark: 56 37 30;
+  --c-brand-muted: 122 105 92;
+  --c-brand-sage: 95 133 117;
+  --c-brand-sand: 247 237 228;
+  --c-brand-terracotta: 174 96 71;
+  --c-brand-terracotta-hover: 150 78 55;
+  --c-brand-terracotta-light: 253 243 238;
+  --c-error: 186 26 26;
+  --c-footer-bg: 245 233 221;
+  --c-primary: 113 53 34;
+  --c-stock-in: 102 137 116;
+  --c-stock-in-bg: 239 245 241;
+  --c-stock-sage: 102 137 116;
+  --c-stock-sage-bg: 239 245 241;
+  --c-surface: 255 248 242;
+  --c-surface-beige: 241 231 220;
+  --c-surface-bright: 255 248 242;
+  --c-surface-card: 255 251 247;
+  --c-surface-cream: 245 237 228;
+  --c-surface-dim: 224 217 208;
+  --c-surface-footer: 245 233 221;
+  --c-surface-page: 254 248 243;
+  --c-surface-sand: 239 230 219;
+  --c-surface-secondary: 247 237 226;
+  --c-surface-sidebar: 255 249 243;
+  --c-text-cocoa: 133 115 107;
+  --c-text-muted: 133 115 107;
+  --c-text-roasted: 74 53 37;
+}
+
+/* --- Dark mode page-family overrides --- */
+[data-theme="dark"] .theme-account,
+[data-theme="dark"] .theme-shop,
+[data-theme="dark"] .theme-payment,
+[data-theme="dark"] .theme-cart,
+[data-theme="dark"] .theme-product,
+[data-theme="dark"] .theme-shipping,
+[data-theme="dark"] .theme-index,
 .dark .theme-account,
 .dark .theme-shop,
 .dark .theme-payment,

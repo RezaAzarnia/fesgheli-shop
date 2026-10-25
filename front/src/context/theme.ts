@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 
-export type Theme = 'light' | 'dark'
+export type Theme = 'white' | 'cream' | 'dark'
 
 export type ThemeState = {
   theme: Theme

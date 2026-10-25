@@ -10,10 +10,19 @@
       (function() {
         try {
           var t = localStorage.getItem('theme');
+          if (t === 'light') t = 'white';
+          if (!t || (t !== 'dark' && t !== 'cream' && t !== 'white')) {
+            t = 'white';
+          }
+          document.documentElement.setAttribute('data-theme', t);
           if (t === 'dark') {
             document.documentElement.classList.add('dark');
-          } else {
+            document.documentElement.classList.remove('cream');
+          } else if (t === 'cream') {
+            document.documentElement.classList.add('cream');
             document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.remove('dark', 'cream');
           }
         } catch (e) {}
       })();

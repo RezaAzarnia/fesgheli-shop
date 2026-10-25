@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Icon } from '../common/Icon'
 import { useShop } from '../../context/shop'
 import { useAccount } from '../../context/account'
-import { useTheme } from '../../context/theme'
+import { ThemeSelector } from './ThemeSelector'
 import { cx, toFa } from '../../lib/format'
 
 type NavItem = { label: string; to: string; isActive: (path: string, params: URLSearchParams) => boolean }
@@ -35,7 +35,6 @@ export function Header() {
   const navigate = useNavigate()
   const { totals, wishlist } = useShop()
   const { loggedIn } = useAccount()
-  const { theme, toggleTheme } = useTheme()
   const [query, setQuery] = useState(() => (pathname === '/search' ? (params.get('q') ?? '') : ''))
   const [menuOpen, setMenuOpen] = useState(false)
   const headerRef = useRef<HTMLElement>(null)
@@ -126,18 +125,8 @@ export function Header() {
             {/* Below `sm` the ui/index bar has no room for the search box (the export
                 pushes the icons off-screen), so on phones it moves into the menu overlay. */}
             <div className="hidden sm:block flex-1 min-w-0 max-w-xl mx-2 md:mx-6">{searchForm}</div>
-            <div className="flex items-center gap-1 sm:gap-2">
-              <button
-                id="theme-toggle-btn"
-                data-testid="theme-toggle"
-                type="button"
-                onClick={toggleTheme}
-                className="p-2 text-text-espresso hover:text-accent-terracotta hover:bg-surface-container rounded-full transition-all duration-200 flex items-center justify-center cursor-pointer"
-                aria-label={theme === 'dark' ? 'تغییر به حالت روز' : 'تغییر به حالت شب'}
-                title={theme === 'dark' ? 'حالت روز' : 'حالت شب'}
-              >
-                <Icon name={theme === 'dark' ? 'light_mode' : 'dark_mode'} className="text-[22px]" />
-              </button>
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <ThemeSelector compact />
               <Link
                 to={loggedIn ? '/account' : '/auth/login'}
                 className="p-2 text-text-espresso hover:text-accent-terracotta transition-colors flex items-center justify-center"
@@ -171,6 +160,10 @@ export function Header() {
       {menuOpen && (
         <div className="xl:hidden absolute inset-x-0 top-full bg-surface-ivory/95 backdrop-blur-md border-b border-border-warm shadow-sm">
           <div className="sm:hidden px-margin pt-3">{searchForm}</div>
+          <div className="px-margin pt-3 pb-1 border-b border-border-warm/70 flex items-center justify-between">
+            <span className="text-xs font-medium text-text-muted">پوسته ظاهری:</span>
+            <ThemeSelector showLabelsOnMobile />
+          </div>
           <nav className="max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-2 flex flex-col gap-1">{navLinks(true)}</nav>
         </div>
       )}
