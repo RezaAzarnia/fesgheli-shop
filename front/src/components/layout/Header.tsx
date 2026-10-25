@@ -26,8 +26,11 @@ const PILL_ACTIVE = 'px-4 py-1.5 rounded-full bg-accent-terracotta text-white fo
 const PILL_IDLE = 'px-4 py-1.5 rounded-full text-text-roasted hover:text-text-espresso hover:bg-surface-container font-label-md text-label-md transition-all'
 
 /**
- * Global storefront header — reproduced from ui/index/code.html (the only authoritative
- * source for the header). Fixed to the top; StoreLayout reserves its height.
+ * Smart storefront header:
+ * - At top: full original layout & announcement banner.
+ * - On scroll down: gradually compact with translucent glassmorphic blur and subtle shadow; hides on continued downward scroll.
+ * - On scroll up: reveals compact glass header.
+ * - Mobile: sleek RTL layout (Hamburger on Right, Logo Centered, Search/Cart on Left) + Right sliding navigation drawer.
  */
 export function Header() {
   const { pathname } = useLocation()
@@ -37,31 +40,121 @@ export function Header() {
   const { loggedIn } = useAccount()
   const [query, setQuery] = useState(() => (pathname === '/search' ? (params.get('q') ?? '') : ''))
   const [menuOpen, setMenuOpen] = useState(false)
-  const headerRef = useRef<HTMLElement>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [isCompact, setIsCompact] = useState(false)
+  const [isHidden, setIsHidden] = useState(false)
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
 
-  // Keep --header-h in sync so the layout spacer always matches the real header height.
+  const headerRef = useRef<HTMLElement>(null)
+  const lastScrollYRef = useRef(0)
+  const tickingRef = useRef(false)
+
+  // Track prefers-reduced-motion changes
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const handler = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches)
+    mq.addEventListener('change', handler)
+    return () => mq.removeEventListener('change', handler)
+  }, [])
+
+  // Keep --header-h updated with the uncompacted / base header height so page spacer doesn't cause layout shift
   useEffect(() => {
     const el = headerRef.current
     if (!el) return
-    const update = () => document.documentElement.style.setProperty('--header-h', `${el.offsetHeight}px`)
+    const update = () => {
+      // Only measure when at top of page or not compacted to prevent layout shift while scrolling
+      if (window.scrollY <= 20) {
+        document.documentElement.style.setProperty('--header-h', `${el.offsetHeight}px`)
+      }
+    }
     update()
     const ro = new ResizeObserver(update)
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
 
-  // On navigation: close the mobile menu and mirror ?q= into the search box.
+  // On navigation: close mobile menu and search, and mirror ?q=
   const locationKey = pathname + '?' + params.toString()
   const [lastKey, setLastKey] = useState(locationKey)
   if (lastKey !== locationKey) {
     setLastKey(locationKey)
     setMenuOpen(false)
+    setSearchOpen(false)
     if (pathname === '/search') setQuery(params.get('q') ?? '')
   }
+
+  // Smart Header scroll effect
+  useEffect(() => {
+    const onScroll = () => {
+      if (tickingRef.current) return
+      tickingRef.current = true
+
+      requestAnimationFrame(() => {
+        const currentScrollY = window.scrollY
+        const lastScrollY = lastScrollYRef.current
+        const diff = currentScrollY - lastScrollY
+
+        if (currentScrollY <= 25) {
+          // At top of page: restore full original header
+          setIsCompact(false)
+          setIsHidden(false)
+        } else {
+          // Scrolled down: become compact glass
+          setIsCompact(true)
+
+          // If drawer or search is open or reduced motion, never hide
+          if (!menuOpen && !searchOpen && !prefersReducedMotion) {
+            if (diff > 8 && currentScrollY > 110) {
+              // Scrolling down -> hide smoothly
+              setIsHidden(true)
+            } else if (diff < -6) {
+              // Scrolling up -> reveal compact header
+              setIsHidden(false)
+            }
+          } else {
+            setIsHidden(false)
+          }
+        }
+
+        lastScrollYRef.current = currentScrollY
+        tickingRef.current = false
+      })
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [menuOpen, searchOpen, prefersReducedMotion])
+
+  // Lock body scroll when mobile drawer is open
+  useEffect(() => {
+    if (menuOpen) {
+      const prev = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+      return () => {
+        document.body.style.overflow = prev
+      }
+    }
+  }, [menuOpen])
+
+  // Close drawer/search on Escape key
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false)
+        setSearchOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   const onSearch = (e: FormEvent) => {
     e.preventDefault()
     const q = query.trim()
+    setSearchOpen(false)
+    setMenuOpen(false)
     navigate(q ? `/search?q=${encodeURIComponent(q)}` : '/shop')
   }
 
@@ -83,58 +176,118 @@ export function Header() {
     NAV.map((item) => {
       const active = item.isActive(pathname, params)
       return (
-        <Link key={item.label} to={item.to} className={cx(active ? PILL_ACTIVE : PILL_IDLE, vertical && 'text-center')} aria-current={active ? 'page' : undefined}>
-          {item.label}
+        <Link
+          key={item.label}
+          to={item.to}
+          onClick={() => setMenuOpen(false)}
+          className={cx(
+            active ? PILL_ACTIVE : PILL_IDLE,
+            vertical && 'flex items-center justify-between px-4 py-2.5 rounded-xl text-right',
+          )}
+          aria-current={active ? 'page' : undefined}
+        >
+          <span>{item.label}</span>
+          {vertical && <Icon name="chevron_left" className={cx('text-[16px]', active ? 'text-white' : 'text-text-muted')} />}
         </Link>
       )
     })
 
   return (
-    <header ref={headerRef} className="fixed top-0 w-full z-50 shadow-sm">
-      <div className="bg-primary text-on-primary py-1 px-4 text-xs font-medium text-center flex items-center justify-center gap-2">
+    <header
+      ref={headerRef}
+      className={cx(
+        'fixed top-0 inset-x-0 w-full z-50 transition-transform',
+        prefersReducedMotion ? 'duration-0' : 'duration-300 ease-in-out',
+        isHidden && !menuOpen && !searchOpen ? '-translate-y-full' : 'translate-y-0',
+      )}
+    >
+      {/* 1. TOP ANNOUNCEMENT BAR (Smoothly collapses when scrolling down) */}
+      <div
+        className={cx(
+          'bg-primary text-on-primary text-xs font-medium text-center flex items-center justify-center gap-2 overflow-hidden transition-all',
+          prefersReducedMotion ? 'duration-0' : 'duration-300',
+          isCompact ? 'max-h-0 py-0 opacity-0 pointer-events-none' : 'max-h-10 py-1.5 px-4 opacity-100',
+        )}
+      >
         <Icon name="local_shipping" className="text-[16px]" />
         <span>ارسال رایگان برای خریدهای بالای ۸۰۰ هزار تومان • ضمانت ۷ روزه بازگشت کالا</span>
       </div>
-      <div className="bg-surface-ivory/95 backdrop-blur-md border-b border-border-warm">
+
+      {/* 2. MAIN HEADER BAR with dynamic glassmorphism */}
+      <div
+        className={cx(
+          'transition-all duration-300 border-b border-border-warm/70',
+          isCompact
+            ? 'bg-surface-ivory/85 backdrop-blur-md shadow-boutique'
+            : 'bg-surface-ivory/95 backdrop-blur-md shadow-xs',
+        )}
+      >
         <div className="max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop">
-          <div className="h-16 md:h-20 flex items-center justify-between gap-4">
+          <div className="relative flex items-center justify-between h-14 md:h-16 xl:h-20 transition-all duration-300">
+            {/* 1. RIGHT (RTL start): Hamburger button on mobile, Logo on desktop */}
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                className="xl:hidden p-2 text-text-espresso hover:text-accent-terracotta focus:outline-none"
+                className="xl:hidden p-2 -mr-1.5 rounded-full text-text-espresso hover:text-accent-terracotta hover:bg-surface-container focus:outline-none transition-colors"
                 aria-label="منو"
                 aria-expanded={menuOpen}
-                onClick={() => setMenuOpen((o) => !o)}
+                onClick={() => setMenuOpen(true)}
               >
-                <Icon name={menuOpen ? 'close' : 'menu'} className="text-[24px]" />
+                <Icon name="menu" className="text-[24px]" />
               </button>
-              <div className="flex items-center gap-2 md:gap-3">
-                <Link to="/" className="flex items-center gap-2 group">
-                  <div className="w-10 h-10 rounded-full bg-accent-terracotta text-on-primary flex items-center justify-center font-bold shadow-sm">
-                    <Icon name="child_care" className="text-[22px]" />
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="font-headline-md text-[20px] md:text-[22px] font-bold text-text-espresso leading-tight group-hover:text-accent-terracotta transition-colors">
-                      فسقلی
-                    </span>
-                    <span className="font-caption text-caption text-text-cocoa -mt-0.5">پوشاک لطیف نوزاد و کودک</span>
-                  </div>
-                </Link>
-              </div>
+
+              {/* Logo: On mobile it is centered via absolute positioning; on desktop it flows statically at the right */}
+              <Link
+                to="/"
+                className="flex items-center gap-2 group max-xl:absolute max-xl:left-1/2 max-xl:-translate-x-1/2"
+              >
+                <div className="w-8 h-8 md:w-9 md:h-9 xl:w-10 xl:h-10 rounded-full bg-accent-terracotta text-on-primary flex items-center justify-center font-bold shadow-sm">
+                  <Icon name="child_care" className="text-[20px] xl:text-[22px]" />
+                </div>
+                <div className="flex flex-col items-center xl:items-start">
+                  <span className="font-headline-md text-[18px] md:text-[20px] xl:text-[22px] font-bold text-text-espresso leading-tight group-hover:text-accent-terracotta transition-colors">
+                    فسقلی
+                  </span>
+                  <span className="hidden sm:inline font-caption text-[10px] xl:text-caption text-text-cocoa -mt-0.5">
+                    پوشاک لطیف نوزاد و کودک
+                  </span>
+                </div>
+              </Link>
             </div>
-            {/* Below `sm` the ui/index bar has no room for the search box (the export
-                pushes the icons off-screen), so on phones it moves into the menu overlay. */}
-            <div className="hidden sm:block flex-1 min-w-0 max-w-xl mx-2 md:mx-6">{searchForm}</div>
-            <div className="flex items-center gap-1.5 sm:gap-2">
+
+            {/* 2. CENTER: Desktop Search Bar (xl+) */}
+            <div className="hidden xl:block flex-1 min-w-0 max-w-xl mx-6">
+              {searchForm}
+            </div>
+
+            {/* 3. LEFT (RTL end): Action icons */}
+            <div className="flex items-center gap-1 sm:gap-1.5 xl:gap-2">
+              {/* Mobile Search Toggle */}
+              <button
+                type="button"
+                onClick={() => setSearchOpen((o) => !o)}
+                className="xl:hidden p-2 rounded-full text-text-espresso hover:text-accent-terracotta hover:bg-surface-container transition-colors"
+                aria-label="جستجو"
+                aria-expanded={searchOpen}
+              >
+                <Icon name={searchOpen ? 'close' : 'search'} className="text-[22px]" />
+              </button>
+
               <ThemeSelector compact />
+
+              {/* Desktop Account & Wishlist */}
               <Link
                 to={loggedIn ? '/account' : '/auth/login'}
-                className="p-2 text-text-espresso hover:text-accent-terracotta transition-colors flex items-center justify-center"
+                className="hidden xl:flex p-2 text-text-espresso hover:text-accent-terracotta hover:bg-surface-container rounded-full transition-colors items-center justify-center"
                 title="حساب کاربری"
               >
                 <Icon name="person" className="text-[24px]" />
               </Link>
-              <Link to="/wishlist" className="relative p-2 text-text-espresso hover:text-accent-terracotta transition-colors flex items-center justify-center" title="علاقه‌مندی‌ها">
+              <Link
+                to="/wishlist"
+                className="hidden xl:flex relative p-2 text-text-espresso hover:text-accent-terracotta hover:bg-surface-container rounded-full transition-colors items-center justify-center"
+                title="علاقه‌مندی‌ها"
+              >
                 <Icon name="favorite" className="text-[24px]" />
                 {wishlist.length > 0 && (
                   <span className="absolute top-1 left-1 bg-accent-terracotta text-white font-caption text-[11px] w-4 h-4 rounded-full flex items-center justify-center font-bold shadow-sm">
@@ -142,8 +295,14 @@ export function Header() {
                   </span>
                 )}
               </Link>
-              <Link to="/cart" className="relative p-2 text-text-espresso hover:text-accent-terracotta transition-colors flex items-center justify-center" title="سبد خرید">
-                <Icon name="shopping_bag" className="text-[24px]" />
+
+              {/* Cart (Desktop and Mobile) */}
+              <Link
+                to="/cart"
+                className="relative p-2 rounded-full text-text-espresso hover:text-accent-terracotta hover:bg-surface-container transition-colors flex items-center justify-center"
+                title="سبد خرید"
+              >
+                <Icon name="shopping_bag" className="text-[22px] xl:text-[24px]" />
                 {totals.count > 0 && (
                   <span className="absolute top-1 left-1 bg-accent-terracotta text-white font-caption text-[11px] w-4 h-4 rounded-full flex items-center justify-center font-bold shadow-sm">
                     {toFa(totals.count)}
@@ -152,21 +311,118 @@ export function Header() {
               </Link>
             </div>
           </div>
+
+          {/* DESKTOP NAVIGATION PILLS (xl+) */}
           <div className="hidden xl:flex items-center justify-center gap-1 py-2 border-t border-border-warm/60">
             <nav className="flex items-center gap-1">{navLinks(false)}</nav>
           </div>
         </div>
       </div>
+
+      {/* 3. MOBILE QUICK SEARCH EXPANDABLE BAR */}
+      {searchOpen && (
+        <div className="xl:hidden bg-surface-ivory/95 backdrop-blur-md border-b border-border-warm px-margin py-3 shadow-md animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="max-w-md mx-auto">{searchForm}</div>
+        </div>
+      )}
+
+      {/* 4. REDESIGNED RIGHT-SIDE SLIDING MOBILE NAVIGATION DRAWER */}
       {menuOpen && (
-        <div className="xl:hidden absolute inset-x-0 top-full bg-surface-ivory/95 backdrop-blur-md border-b border-border-warm shadow-sm">
-          <div className="sm:hidden px-margin pt-3">{searchForm}</div>
-          <div className="px-margin pt-3 pb-1 border-b border-border-warm/70 flex items-center justify-between">
-            <span className="text-xs font-medium text-text-muted">پوسته ظاهری:</span>
-            <ThemeSelector showLabelsOnMobile />
-          </div>
-          <nav className="max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-2 flex flex-col gap-1">{navLinks(true)}</nav>
+        <div
+          className="xl:hidden fixed inset-0 z-50"
+          role="dialog"
+          aria-modal="true"
+          aria-label="منوی ناوبری فروشگاه"
+        >
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity duration-300"
+            onClick={() => setMenuOpen(false)}
+            aria-hidden="true"
+          />
+
+          {/* Drawer Sliding from the RIGHT */}
+          <aside
+            className={cx(
+              'absolute top-0 right-0 bottom-0 w-[85vw] max-w-[340px] bg-surface-ivory border-l border-border-warm shadow-2xl flex flex-col z-10 transition-transform ease-out',
+              prefersReducedMotion ? 'duration-0' : 'duration-300',
+              'translate-x-0',
+            )}
+          >
+            {/* Drawer Header */}
+            <div className="flex items-center justify-between p-4 border-b border-border-warm/70">
+              <Link to="/" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-full bg-accent-terracotta text-on-primary flex items-center justify-center font-bold shadow-sm">
+                  <Icon name="child_care" className="text-[20px]" />
+                </div>
+                <div className="flex flex-col">
+                  <span className="font-headline-md text-lg font-bold text-text-espresso leading-tight">فسقلی</span>
+                  <span className="font-caption text-caption text-text-cocoa">پوشاک لطیف نوزاد و کودک</span>
+                </div>
+              </Link>
+              <button
+                type="button"
+                aria-label="بستن منو"
+                onClick={() => setMenuOpen(false)}
+                className="w-9 h-9 rounded-full bg-surface-container hover:bg-surface-sand text-text-espresso flex items-center justify-center transition-colors"
+              >
+                <Icon name="close" className="text-[20px]" />
+              </button>
+            </div>
+
+            {/* In-drawer Search Form */}
+            <div className="p-4 border-b border-border-warm/60 bg-surface-card/40">{searchForm}</div>
+
+            {/* In-drawer Theme Selector */}
+            <div className="px-4 py-3 border-b border-border-warm/70 flex items-center justify-between bg-surface-container/30">
+              <span className="text-xs font-semibold text-text-espresso">پوسته ظاهری:</span>
+              <ThemeSelector showLabelsOnMobile />
+            </div>
+
+            {/* Navigation Links */}
+            <nav className="flex-1 overflow-y-auto p-4 space-y-1" aria-label="ناوبری اصلی">{navLinks(true)}</nav>
+
+            {/* Drawer Footer Quick Actions */}
+            <div className="p-4 border-t border-border-warm/70 bg-surface-container/40 grid grid-cols-3 gap-2 text-center text-xs">
+              <Link
+                to={loggedIn ? '/account' : '/auth/login'}
+                onClick={() => setMenuOpen(false)}
+                className="flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-surface-ivory text-text-espresso transition-colors"
+              >
+                <Icon name="person" className="text-[20px] text-text-cocoa" />
+                <span className="font-medium">{loggedIn ? 'حساب من' : 'ورود'}</span>
+              </Link>
+              <Link
+                to="/wishlist"
+                onClick={() => setMenuOpen(false)}
+                className="relative flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-surface-ivory text-text-espresso transition-colors"
+              >
+                <Icon name="favorite" className="text-[20px] text-text-cocoa" />
+                <span className="font-medium">علاقه‌مندی</span>
+                {wishlist.length > 0 && (
+                  <span className="absolute top-1 left-2 bg-accent-terracotta text-white font-caption text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">
+                    {toFa(wishlist.length)}
+                  </span>
+                )}
+              </Link>
+              <Link
+                to="/cart"
+                onClick={() => setMenuOpen(false)}
+                className="relative flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-surface-ivory text-text-espresso transition-colors"
+              >
+                <Icon name="shopping_bag" className="text-[20px] text-text-cocoa" />
+                <span className="font-medium">سبد خرید</span>
+                {totals.count > 0 && (
+                  <span className="absolute top-1 left-2 bg-accent-terracotta text-white font-caption text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">
+                    {toFa(totals.count)}
+                  </span>
+                )}
+              </Link>
+            </div>
+          </aside>
         </div>
       )}
     </header>
   )
 }
+

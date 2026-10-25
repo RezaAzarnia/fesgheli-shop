@@ -45,11 +45,27 @@ export function OtpPage() {
   const loginHref = `/auth/login${params.get('next') ? `?next=${encodeURIComponent(params.get('next')!)}` : ''}`
 
   const setDigit = (idx: number, raw: string) => {
-    const value = toEn(raw).replace(/\D/g, '').slice(-1)
-    const next = [...digits]
-    next[idx] = value
-    setDigits(next)
-    if (next.every(Boolean)) setError(false)
+    const digitsOnly = toEn(raw).replace(/\D/g, '')
+    if (digitsOnly.length > 1) {
+      const chars = digitsOnly.slice(0, LENGTH - idx).split('')
+      setDigits((prev) => {
+        const next = [...prev]
+        chars.forEach((c, i) => {
+          if (idx + i < LENGTH) next[idx + i] = c
+        })
+        if (next.every(Boolean)) setError(false)
+        return next
+      })
+      inputs.current[Math.min(idx + chars.length, LENGTH - 1)]?.focus()
+      return
+    }
+    const value = digitsOnly.slice(-1)
+    setDigits((prev) => {
+      const next = [...prev]
+      next[idx] = value
+      if (next.every(Boolean)) setError(false)
+      return next
+    })
     if (value && idx < LENGTH - 1) {
       inputs.current[idx + 1]?.focus()
       inputs.current[idx + 1]?.select()
@@ -100,10 +116,10 @@ export function OtpPage() {
     <main className="main-trim w-full flex items-center justify-center font-['Vazirmatn']">
       <div className="relative w-full max-w-[460px] mx-auto">
         <div className="absolute -inset-4 bg-gradient-to-tr from-primary/10 via-primary/5 to-transparent rounded-[40px] blur-xl -z-10"></div>
-        <div className="w-full p-8 sm:p-10 rounded-3xl bg-surface-card border border-border-warm shadow-xl relative text-center flex flex-col items-center">
+        <div className="w-full p-4 sm:p-10 rounded-3xl bg-surface-card border border-border-warm shadow-xl relative text-center flex flex-col items-center">
           <Link
             to={loginHref}
-            className="absolute top-6 right-6 w-10 h-10 rounded-full bg-surface-container hover:bg-surface-container-high text-text-espresso flex items-center justify-center transition-all duration-200 border border-border-warm"
+            className="absolute top-4 right-4 sm:top-6 sm:right-6 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-surface-container hover:bg-surface-container-high text-text-espresso flex items-center justify-center transition-all duration-200 border border-border-warm"
             aria-label="بازگشت"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -118,8 +134,8 @@ export function OtpPage() {
             <span className="text-xs text-text-muted mt-0.5 font-medium">پوشاک لطیف نوزاد و کودک</span>
           </div>
           <div className="w-full mb-6">
-            <h1 className="font-bold text-2xl text-text-espresso mb-2">تأیید شماره موبایل</h1>
-            <div className="text-sm text-text-muted leading-relaxed flex items-center justify-center gap-1.5 flex-wrap">
+            <h1 className="font-bold text-xl sm:text-2xl text-text-espresso mb-2">تأیید شماره موبایل</h1>
+            <div className="text-xs sm:text-sm text-text-muted leading-relaxed flex items-center justify-center gap-1.5 flex-wrap">
               <span>کد پیامک‌شده به شماره</span>
               <span className="font-bold text-text-espresso tracking-wider dir-ltr inline-block">{toFa(pendingPhone)}</span>
               <span>را وارد کنید.</span>
@@ -133,7 +149,7 @@ export function OtpPage() {
             </div>
           </div>
           <form className="w-full flex flex-col gap-6" onSubmit={onSubmit} noValidate>
-            <div className="flex justify-center items-center gap-2.5 sm:gap-3 w-full" dir="ltr">
+            <div className="flex justify-center items-center gap-1.5 sm:gap-3 w-full" dir="ltr">
               {digits.map((d, i) => (
                 <input
                   key={i}
@@ -142,7 +158,7 @@ export function OtpPage() {
                   }}
                   autoComplete={i === 0 ? 'one-time-code' : 'off'}
                   aria-label={`رقم ${toFa(i + 1)} کد تأیید`}
-                  className="otp-digit w-12 sm:w-14 h-14 rounded-2xl bg-surface-container-low border border-border-warm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 text-center font-bold text-2xl text-text-espresso shadow-sm transition-all"
+                  className="otp-digit w-10 sm:w-14 h-12 sm:h-14 rounded-xl sm:rounded-2xl bg-surface-container-low border border-border-warm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 text-center font-bold text-xl sm:text-2xl text-text-espresso shadow-sm transition-all"
                   maxLength={1}
                   inputMode="numeric"
                   type="text"

@@ -41,20 +41,20 @@ function WishlistCard({ product }: { product: Product }) {
   const info = presentation(product)
   const href = `/product/${product.slug}`
   return (
-    <article className="wishlist-item group flex flex-col justify-between bg-surface-ivory rounded-2xl p-space-sm shadow-[0_2px_14px_rgba(56,37,30,0.04)] hover:shadow-[0_12px_30px_rgba(56,37,30,0.09)] hover:-translate-y-1 transition-all duration-300 border border-border-subtle">
+    <article className="wishlist-item group flex flex-col justify-between bg-surface-ivory rounded-xl sm:rounded-2xl p-2 sm:p-space-sm shadow-[0_2px_14px_rgba(56,37,30,0.04)] hover:shadow-[0_12px_30px_rgba(56,37,30,0.09)] hover:-translate-y-1 transition-all duration-300 border border-border-subtle">
       <div className="flex flex-col">
-        <div className="relative w-full aspect-[4/5] rounded-xl overflow-hidden bg-surface-sand mb-space-sm">
+        <div className="relative w-full aspect-[4/5] rounded-lg sm:rounded-xl overflow-hidden bg-surface-sand mb-2 sm:mb-space-sm">
           <Link to={href} className="block w-full h-full">
-            <img alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out" src={product.image} />
+            <img alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out" src={product.image} loading="lazy" />
           </Link>
-          <div className="absolute inset-x-space-xs top-space-xs flex items-center justify-between z-10 pointer-events-none">
+          <div className="absolute inset-x-1 sm:inset-x-space-xs top-1 sm:top-space-xs flex items-center justify-between z-10 pointer-events-none">
             {info.badge ? (
               info.badge.style === 'discount' ? (
-                <span className="pointer-events-auto inline-flex items-center px-2.5 py-1 rounded-full bg-badge-discount-bg text-badge-discount font-label-sm text-label-sm font-bold shadow-sm border border-badge-discount/10">
+                <span className="pointer-events-auto inline-flex items-center px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-badge-discount-bg text-badge-discount font-bold text-[10px] sm:text-label-sm shadow-sm border border-badge-discount/10">
                   {info.badge.label}
                 </span>
               ) : (
-                <span className="pointer-events-auto inline-flex items-center px-2.5 py-1 rounded-full bg-surface-sand text-text-roasted font-label-sm text-label-sm font-semibold shadow-sm border border-border-warm">
+                <span className="pointer-events-auto inline-flex items-center px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-surface-sand text-text-roasted text-[10px] sm:text-label-sm font-semibold shadow-sm border border-border-warm">
                   {info.badge.label}
                 </span>
               )
@@ -63,28 +63,28 @@ function WishlistCard({ product }: { product: Product }) {
             )}
             <button
               aria-label="حذف از علاقه‌مندی‌ها"
-              className="pointer-events-auto w-9 h-9 rounded-full bg-surface-ivory/95 backdrop-blur-md text-accent-terracotta flex items-center justify-center shadow-md hover:bg-surface-ivory hover:scale-110 active:scale-95 transition-all"
+              className="pointer-events-auto w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-surface-ivory/95 backdrop-blur-md text-accent-terracotta flex items-center justify-center shadow-md hover:bg-surface-ivory hover:scale-110 active:scale-95 transition-all"
               title="حذف از لیست"
               type="button"
               onClick={() => removeWish(product.slug)}
             >
-              <svg className="w-5 h-5 fill-accent-terracotta" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 sm:w-5 sm:h-5 fill-accent-terracotta" viewBox="0 0 24 24">
                 <path d={HEART}></path>
               </svg>
             </button>
           </div>
           {info.material && (
-            <div className="absolute bottom-space-xs right-space-xs z-10">
+            <div className="absolute bottom-1 right-1 sm:bottom-space-xs sm:right-space-xs z-10 hidden xs:block">
               {info.material.icon === 'leaf' ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stock-sage-bg/95 text-stock-sage font-caption text-caption font-semibold shadow-sm backdrop-blur-sm border border-stock-sage/20">
-                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                <span className="inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-stock-sage-bg/95 text-stock-sage font-caption text-[10px] sm:text-caption font-semibold shadow-sm backdrop-blur-sm border border-stock-sage/20">
+                  <svg className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current" viewBox="0 0 24 24">
                     <path d={LEAF}></path>
                   </svg>
                   <span>{info.material.label}</span>
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-ivory/90 text-text-espresso font-caption text-caption font-semibold shadow-sm backdrop-blur-sm border border-border-warm">
-                  <svg className={cx('w-3.5 h-3.5 fill-current', info.material.icon === 'star' ? 'text-accent-terracotta' : 'text-accent-caramel')} viewBox="0 0 24 24">
+                <span className="inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-surface-ivory/90 text-text-espresso font-caption text-[10px] sm:text-caption font-semibold shadow-sm backdrop-blur-sm border border-border-warm">
+                  <svg className={cx('w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current', info.material.icon === 'star' ? 'text-accent-terracotta' : 'text-accent-caramel')} viewBox="0 0 24 24">
                     <path d={info.material.icon === 'star' ? STAR : SHIELD}></path>
                   </svg>
                   <span>{info.material.label}</span>
@@ -93,54 +93,54 @@ function WishlistCard({ product }: { product: Product }) {
             </div>
           )}
         </div>
-        <div className="flex flex-col gap-1 px-1">
-          <div className="flex items-center justify-between text-caption text-text-cocoa">
+        <div className="flex flex-col gap-0.5 sm:gap-1 px-0.5 sm:px-1">
+          <div className="flex items-center justify-between text-caption text-text-cocoa text-[10px] sm:text-xs">
             <span>{info.typeLabel}</span>
-            <span className="inline-flex items-center gap-1 text-stock-sage font-medium text-[11px]">
-              <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+            <span className="inline-flex items-center gap-1 text-stock-sage font-medium text-[10px] sm:text-[11px]">
+              <svg className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-current" viewBox="0 0 24 24">
                 <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"></path>
               </svg>
               <span>{info.stockLabel}</span>
             </span>
           </div>
-          <h2 className="font-title-card text-title-card text-text-espresso line-clamp-1 group-hover:text-accent-terracotta transition-colors mt-0.5">
+          <h2 className="font-title-card text-xs sm:text-title-card text-text-espresso line-clamp-1 group-hover:text-accent-terracotta transition-colors mt-0.5">
             <Link to={href}>{product.name}</Link>
           </h2>
-          <p className="font-body-sm text-body-sm text-text-cocoa">{info.detailLine}</p>
+          <p className="hidden sm:block font-body-sm text-body-sm text-text-cocoa">{info.detailLine}</p>
         </div>
       </div>
-      <div className="mt-space-md pt-space-xs px-1 flex flex-col gap-space-xs border-t border-border-subtle/80">
-        <div className="flex items-baseline justify-between mb-1">
-          <div className="flex items-baseline gap-1.5">
-            <span className="font-price-card text-price-card text-accent-terracotta">{formatPrice(product.price)}</span>
-            <span className="font-caption text-caption text-text-roasted">تومان</span>
+      <div className="mt-2 sm:mt-space-md pt-1.5 sm:pt-space-xs px-0.5 sm:px-1 flex flex-col gap-1 sm:gap-space-xs border-t border-border-subtle/80">
+        <div className="flex items-baseline justify-between mb-0.5 sm:mb-1">
+          <div className="flex items-baseline gap-1">
+            <span className="font-price-card text-xs sm:text-price-card text-accent-terracotta font-bold price-num">{formatPrice(product.price)}</span>
+            <span className="font-caption text-[10px] sm:text-caption text-text-roasted">تومان</span>
           </div>
           {product.compareAt ? (
-            <span className="font-body-sm text-body-sm text-text-cocoa/60 line-through">{formatPrice(product.compareAt)}</span>
+            <span className="text-[10px] sm:text-body-sm text-text-cocoa/60 line-through price-num">{formatPrice(product.compareAt)}</span>
           ) : (
-            <span className="font-body-sm text-body-sm text-stock-sage font-medium">{product.inStock ? 'موجود در انبار' : 'ناموجود'}</span>
+            <span className="text-[10px] sm:text-body-sm text-stock-sage font-medium">{product.inStock ? 'موجود' : 'ناموجود'}</span>
           )}
         </div>
         <button
-          className="w-full py-2.5 px-space-md rounded-full bg-accent-terracotta hover:bg-accent-terracotta-deep text-surface-ivory font-label-md text-label-md text-center transition-all duration-200 flex items-center justify-center gap-space-2xs shadow-sm hover:shadow active:scale-98 disabled:opacity-60"
+          className="w-full py-1.5 sm:py-2.5 px-2 sm:px-space-md rounded-lg sm:rounded-full bg-accent-terracotta hover:bg-accent-terracotta-deep text-surface-ivory font-semibold text-[11px] sm:text-label-md text-center transition-all duration-200 flex items-center justify-center gap-1 shadow-sm hover:shadow active:scale-98 disabled:opacity-60"
           type="button"
           disabled={!product.inStock}
           onClick={() => addToCart(product.slug)}
         >
-          <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+          <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" viewBox="0 0 24 24">
             <path d={BAG}></path>
           </svg>
           <span>افزودن به سبد خرید</span>
         </button>
         <div className="flex items-center justify-between pt-1">
-          <Link className="text-text-cocoa hover:text-accent-terracotta font-body-sm text-body-sm transition-colors flex items-center gap-1" to={href}>
+          <Link className="text-text-cocoa hover:text-accent-terracotta text-[10px] sm:text-body-sm transition-colors flex items-center gap-0.5" to={href}>
             <span>مشاهده جزئیات</span>
-            <svg className="w-3.5 h-3.5 stroke-current fill-none rotate-180" strokeWidth="2" viewBox="0 0 24 24">
+            <svg className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-current fill-none rotate-180" strokeWidth="2" viewBox="0 0 24 24">
               <path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round"></path>
             </svg>
           </Link>
           <button className="text-text-cocoa/60 hover:text-error transition-colors p-1" title="حذف کالا" aria-label="حذف کالا" type="button" onClick={() => removeWish(product.slug)}>
-            <svg className="w-4 h-4 stroke-current fill-none" strokeWidth="2" viewBox="0 0 24 24">
+            <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-current fill-none" strokeWidth="2" viewBox="0 0 24 24">
               <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" strokeLinecap="round" strokeLinejoin="round"></path>
             </svg>
           </button>
@@ -281,7 +281,7 @@ export function WishlistPage() {
           )}
 
           {items.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md lg:gap-space-lg transition-all duration-500">
+            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-space-lg transition-all duration-500">
               {items.map((p) => (
                 <WishlistCard key={p.slug} product={p} />
               ))}

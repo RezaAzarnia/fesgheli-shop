@@ -32,11 +32,11 @@ export function LoginPage() {
         <div className="w-[520px] h-[520px] rounded-full bg-gradient-to-tr from-primary/10 via-primary/5 to-transparent blur-3xl opacity-80 transform -translate-y-8"></div>
         <div className="absolute w-[360px] h-[360px] rounded-full bg-primary/5 blur-[100px]"></div>
       </div>
-      <div className="w-full max-w-[460px] mx-auto p-8 sm:p-10 rounded-3xl bg-surface-card border border-border-warm shadow-xl relative text-center z-10 backdrop-blur-sm">
+      <div className="w-full max-w-[460px] mx-auto p-5 sm:p-10 rounded-3xl bg-surface-card border border-border-warm shadow-xl relative text-center z-10 backdrop-blur-sm">
         <button
           type="button"
           onClick={goBack}
-          className="absolute top-6 right-6 w-10 h-10 rounded-full flex items-center justify-center text-text-muted hover:text-text-espresso hover:bg-surface-container border border-border-warm transition-colors duration-200 group"
+          className="absolute top-4 right-4 sm:top-6 sm:right-6 w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-text-muted hover:text-text-espresso hover:bg-surface-container border border-border-warm transition-colors duration-200 group"
           aria-label="بازگشت"
         >
           <svg className="w-5 h-5 rtl:rotate-180 text-text-muted group-hover:text-text-espresso transition-transform duration-200 group-hover:scale-105" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">

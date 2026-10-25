@@ -106,7 +106,7 @@ function OrderCard({ order }: { order: Order }) {
             <span>{order.deliveredNote ?? orderDestination(order)}</span>
           </span>
         )}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {active && (
             <Link
               to={`/invoice/${order.id}`}

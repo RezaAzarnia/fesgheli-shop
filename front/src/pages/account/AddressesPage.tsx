@@ -37,7 +37,7 @@ function AddressCard({ address, isDefault, onEdit, onDelete, onDefault }: { addr
   return (
     <div
       className={cx(
-        'address-card bg-surface-ivory rounded-[22px] p-6 transition-all shadow-boutique relative flex flex-col gap-5 group',
+        'address-card bg-surface-ivory rounded-[22px] p-4 sm:p-6 transition-all shadow-boutique relative flex flex-col gap-4 sm:gap-5 group',
         isDefault ? 'border-2 border-accent-terracotta/40 hover:border-accent-terracotta' : 'border border-border-warm hover:border-accent-terracotta/70',
       )}
     >
