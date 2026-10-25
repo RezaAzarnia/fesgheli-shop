@@ -44,16 +44,13 @@ export function Footer() {
   }
 
   return (
-    <footer className="w-full bg-surface-ivory border-t border-border-warm" style={{ backgroundColor: 'rgb(245, 233, 221)', borderTop: '1px solid rgb(233, 217, 202)' }}>
+    <footer className="w-full bg-surface-footer border-t border-border-warm">
       <div className="max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-space-xl">
-        <div
-          className="bg-[#EFE6DB]/50 border border-border-warm rounded-2xl p-space-md md:p-space-lg mb-space-xl"
-          style={{ backgroundColor: 'rgb(250, 242, 232)', border: '1px solid rgb(233, 217, 202)' }}
-        >
+        <div className="bg-surface-secondary border border-border-warm rounded-2xl p-space-md md:p-space-lg mb-space-xl">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-lg">
             {SERVICES.map((s) => (
               <div key={s.title} className="flex flex-col items-center text-center gap-2">
-                <div className="w-12 h-12 rounded-full bg-white border border-border-warm flex items-center justify-center text-accent-terracotta shadow-sm">
+                <div className="w-12 h-12 rounded-full bg-surface-card border border-border-warm flex items-center justify-center text-accent-terracotta shadow-sm">
                   <Icon name={s.icon} className="text-[24px]" />
                 </div>
                 <h4 className="font-title-card text-title-card text-text-espresso font-bold">{s.title}</h4>
@@ -127,10 +124,7 @@ export function Footer() {
             </form>
           </div>
         </div>
-        <div
-          className="pt-space-md mt-space-lg border-t border-border-warm flex flex-col sm:flex-row items-center justify-between text-text-cocoa font-caption text-caption gap-space-sm"
-          style={{ borderTop: '1px solid rgb(233, 217, 202)' }}
-        >
+        <div className="pt-space-md mt-space-lg border-t border-border-warm flex flex-col sm:flex-row items-center justify-between text-text-cocoa font-caption text-caption gap-space-sm">
           <span className="text-right">تمامی حقوق مادی و معنوی این سامانه متعلق به فروشگاه فسقلی است © ۱۴۰۳</span>
           <span className="text-left">طراحی و اجرا با احترام به لطافت کودکی</span>
         </div>

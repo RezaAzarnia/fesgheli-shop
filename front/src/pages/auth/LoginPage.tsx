@@ -29,49 +29,49 @@ export function LoginPage() {
   return (
     <main className="main-trim w-full flex items-center justify-center">
       <div className="fixed inset-0 pointer-events-none flex items-center justify-center overflow-hidden z-0">
-        <div className="w-[520px] h-[520px] rounded-full bg-gradient-to-tr from-[#F5EDE4]/70 via-[#F3E5D8]/40 to-transparent blur-3xl opacity-80 transform -translate-y-8"></div>
-        <div className="absolute w-[360px] h-[360px] rounded-full bg-[#AE6047]/5 blur-[100px]"></div>
+        <div className="w-[520px] h-[520px] rounded-full bg-gradient-to-tr from-primary/10 via-primary/5 to-transparent blur-3xl opacity-80 transform -translate-y-8"></div>
+        <div className="absolute w-[360px] h-[360px] rounded-full bg-primary/5 blur-[100px]"></div>
       </div>
-      <div className="w-full max-w-[460px] mx-auto p-8 sm:p-10 rounded-3xl bg-[#FFFDF9] border border-[#EADDCF] shadow-[0_20px_60px_-15px_rgba(56,37,30,0.07),0_4px_16px_rgba(56,37,30,0.03)] relative text-center z-10 backdrop-blur-sm">
+      <div className="w-full max-w-[460px] mx-auto p-8 sm:p-10 rounded-3xl bg-surface-card border border-border-warm shadow-xl relative text-center z-10 backdrop-blur-sm">
         <button
           type="button"
           onClick={goBack}
-          className="absolute top-6 right-6 w-10 h-10 rounded-full flex items-center justify-center text-[#85736B] hover:text-[#2C1810] hover:bg-[#F5EDE4]/70 border border-[#EADDCF]/60 transition-colors duration-200 group"
+          className="absolute top-6 right-6 w-10 h-10 rounded-full flex items-center justify-center text-text-muted hover:text-text-espresso hover:bg-surface-container border border-border-warm transition-colors duration-200 group"
           aria-label="بازگشت"
         >
-          <svg className="w-5 h-5 rtl:rotate-180 text-[#85736B] group-hover:text-[#2C1810] transition-transform duration-200 group-hover:scale-105" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <svg className="w-5 h-5 rtl:rotate-180 text-text-muted group-hover:text-text-espresso transition-transform duration-200 group-hover:scale-105" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
             <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
           </svg>
         </button>
         <div className="flex flex-col items-center mt-1 mb-6">
           <Link
             to="/"
-            className="w-20 h-20 rounded-full bg-[#AE6047] flex items-center justify-center shadow-[0_8px_24px_rgba(174,96,71,0.28)] text-white mb-3.5 ring-4 ring-[#FFFDF9] outline outline-1 outline-[#AE6047]/20 transform transition-transform duration-300 hover:scale-105"
+            className="w-20 h-20 rounded-full bg-primary flex items-center justify-center shadow-lg text-on-primary mb-3.5 ring-4 ring-surface-card outline outline-1 outline-primary/20 transform transition-transform duration-300 hover:scale-105"
             aria-label="صفحه اصلی فسقلی"
           >
             <Icon name="child_care" fill className="text-[42px] leading-none" />
           </Link>
-          <div className="font-headline-md text-[26px] font-bold text-[#2C1810] tracking-tight">بوتیک فسقلی</div>
-          <div className="text-xs text-[#85736B] font-medium mt-1 tracking-wide">پوشاک لطیف نوزاد و کودک</div>
+          <div className="font-headline-md text-[26px] font-bold text-text-espresso tracking-tight">بوتیک فسقلی</div>
+          <div className="text-xs text-text-muted font-medium mt-1 tracking-wide">پوشاک لطیف نوزاد و کودک</div>
         </div>
-        <h1 className="font-bold text-2xl text-[#2C1810] tracking-tight">ورود یا ثبت‌نام</h1>
-        <p className="text-sm text-[#7A695C] font-medium leading-relaxed mt-2 mb-7 max-w-[340px] mx-auto">
+        <h1 className="font-bold text-2xl text-text-espresso tracking-tight">ورود یا ثبت‌نام</h1>
+        <p className="text-sm text-text-roasted font-medium leading-relaxed mt-2 mb-7 max-w-[340px] mx-auto">
           برای ورود یا ثبت‌نام، شماره موبایل خود را وارد نمایید تا کد تأیید برایتان ارسال شود.
         </p>
         <form className="w-full flex flex-col text-right" onSubmit={onSubmit} noValidate>
           <div className="flex flex-col gap-1.5 mb-6 w-full">
             <div className="flex items-center justify-between px-1">
-              <label htmlFor="mobile-input" className="text-xs font-semibold text-[#2C1810] flex items-center gap-1.5">
-                <Icon name="smartphone" className="text-[17px] text-[#AE6047]" />
+              <label htmlFor="mobile-input" className="text-xs font-semibold text-text-espresso flex items-center gap-1.5">
+                <Icon name="smartphone" className="text-[17px] text-primary" />
                 <span>شماره تلفن همراه</span>
               </label>
-              <span className="text-[11px] text-[#668974] bg-[#EFF5F1] px-2.5 py-0.5 rounded-full font-medium border border-[#668974]/20 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#668974]"></span>
+              <span className="text-[11px] text-stock-in bg-stock-in-bg px-2.5 py-0.5 rounded-full font-medium border border-stock-in/20 flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-stock-in"></span>
                 پیامک رایگان
               </span>
             </div>
             <div className="relative w-full group">
-              <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-[#85736B] group-focus-within:text-[#AE6047] transition-colors duration-200">
+              <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-text-muted group-focus-within:text-primary transition-colors duration-200">
                 <Icon name="call" className="text-[20px]" />
               </div>
               <input
@@ -89,10 +89,10 @@ export function LoginPage() {
                 }}
                 aria-invalid={error}
                 aria-describedby={error ? 'error-message' : undefined}
-                className="w-full h-13 py-3 pr-11 pl-20 rounded-2xl bg-[#FBF9F5] border border-[#E9D9CA] text-[#2C1810] font-semibold text-base text-center tracking-widest placeholder:text-[#85736B]/40 placeholder:font-normal placeholder:tracking-normal outline-none focus:bg-[#FFFDF9] focus:border-[#AE6047] focus:ring-2 focus:ring-[#AE6047]/20 shadow-[inset_0_1px_2px_rgba(56,37,30,0.02)] transition-all duration-200"
+                className="w-full h-13 py-3 pr-11 pl-20 rounded-2xl bg-surface-container-low border border-border-warm text-text-espresso font-semibold text-base text-center tracking-widest placeholder:text-text-muted/40 placeholder:font-normal placeholder:tracking-normal outline-none focus:bg-surface-card focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-sm transition-all duration-200"
               />
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <span className="text-xs font-semibold text-[#85736B] bg-[#EFE6DB]/80 px-2.5 py-1 rounded-lg border border-[#E0D3C4] flex items-center gap-1">
+                <span className="text-xs font-semibold text-text-muted bg-surface-container px-2.5 py-1 rounded-lg border border-border-warm flex items-center gap-1">
                   <span className="text-[10px] tracking-normal">🇮🇷</span>
                   <span>+۹۸</span>
                 </span>
@@ -107,21 +107,21 @@ export function LoginPage() {
           </div>
           <button
             type="submit"
-            className="w-full h-13 py-3.5 rounded-2xl bg-[#AE6047] hover:bg-[#8F3E29] text-white font-bold text-base shadow-[0_8px_24px_rgba(174,96,71,0.28)] hover:shadow-[0_10px_28px_rgba(174,96,71,0.36)] active:scale-[0.99] transition-all duration-300 flex items-center justify-center gap-2 group cursor-pointer"
+            className="w-full h-13 py-3.5 rounded-2xl bg-primary hover:bg-accent-terracotta-deep text-on-primary font-bold text-base shadow-md hover:shadow-lg active:scale-[0.99] transition-all duration-300 flex items-center justify-center gap-2 group cursor-pointer"
           >
             <span>دریافت کد تأیید</span>
             <Icon name="arrow_back" className="text-[19px] transition-transform duration-200 group-hover:-translate-x-1" />
           </button>
         </form>
-        <div className="mt-7 pt-5 border-t border-[#F2EBE3] flex items-center justify-center gap-1.5 text-center text-xs text-[#85736B] leading-relaxed">
-          <Icon name="lock" className="text-[15px] text-[#85736B]/70" />
+        <div className="mt-7 pt-5 border-t border-border-warm flex items-center justify-center gap-1.5 text-center text-xs text-text-muted leading-relaxed">
+          <Icon name="lock" className="text-[15px] text-text-muted/70" />
           <span>
             ورود شما به منزله پذیرش{' '}
-            <Link to="/contact" className="text-[#AE6047] hover:underline font-medium">
+            <Link to="/contact" className="text-primary hover:underline font-medium">
               قوانین
             </Link>{' '}
             و{' '}
-            <Link to="/contact" className="text-[#AE6047] hover:underline font-medium">
+            <Link to="/contact" className="text-primary hover:underline font-medium">
               حریم خصوصی
             </Link>{' '}
             بوتیک فسقلی است.

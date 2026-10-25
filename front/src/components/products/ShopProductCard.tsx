@@ -20,7 +20,7 @@ export function ShopProductCard({ product }: { product: Product }) {
           </Link>
           <button
             className={cx(
-              'absolute top-2.5 left-2.5 w-8 h-8 rounded-full bg-white/80 hover:bg-white hover:text-accent-terracotta flex items-center justify-center transition-colors shadow-sm backdrop-blur-sm',
+              'absolute top-2.5 left-2.5 w-8 h-8 rounded-full bg-surface-card/85 hover:bg-surface-card hover:text-accent-terracotta flex items-center justify-center transition-colors shadow-sm backdrop-blur-sm',
               wished ? 'text-accent-terracotta' : 'text-text-muted',
             )}
             title="علاقه‌مندی"
@@ -53,7 +53,7 @@ export function ShopProductCard({ product }: { product: Product }) {
           )}
         </div>
         <Link
-          className="py-2 px-3 rounded-xl bg-[#F7EDE2] hover:bg-accent-terracotta text-text-espresso hover:text-white border border-border-warm hover:border-accent-terracotta transition-all duration-200 inline-flex items-center gap-1.5 text-xs font-semibold shrink-0 group/btn"
+          className="py-2 px-3 rounded-xl bg-surface-container hover:bg-accent-terracotta text-text-espresso hover:text-white border border-border-warm hover:border-accent-terracotta transition-all duration-200 inline-flex items-center gap-1.5 text-xs font-semibold shrink-0 group/btn"
           to={href}
         >
           <Icon name={sizeCta ? 'straighten' : 'visibility'} className="text-[16px] text-text-muted group-hover/btn:text-white transition-colors" />

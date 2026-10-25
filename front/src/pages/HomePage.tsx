@@ -42,7 +42,7 @@ export function HomePage() {
   const countFor = (slug: string) => products.filter((p) => p.categories.includes(slug as never)).length
 
   return (
-    <main className="main-trim w-full pt-28 bg-bg-canvas min-h-[calc(100vh-28rem)]" style={{ backgroundColor: 'rgb(254, 248, 243)' }}>
+    <main className="main-trim w-full pt-28 bg-bg-canvas min-h-[calc(100vh-28rem)]">
       <div className="flex flex-col w-full">
         {/* 1. Editorial Calm Hero */}
         <section className="w-full max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-space-xl lg:py-space-2xl">
@@ -240,7 +240,7 @@ export function HomePage() {
 
         {/* 6. Why Fesgholi: 4 Minimal Pillars */}
         <section className="w-full max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-space-xl">
-          <div className="bg-surface-ivory rounded-3xl p-space-lg md:p-space-xl shadow-sm" style={{ backgroundColor: 'rgb(247, 237, 226)', border: '1px solid rgb(233, 217, 202)' }}>
+          <div className="bg-surface-secondary border border-border-warm rounded-3xl p-space-lg md:p-space-xl shadow-sm">
             <div className="text-center max-w-xl mx-auto mb-space-xl">
               <span className="font-label-sm text-label-sm text-accent-terracotta font-semibold">تعهد بوتیک فسقلی</span>
               <h2 className="font-headline-md text-headline-md text-text-espresso mt-1">چرا مادران به فسقلی اعتماد می‌کنند؟</h2>

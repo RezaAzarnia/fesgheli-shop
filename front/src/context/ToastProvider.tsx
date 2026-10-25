@@ -30,8 +30,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         role="status"
         aria-live="polite"
       >
-        <div className="bg-text-espresso text-surface-ivory px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 border border-accent-terracotta/30">
-          <div className="w-6 h-6 rounded-full bg-stock-sage text-surface-ivory flex items-center justify-center text-xs">✓</div>
+        <div className="bg-surface-card text-text-espresso px-5 py-3 rounded-2xl shadow-boutique-lg flex items-center gap-3 border border-accent-terracotta/40">
+          <div className="w-6 h-6 rounded-full bg-stock-sage text-white flex items-center justify-center text-xs">✓</div>
           <span className="text-body-sm font-medium">{message}</span>
         </div>
       </div>

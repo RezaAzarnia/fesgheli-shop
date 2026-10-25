@@ -4,8 +4,29 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#713522" />
+    <meta name="theme-color" content="#9B513D" />
     <title>فسقلی | بوتیک پوشاک نوزاد و کودک</title>
+    <script>
+      (function() {
+        try {
+          var t = localStorage.getItem('theme');
+          if (t === 'light') t = 'white';
+          if (!t || (t !== 'dark' && t !== 'cream' && t !== 'white')) {
+            t = 'white';
+          }
+          document.documentElement.setAttribute('data-theme', t);
+          if (t === 'dark') {
+            document.documentElement.classList.add('dark');
+            document.documentElement.classList.remove('cream');
+          } else if (t === 'cream') {
+            document.documentElement.classList.add('cream');
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.remove('dark', 'cream');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -88,9 +88,9 @@ module.exports = {
         'body-sm': ['13px', { lineHeight: '22px', fontWeight: '400' }],
       },
       boxShadow: {
-        'boutique-sm': '0 2px 10px rgba(56, 37, 30, 0.03)',
-        boutique: '0 4px 20px -2px rgba(56, 37, 30, 0.05)',
-        'boutique-lg': '0 12px 32px -4px rgba(56, 37, 30, 0.07)',
+        'boutique-sm': '0 2px 8px rgba(0, 0, 0, 0.04)',
+        boutique: '0 4px 16px -2px rgba(0, 0, 0, 0.06)',
+        'boutique-lg': '0 12px 32px -4px rgba(0, 0, 0, 0.08)',
       },
     },
   },
