@@ -208,15 +208,12 @@ export function Header() {
         <span>ارسال رایگان برای خریدهای بالای ۸۰۰ هزار تومان • ضمانت ۷ روزه بازگشت کالا</span>
       </div>
 
-      {/* 2. MAIN HEADER BAR (retracts behind sticky navigation on desktop downscroll; slides on mobile) */}
+      {/* 2. SECTION A — MAIN HEADER (Stays visible at the top, becomes glass-like when scrolled) */}
       <div
         className={cx(
-          'transition-all duration-300 border-b border-border-warm/70',
+          'relative z-20 transition-all duration-300 border-b border-border-warm/70',
           isCompact ? 'bg-surface-ivory/85 backdrop-blur-md shadow-xs' : 'bg-surface-ivory/95 backdrop-blur-md',
           isMobileHidden && !menuOpen && !searchOpen ? 'max-xl:-translate-y-full max-xl:opacity-0' : 'max-xl:translate-y-0 max-xl:opacity-100',
-          isRetracted
-            ? 'xl:max-h-0 xl:opacity-0 xl:-translate-y-6 xl:pointer-events-none xl:border-b-0 overflow-hidden py-0'
-            : 'xl:max-h-24 xl:opacity-100 xl:translate-y-0',
         )}
       >
         <div className="max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop">
@@ -311,67 +308,18 @@ export function Header() {
         </div>
       </div>
 
-      {/* 3. STICKY DESKTOP NAVIGATION BAR WITH RICH GLASSMORPHISM */}
+      {/* 3. SECTION B — NAVIGATION BAR (Smoothly retracts UPWARD behind Section A on downscroll; reveals on upscroll) */}
       <div
         className={cx(
-          'hidden xl:block transition-all duration-300 border-b border-border-warm/70',
-          isCompact || isRetracted
-            ? 'bg-surface-ivory/85 backdrop-blur-md shadow-boutique-sm py-2.5'
-            : 'bg-surface-ivory/95 border-t border-border-warm/60 py-2',
+          'hidden xl:block relative z-10 transition-all duration-300 overflow-hidden',
+          isRetracted
+            ? 'xl:max-h-0 xl:opacity-0 xl:-translate-y-full xl:pointer-events-none xl:border-b-0 py-0'
+            : 'xl:max-h-16 xl:opacity-100 xl:translate-y-0 border-b border-border-warm/70 bg-surface-ivory/95 backdrop-blur-md py-2',
         )}
       >
-        <div className="max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop flex items-center justify-between">
-          {/* Mini brand when retracted */}
-          {isRetracted ? (
-            <div className="flex items-center gap-2 w-36 transition-all duration-300">
-              <Link to="/" className="flex items-center gap-2 group">
-                <div className="w-8 h-8 rounded-full bg-accent-terracotta text-white flex items-center justify-center font-bold shadow-xs">
-                  <Icon name="child_care" className="text-[18px]" />
-                </div>
-                <span className="font-headline-md text-base font-bold text-text-espresso group-hover:text-accent-terracotta transition-colors">
-                  فسقلی
-                </span>
-              </Link>
-            </div>
-          ) : (
-            <div className="w-0 overflow-hidden" aria-hidden="true" />
-          )}
-
+        <div className="max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop flex items-center justify-center">
           {/* Center Navigation links */}
           <nav className="flex items-center gap-1 mx-auto">{navLinks(false)}</nav>
-
-          {/* Mini actions when retracted */}
-          {isRetracted ? (
-            <div className="flex items-center gap-1.5 w-36 justify-end transition-all duration-300">
-              <ThemeSelector compact />
-              <Link
-                to="/wishlist"
-                className="relative p-1.5 text-text-espresso hover:text-accent-terracotta rounded-full transition-colors"
-                title="علاقه‌مندی‌ها (شناور)"
-              >
-                <Icon name="favorite" className="text-[20px]" />
-                {wishlist.length > 0 && (
-                  <span className="absolute top-0.5 left-0.5 bg-accent-terracotta text-white text-[10px] w-3.5 h-3.5 rounded-full flex items-center justify-center font-bold">
-                    {toFa(wishlist.length)}
-                  </span>
-                )}
-              </Link>
-              <Link
-                to="/cart"
-                className="relative p-1.5 text-text-espresso hover:text-accent-terracotta rounded-full transition-colors"
-                title="سبد خرید (شناور)"
-              >
-                <Icon name="shopping_bag" className="text-[20px]" />
-                {totals.count > 0 && (
-                  <span className="absolute top-0.5 left-0.5 bg-accent-terracotta text-white text-[10px] w-3.5 h-3.5 rounded-full flex items-center justify-center font-bold">
-                    {toFa(totals.count)}
-                  </span>
-                )}
-              </Link>
-            </div>
-          ) : (
-            <div className="w-0 overflow-hidden" aria-hidden="true" />
-          )}
         </div>
       </div>
 

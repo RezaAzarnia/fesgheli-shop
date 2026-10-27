@@ -4,7 +4,7 @@ import { DELIVERY_SLOTS, PAYMENT_METHODS } from './checkout'
 import { formatPersianDate, formatTime, upcomingDeliveryDays } from './dates'
 import { toEn } from './format'
 
-export const NEW_ORDER_SHIPPING_METHOD = 'ارسال عادی با بسته‌بندی محافظ الیاف'
+export const NEW_ORDER_SHIPPING_METHOD = 'ارسال عادی'
 
 export function fullAddress(c: Pick<CheckoutInfo, 'province' | 'city' | 'street'>) {
   return c.province === c.city ? `${c.city}، ${c.street}` : `${c.province}، ${c.city}، ${c.street}`

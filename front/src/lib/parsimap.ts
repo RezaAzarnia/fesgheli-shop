@@ -189,12 +189,12 @@ export async function reverseGeocodeParsimap(lat: number, lng: number): Promise<
     // Network or CORS issue, fall back to intelligent proximity resolution
   }
 
-  // Graceful fallback for environments with restricted tokens or offline testing
+  // Do not silently invent an address when reverse geocoding is unauthorized or fails
   const nearest = findNearestCity(lat, lng)
   return {
     status: 'FALLBACK',
-    address: `موقعیت ثبت‌شده روی نقشه (${nearest.province}، ${nearest.city})`,
-    localAddress: `مختصات جغرافیایی: ${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+    address: '',
+    localAddress: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
     province: nearest.province,
     city: nearest.city,
   }

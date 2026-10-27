@@ -108,7 +108,7 @@ export function HomePage() {
               <h2 className="font-headline-md text-headline-md text-text-espresso">دسته‌بندی‌های لطیف فسقلی</h2>
               <p className="font-body-sm text-body-sm text-text-cocoa mt-0.5">پوشاک تفکیک‌شده بر اساس راحتی فرزند شما</p>
             </div>
-            <Link className="font-label-md text-label-md text-accent-terracotta hover:text-accent-terracotta-deep transition-colors flex items-center gap-1" to="/shop">
+            <Link className="font-label-md text-label-md text-accent-terracotta hover:text-accent-terracotta-deep transition-colors flex items-center gap-1" to="/categories">
               <span>تمام دسته‌ها</span>
               <Icon name="arrow_back" className="text-[18px]" />
             </Link>

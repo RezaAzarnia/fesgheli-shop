@@ -634,17 +634,48 @@ function ProductView({ product }: { product: Product }) {
         </div>
       </Modal>
 
-      {/* IMAGE ZOOM MODAL */}
-      <Modal open={zoomOpen} onClose={() => setZoomOpen(false)} overlayClassName="bg-black/75 backdrop-blur-md p-4 theme-product" label="بزرگ‌نمایی تصویر">
-        <div className="bg-surface-card rounded-2xl max-w-2xl w-full p-4 border border-border-warm shadow-2xl relative">
-          <div className="flex items-center justify-between pb-2 mb-2">
-            <span className="text-xs font-semibold text-text-espresso">نمای بزرگ‌نمایی تار و پود بافت</span>
-            <button className="w-8 h-8 rounded-full bg-surface-secondary/80 text-text-muted hover:text-text-espresso flex items-center justify-center" type="button" aria-label="بستن" onClick={() => setZoomOpen(false)}>
-              <Icon name="close" className="text-[18px]" />
-            </button>
-          </div>
-          <div className="aspect-[4/3] rounded-xl overflow-hidden bg-surface-secondary">
-            <img alt={`بزرگ‌نمایی ${product.name}`} className="w-full h-full object-cover" src={gallery[imageIdx]} />
+      {/* CLEAN IMAGE PREVIEW MODAL */}
+      <Modal open={zoomOpen} onClose={() => setZoomOpen(false)} overlayClassName="bg-black/85 backdrop-blur-md p-4 sm:p-6" label="بزرگ‌نمایی تصویر">
+        <div className="relative max-w-4xl w-full flex flex-col items-center justify-center">
+          {/* Close button */}
+          <button
+            className="absolute -top-12 left-0 sm:left-auto sm:-right-12 w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 text-white backdrop-blur-md flex items-center justify-center transition-all z-20"
+            type="button"
+            aria-label="بستن"
+            onClick={() => setZoomOpen(false)}
+          >
+            <Icon name="close" className="text-[22px]" />
+          </button>
+
+          {/* Centered Image */}
+          <div className="relative max-h-[82vh] flex items-center justify-center rounded-2xl overflow-hidden shadow-2xl bg-black/40">
+            <img
+              alt={product.name}
+              className="max-h-[82vh] max-w-full w-auto object-contain select-none"
+              src={gallery[imageIdx]}
+            />
+
+            {/* Prev / Next controls if multiple images exist */}
+            {gallery.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={prevImage}
+                  aria-label="تصویر قبلی"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/40 hover:bg-black/70 text-white backdrop-blur-md flex items-center justify-center transition-all z-10"
+                >
+                  <Icon name="chevron_right" className="text-[22px]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={nextImage}
+                  aria-label="تصویر بعدی"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/40 hover:bg-black/70 text-white backdrop-blur-md flex items-center justify-center transition-all z-10"
+                >
+                  <Icon name="chevron_left" className="text-[22px]" />
+                </button>
+              </>
+            )}
           </div>
         </div>
       </Modal>

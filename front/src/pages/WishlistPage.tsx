@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { getCategory } from '../data/categories'
-import { getProduct, product as productBySlug, wishlistRecommendationSlugs } from '../data/products'
+import { getProduct } from '../data/products'
 import { useShop } from '../context/shop'
 import { cx, formatPercent, formatPrice, toFa } from '../lib/format'
 import type { Product, WishlistPresentation } from '../types'
@@ -150,54 +150,7 @@ function WishlistCard({ product }: { product: Product }) {
   )
 }
 
-function RecommendationCard({ product }: { product: Product }) {
-  const { isWished, toggleWish, addToCart } = useShop()
-  const wished = isWished(product.slug)
-  const href = `/product/${product.slug}`
-  return (
-    <div className="bg-surface-ivory rounded-2xl p-space-sm border border-border-subtle shadow-sm hover:shadow-md transition-all group flex flex-col justify-between">
-      <div>
-        <div className="relative aspect-square rounded-xl overflow-hidden bg-surface-sand mb-space-xs">
-          <Link to={href} className="block w-full h-full">
-            <img alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src={product.image} />
-          </Link>
-          <button
-            aria-label="افزودن به علاقه‌مندی"
-            aria-pressed={wished}
-            className={cx('absolute top-2 left-2 w-7 h-7 rounded-full bg-surface-ivory/90 hover:text-accent-terracotta flex items-center justify-center transition-all shadow-sm', wished ? 'text-accent-terracotta' : 'text-text-cocoa')}
-            type="button"
-            onClick={() => toggleWish(product.slug)}
-          >
-            <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-              <path d={HEART}></path>
-            </svg>
-          </button>
-        </div>
-        <span className="font-caption text-[11px] text-text-cocoa">{product.caption}</span>
-        <h4 className="font-label-md text-label-md text-text-espresso line-clamp-1 group-hover:text-accent-terracotta transition-colors mt-0.5">
-          <Link to={href}>{product.name}</Link>
-        </h4>
-      </div>
-      <div className="flex items-center justify-between mt-space-sm pt-space-xs border-t border-border-subtle">
-        <div className="flex items-baseline gap-1">
-          <span className="font-price-card text-[15px] text-accent-terracotta">{formatPrice(product.price)}</span>
-          <span className="text-[11px] text-text-roasted">تومان</span>
-        </div>
-        <button
-          className="w-8 h-8 rounded-full bg-surface-cream text-accent-terracotta hover:bg-accent-terracotta hover:text-surface-ivory flex items-center justify-center transition-colors shadow-sm"
-          title="افزودن سریع"
-          aria-label="افزودن سریع به سبد"
-          type="button"
-          onClick={() => addToCart(product.slug)}
-        >
-          <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-            <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"></path>
-          </svg>
-        </button>
-      </div>
-    </div>
-  )
-}
+
 
 /** «/wishlist» — ui/_1 (standalone page, not part of the account sidebar). */
 export function WishlistPage() {
@@ -311,51 +264,7 @@ export function WishlistPage() {
             </div>
           )}
 
-          <div className="mt-space-2xl p-space-lg rounded-2xl bg-surface-ivory border border-border-subtle shadow-[0_2px_12px_rgba(56,37,30,0.03)] flex flex-col md:flex-row items-center justify-between gap-space-lg">
-            <div className="flex items-center gap-space-md">
-              <div className="w-12 h-12 rounded-full bg-surface-cream border border-border-warm text-accent-terracotta flex items-center justify-center shrink-0 shadow-sm">
-                <svg className="w-6 h-6 stroke-current fill-none" strokeWidth="1.8" viewBox="0 0 24 24">
-                  <path
-                    d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  ></path>
-                </svg>
-              </div>
-              <div className="flex flex-col gap-1">
-                <h4 className="font-title-card text-title-card text-text-espresso">نگهداری اختصاصی اقلام در لیست علاقه‌مندی</h4>
-                <p className="font-body-sm text-body-sm text-text-cocoa max-w-3xl leading-relaxed">
-                  موجودی و تخفیف‌های ویژه اقلام برگزیده شما تا زمان تکمیل سفارش ذخیره و رصد می‌شوند. در صورت کاهش موجودی یا اعمال تخفیف شگفت‌انگیز، سریعاً مطلع خواهید شد.
-                </p>
-              </div>
-            </div>
-            <Link
-              className="whitespace-nowrap px-space-lg py-2.5 rounded-full border border-border-warm bg-surface-cream/50 text-text-espresso hover:bg-surface-cream hover:border-accent-terracotta/40 font-label-md text-label-md transition-all shrink-0"
-              to="/shop"
-            >
-              ادامه گشت‌وگذار در بوتیک
-            </Link>
-          </div>
 
-          <div className="mt-space-3xl pt-space-2xl border-t border-border-subtle">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-space-sm mb-space-xl">
-              <div>
-                <span className="font-label-sm text-label-sm text-accent-terracotta font-semibold uppercase tracking-wider">انتخاب استایلیست‌های فسقلی</span>
-                <h3 className="font-headline-md text-headline-md text-text-espresso mt-1">پیشنهادهای مکمل و محبوب بوتیک برای شما</h3>
-              </div>
-              <Link className="text-accent-terracotta hover:text-accent-terracotta-deep font-label-md text-label-md transition-colors flex items-center gap-1" to="/shop">
-                <span>مشاهده تمام کالکشن جدید</span>
-                <svg className="w-4 h-4 stroke-current fill-none rotate-180" strokeWidth="2" viewBox="0 0 24 24">
-                  <path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round"></path>
-                </svg>
-              </Link>
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-space-sm md:gap-space-md">
-              {wishlistRecommendationSlugs.map((slug) => (
-                <RecommendationCard key={slug} product={productBySlug(slug)} />
-              ))}
-            </div>
-          </div>
         </div>
       </div>
     </main>

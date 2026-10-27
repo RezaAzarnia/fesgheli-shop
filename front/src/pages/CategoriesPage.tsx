@@ -2,9 +2,9 @@ import { Link } from 'react-router'
 import { categories } from '../data/categories'
 import { products } from '../data/products'
 import { Icon } from '../components/common/Icon'
-import { toFa } from '../lib/format'
+import { cx, toFa } from '../lib/format'
 
-// Fallback images for categories that do not have their own category asset
+// High-resolution authentic boutique photographs for each approved category
 const CATEGORY_IMAGE_MAP: Record<string, string> = {
   rompers: '/assets/images/categories/rompers.jpg',
   girls: '/assets/images/categories/girls.jpg',
@@ -22,9 +22,9 @@ const CATEGORY_IMAGE_MAP: Record<string, string> = {
 
 export function CategoriesPage() {
   return (
-    <main className="theme-shop main-trim max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-20 w-full">
-      {/* Breadcrumb */}
-      <nav aria-label="مسیر راهنما" className="flex items-center gap-1.5 text-xs text-text-muted mb-6 select-none">
+    <main className="theme-shop main-trim max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-20 w-full select-none">
+      {/* Breadcrumb Navigation */}
+      <nav aria-label="مسیر راهنما" className="flex items-center gap-1.5 text-xs text-text-muted mb-6">
         <Link to="/" className="hover:text-accent-terracotta transition-colors">
           صفحه اصلی
         </Link>
@@ -32,67 +32,71 @@ export function CategoriesPage() {
         <span className="text-text-espresso font-medium">دسته‌بندی‌های محصولات</span>
       </nav>
 
-      {/* Page Heading Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-surface-card border border-border-warm/80 p-6 sm:p-10 mb-10 shadow-sm">
+      {/* Editorial Boutique Header */}
+      <div className="relative overflow-hidden rounded-3xl bg-surface-card border border-border-warm p-6 sm:p-10 mb-8 sm:mb-12 shadow-sm">
         <div className="relative z-10 max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent-terracotta/10 text-accent-terracotta text-xs font-bold mb-3">
-            <Icon name="category" className="text-sm" />
-            <span>کالکشن کامل پوشاک کودک و نوزاد</span>
-          </span>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent-terracotta/10 text-accent-terracotta text-xs font-bold mb-3 border border-accent-terracotta/20">
+            <Icon name="child_care" className="text-base" />
+            <span>پوشاک لطیف نوزاد و کودک</span>
+          </div>
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-text-espresso mb-3 tracking-tight">
             دسته‌بندی‌های فسقلی
           </h1>
           <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
-            مجموعه‌ای منتخب از لطیف‌ترین و باکیفیت‌ترین لباس‌های نوزادی و خردسال، تولید شده از الیاف ۱۰۰٪ پنبه ارگانیک و طراحی‌های مینیمال آرامش‌بخش.
+            مجموعه‌ای منتخب از لطیف‌ترین لباس‌های نوزادی و خردسال با طراحی مینیمال، دوخته‌شده از مرغوب‌ترین الیاف طبیعی پنبه ارگانیک برای نهایت آسایش و لطافت پوست فرزند دلبندتان.
           </p>
         </div>
 
-        {/* Decorative elements */}
-        <div className="absolute left-6 -bottom-6 w-36 h-36 rounded-full bg-accent-terracotta/5 blur-2xl pointer-events-none" />
-        <div className="absolute left-24 top-6 w-24 h-24 rounded-full bg-brand-sage/10 blur-xl pointer-events-none" />
+        {/* Ambient background glows */}
+        <div className="absolute left-6 -bottom-8 w-44 h-44 rounded-full bg-accent-terracotta/5 blur-3xl pointer-events-none" />
+        <div className="absolute left-32 top-2 w-32 h-32 rounded-full bg-stock-sage/10 blur-2xl pointer-events-none" />
       </div>
 
-      {/* Categories Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-        {categories.map((cat) => {
+      {/* Categories Grid (2-cols on mobile, 3-cols on tablet, 4-cols on desktop) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
+        {categories.map((cat, idx) => {
           const count = products.filter((p) => p.categories.includes(cat.slug)).length
           const imageUrl = cat.image || CATEGORY_IMAGE_MAP[cat.slug] || '/assets/images/categories/rompers.jpg'
+          const isHighlight = idx === 0 || idx === 1
 
           return (
             <Link
               key={cat.slug}
               to={`/category/${cat.slug}`}
-              className="group flex flex-col bg-surface-card rounded-2xl border border-border-warm overflow-hidden shadow-xs hover:shadow-md hover:border-accent-terracotta/60 transition-all duration-300 hover:-translate-y-1"
+              className={cx(
+                'group flex flex-col bg-surface-card rounded-2xl border border-border-warm/80 overflow-hidden shadow-xs hover:shadow-lg hover:border-accent-terracotta/60 transition-all duration-300 hover:-translate-y-1',
+                isHighlight && 'sm:ring-1 sm:ring-accent-terracotta/20',
+              )}
             >
-              {/* Category Image */}
-              <div className="relative w-full aspect-square overflow-hidden bg-surface-container-low">
+              {/* Category Image Card */}
+              <div className="relative w-full aspect-[4/4.5] overflow-hidden bg-surface-container-low">
                 <img
                   src={imageUrl}
                   alt={cat.name}
                   loading="lazy"
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-108"
+                  className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-108"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent opacity-60 group-hover:opacity-40 transition-opacity" />
 
-                {/* Count Badge */}
-                <div className="absolute bottom-3 right-3 bg-surface-card/90 backdrop-blur-sm px-2.5 py-1 rounded-full text-[11px] font-bold text-text-espresso shadow-xs flex items-center gap-1">
-                  <span>{toFa(count)}</span>
+                {/* Model Count Badge */}
+                <div className="absolute bottom-2.5 right-2.5 bg-surface-card/95 backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-text-espresso shadow-xs flex items-center gap-1 border border-border-warm/60">
+                  <span className="text-accent-terracotta font-black">{toFa(count)}</span>
                   <span className="text-[10px] text-text-muted font-normal">{cat.unit || 'مدل'}</span>
                 </div>
               </div>
 
-              {/* Title & Arrow */}
-              <div className="p-3.5 sm:p-4 flex items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm sm:text-base font-bold text-text-espresso group-hover:text-accent-terracotta transition-colors">
+              {/* Title & Exploration Link */}
+              <div className="p-3 sm:p-4 flex items-center justify-between gap-2 bg-surface-card">
+                <div className="min-w-0">
+                  <h2 className="text-xs sm:text-sm lg:text-base font-bold text-text-espresso group-hover:text-accent-terracotta transition-colors truncate">
                     {cat.name}
                   </h2>
-                  <span className="text-[11px] text-text-muted block mt-0.5">
-                    {cat.shopLabel || 'مشاهده تمام مدل‌ها'}
+                  <span className="text-[10px] sm:text-[11px] text-text-muted block mt-0.5 truncate">
+                    {cat.shopLabel || 'مشاهده کالکشن'}
                   </span>
                 </div>
-                <div className="w-7 h-7 rounded-full bg-surface-secondary text-text-muted group-hover:bg-accent-terracotta group-hover:text-white flex items-center justify-center shrink-0 transition-all duration-200">
-                  <Icon name="arrow_back" className="text-sm" />
+                <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-surface-container text-text-muted group-hover:bg-accent-terracotta group-hover:text-white flex items-center justify-center shrink-0 transition-all duration-200 shadow-xs">
+                  <Icon name="arrow_back" className="text-xs sm:text-sm" />
                 </div>
               </div>
             </Link>

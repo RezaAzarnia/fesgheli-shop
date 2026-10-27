@@ -235,19 +235,14 @@ export function ShippingPage() {
               </div>
 
               {/* Real Parsimap Location Picker */}
-              <div className="pt-2">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-brand-dark flex items-center gap-1.5">
-                    <Icon name="pin_drop" className="text-base text-brand-terracotta" />
-                    تعیین موقعیت دقیق تحویل روی نقشه پارسی‌مپ
-                  </span>
-                  <span className="text-[11px] text-brand-muted">جهت تحویل سریع‌تر و بدون تماس سفیر</span>
-                </div>
+              <div className="pt-1">
                 <ParsimapLocationPicker
+                  heading="موقعیت تحویل روی نقشه"
                   lat={checkout.lat || (checkout.city === 'تهران' ? 35.6892 : undefined)}
                   lng={checkout.lng || (checkout.city === 'تهران' ? 51.389 : undefined)}
                   initialProvince={checkout.province}
                   initialCity={checkout.city}
+                  address={checkout.street}
                   onChange={({ lat, lng, province, city, address }) => {
                     updateCheckout({
                       lat,
@@ -314,7 +309,7 @@ export function ShippingPage() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-sm text-brand-dark">ارسال عادی با بسته‌بندی محافظ الیاف</span>
+                    <span className="font-bold text-sm text-brand-dark">ارسال عادی</span>
                     <span className="bg-brand-terracotta/10 text-brand-terracotta text-[11px] font-semibold px-2.5 py-0.5 rounded-full">سفیر اختصاصی و پست پیشتاز</span>
                   </div>
                   <p className="text-xs text-brand-muted mt-1 flex items-center gap-1.5">

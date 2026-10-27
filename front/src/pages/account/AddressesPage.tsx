@@ -400,17 +400,13 @@ export function AddressesPage() {
 
               {/* Parsimap Interactive Location Picker */}
               <div className="flex flex-col gap-1.5">
-                <label className="font-medium text-text-espresso flex items-center gap-1.5">
-                  <span className="text-accent-terracotta">📍</span>
-                  تعیین یا جابجایی دقیق موقعیت روی نقشه پارسی‌مپ
-                </label>
                 <ParsimapLocationPicker
-                  height={220}
-                  lat={editing.draft.lat ?? 35.6892}
-                  lng={editing.draft.lng ?? 51.389}
+                  heading="موقعیت نشانی روی نقشه"
+                  lat={editing.draft.lat}
+                  lng={editing.draft.lng}
                   initialProvince={editing.draft.province}
                   initialCity={editing.draft.city}
-                  showConfirmButton={false}
+                  address={editing.draft.street}
                   onChange={({ lat, lng, province, city, address }) => {
                     setDraft({
                       lat,

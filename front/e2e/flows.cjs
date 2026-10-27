@@ -126,9 +126,9 @@ const suites = [
       }],
       ['zoom modal', async (t, page) => {
         await page.locator('main img.cursor-zoom-in').click()
-        await t.visible('text=نمای بزرگ‌نمایی تار و پود بافت')
+        await t.visible('button[aria-label="بستن"]')
         await page.keyboard.press('Escape')
-        await page.locator('text=نمای بزرگ‌نمایی تار و پود بافت').waitFor({ state: 'hidden', timeout: 3000 })
+        await page.locator('button[aria-label="بستن"]').waitFor({ state: 'hidden', timeout: 3000 })
       }],
       ['reviews tab', async (t, page) => {
         await page.locator('[role=tab]:has-text("نظرات خریداران")').click()

@@ -16,17 +16,14 @@ const BANKS: { id: Method; title: string; subtitle: string; text: string; recomm
     text: 'پرداخت آنلاین مستقیم و سریع کلیه کارت‌های شتاب',
     recommended: true,
     logo: (
-      <svg viewBox="0 0 40 40" className="w-10 h-10 shrink-0 drop-shadow-xs" fill="none">
-        <rect width="40" height="40" rx="10" fill="#242220" />
-        <circle cx="20" cy="20" r="14.5" fill="#E8B023" />
-        <circle cx="20" cy="20" r="13" fill="#D39714" />
-        <path
-          d="M13 16C13 14 16 13 20 13C24 13 27 14 27 16V24C27 26 24 27 20 27C16 27 13 26 13 24V16Z"
-          fill="#3B2A11"
+      <div className="w-10 h-10 rounded-xl bg-white/95 border border-border-warm/70 p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
+        <img
+          src="/assets/images/payment/pasargad.webp"
+          alt="بانک پاسارگاد"
+          className="w-full h-full object-contain"
+          loading="lazy"
         />
-        <ellipse cx="20" cy="16" rx="7" ry="2.2" fill="#FCE597" />
-        <path d="M15 18H25V19.5H15V18ZM15 21H25V22.5H15V21Z" fill="#E8B023" />
-      </svg>
+      </div>
     ),
   },
   {
@@ -35,19 +32,14 @@ const BANKS: { id: Method; title: string; subtitle: string; text: string; recomm
     subtitle: 'پرداخت الکترونیک سداد ملی',
     text: 'پرداخت با تضمین پایداری شبکه شاپرک و سداد',
     logo: (
-      <svg viewBox="0 0 40 40" className="w-10 h-10 shrink-0 drop-shadow-xs" fill="none">
-        <rect width="40" height="40" rx="10" fill="#0D2E5C" />
-        <circle cx="20" cy="20" r="14" fill="#134785" />
-        <path
-          d="M20 9C20 9 23.5 13 23.5 16C23.5 18.5 21.8 20.2 20 20.2C18.2 20.2 16.5 18.5 16.5 16C16.5 13 20 9 20 9Z"
-          fill="#F5BA31"
+      <div className="w-10 h-10 rounded-xl bg-white/95 border border-border-warm/70 p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
+        <img
+          src="/assets/images/payment/sadad.svg"
+          alt="پرداخت الکترونیک سداد (بانک ملی)"
+          className="w-full h-full object-contain"
+          loading="lazy"
         />
-        <path
-          d="M12 21C14 20 17 21 20 24C23 21 26 20 28 21C26.5 25 23 29 20 30C17 29 13.5 25 12 21Z"
-          fill="#E5A820"
-        />
-        <circle cx="20" cy="22.5" r="2.2" fill="#0D2E5C" />
-      </svg>
+      </div>
     ),
   },
   {
@@ -56,13 +48,14 @@ const BANKS: { id: Method; title: string; subtitle: string; text: string; recomm
     subtitle: 'به‌پرداخت ملت (رتبه نخست شاپرک)',
     text: 'بالاترین سرعت تأیید تراکنش در شبکه بانکی کشور',
     logo: (
-      <svg viewBox="0 0 40 40" className="w-10 h-10 shrink-0 drop-shadow-xs" fill="none">
-        <rect width="40" height="40" rx="10" fill="#C9182B" />
-        <rect x="9" y="9" width="22" height="22" rx="4" fill="#930E1C" transform="rotate(45 20 20)" />
-        <rect x="12" y="12" width="16" height="16" rx="3" fill="#D32535" transform="rotate(45 20 20)" />
-        <circle cx="20" cy="20" r="4.5" fill="#FFFFFF" />
-        <circle cx="20" cy="20" r="2.2" fill="#930E1C" />
-      </svg>
+      <div className="w-10 h-10 rounded-xl bg-white/95 border border-border-warm/70 p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
+        <img
+          src="/assets/images/payment/mellat.svg"
+          alt="به‌پرداخت ملت"
+          className="w-full h-full object-contain"
+          loading="lazy"
+        />
+      </div>
     ),
   },
   {
@@ -71,19 +64,14 @@ const BANKS: { id: Method; title: string; subtitle: string; text: string; recomm
     subtitle: 'کلیه کارت‌های عضو شتاب کشور',
     text: 'پرداخت امن مستقیم با تمام کارت‌های بانکی عضو شتاب',
     logo: (
-      <svg viewBox="0 0 40 40" className="w-10 h-10 shrink-0 drop-shadow-xs" fill="none">
-        <rect width="40" height="40" rx="10" fill="#0A5A55" />
-        <path
-          d="M11 17C12.5 13 16 11 20 11C24 11 27.5 13 29 17L25 17C23.8 14.5 22 13.5 20 13.5C17.5 13.5 15.5 14.8 14.5 17L11 17Z"
-          fill="#2DD4BF"
+      <div className="w-10 h-10 rounded-xl bg-white/95 border border-border-warm/70 p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
+        <img
+          src="/assets/images/payment/shetab.png"
+          alt="شبکه پرداخت شتاب"
+          className="w-full h-full object-contain"
+          loading="lazy"
         />
-        <path
-          d="M29 23C27.5 27 24 29 20 29C16 29 12.5 27 11 23L15 23C16.2 25.5 18 26.5 20 26.5C22.5 26.5 24.5 25.2 25.5 23L29 23Z"
-          fill="#F5BA31"
-        />
-        <polygon points="31,17 26,13 26,21" fill="#2DD4BF" />
-        <polygon points="9,23 14,19 14,27" fill="#F5BA31" />
-      </svg>
+      </div>
     ),
   },
 ]
