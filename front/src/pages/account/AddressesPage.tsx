@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Modal } from '../../components/common/Modal'
+import { ParsimapLocationPicker } from '../../components/map/ParsimapLocationPicker'
 import { useAccount } from '../../context/account'
 import { cx, formatPhone, toEn, toFa } from '../../lib/format'
 import type { Address } from '../../types'
@@ -30,8 +31,19 @@ const TRASH_ICON =
   'M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0'
 const PLUS = <path d="M12 4.5v15m7.5-7.5h-15" strokeLinecap="round" strokeLinejoin="round"></path>
 
-type Draft = { recipient: string; phone: string; province: string; city: string; street: string; postalCode: string; title: string; isDefault: boolean }
-const EMPTY: Draft = { recipient: '', phone: '', province: 'تهران', city: 'تهران', street: '', postalCode: '', title: '', isDefault: false }
+type Draft = {
+  recipient: string
+  phone: string
+  province: string
+  city: string
+  street: string
+  postalCode: string
+  title: string
+  isDefault: boolean
+  lat?: number
+  lng?: number
+}
+const EMPTY: Draft = { recipient: '', phone: '', province: 'تهران', city: 'تهران', street: '', postalCode: '', title: '', isDefault: false, lat: 35.6892, lng: 51.389 }
 
 function AddressCard({ address, isDefault, onEdit, onDelete, onDefault }: { address: Address; isDefault: boolean; onEdit: () => void; onDelete: () => void; onDefault: () => void }) {
   return (
@@ -94,8 +106,14 @@ function AddressCard({ address, isDefault, onEdit, onDelete, onDefault }: { addr
           </svg>
           <p className="text-xs sm:text-sm font-medium text-text-espresso leading-relaxed">{address.street}</p>
         </div>
-        <div className="flex items-center gap-2 pt-0.5 text-[11px] text-text-cocoa">
+        <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] text-text-cocoa">
           <span className="px-2.5 py-0.5 rounded-md bg-surface-sand text-text-roasted font-mono font-bold border border-border-warm/60">کد پستی: {toFa(address.postalCode)}</span>
+          {address.lat && address.lng && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-stock-sage-bg text-stock-sage font-medium border border-stock-sage/20">
+              <span>📍</span>
+              <span>موقعیت تأییدشده روی نقشه پارسی‌مپ</span>
+            </span>
+          )}
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 pt-3.5 border-t border-border-warm/50">
@@ -160,7 +178,18 @@ export function AddressesPage() {
     setError('')
     setEditing({
       id: a.id,
-      draft: { recipient: a.recipient, phone: a.phone, province: a.province, city: a.city, street: a.street, postalCode: a.postalCode, title: a.title, isDefault: a.id === defaultAddressId },
+      draft: {
+        recipient: a.recipient,
+        phone: a.phone,
+        province: a.province,
+        city: a.city,
+        street: a.street,
+        postalCode: a.postalCode,
+        title: a.title,
+        isDefault: a.id === defaultAddressId,
+        lat: a.lat ?? 35.6892,
+        lng: a.lng ?? 51.389,
+      },
     })
   }
   const setDraft = (patch: Partial<Draft>) => setEditing((e) => (e ? { ...e, draft: { ...e.draft, ...patch } } : e))
@@ -188,6 +217,8 @@ export function AddressesPage() {
         street: d.street.trim(),
         postalCode: postal,
         note: existing?.note,
+        lat: d.lat,
+        lng: d.lng,
       },
       d.isDefault,
     )
@@ -361,9 +392,34 @@ export function AddressesPage() {
                   id="input-address-detail"
                   placeholder="نام خیابان، کوچه، پلاک، واحد یا طبقه..."
                   required
-                  rows={3}
+                  rows={2}
                   value={editing.draft.street}
                   onChange={(e) => setDraft({ street: e.target.value })}
+                />
+              </div>
+
+              {/* Parsimap Interactive Location Picker */}
+              <div className="flex flex-col gap-1.5">
+                <label className="font-medium text-text-espresso flex items-center gap-1.5">
+                  <span className="text-accent-terracotta">📍</span>
+                  تعیین یا جابجایی دقیق موقعیت روی نقشه پارسی‌مپ
+                </label>
+                <ParsimapLocationPicker
+                  height={220}
+                  lat={editing.draft.lat ?? 35.6892}
+                  lng={editing.draft.lng ?? 51.389}
+                  initialProvince={editing.draft.province}
+                  initialCity={editing.draft.city}
+                  showConfirmButton={false}
+                  onChange={({ lat, lng, province, city, address }) => {
+                    setDraft({
+                      lat,
+                      lng,
+                      ...(province ? { province } : {}),
+                      ...(city ? { city } : {}),
+                      ...(address && !editing.draft.street ? { street: address } : {}),
+                    })
+                  }}
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

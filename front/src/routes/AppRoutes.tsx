@@ -9,6 +9,7 @@ import { NotFoundPage } from '../pages/NotFoundPage'
 
 // Every page except the homepage is loaded on demand.
 const ShopPage = lazy(() => import('../pages/ShopPage').then((m) => ({ default: m.ShopPage })))
+const CategoriesPage = lazy(() => import('../pages/CategoriesPage').then((m) => ({ default: m.CategoriesPage })))
 const ProductPage = lazy(() => import('../pages/ProductPage').then((m) => ({ default: m.ProductPage })))
 const SearchPage = lazy(() => import('../pages/SearchPage').then((m) => ({ default: m.SearchPage })))
 const WishlistPage = lazy(() => import('../pages/WishlistPage').then((m) => ({ default: m.WishlistPage })))
@@ -44,6 +45,7 @@ export function AppRoutes() {
       <Route element={<StoreLayout />}>
         <Route index element={<HomePage />} />
         <Route path="shop" element={<Page><ShopPage scope={{ kind: 'shop' }} /></Page>} />
+        <Route path="categories" element={<Page><CategoriesPage /></Page>} />
         <Route path="category/:slug" element={<Page><CategoryRoute /></Page>} />
         <Route path="product/:slug" element={<Page><ProductPage /></Page>} />
         <Route path="search" element={<Page><SearchPage /></Page>} />

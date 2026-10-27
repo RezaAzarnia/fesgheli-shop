@@ -22,6 +22,8 @@ export const initialAddresses: Address[] = [
     city: 'تهران',
     street: 'خیابان ملاصدرا، بعد از پل کردستان، بن‌بست شادمان، پلاک ۱۸، زنگ ۳',
     postalCode: '1991734512',
+    lat: 35.7601,
+    lng: 51.3995,
   },
   {
     id: 'office',
@@ -35,6 +37,8 @@ export const initialAddresses: Address[] = [
     street: 'پاسداران، خیابان شهید پایدارفرد، نبش بوستان پنجم، ساختمان سپهر، طبقه ۳، واحد ۱۲',
     postalCode: '1668754221',
     note: 'ساعت تحویل هماهنگ‌شده: ۹ الی ۱۷ در روزهای کاری',
+    lat: 35.7725,
+    lng: 51.465,
   },
 ]
 

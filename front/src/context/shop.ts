@@ -36,6 +36,8 @@ export type CheckoutInfo = {
   courierNote: string
   paymentMethod: 'pasargad' | 'melli' | 'mellat' | 'shetab'
   agreed: boolean
+  lat?: number
+  lng?: number
 }
 
 export type ShopState = {

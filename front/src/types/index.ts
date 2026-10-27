@@ -106,6 +106,8 @@ export type Address = {
   street: string
   postalCode: string
   note?: string
+  lat?: number
+  lng?: number
 }
 
 export type ShipTo = {

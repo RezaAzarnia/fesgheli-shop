@@ -68,7 +68,33 @@ function ProductView({ product }: { product: Product }) {
   const [zoomOpen, setZoomOpen] = useState(false)
   const sizeGuideOpen = params.get('size-guide') === '1'
   const addedTimer = useRef<number | undefined>(undefined)
+  const touchStartXRef = useRef<number | null>(null)
+  const touchEndXRef = useRef<number | null>(null)
   useEffect(() => () => window.clearTimeout(addedTimer.current), [])
+
+  const nextImage = () => setImageIdx((prev) => (prev + 1) % gallery.length)
+  const prevImage = () => setImageIdx((prev) => (prev - 1 + gallery.length) % gallery.length)
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartXRef.current = e.targetTouches[0].clientX
+    touchEndXRef.current = null
+  }
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    touchEndXRef.current = e.targetTouches[0].clientX
+  }
+
+  const handleTouchEnd = () => {
+    if (touchStartXRef.current === null || touchEndXRef.current === null) return
+    const diff = touchStartXRef.current - touchEndXRef.current
+    if (diff > 40) {
+      nextImage()
+    } else if (diff < -40) {
+      prevImage()
+    }
+    touchStartXRef.current = null
+    touchEndXRef.current = null
+  }
 
   const wished = isWished(product.slug)
   const color = product.colors[colorIdx]
@@ -274,32 +300,86 @@ function ProductView({ product }: { product: Product }) {
 
           {/* Gallery */}
           <div className="lg:col-span-6 flex flex-col gap-4 order-1 lg:order-2">
-            <div className="relative w-full aspect-[4/4.8] rounded-2xl overflow-hidden bg-surface-secondary/60 border border-border-warm/70 shadow-sm group">
+            <div
+              className="relative w-full aspect-[4/4.8] rounded-2xl overflow-hidden bg-surface-secondary/60 border border-border-warm/70 shadow-sm group select-none touch-pan-y"
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+            >
               <img
                 alt={product.name}
                 className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 cursor-zoom-in"
                 src={gallery[imageIdx]}
                 onClick={() => setZoomOpen(true)}
               />
+
+              {/* Navigation Chevrons */}
+              {gallery.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      prevImage()
+                    }}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-surface-card/85 text-text-espresso hover:bg-surface-card hover:text-accent-terracotta flex items-center justify-center backdrop-blur-xs shadow-md transition-all z-10 opacity-80 hover:opacity-100"
+                    aria-label="تصویر قبلی"
+                  >
+                    <Icon name="chevron_right" className="text-xl" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      nextImage()
+                    }}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-surface-card/85 text-text-espresso hover:bg-surface-card hover:text-accent-terracotta flex items-center justify-center backdrop-blur-xs shadow-md transition-all z-10 opacity-80 hover:opacity-100"
+                    aria-label="تصویر بعدی"
+                  >
+                    <Icon name="chevron_left" className="text-xl" />
+                  </button>
+                </>
+              )}
+
+              {/* Badges */}
               <div className="absolute top-4 right-4 flex flex-col gap-1.5 pointer-events-none">
                 {product.discount && <span className="bg-badge-discount text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow-xs">{formatPercent(product.discount)} تخفیف</span>}
                 {product.inStock && (
                   <span className="bg-surface-card/95 text-stock-in text-[10px] font-semibold px-2 py-0.5 rounded-full backdrop-blur-sm border border-border-subtle shadow-xs">آماده ارسال</span>
                 )}
               </div>
-              <div className="absolute bottom-3 left-3 bg-surface-card/90 backdrop-blur-sm text-text-muted text-[11px] px-2.5 py-1 rounded-full border border-border-subtle flex items-center gap-1 pointer-events-none">
+
+              {/* Mobile Dot Indicators */}
+              {gallery.length > 1 && (
+                <div className="absolute bottom-3 right-1/2 translate-x-1/2 flex items-center gap-1.5 z-10 pointer-events-none">
+                  {gallery.map((_, i) => (
+                    <span
+                      key={i}
+                      className={cx(
+                        'h-1.5 rounded-full transition-all duration-300',
+                        i === imageIdx ? 'w-4 bg-accent-terracotta shadow-xs' : 'w-1.5 bg-black/30 backdrop-blur-xs',
+                      )}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* Zoom hint */}
+              <div className="hidden sm:flex absolute bottom-3 left-3 bg-surface-card/90 backdrop-blur-sm text-text-muted text-[11px] px-2.5 py-1 rounded-full border border-border-subtle items-center gap-1 pointer-events-none">
                 <Icon name="zoom_in" className="text-[14px]" />
                 <span>کلیک برای بزرگنمایی بافت</span>
               </div>
             </div>
+
+            {/* Thumbnail Carousel / Strip */}
             {gallery.length > 1 && (
-              <div className="grid grid-cols-4 gap-3">
+              <div className="flex items-center gap-2.5 sm:gap-3 overflow-x-auto pb-1 scrollbar-none">
                 {gallery.map((src, i) => (
                   <button
                     key={src}
                     className={cx(
-                      'thumb-btn aspect-square rounded-xl overflow-hidden bg-surface-card shadow-xs transition-all relative',
-                      i === imageIdx ? 'border-2 border-accent-terracotta' : 'border border-border-warm hover:border-accent-terracotta/60',
+                      'thumb-btn w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-xl overflow-hidden bg-surface-card shadow-xs transition-all relative',
+                      i === imageIdx ? 'border-2 border-accent-terracotta ring-2 ring-accent-terracotta/25' : 'border border-border-warm hover:border-accent-terracotta/60 opacity-80 hover:opacity-100',
                     )}
                     type="button"
                     aria-label={`تصویر ${toFa(i + 1)}`}

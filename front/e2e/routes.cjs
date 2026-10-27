@@ -7,6 +7,7 @@ const PENDING_PHONE = { 'fesgholi:pending-phone': '"09123456789"' }
 const ROUTES = [
   ['/', 'h1:has-text("دنیای لطیف لباس‌های")'],
   ['/shop', 'h1:has-text("فروشگاه فسقلی")'],
+  ['/categories', 'h1:has-text("دسته‌بندی‌های فسقلی")'],
   ['/shop?discount=1', 'text=تخفیف جشنواره'],
   ['/category/girls', 'h1:has-text("لباس دخترانه")'],
   ['/category/unknown-slug', 'text=اوه! این صفحه پیدا نشد'],

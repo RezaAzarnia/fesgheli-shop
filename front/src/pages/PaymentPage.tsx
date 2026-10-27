@@ -8,58 +8,82 @@ import { cx, formatPhoneSpaced, formatPrice, toEn, toFa } from '../lib/format'
 
 type Method = CheckoutInfo['paymentMethod']
 
-const BANKS: { id: Method; title: string; text: string; recommended?: boolean; icon: ReactNode }[] = [
+const BANKS: { id: Method; title: string; subtitle: string; text: string; recommended?: boolean; logo: ReactNode }[] = [
   {
     id: 'pasargad',
     title: 'درگاه بانک پاسارگاد',
-    text: 'پرداخت آنلاین مستقیم و پایدار',
+    subtitle: 'پرداخت امن پاسارگاد (پپکو)',
+    text: 'پرداخت آنلاین مستقیم و سریع کلیه کارت‌های شتاب',
     recommended: true,
-    icon: (
-      <>
-        <rect height="14" rx="2" width="20" x="2" y="5"></rect>
-        <line x1="2" x2="22" y1="10" y2="10"></line>
-        <circle cx="7" cy="15" r="1"></circle>
-      </>
+    logo: (
+      <svg viewBox="0 0 40 40" className="w-10 h-10 shrink-0 drop-shadow-xs" fill="none">
+        <rect width="40" height="40" rx="10" fill="#242220" />
+        <circle cx="20" cy="20" r="14.5" fill="#E8B023" />
+        <circle cx="20" cy="20" r="13" fill="#D39714" />
+        <path
+          d="M13 16C13 14 16 13 20 13C24 13 27 14 27 16V24C27 26 24 27 20 27C16 27 13 26 13 24V16Z"
+          fill="#3B2A11"
+        />
+        <ellipse cx="20" cy="16" rx="7" ry="2.2" fill="#FCE597" />
+        <path d="M15 18H25V19.5H15V18ZM15 21H25V22.5H15V21Z" fill="#E8B023" />
+      </svg>
     ),
   },
   {
     id: 'melli',
-    title: 'درگاه بانک ملی ایران',
-    text: 'پرداخت از طریق سداد ملی',
-    icon: (
-      <>
-        <line x1="3" x2="21" y1="22" y2="22"></line>
-        <line x1="6" x2="6" y1="18" y2="11"></line>
-        <line x1="10" x2="10" y1="18" y2="11"></line>
-        <line x1="14" x2="14" y1="18" y2="11"></line>
-        <line x1="18" x2="18" y1="18" y2="11"></line>
-        <polygon points="12 2 20 7 4 7"></polygon>
-      </>
+    title: 'درگاه پرداخت سداد (بانک ملی)',
+    subtitle: 'پرداخت الکترونیک سداد ملی',
+    text: 'پرداخت با تضمین پایداری شبکه شاپرک و سداد',
+    logo: (
+      <svg viewBox="0 0 40 40" className="w-10 h-10 shrink-0 drop-shadow-xs" fill="none">
+        <rect width="40" height="40" rx="10" fill="#0D2E5C" />
+        <circle cx="20" cy="20" r="14" fill="#134785" />
+        <path
+          d="M20 9C20 9 23.5 13 23.5 16C23.5 18.5 21.8 20.2 20 20.2C18.2 20.2 16.5 18.5 16.5 16C16.5 13 20 9 20 9Z"
+          fill="#F5BA31"
+        />
+        <path
+          d="M12 21C14 20 17 21 20 24C23 21 26 20 28 21C26.5 25 23 29 20 30C17 29 13.5 25 12 21Z"
+          fill="#E5A820"
+        />
+        <circle cx="20" cy="22.5" r="2.2" fill="#0D2E5C" />
+      </svg>
     ),
   },
   {
     id: 'mellat',
     title: 'درگاه به‌پرداخت ملت',
-    text: 'سرعت و پایداری بالا',
-    icon: (
-      <>
-        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-        <path d="M8 12h8"></path>
-        <path d="M12 8v8"></path>
-      </>
+    subtitle: 'به‌پرداخت ملت (رتبه نخست شاپرک)',
+    text: 'بالاترین سرعت تأیید تراکنش در شبکه بانکی کشور',
+    logo: (
+      <svg viewBox="0 0 40 40" className="w-10 h-10 shrink-0 drop-shadow-xs" fill="none">
+        <rect width="40" height="40" rx="10" fill="#C9182B" />
+        <rect x="9" y="9" width="22" height="22" rx="4" fill="#930E1C" transform="rotate(45 20 20)" />
+        <rect x="12" y="12" width="16" height="16" rx="3" fill="#D32535" transform="rotate(45 20 20)" />
+        <circle cx="20" cy="20" r="4.5" fill="#FFFFFF" />
+        <circle cx="20" cy="20" r="2.2" fill="#930E1C" />
+      </svg>
     ),
   },
   {
     id: 'shetab',
-    title: 'پرداخت مستقیم شتاب',
-    text: 'سایر کارت‌های عضو شتاب',
-    icon: (
-      <>
-        <rect height="14" rx="2" width="20" x="2" y="5"></rect>
-        <path d="M2 10h20"></path>
-        <path d="M6 15h2"></path>
-        <path d="M10 15h4"></path>
-      </>
+    title: 'درگاه جامع شاپرک / شتاب',
+    subtitle: 'کلیه کارت‌های عضو شتاب کشور',
+    text: 'پرداخت امن مستقیم با تمام کارت‌های بانکی عضو شتاب',
+    logo: (
+      <svg viewBox="0 0 40 40" className="w-10 h-10 shrink-0 drop-shadow-xs" fill="none">
+        <rect width="40" height="40" rx="10" fill="#0A5A55" />
+        <path
+          d="M11 17C12.5 13 16 11 20 11C24 11 27.5 13 29 17L25 17C23.8 14.5 22 13.5 20 13.5C17.5 13.5 15.5 14.8 14.5 17L11 17Z"
+          fill="#2DD4BF"
+        />
+        <path
+          d="M29 23C27.5 27 24 29 20 29C16 29 12.5 27 11 23L15 23C16.2 25.5 18 26.5 20 26.5C22.5 26.5 24.5 25.2 25.5 23L29 23Z"
+          fill="#F5BA31"
+        />
+        <polygon points="31,17 26,13 26,21" fill="#2DD4BF" />
+        <polygon points="9,23 14,19 14,27" fill="#F5BA31" />
+      </svg>
     ),
   },
 ]
@@ -233,10 +257,8 @@ export function PaymentPage() {
                           <span className="text-[12px] text-text-muted mt-0.5">{b.text}</span>
                         </div>
                       </div>
-                      <div className={cx('w-9 h-9 rounded-lg flex items-center justify-center shrink-0', on ? 'bg-primary/10 text-primary' : 'bg-surface-container text-text-muted')}>
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
-                          {b.icon}
-                        </svg>
+                      <div className="flex items-center justify-center shrink-0">
+                        {b.logo}
                       </div>
                     </label>
                   )

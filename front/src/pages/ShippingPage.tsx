@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { Icon } from '../components/common/Icon'
+import { ParsimapLocationPicker } from '../components/map/ParsimapLocationPicker'
 import { useAccount } from '../context/account'
 import { useShop, type CheckoutInfo } from '../context/shop'
 import { DELIVERY_SLOTS, validateCheckout } from '../lib/checkout'
@@ -67,7 +68,17 @@ export function ShippingPage() {
   const chooseAddress = (id: string) => {
     const a = addresses.find((x) => x.id === id)
     if (!a) return
-    updateCheckout({ addressId: a.id, recipient: a.recipient, phone: a.phone, province: a.province, city: a.city, street: a.street, postalCode: a.postalCode })
+    updateCheckout({
+      addressId: a.id,
+      recipient: a.recipient,
+      phone: a.phone,
+      province: a.province,
+      city: a.city,
+      street: a.street,
+      postalCode: a.postalCode,
+      lat: a.lat,
+      lng: a.lng,
+    })
     setPickerOpen(false)
   }
 
@@ -223,55 +234,30 @@ export function ShippingPage() {
                 </div>
               </div>
 
-              {/* Map (illustrative only — no map provider is connected yet) */}
+              {/* Real Parsimap Location Picker */}
               <div className="pt-2">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-brand-dark flex items-center gap-1.5">
                     <Icon name="pin_drop" className="text-base text-brand-terracotta" />
-                    تعیین موقعیت دقیق روی نقشه
+                    تعیین موقعیت دقیق تحویل روی نقشه پارسی‌مپ
                   </span>
-                  <span className="text-[11px] text-brand-muted">جهت تحویل سریع‌تر و بدون خطا توسط سفیر</span>
+                  <span className="text-[11px] text-brand-muted">جهت تحویل سریع‌تر و بدون تماس سفیر</span>
                 </div>
-                <div className="border border-brand-border rounded-2xl overflow-hidden bg-surface-secondary relative shadow-inner">
-                  <div className="p-2.5 bg-brand-card/95 border-b border-brand-border flex flex-wrap gap-2 items-center justify-between z-10 relative">
-                    <div className="relative flex-1 min-w-[200px]">
-                      <input className="w-full bg-surface-container-low border border-brand-border/80 focus:border-brand-terracotta rounded-lg py-1.5 pr-8 pl-3 text-xs text-brand-dark" placeholder="جستجوی نام محله، خیابان..." type="text" aria-label="جستجوی محله روی نقشه" />
-                      <Icon name="search" className="absolute right-2.5 top-2 text-brand-muted text-sm pointer-events-none" />
-                    </div>
-                    <button className="inline-flex items-center gap-1.5 bg-brand-sand hover:bg-brand-border/60 text-brand-dark px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors" type="button">
-                      <Icon name="my_location" className="text-sm text-brand-terracotta" />
-                      <span>ثبت موقعیت فعلی من</span>
-                    </button>
-                  </div>
-                  <div className="h-48 w-full map-pattern relative flex items-center justify-center overflow-hidden">
-                    <div className="absolute inset-0 opacity-20 pointer-events-none">
-                      <div className="w-full h-2 bg-brand-border transform -rotate-12 translate-y-16"></div>
-                      <div className="w-full h-3 bg-brand-border transform rotate-6 translate-y-32"></div>
-                      <div className="w-2 h-full bg-brand-border transform rotate-45 translate-x-32"></div>
-                    </div>
-                    <div className="absolute top-4 right-10 bg-emerald-100/80 text-emerald-800 text-[10px] font-medium px-2 py-0.5 rounded-md border border-emerald-200">بوستان گفتگو</div>
-                    <div className="relative z-10 flex flex-col items-center">
-                      <div className="w-9 h-9 rounded-full bg-brand-terracotta text-white flex items-center justify-center shadow-lg shadow-brand-terracotta/40 animate-bounce">
-                        <Icon name="location_on" fill className="text-xl" />
-                      </div>
-                      <div className="w-3 h-1 bg-brand-dark/20 rounded-full blur-[1px]"></div>
-                    </div>
-                    <div className="absolute bottom-3 left-3 bg-brand-card/95 rounded-lg border border-brand-border/80 shadow-sm flex flex-col">
-                      <button className="p-1 hover:bg-brand-sand text-brand-dark border-b border-brand-border/60" title="بزرگ‌نمایی" type="button">
-                        <Icon name="add" className="text-sm" />
-                      </button>
-                      <button className="p-1 hover:bg-brand-sand text-brand-dark" title="کوچک‌نمایی" type="button">
-                        <Icon name="remove" className="text-sm" />
-                      </button>
-                    </div>
-                    <div className="absolute bottom-3 right-3 bg-white/95 border border-brand-border px-3 py-1 rounded-full text-[11px] text-brand-dark shadow-sm flex items-center gap-1.5 max-w-[60%]">
-                      <span className="w-2 h-2 rounded-full bg-brand-sage animate-ping shrink-0"></span>
-                      <span className="truncate">
-                        موقعیت انتخابی: {checkout.city}، {checkout.street.split('،').slice(0, 2).join('،')}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                <ParsimapLocationPicker
+                  lat={checkout.lat || (checkout.city === 'تهران' ? 35.6892 : undefined)}
+                  lng={checkout.lng || (checkout.city === 'تهران' ? 51.389 : undefined)}
+                  initialProvince={checkout.province}
+                  initialCity={checkout.city}
+                  onChange={({ lat, lng, province, city, address }) => {
+                    updateCheckout({
+                      lat,
+                      lng,
+                      ...(province ? { province } : {}),
+                      ...(city ? { city } : {}),
+                      ...(address ? { street: address } : {}),
+                    })
+                  }}
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
@@ -580,24 +566,25 @@ export function ShippingPage() {
             </svg>
           </Link>
         </div>
-        <div className="flex flex-wrap items-start justify-start gap-4">
+        {/* Compact horizontal checkout carousel on mobile, grid on desktop */}
+        <div className="flex overflow-x-auto sm:flex-wrap items-stretch justify-start gap-4 pb-3 sm:pb-0 scrollbar-none snap-x snap-mandatory -mx-2 px-2 sm:mx-0 sm:px-0">
           {cart.map((row) => (
-            <div key={row.id} className="w-full sm:w-[190px] bg-brand-card border border-brand-border rounded-xl p-3 flex flex-col justify-between shadow-none">
+            <div key={row.id} className="w-[170px] sm:w-[190px] shrink-0 snap-start bg-brand-card border border-brand-border rounded-xl p-3 flex flex-col justify-between shadow-none transition-transform hover:-translate-y-0.5">
               <div>
-                <div className="w-full h-[125px] rounded-xl overflow-hidden bg-surface-container-low">
+                <div className="w-full h-[120px] rounded-xl overflow-hidden bg-surface-container-low">
                   <img alt={row.product.name} className="w-full h-full object-cover" src={row.product.image} />
                 </div>
-                <h4 className="font-bold text-[14px] text-brand-dark leading-snug line-clamp-2 min-h-[38px] mt-2" title={row.product.name}>
+                <h4 className="font-bold text-[13px] sm:text-[14px] text-brand-dark leading-snug line-clamp-2 min-h-[36px] mt-2" title={row.product.name}>
                   {row.product.name}
                 </h4>
-                <p className="text-[12px] text-brand-muted mt-1 truncate">
+                <p className="text-[11px] sm:text-[12px] text-brand-muted mt-1 truncate">
                   سایز: {row.size} · {row.color}
                 </p>
               </div>
               <div className="pt-2.5 mt-2.5 border-t border-brand-border/50 flex items-center justify-between">
                 <span className="bg-surface-container-low border border-brand-border/60 px-2 py-0.5 rounded text-[11px] text-brand-dark font-medium">تعداد: {toFa(row.qty)}</span>
-                <span className="font-bold text-brand-terracotta text-[15px]">
-                  {formatPrice(row.product.price * row.qty)} <span className="text-[11px] font-normal text-brand-muted">تومان</span>
+                <span className="font-bold text-brand-terracotta text-[14px] sm:text-[15px]">
+                  {formatPrice(row.product.price * row.qty)} <span className="text-[10px] font-normal text-brand-muted">تومان</span>
                 </span>
               </div>
             </div>

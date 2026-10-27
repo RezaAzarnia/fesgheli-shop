@@ -15,7 +15,7 @@ const NAV: NavItem[] = [
     to: '/shop',
     isActive: (p, q) => (p === '/shop' && q.get('discount') !== '1') || p.startsWith('/product/') || p === '/search',
   },
-  { label: 'دسته‌بندی‌ها', to: '/#categories', isActive: (p) => p.startsWith('/category/') && p !== '/category/newborn' },
+  { label: 'دسته‌بندی‌ها', to: '/categories', isActive: (p) => p === '/categories' || (p.startsWith('/category/') && p !== '/category/newborn') },
   { label: 'کالکشن نوزادی', to: '/category/newborn', isActive: (p) => p === '/category/newborn' },
   { label: 'تخفیف‌های ویژه', to: '/shop?discount=1', isActive: (p, q) => p === '/shop' && q.get('discount') === '1' },
   { label: 'درباره ما', to: '/about', isActive: (p) => p === '/about' },
@@ -42,7 +42,8 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [isCompact, setIsCompact] = useState(false)
-  const [isHidden, setIsHidden] = useState(false)
+  const [isRetracted, setIsRetracted] = useState(false)
+  const [isMobileHidden, setIsMobileHidden] = useState(false)
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
@@ -64,7 +65,6 @@ export function Header() {
     const el = headerRef.current
     if (!el) return
     const update = () => {
-      // Only measure when at top of page or not compacted to prevent layout shift while scrolling
       if (window.scrollY <= 20) {
         document.documentElement.style.setProperty('--header-h', `${el.offsetHeight}px`)
       }
@@ -85,7 +85,7 @@ export function Header() {
     if (pathname === '/search') setQuery(params.get('q') ?? '')
   }
 
-  // Smart Header scroll effect
+  // Smart Header scroll effect: desktop header retracts behind sticky nav, mobile smoothly hides/reveals
   useEffect(() => {
     const onScroll = () => {
       if (tickingRef.current) return
@@ -97,24 +97,23 @@ export function Header() {
         const diff = currentScrollY - lastScrollY
 
         if (currentScrollY <= 25) {
-          // At top of page: restore full original header
           setIsCompact(false)
-          setIsHidden(false)
+          setIsRetracted(false)
+          setIsMobileHidden(false)
         } else {
-          // Scrolled down: become compact glass
           setIsCompact(true)
 
-          // If drawer or search is open or reduced motion, never hide
           if (!menuOpen && !searchOpen && !prefersReducedMotion) {
-            if (diff > 8 && currentScrollY > 110) {
-              // Scrolling down -> hide smoothly
-              setIsHidden(true)
+            if (diff > 6 && currentScrollY > 100) {
+              setIsRetracted(true)
+              setIsMobileHidden(true)
             } else if (diff < -6) {
-              // Scrolling up -> reveal compact header
-              setIsHidden(false)
+              setIsRetracted(false)
+              setIsMobileHidden(false)
             }
           } else {
-            setIsHidden(false)
+            setIsRetracted(false)
+            setIsMobileHidden(false)
           }
         }
 
@@ -195,31 +194,29 @@ export function Header() {
   return (
     <header
       ref={headerRef}
-      className={cx(
-        'fixed top-0 inset-x-0 w-full z-50 transition-transform',
-        prefersReducedMotion ? 'duration-0' : 'duration-300 ease-in-out',
-        isHidden && !menuOpen && !searchOpen ? '-translate-y-full' : 'translate-y-0',
-      )}
+      className="fixed top-0 inset-x-0 w-full z-50"
     >
       {/* 1. TOP ANNOUNCEMENT BAR (Smoothly collapses when scrolling down) */}
       <div
         className={cx(
           'bg-primary text-on-primary text-xs font-medium text-center flex items-center justify-center gap-2 overflow-hidden transition-all',
           prefersReducedMotion ? 'duration-0' : 'duration-300',
-          isCompact ? 'max-h-0 py-0 opacity-0 pointer-events-none' : 'max-h-10 py-1.5 px-4 opacity-100',
+          isCompact || isRetracted ? 'max-h-0 py-0 opacity-0 pointer-events-none' : 'max-h-10 py-1.5 px-4 opacity-100',
         )}
       >
         <Icon name="local_shipping" className="text-[16px]" />
         <span>ارسال رایگان برای خریدهای بالای ۸۰۰ هزار تومان • ضمانت ۷ روزه بازگشت کالا</span>
       </div>
 
-      {/* 2. MAIN HEADER BAR with dynamic glassmorphism */}
+      {/* 2. MAIN HEADER BAR (retracts behind sticky navigation on desktop downscroll; slides on mobile) */}
       <div
         className={cx(
           'transition-all duration-300 border-b border-border-warm/70',
-          isCompact
-            ? 'bg-surface-ivory/85 backdrop-blur-md shadow-boutique'
-            : 'bg-surface-ivory/95 backdrop-blur-md shadow-xs',
+          isCompact ? 'bg-surface-ivory/85 backdrop-blur-md shadow-xs' : 'bg-surface-ivory/95 backdrop-blur-md',
+          isMobileHidden && !menuOpen && !searchOpen ? 'max-xl:-translate-y-full max-xl:opacity-0' : 'max-xl:translate-y-0 max-xl:opacity-100',
+          isRetracted
+            ? 'xl:max-h-0 xl:opacity-0 xl:-translate-y-6 xl:pointer-events-none xl:border-b-0 overflow-hidden py-0'
+            : 'xl:max-h-24 xl:opacity-100 xl:translate-y-0',
         )}
       >
         <div className="max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop">
@@ -311,11 +308,70 @@ export function Header() {
               </Link>
             </div>
           </div>
+        </div>
+      </div>
 
-          {/* DESKTOP NAVIGATION PILLS (xl+) */}
-          <div className="hidden xl:flex items-center justify-center gap-1 py-2 border-t border-border-warm/60">
-            <nav className="flex items-center gap-1">{navLinks(false)}</nav>
-          </div>
+      {/* 3. STICKY DESKTOP NAVIGATION BAR WITH RICH GLASSMORPHISM */}
+      <div
+        className={cx(
+          'hidden xl:block transition-all duration-300 border-b border-border-warm/70',
+          isCompact || isRetracted
+            ? 'bg-surface-ivory/85 backdrop-blur-md shadow-boutique-sm py-2.5'
+            : 'bg-surface-ivory/95 border-t border-border-warm/60 py-2',
+        )}
+      >
+        <div className="max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop flex items-center justify-between">
+          {/* Mini brand when retracted */}
+          {isRetracted ? (
+            <div className="flex items-center gap-2 w-36 transition-all duration-300">
+              <Link to="/" className="flex items-center gap-2 group">
+                <div className="w-8 h-8 rounded-full bg-accent-terracotta text-white flex items-center justify-center font-bold shadow-xs">
+                  <Icon name="child_care" className="text-[18px]" />
+                </div>
+                <span className="font-headline-md text-base font-bold text-text-espresso group-hover:text-accent-terracotta transition-colors">
+                  فسقلی
+                </span>
+              </Link>
+            </div>
+          ) : (
+            <div className="w-0 overflow-hidden" aria-hidden="true" />
+          )}
+
+          {/* Center Navigation links */}
+          <nav className="flex items-center gap-1 mx-auto">{navLinks(false)}</nav>
+
+          {/* Mini actions when retracted */}
+          {isRetracted ? (
+            <div className="flex items-center gap-1.5 w-36 justify-end transition-all duration-300">
+              <ThemeSelector compact />
+              <Link
+                to="/wishlist"
+                className="relative p-1.5 text-text-espresso hover:text-accent-terracotta rounded-full transition-colors"
+                title="علاقه‌مندی‌ها (شناور)"
+              >
+                <Icon name="favorite" className="text-[20px]" />
+                {wishlist.length > 0 && (
+                  <span className="absolute top-0.5 left-0.5 bg-accent-terracotta text-white text-[10px] w-3.5 h-3.5 rounded-full flex items-center justify-center font-bold">
+                    {toFa(wishlist.length)}
+                  </span>
+                )}
+              </Link>
+              <Link
+                to="/cart"
+                className="relative p-1.5 text-text-espresso hover:text-accent-terracotta rounded-full transition-colors"
+                title="سبد خرید (شناور)"
+              >
+                <Icon name="shopping_bag" className="text-[20px]" />
+                {totals.count > 0 && (
+                  <span className="absolute top-0.5 left-0.5 bg-accent-terracotta text-white text-[10px] w-3.5 h-3.5 rounded-full flex items-center justify-center font-bold">
+                    {toFa(totals.count)}
+                  </span>
+                )}
+              </Link>
+            </div>
+          ) : (
+            <div className="w-0 overflow-hidden" aria-hidden="true" />
+          )}
         </div>
       </div>
 
