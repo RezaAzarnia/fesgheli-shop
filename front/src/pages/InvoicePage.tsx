@@ -80,7 +80,7 @@ export function InvoicePage() {
 
         <div className="w-full py-8 md:py-12 px-4 md:px-6 flex justify-center bg-bg-canvas print:bg-white print:p-0">
           <article
-            className="w-full max-w-[860px] bg-surface-container-lowest rounded-2xl shadow-sm border border-[#E6DDD0] p-6 sm:p-10 text-on-surface flex flex-col gap-8 print-color-adjust"
+            className="w-full max-w-[860px] bg-surface-container-lowest rounded-2xl shadow-sm border border-[#E6DDD0] p-4 sm:p-10 text-on-surface flex flex-col gap-6 sm:gap-8 print-color-adjust"
             id="printable-invoice"
           >
             <header className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 pb-6 bg-surface-container-low rounded-xl p-5 border border-[#E6DDD0]/60">

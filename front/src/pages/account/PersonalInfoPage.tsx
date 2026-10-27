@@ -68,7 +68,7 @@ export function PersonalInfoPage() {
         )}
       </div>
 
-      <div className="bg-surface-ivory rounded-[20px] p-6 sm:p-8 border border-border-warm shadow-boutique transition-all duration-300 relative">
+      <div className="bg-surface-ivory rounded-[20px] p-4 sm:p-8 border border-border-warm shadow-boutique transition-all duration-300 relative">
         {saved && (
           <div className="flex mb-5 p-3.5 bg-stock-sage-bg border border-stock-sage/20 rounded-xl text-stock-sage text-xs font-semibold items-center gap-2" role="status">
             <svg className="w-4 h-4 stroke-current fill-none stroke-2 shrink-0" viewBox="0 0 24 24">

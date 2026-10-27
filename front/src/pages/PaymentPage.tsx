@@ -124,20 +124,20 @@ export function PaymentPage() {
 
         <section className="w-full bg-surface-card rounded-2xl p-4 sm:p-5 border border-border-warm shadow-sm mb-8">
           <nav aria-label="روند خرید و تسویه‌حساب" className="flex items-center justify-center max-w-3xl mx-auto">
-            <div className="flex items-center justify-between w-full">
-              <Link to="/cart" className="flex items-center gap-2 text-stock-in">
-                <span className="w-7 h-7 rounded-full bg-stock-in/15 text-stock-in flex items-center justify-center font-bold text-[14px]">{CHECK}</span>
-                <span className="text-[14px] font-semibold text-text-espresso">۱. سبد خرید</span>
+            <div className="flex items-center justify-between w-full overflow-x-hidden">
+              <Link to="/cart" className="flex items-center gap-1 sm:gap-2 text-stock-in shrink-0">
+                <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-stock-in/15 text-stock-in flex items-center justify-center font-bold text-[12px] sm:text-[14px]">{CHECK}</span>
+                <span className="text-[11px] sm:text-[14px] font-semibold text-text-espresso whitespace-nowrap">۱. سبد خرید</span>
               </Link>
-              <div className="flex-1 mx-3 sm:mx-6 h-[2px] bg-stock-in/40 rounded-full"></div>
-              <Link to="/checkout/shipping" className="flex items-center gap-2 text-stock-in">
-                <span className="w-7 h-7 rounded-full bg-stock-in/15 text-stock-in flex items-center justify-center font-bold text-[14px]">{CHECK}</span>
-                <span className="text-[14px] font-semibold text-text-espresso">۲. مشخصات ارسال</span>
+              <div className="flex-1 mx-1.5 sm:mx-6 h-[2px] bg-stock-in/40 rounded-full min-w-[8px]"></div>
+              <Link to="/checkout/shipping" className="flex items-center gap-1 sm:gap-2 text-stock-in shrink-0">
+                <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-stock-in/15 text-stock-in flex items-center justify-center font-bold text-[12px] sm:text-[14px]">{CHECK}</span>
+                <span className="text-[11px] sm:text-[14px] font-semibold text-text-espresso whitespace-nowrap">۲. مشخصات ارسال</span>
               </Link>
-              <div className="flex-1 mx-3 sm:mx-6 h-[2px] bg-primary rounded-full"></div>
-              <div className="flex items-center gap-2" aria-current="step">
-                <span className="w-7 h-7 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-[13px] shadow-sm">۳</span>
-                <span className="text-[14px] font-bold text-primary">۳. پرداخت نهایی</span>
+              <div className="flex-1 mx-1.5 sm:mx-6 h-[2px] bg-primary rounded-full min-w-[8px]"></div>
+              <div className="flex items-center gap-1 sm:gap-2 shrink-0" aria-current="step">
+                <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-[12px] sm:text-[13px] shadow-sm">۳</span>
+                <span className="text-[11px] sm:text-[14px] font-bold text-primary whitespace-nowrap">۳. پرداخت</span>
               </div>
             </div>
           </nav>

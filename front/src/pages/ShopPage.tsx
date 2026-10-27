@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Icon } from '../components/common/Icon'
 import { ShopProductCard } from '../components/products/ShopProductCard'
@@ -75,7 +75,31 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
   const [filters, setFilters] = useState<Filters>(initialFilters)
   const [open, setOpen] = useState({ cat: true, age: true, size: true, fabric: true, color: true, price: true })
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [sortDrawerOpen, setSortDrawerOpen] = useState(false)
   const [view, setView] = useState<'grid' | 'list'>('grid')
+
+  // Lock body scroll when mobile drawers are open
+  useEffect(() => {
+    if (drawerOpen || sortDrawerOpen) {
+      const prev = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+      return () => {
+        document.body.style.overflow = prev
+      }
+    }
+  }, [drawerOpen, sortDrawerOpen])
+
+  // Escape key closes mobile drawers
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDrawerOpen(false)
+        setSortDrawerOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   // Reset filters when the route scope or the ?discount flag changes.
   const scopeKey = `${scope.kind}:${scope.kind === 'category' ? scope.slug : scope.kind === 'search' ? scope.query : ''}:${params.get('discount')}`
@@ -146,7 +170,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
 
   return (
     <main className="theme-shop w-full flex-1 pb-16 pt-2">
-      <div className="max-w-7xl mx-auto px-4 md:px-8 lg:px-12">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 md:px-8 lg:px-12">
         {/* Shop Header & Breadcrumb */}
         <div className="py-4 border-b border-border-warm/70 mb-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -378,9 +402,64 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
               </div>
             )}
 
-            {/* Sorting & View Controls Toolbar */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-ivory px-4 py-2.5 rounded-2xl border border-border-warm/80">
-              <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 text-xs">
+            {/* MOBILE COMPACT TOOLBAR (lg:hidden) */}
+            <div className="lg:hidden flex items-center justify-between gap-2 bg-surface-ivory p-2 rounded-2xl border border-border-warm/80 shadow-xs">
+              <div className="flex items-center gap-2 flex-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(true)}
+                  className="flex-1 py-2 px-3 rounded-xl bg-accent-terracotta text-on-primary text-xs font-semibold shadow-xs hover:bg-accent-terracotta-deep transition-all flex items-center justify-center gap-1.5"
+                  aria-label="فیلترها"
+                >
+                  <Icon name="tune" className="text-[16px]" />
+                  <span>فیلترها</span>
+                  {badges.length > 0 && (
+                    <span className="w-5 h-5 rounded-full bg-surface-ivory text-accent-terracotta font-bold text-[10px] flex items-center justify-center shadow-xs">
+                      {toFa(badges.length)}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSortDrawerOpen(true)}
+                  className="flex-1 py-2 px-3 rounded-xl bg-surface-container hover:bg-surface-sand text-text-espresso text-xs font-semibold border border-border-warm transition-all flex items-center justify-center gap-1.5 truncate"
+                  aria-label="مرتب‌سازی"
+                >
+                  <Icon name="sort" className="text-[16px] text-accent-terracotta shrink-0" />
+                  <span className="truncate">{SORTS.find((s) => s.id === sort)?.label ?? 'مرتب‌سازی'}</span>
+                </button>
+              </div>
+              <div className="flex items-center gap-1 shrink-0 border-r border-border-warm/70 pr-2">
+                <button
+                  className={cx(
+                    'w-8 h-8 rounded-lg flex items-center justify-center',
+                    view === 'grid' ? 'bg-surface-cream text-text-espresso border border-border-warm' : 'text-text-muted hover:text-text-espresso',
+                  )}
+                  title="نمایش شبکه‌ای"
+                  type="button"
+                  aria-pressed={view === 'grid'}
+                  onClick={() => setView('grid')}
+                >
+                  <Icon name="grid_view" className="text-[18px]" />
+                </button>
+                <button
+                  className={cx(
+                    'w-8 h-8 rounded-lg flex items-center justify-center',
+                    view === 'list' ? 'bg-surface-cream text-text-espresso border border-border-warm' : 'text-text-muted hover:text-text-espresso',
+                  )}
+                  title="نمایش لیستی"
+                  type="button"
+                  aria-pressed={view === 'list'}
+                  onClick={() => setView('list')}
+                >
+                  <Icon name="view_list" className="text-[18px]" />
+                </button>
+              </div>
+            </div>
+
+            {/* DESKTOP TOOLBAR (lg:flex) */}
+            <div className="hidden lg:flex flex-row items-center justify-between gap-3 bg-surface-ivory px-4 py-2.5 rounded-2xl border border-border-warm/80">
+              <div className="flex items-center gap-1 overflow-x-auto pb-0 text-xs">
                 <div className="flex items-center gap-1 text-text-espresso font-bold shrink-0 ml-1">
                   <Icon name="sort" className="text-[17px] text-accent-terracotta" />
                   <span>مرتب‌سازی:</span>
@@ -401,7 +480,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
                   </button>
                 ))}
               </div>
-              <div className="hidden sm:flex items-center justify-end gap-1 shrink-0">
+              <div className="flex items-center justify-end gap-1 shrink-0">
                 <button
                   className={cx(
                     'w-8 h-8 rounded-lg flex items-center justify-center',
@@ -429,9 +508,9 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
               </div>
             </div>
 
-            {/* PRODUCT GRID */}
+            {/* PRODUCT GRID — 2 columns on mobile (320px - 600px), 2-3 on tablet, 3 on desktop */}
             {pageItems.length > 0 ? (
-              <div className={cx('grid gap-5', view === 'grid' ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2')}>
+              <div className={cx('grid', view === 'grid' ? 'grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-3 gap-2.5 sm:gap-4 lg:gap-5' : 'grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5')}>
                 {pageItems.map((p) => (
                   <ShopProductCard key={p.slug} product={p} />
                 ))}
@@ -496,10 +575,10 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
 
       {/* MOBILE FILTER DRAWER */}
       <div className={cx('fixed inset-0 z-50 transition-opacity duration-300 lg:hidden', drawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0')} aria-hidden={!drawerOpen}>
-        <div className="absolute inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setDrawerOpen(false)}></div>
+        <div className="absolute inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
         <div
           className={cx(
-            'absolute inset-y-0 right-0 w-full max-w-sm bg-surface-ivory p-6 shadow-2xl flex flex-col justify-between overflow-y-auto transition-transform duration-300',
+            'absolute inset-y-0 right-0 w-full max-w-sm bg-surface-ivory shadow-2xl flex flex-col justify-between overflow-hidden transition-transform duration-300',
             drawerOpen ? 'translate-x-0' : 'translate-x-full',
           )}
           style={{ transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)' }}
@@ -507,77 +586,227 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
           aria-modal="true"
           aria-label="فیلترهای پیشرفته"
         >
-          <div>
-            <div className="flex items-center justify-between pb-4 border-b border-border-warm mb-4">
-              <div className="flex items-center gap-2">
-                <Icon name="tune" className="text-accent-terracotta" />
-                <span className="font-bold text-base text-text-espresso">فیلترهای پیشرفته</span>
-              </div>
-              <button className="w-8 h-8 rounded-full bg-surface-cream flex items-center justify-center text-text-espresso" type="button" onClick={() => setDrawerOpen(false)} aria-label="بستن">
-                <Icon name="close" className="text-[18px]" />
-              </button>
+          {/* Header */}
+          <div className="flex items-center justify-between p-4 border-b border-border-warm bg-surface-card">
+            <div className="flex items-center gap-2">
+              <Icon name="tune" className="text-accent-terracotta text-[20px]" />
+              <span className="font-bold text-base text-text-espresso">فیلترهای پیشرفته</span>
             </div>
-            <div className="flex items-center justify-between text-xs mb-4">
-              <span className="text-text-muted">{toFa(results.length)} محصول مطابق انتخاب شما</span>
-              <button className="text-accent-terracotta font-semibold" type="button" onClick={clearAll}>حذف همه</button>
+            <button className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-sand flex items-center justify-center text-text-espresso transition-colors" type="button" onClick={() => setDrawerOpen(false)} aria-label="بستن">
+              <Icon name="close" className="text-[18px]" />
+            </button>
+          </div>
+
+          <div className="px-4 py-2.5 bg-surface-secondary/40 border-b border-border-warm/60 flex items-center justify-between text-xs">
+            <span className="text-text-muted">{toFa(results.length)} محصول مطابق انتخاب شما</span>
+            <button className="text-accent-terracotta font-semibold hover:underline" type="button" onClick={clearAll}>پاک کردن همه</button>
+          </div>
+
+          {/* Scrollable Filters Content */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+            {/* Search in results */}
+            <div className="relative w-full">
+              <input
+                className="w-full h-10 pr-9 pl-3 bg-surface-card rounded-xl text-xs text-text-espresso placeholder-text-muted outline-none border border-border-warm focus:border-accent-terracotta transition-all shadow-inner"
+                placeholder="جستجو در بین نتایج لباس..."
+                type="text"
+                value={filters.text}
+                onChange={(e) => update({ text: e.target.value })}
+                aria-label="جستجو در بین نتایج"
+              />
+              <Icon name="search" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted text-[17px]" />
             </div>
-            <div className="space-y-4 text-xs">
-              <div className="p-3 bg-surface-cream rounded-xl space-y-2">
-                <span className="font-bold text-text-espresso block">دسته‌بندی لباس</span>
-                {shopCategorySlugs.map((slug) => (
-                  <label key={slug} className="flex items-center justify-between cursor-pointer">
-                    <span className="flex items-center gap-2">
-                      <input className="w-4 h-4 rounded text-accent-terracotta accent-accent-terracotta" type="checkbox" checked={filters.categories.includes(slug)} onChange={() => update({ categories: toggleIn(filters.categories, slug) })} />
-                      <span>{getCategory(slug)?.shopLabel}</span>
-                    </span>
-                    <span className="text-text-muted">{toFa(countIn(slug))}</span>
-                  </label>
+
+            {/* Categories */}
+            <Accordion title="دسته‌بندی لباس" open={open.cat} onToggle={() => setOpen((o) => ({ ...o, cat: !o.cat }))} panelClass="space-y-2 text-xs text-text-espresso/90 pt-1">
+              {shopCategorySlugs.map((slug) => (
+                <label key={slug} className="flex items-center justify-between cursor-pointer group hover:text-accent-terracotta transition-colors py-1">
+                  <span className="flex items-center gap-2.5">
+                    <input className={CHECKBOX} type="checkbox" checked={filters.categories.includes(slug)} onChange={() => update({ categories: toggleIn(filters.categories, slug) })} />
+                    <span className="font-medium">{getCategory(slug)?.shopLabel}</span>
+                  </span>
+                  <span className="text-[11px] text-text-muted bg-surface-secondary px-2.5 py-0.5 rounded-full">{toFa(countIn(slug))}</span>
+                </label>
+              ))}
+            </Accordion>
+
+            {/* Age Range */}
+            <Accordion title="رده سنی نوزاد تا کودک" open={open.age} onToggle={() => setOpen((o) => ({ ...o, age: !o.age }))} panelClass="pt-1">
+              <div className="flex flex-wrap gap-1.5">
+                {AGES.map((a) => (
+                  <button key={a.id} className={filters.ages.includes(a.id) ? CHIP_ON_AGE : CHIP_OFF_AGE} type="button" aria-pressed={filters.ages.includes(a.id)} onClick={() => update({ ages: toggleIn(filters.ages, a.id) })}>
+                    {a.label}
+                  </button>
                 ))}
               </div>
-              <div className="p-3 bg-surface-cream rounded-xl space-y-2">
-                <span className="font-bold text-text-espresso block">رده سنی</span>
-                <div className="flex flex-wrap gap-1">
-                  {AGES.map((a) => (
-                    <button
-                      key={a.id}
-                      type="button"
-                      aria-pressed={filters.ages.includes(a.id)}
-                      onClick={() => update({ ages: toggleIn(filters.ages, a.id) })}
-                      className={filters.ages.includes(a.id) ? 'px-2.5 py-1 rounded-full bg-accent-terracotta text-on-primary font-bold' : 'px-2.5 py-1 rounded-full bg-surface-sand text-text-espresso'}
-                    >
-                      {a.label}
-                    </button>
-                  ))}
+            </Accordion>
+
+            {/* Standard Sizes */}
+            <Accordion title="سایزبندی استاندارد" open={open.size} onToggle={() => setOpen((o) => ({ ...o, size: !o.size }))} panelClass="pt-1">
+              <div className="grid grid-cols-5 gap-1.5">
+                {SIZES.map((s) => (
+                  <button key={s} className={filters.sizes.includes(s) ? CHIP_ON_SIZE : CHIP_OFF_SIZE} type="button" aria-pressed={filters.sizes.includes(s)} onClick={() => update({ sizes: toggleIn(filters.sizes, s) })}>
+                    {toFa(s)}
+                  </button>
+                ))}
+              </div>
+            </Accordion>
+
+            {/* Fabrics */}
+            <Accordion title="جنس و بافت پارچه" open={open.fabric} onToggle={() => setOpen((o) => ({ ...o, fabric: !o.fabric }))} panelClass="space-y-2 text-xs text-text-espresso/90 pt-1">
+              {FABRICS.map((fab) => (
+                <label key={fab.id} className="flex items-center justify-between cursor-pointer group hover:text-accent-terracotta transition-colors py-1">
+                  <span className="flex items-center gap-2.5">
+                    <input className={CHECKBOX} type="checkbox" checked={filters.fabrics.includes(fab.id)} onChange={() => update({ fabrics: toggleIn(filters.fabrics, fab.id) })} />
+                    <span className="font-medium">{fab.label}</span>
+                  </span>
+                  <span className="text-[11px] text-text-muted bg-surface-secondary px-2 py-0.5 rounded-full">{fab.tag}</span>
+                </label>
+              ))}
+            </Accordion>
+
+            {/* Tones / Colors */}
+            <Accordion title="رنگ‌های طبیعی و گیاهی" open={open.color} onToggle={() => setOpen((o) => ({ ...o, color: !o.color }))} panelClass="grid grid-cols-2 gap-2 pt-1">
+              {TONES.map((t) => {
+                const on = filters.tones.includes(t.id)
+                return (
+                  <button
+                    key={t.id}
+                    className={cx(
+                      'flex items-center gap-2 p-2 rounded-xl bg-surface-card transition-all text-right',
+                      on ? 'border-2 border-accent-terracotta' : 'border border-border-warm hover:border-accent-terracotta',
+                    )}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => update({ tones: toggleIn(filters.tones, t.id) })}
+                  >
+                    {on ? (
+                      <span className="w-4 h-4 rounded-full shadow-inner shrink-0 flex items-center justify-center text-white" style={{ backgroundColor: t.swatch, color: t.id === 'terracotta' ? '#fff' : '#38251E' }}>
+                        <Icon name="check" className="text-[10px] font-bold" />
+                      </span>
+                    ) : (
+                      <span className="w-4 h-4 rounded-full border border-border-warm shadow-inner shrink-0" style={{ backgroundColor: t.swatch }} />
+                    )}
+                    <span className={cx('text-xs text-text-espresso', on && 'font-bold')}>{t.label}</span>
+                  </button>
+                )
+              })}
+            </Accordion>
+
+            {/* Price Range */}
+            <Accordion title="محدوده قیمت (تومان)" open={open.price} onToggle={() => setOpen((o) => ({ ...o, price: !o.price }))} panelClass="pt-1 space-y-3">
+              <div className="relative py-2">
+                <div className="w-full h-1.5 bg-surface-cream rounded-full overflow-hidden">
+                  <div className="h-full bg-accent-terracotta rounded-full" style={{ marginRight: `${minPct}%`, marginLeft: `${maxPct}%` }}></div>
+                </div>
+                <div className="absolute top-1/2 -translate-y-1/2 translate-x-1/2 w-4 h-4 bg-accent-terracotta rounded-full shadow-md cursor-pointer border-2 border-surface-card pointer-events-none" style={{ right: `${minPct}%` }}></div>
+                <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 bg-accent-terracotta rounded-full shadow-md cursor-pointer border-2 border-surface-card pointer-events-none" style={{ left: `${maxPct}%` }}></div>
+                <input
+                  type="range"
+                  className="dual-range"
+                  min={PRICE_MIN}
+                  max={PRICE_MAX}
+                  step={PRICE_STEP}
+                  value={filters.priceMin}
+                  aria-label="حداقل قیمت"
+                  onChange={(e) => update({ priceMin: Math.min(Number(e.target.value), filters.priceMax - PRICE_STEP) })}
+                />
+                <input
+                  type="range"
+                  className="dual-range"
+                  min={PRICE_MIN}
+                  max={PRICE_MAX}
+                  step={PRICE_STEP}
+                  value={filters.priceMax}
+                  aria-label="حداکثر قیمت"
+                  onChange={(e) => update({ priceMax: Math.max(Number(e.target.value), filters.priceMin + PRICE_STEP) })}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="flex-1 bg-surface-card p-2 rounded-xl text-center border border-border-warm">
+                  <span className="text-[10px] text-text-muted block text-right">از:</span>
+                  <span className="font-bold text-text-espresso price-num">{formatPrice(filters.priceMin)}</span>
+                </div>
+                <span className="text-text-muted text-xs">تا</span>
+                <div className="flex-1 bg-surface-card p-2 rounded-xl text-center border border-border-warm">
+                  <span className="text-[10px] text-text-muted block text-right">تا:</span>
+                  <span className="font-bold text-text-espresso price-num">{formatPrice(filters.priceMax)}</span>
                 </div>
               </div>
-              <div className="p-3 bg-surface-cream rounded-xl space-y-2">
-                <span className="font-bold text-text-espresso block">جنس پارچه</span>
-                {FABRICS.map((fab) => (
-                  <label key={fab.id} className="flex items-center justify-between cursor-pointer">
-                    <span className="flex items-center gap-2">
-                      <input className="w-4 h-4 rounded text-accent-terracotta accent-accent-terracotta" type="checkbox" checked={filters.fabrics.includes(fab.id)} onChange={() => update({ fabrics: toggleIn(filters.fabrics, fab.id) })} />
-                      <span>{fab.label}</span>
-                    </span>
-                    <span className={fab.id === 'organic' ? 'text-stock-in font-bold' : 'text-text-muted'}>{fab.tag}</span>
-                  </label>
-                ))}
-              </div>
-              <div className="p-3 bg-surface-cream rounded-xl space-y-2">
-                <label className="flex items-center justify-between cursor-pointer">
-                  <span className="font-bold text-text-espresso">فقط کالاهای موجود</span>
-                  <input className="w-4 h-4 rounded text-stock-in accent-stock-in" type="checkbox" checked={filters.inStockOnly} onChange={(e) => update({ inStockOnly: e.target.checked })} />
-                </label>
-                <label className="flex items-center justify-between cursor-pointer">
-                  <span className="font-bold text-text-espresso">فقط تخفیف‌های ویژه</span>
-                  <input className="w-4 h-4 rounded text-accent-terracotta accent-accent-terracotta" type="checkbox" checked={filters.discountOnly} onChange={(e) => update({ discountOnly: e.target.checked })} />
-                </label>
-              </div>
+            </Accordion>
+
+            {/* Quick switches */}
+            <div className="space-y-2 pt-1 border-t border-border-warm/60">
+              <label className="flex items-center justify-between cursor-pointer py-1">
+                <span className="text-xs font-medium text-text-espresso">فقط کالاهای موجود در انبار</span>
+                <input className="w-4 h-4 rounded text-stock-in accent-stock-in focus:ring-0" type="checkbox" checked={filters.inStockOnly} onChange={(e) => update({ inStockOnly: e.target.checked })} />
+              </label>
+              <label className="flex items-center justify-between cursor-pointer py-1">
+                <span className="text-xs font-medium text-text-espresso">فقط تخفیف‌های ویژه</span>
+                <input className="w-4 h-4 rounded text-accent-terracotta accent-accent-terracotta focus:ring-0" type="checkbox" checked={filters.discountOnly} onChange={(e) => update({ discountOnly: e.target.checked })} />
+              </label>
             </div>
           </div>
-          <div className="pt-4 border-t border-border-warm mt-4">
-            <button className="w-full py-3 rounded-full bg-accent-terracotta text-on-primary font-bold text-sm shadow-md" type="button" onClick={() => setDrawerOpen(false)}>
+
+          {/* Sticky Footer */}
+          <div className="p-4 border-t border-border-warm bg-surface-card shadow-lg">
+            <button
+              className="w-full py-3 rounded-xl bg-accent-terracotta hover:bg-accent-terracotta-deep text-white font-bold text-xs shadow-md transition-all"
+              type="button"
+              onClick={() => {
+                setDrawerOpen(false)
+                document.getElementById('shop-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }}
+            >
               مشاهده نتایج ({toFa(results.length)} محصول)
             </button>
+          </div>
+        </div>
+      </div>
+
+      {/* MOBILE SORT BOTTOM SHEET */}
+      <div className={cx('fixed inset-0 z-50 transition-opacity duration-300 lg:hidden', sortDrawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0')} aria-hidden={!sortDrawerOpen}>
+        <div className="absolute inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setSortDrawerOpen(false)} aria-hidden="true" />
+        <div
+          className={cx(
+            'absolute inset-x-0 bottom-0 bg-surface-ivory rounded-t-3xl p-5 shadow-2xl transition-transform duration-300 max-h-[80vh] overflow-y-auto',
+            sortDrawerOpen ? 'translate-y-0' : 'translate-y-full',
+          )}
+          role="dialog"
+          aria-modal="true"
+          aria-label="مرتب‌سازی نتایج"
+        >
+          <div className="w-10 h-1 bg-border-warm rounded-full mx-auto mb-4" />
+          <div className="flex items-center justify-between pb-3 border-b border-border-warm mb-3">
+            <div className="flex items-center gap-2">
+              <Icon name="sort" className="text-accent-terracotta text-[20px]" />
+              <span className="font-bold text-base text-text-espresso">مرتب‌سازی بر اساس</span>
+            </div>
+            <button className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-text-espresso" type="button" onClick={() => setSortDrawerOpen(false)} aria-label="بستن">
+              <Icon name="close" className="text-[18px]" />
+            </button>
+          </div>
+          <div className="space-y-1">
+            {SORTS.map((s) => {
+              const active = sort === s.id
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => {
+                    setParam('sort', s.id === 'newest' ? null : s.id)
+                    setSortDrawerOpen(false)
+                  }}
+                  className={cx(
+                    'w-full flex items-center justify-between p-3 rounded-xl text-xs transition-colors text-right',
+                    active ? 'bg-surface-container text-accent-terracotta font-bold border border-accent-terracotta/30' : 'text-text-espresso hover:bg-surface-container/60',
+                  )}
+                >
+                  <span>{s.label}</span>
+                  {active && <Icon name="check" className="text-[16px] text-accent-terracotta" />}
+                </button>
+              )
+            })}
           </div>
         </div>
       </div>

@@ -107,22 +107,24 @@ export function AccountSidebar() {
   }
 
   return (
-    <aside className="lg:col-span-4 xl:col-span-3.5 flex flex-col gap-4 lg:sticky lg:top-40">
-      <div className="bg-surface-ivory rounded-[20px] p-5 border border-border-warm shadow-boutique flex flex-col items-center text-center relative overflow-hidden">
-        <div className="w-16 h-16 rounded-full bg-gradient-to-b from-surface-cream to-border-warm/50 p-1 mb-3 shadow-sm">
-          <div className="w-full h-full rounded-full bg-surface-ivory flex items-center justify-center text-accent-terracotta-deep font-bold text-lg select-none border border-border-warm">
+    <aside className="lg:col-span-4 xl:col-span-3.5 flex flex-col gap-3 sm:gap-4 lg:sticky lg:top-40">
+      <div className="bg-surface-ivory rounded-[20px] p-3.5 sm:p-5 border border-border-warm shadow-boutique flex flex-row lg:flex-col items-center text-right lg:text-center gap-3 sm:gap-4 relative overflow-hidden">
+        <div className="w-12 h-12 lg:w-16 lg:h-16 rounded-full bg-gradient-to-b from-surface-cream to-border-warm/50 p-1 shrink-0 shadow-sm">
+          <div className="w-full h-full rounded-full bg-surface-ivory flex items-center justify-center text-accent-terracotta-deep font-bold text-base lg:text-lg select-none border border-border-warm">
             {initials(profile.firstName, profile.lastName)}
           </div>
         </div>
-        <h2 className="text-sm font-bold text-text-espresso mb-0.5">
-          {profile.firstName} {profile.lastName}
-        </h2>
-        <span className="text-xs text-text-cocoa font-mono dir-ltr mb-3">{formatPhone(profile.phone)}</span>
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-cream text-accent-terracotta text-[11px] font-medium border border-border-warm/70">
-          <svg className="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
-            <path d={BADGE_CHECK} strokeLinecap="round" strokeLinejoin="round"></path>
-          </svg>
-          عضو باشگاه مشتریان فسقلی
+        <div className="flex flex-col items-start lg:items-center">
+          <h2 className="text-sm font-bold text-text-espresso mb-0.5">
+            {profile.firstName} {profile.lastName}
+          </h2>
+          <span className="text-xs text-text-cocoa font-mono dir-ltr mb-1.5 lg:mb-3">{formatPhone(profile.phone)}</span>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 lg:px-3 lg:py-1 rounded-full bg-surface-cream text-accent-terracotta text-[10px] lg:text-[11px] font-medium border border-border-warm/70">
+            <svg className="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
+              <path d={BADGE_CHECK} strokeLinecap="round" strokeLinejoin="round"></path>
+            </svg>
+            عضو باشگاه مشتریان فسقلی
+          </div>
         </div>
       </div>
 
@@ -181,7 +183,7 @@ export function AccountSidebar() {
         </button>
       </nav>
 
-      <div className="bg-surface-cream/50 rounded-[20px] p-4 border border-border-warm/80 text-right flex flex-col gap-1.5">
+      <div className="hidden lg:flex bg-surface-cream/50 rounded-[20px] p-4 border border-border-warm/80 text-right flex-col gap-1.5">
         <div className="flex items-center gap-2 text-accent-terracotta font-semibold text-xs">
           <svg className="w-4 h-4 stroke-current fill-none stroke-2 shrink-0" viewBox="0 0 24 24">
             <path
