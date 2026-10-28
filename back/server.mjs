@@ -26,17 +26,44 @@ function loadEnv() {
 loadEnv();
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3001;
-const API_TOKEN = (process.env.PMI_API_TOKEN || '').trim();
+const NESHAN_API_KEY = (process.env.NESHAN_SERVICE_API_KEY || '').trim();
+
+// Simple in-memory rate limiting tracker (per IP, max 60 req/min)
+const rateLimitMap = new Map();
+function isRateLimited(ip) {
+  const now = Date.now();
+  const windowMs = 60 * 1000;
+  const maxReq = 60;
+  const record = rateLimitMap.get(ip) || { count: 0, resetTime: now + windowMs };
+
+  if (now > record.resetTime) {
+    record.count = 1;
+    record.resetTime = now + windowMs;
+    rateLimitMap.set(ip, record);
+    return false;
+  }
+
+  record.count += 1;
+  rateLimitMap.set(ip, record);
+  return record.count > maxReq;
+}
 
 const server = http.createServer(async (req, res) => {
   // CORS headers
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Api-Key');
 
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
     res.end();
+    return;
+  }
+
+  const clientIp = req.socket.remoteAddress || '127.0.0.1';
+  if (isRateLimited(clientIp)) {
+    res.writeHead(429, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ status: 'ERROR', message: 'Rate limit exceeded' }));
     return;
   }
 
@@ -45,12 +72,17 @@ const server = http.createServer(async (req, res) => {
 
   if (pathname === '/health' || pathname === '/api/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ status: 'ok', service: 'fesgholi-backend', hasApiToken: Boolean(API_TOKEN) }));
+    res.end(JSON.stringify({
+      status: 'ok',
+      service: 'fesgholi-backend',
+      provider: 'neshan',
+      hasApiKey: Boolean(NESHAN_API_KEY)
+    }));
     return;
   }
 
-  // 1. Reverse Geocoding Proxy
-  if (pathname === '/api/parsimap/geocode/reverse') {
+  // 1. Neshan Reverse Geocoding Proxy (v5 API)
+  if (pathname === '/api/neshan/geocode/reverse' || pathname === '/api/parsimap/geocode/reverse') {
     const lat = reqUrl.searchParams.get('lat');
     const lng = reqUrl.searchParams.get('lng');
 
@@ -60,32 +92,46 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    if (!API_TOKEN) {
+    if (!NESHAN_API_KEY) {
       res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ status: 'ERROR', message: 'Server PMI_API_TOKEN not configured' }));
+      res.end(JSON.stringify({ status: 'ERROR', message: 'NESHAN_SERVICE_API_KEY not configured on server' }));
       return;
     }
 
-    const targetUrl = `https://api.parsimap.ir/geocode/reverse?key=${encodeURIComponent(API_TOKEN)}&location=${encodeURIComponent(lng)},${encodeURIComponent(lat)}&local_address=true&approx_address=true&subdivision=true&plate=true`;
+    const targetUrl = `https://api.neshan.org/v5/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`;
 
     try {
-      const pmiRes = await fetch(targetUrl);
-      const data = await pmiRes.json();
+      const neshanRes = await fetch(targetUrl, {
+        headers: {
+          'Api-Key': NESHAN_API_KEY,
+          'Accept': 'application/json'
+        },
+        signal: AbortSignal.timeout(8000)
+      });
 
-      if (pmiRes.ok && data && data.status === 'OK') {
-        const result = {
-          status: 'OK',
-          address: data.address || '',
-          localAddress: data.local_address || data.approximate_address || '',
-          province: data.subdivisions?.ostan?.title || data.subdivision_prefix || '',
-          city: data.subdivisions?.shahr?.title || data.subdivisions?.shahrestan?.title || data.subdivision_prefix || '',
-          district: data.district || '',
-          plate: data.plate || '',
-        };
+      const data = await neshanRes.json().catch(() => ({}));
+
+      if (neshanRes.ok && data && (data.status === 'OK' || data.formatted_address)) {
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(result));
+        res.end(JSON.stringify({
+          status: 'OK',
+          formatted_address: data.formatted_address || '',
+          address: data.formatted_address || '',
+          route_name: data.route_name || '',
+          street: data.route_name || '',
+          neighbourhood: data.neighbourhood || '',
+          neighborhood: data.neighbourhood || '',
+          city: data.city || '',
+          state: data.state || '',
+          province: data.state || '',
+          municipality_zone: data.municipality_zone || '',
+          in_traffic_zone: Boolean(data.in_traffic_zone),
+          in_odd_even_zone: Boolean(data.in_odd_even_zone),
+          county: data.county || '',
+          district: data.district || '',
+        }));
       } else {
-        res.writeHead(pmiRes.status, { 'Content-Type': 'application/json' });
+        res.writeHead(neshanRes.status || 502, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ status: 'ERROR', upstream: data }));
       }
     } catch (err) {
@@ -95,41 +141,54 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // 2. Forward Geocoding / Search Proxy
-  if (pathname === '/api/parsimap/geocode/forward') {
-    const query = reqUrl.searchParams.get('q') || reqUrl.searchParams.get('query') || '';
+  // 2. Neshan Search API Proxy (v3 Search API)
+  if (pathname === '/api/neshan/geocode/search' || pathname === '/api/neshan/geocode/forward' || pathname === '/api/parsimap/geocode/forward') {
+    const term = reqUrl.searchParams.get('term') || reqUrl.searchParams.get('q') || '';
+    const lat = parseFloat(reqUrl.searchParams.get('lat') || '35.6892');
+    const lng = parseFloat(reqUrl.searchParams.get('lng') || '51.389');
 
-    if (!query.trim()) {
+    if (!term.trim()) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ status: 'OK', results: [] }));
+      res.end(JSON.stringify({ status: 'OK', items: [] }));
       return;
     }
 
-    if (!API_TOKEN) {
+    if (!NESHAN_API_KEY) {
       res.writeHead(500, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ status: 'ERROR', message: 'Server PMI_API_TOKEN not configured' }));
+      res.end(JSON.stringify({ status: 'ERROR', message: 'NESHAN_SERVICE_API_KEY not configured on server' }));
       return;
     }
 
-    const targetUrl = `https://api.parsimap.ir/geocode/forward?key=${encodeURIComponent(API_TOKEN)}&search_text=${encodeURIComponent(query.trim())}`;
+    const queryObj = {
+      term: term.trim(),
+      center: {
+        latitude: lat,
+        longitude: lng
+      }
+    };
+    const encodedQuery = encodeURIComponent(JSON.stringify(queryObj));
+    const targetUrl = `https://api.neshan.org/v3/search?q=${encodedQuery}`;
 
     try {
-      const pmiRes = await fetch(targetUrl);
-      const data = await pmiRes.json();
+      const neshanRes = await fetch(targetUrl, {
+        headers: {
+          'Api-Key': NESHAN_API_KEY,
+          'Accept': 'application/json'
+        },
+        signal: AbortSignal.timeout(8000)
+      });
 
-      if (pmiRes.ok && data && Array.isArray(data.results)) {
-        const results = data.results.map(item => ({
-          title: item.geo_location?.title || item.title || '',
-          description: item.description || '',
-          category: item.geo_location?.category || '',
-          lat: item.geo_location?.center?.lat ?? item.lat,
-          lng: item.geo_location?.center?.lng ?? item.lng,
-        })).filter(r => r.lat && r.lng);
+      const data = await neshanRes.json().catch(() => ({}));
 
+      if (neshanRes.ok && data && Array.isArray(data.items)) {
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ status: 'OK', results }));
+        res.end(JSON.stringify({
+          status: 'OK',
+          count: data.count || data.items.length,
+          items: data.items
+        }));
       } else {
-        res.writeHead(pmiRes.status, { 'Content-Type': 'application/json' });
+        res.writeHead(neshanRes.status || 502, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ status: 'ERROR', upstream: data }));
       }
     } catch (err) {
@@ -144,5 +203,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`[Fesgholi Backend] Parsimap proxy running on port ${PORT}`);
+  console.log(`[Fesgholi Backend] Neshan Maps proxy server running on port ${PORT}`);
 });

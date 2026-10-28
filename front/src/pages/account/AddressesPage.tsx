@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Modal } from '../../components/common/Modal'
-import { ParsimapLocationPicker } from '../../components/map/ParsimapLocationPicker'
+import { NeshanLocationPicker } from '../../components/map/NeshanLocationPicker'
 import { useAccount } from '../../context/account'
 import { cx, formatPhone, toEn, toFa } from '../../lib/format'
 import type { Address } from '../../types'
@@ -398,9 +398,9 @@ export function AddressesPage() {
                 />
               </div>
 
-              {/* Parsimap Interactive Location Picker */}
+              {/* Neshan Interactive Location Picker */}
               <div className="flex flex-col gap-1.5">
-                <ParsimapLocationPicker
+                <NeshanLocationPicker
                   heading="موقعیت نشانی روی نقشه"
                   lat={editing.draft.lat}
                   lng={editing.draft.lng}
