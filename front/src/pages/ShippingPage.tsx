@@ -243,13 +243,14 @@ export function ShippingPage() {
                   initialProvince={checkout.province}
                   initialCity={checkout.city}
                   address={checkout.street}
-                  onChange={({ lat, lng, province, city, address }) => {
+                  onChange={({ lat, lng, province, city, address, neighborhood }) => {
                     updateCheckout({
                       lat,
                       lng,
                       ...(province ? { province } : {}),
                       ...(city ? { city } : {}),
                       ...(address ? { street: address } : {}),
+                      ...(neighborhood && !checkout.neighborhood ? { neighborhood } : {}),
                     })
                   }}
                 />

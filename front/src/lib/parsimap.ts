@@ -76,11 +76,6 @@ export function getParsimapMapToken(): string {
   return envToken && envToken.trim().length > 0 ? envToken.trim() : ''
 }
 
-export function getParsimapApiToken(): string {
-  const envToken = import.meta.env.VITE_PMI_API_TOKEN
-  return envToken && envToken.trim().length > 0 ? envToken.trim() : ''
-}
-
 export function getParsimapStyleUrl(): string {
   const token = getParsimapMapToken()
   if (!token) return ''
@@ -162,12 +157,49 @@ export function loadParsimapEngine(): Promise<any> {
   return loaderPromise
 }
 
+export interface ParsimapSearchResult {
+  title: string
+  description: string
+  category?: string
+  lat: number
+  lng: number
+}
+
 /**
- * Reverse geocodes coordinates (lat, lng) to an Iranian postal address using Parsimap API.
+ * Searches Iranian locations and addresses using the secure backend proxy.
+ */
+export async function forwardGeocodeParsimap(query: string): Promise<ParsimapSearchResult[]> {
+  if (!query || query.trim().length < 2) return []
+
+  try {
+    const res = await fetch(`/api/parsimap/geocode/forward?q=${encodeURIComponent(query.trim())}`)
+    if (res.ok) {
+      const data = await res.json()
+      if (data && data.status === 'OK' && Array.isArray(data.results)) {
+        return data.results
+      }
+    }
+  } catch {
+    // Network failure
+  }
+
+  // Fallback to local noteworthy places
+  const lower = query.trim().toLowerCase()
+  return NOTABLE_IRANIAN_PLACES.filter(
+    (p) => p.title.toLowerCase().includes(lower) || p.subtitle.toLowerCase().includes(lower),
+  ).map((p) => ({
+    title: p.title,
+    description: p.subtitle,
+    lat: p.lat,
+    lng: p.lng,
+  }))
+}
+
+/**
+ * Reverse geocodes coordinates (lat, lng) to an Iranian postal address via the secure backend proxy.
  */
 export async function reverseGeocodeParsimap(lat: number, lng: number): Promise<ParsimapReverseResult> {
-  const apiToken = getParsimapApiToken() || getParsimapMapToken()
-  const url = `https://api.parsimap.ir/geocode/reverse?key=${encodeURIComponent(apiToken)}&location=${lng.toFixed(6)},${lat.toFixed(6)}&local_address=true&approx_address=true&subdivision=true&plate=true`
+  const url = `/api/parsimap/geocode/reverse?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}`
 
   try {
     const res = await fetch(url)
@@ -177,19 +209,19 @@ export async function reverseGeocodeParsimap(lat: number, lng: number): Promise<
         return {
           status: 'OK',
           address: data.address,
-          localAddress: data.local_address || data.approximate_address,
-          province: data.subdivision?.province || data.subdivision_prefix,
-          city: data.subdivision?.city || data.subdivision_prefix,
+          localAddress: data.localAddress,
+          province: data.province,
+          city: data.city,
           district: data.district,
           plate: data.plate,
         }
       }
     }
   } catch {
-    // Network or CORS issue, fall back to intelligent proximity resolution
+    // Network or server issue
   }
 
-  // Do not silently invent an address when reverse geocoding is unauthorized or fails
+  // Honest fallback to registered Iranian city coordinates
   const nearest = findNearestCity(lat, lng)
   return {
     status: 'FALLBACK',

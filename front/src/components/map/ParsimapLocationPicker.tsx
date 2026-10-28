@@ -15,6 +15,8 @@ export interface ParsimapLocationPickerProps {
     province?: string
     city?: string
     address?: string
+    neighborhood?: string
+    plate?: string
   }) => void
   onConfirm?: () => void
   className?: string
@@ -45,6 +47,8 @@ export function ParsimapLocationPicker({
     address?: string
     city?: string
     province?: string
+    neighborhood?: string
+    plate?: string
   } | null>(null)
 
   const confirmedLocation =
@@ -57,6 +61,8 @@ export function ParsimapLocationPicker({
     province?: string
     city?: string
     address?: string
+    neighborhood?: string
+    plate?: string
   }) => {
     setLocalLocation(res)
     onChange?.(res)

@@ -413,7 +413,7 @@ export function AddressesPage() {
                       lng,
                       ...(province ? { province } : {}),
                       ...(city ? { city } : {}),
-                      ...(address && !editing.draft.street ? { street: address } : {}),
+                      ...(address ? { street: address } : {}),
                     })
                   }}
                 />

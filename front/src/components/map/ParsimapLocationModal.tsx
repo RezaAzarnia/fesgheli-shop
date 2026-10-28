@@ -6,9 +6,10 @@ import {
   getParsimapStyleUrl,
   getParsimapMapToken,
   reverseGeocodeParsimap,
+  forwardGeocodeParsimap,
   IRANIAN_CITIES_COORDS,
-  NOTABLE_IRANIAN_PLACES,
   type ParsimapReverseResult,
+  type ParsimapSearchResult,
 } from '../../lib/parsimap'
 
 export interface ParsimapLocationModalProps {
@@ -25,6 +26,8 @@ export interface ParsimapLocationModalProps {
     province?: string
     city?: string
     address?: string
+    neighborhood?: string
+    plate?: string
   }) => void
 }
 
@@ -60,7 +63,8 @@ function ParsimapLocationModalContent({
       : null,
   )
   const [searchQuery, setSearchQuery] = useState('')
-  const [suggestions, setSuggestions] = useState<typeof NOTABLE_IRANIAN_PLACES>([])
+  const [suggestions, setSuggestions] = useState<ParsimapSearchResult[]>([])
+  const [isSearching, setIsSearching] = useState(false)
   const [isLocating, setIsLocating] = useState(false)
 
   // Debounced reverse geocoding on movement end
@@ -110,6 +114,14 @@ function ParsimapLocationModalContent({
             center: [initialLng, initialLat],
             zoom: 14.5,
             attributionControl: true, // Required by Parsimap copyright policy
+            transformRequest: (url: string) => {
+              if (url.includes('api.parsimap.ir') && url.includes('key=undefined')) {
+                return {
+                  url: url.replace('key=undefined', `key=${encodeURIComponent(token)}`),
+                }
+              }
+              return { url }
+            },
           })
 
           mapInstanceRef.current = map
@@ -167,26 +179,44 @@ function ParsimapLocationModalContent({
     }
   }, [initialLat, initialLng])
 
-  // Persian Search Autocomplete
+  // Debounced live Persian search (Forward Geocoding via backend proxy)
+  useEffect(() => {
+    const trimmed = searchQuery.trim()
+    if (trimmed.length < 2) return
+
+    let active = true
+    const timer = setTimeout(async () => {
+      try {
+        const results = await forwardGeocodeParsimap(trimmed)
+        if (active) {
+          setSuggestions(results)
+          setIsSearching(false)
+        }
+      } catch {
+        if (active) setIsSearching(false)
+      }
+    }, 350)
+
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [searchQuery])
+
   const handleSearchChange = (query: string) => {
     setSearchQuery(query)
-    const trimmed = query.trim().toLowerCase()
+    const trimmed = query.trim()
     if (trimmed.length < 2) {
       setSuggestions([])
-      return
+      setIsSearching(false)
+    } else {
+      setIsSearching(true)
     }
-
-    const matches = NOTABLE_IRANIAN_PLACES.filter(
-      (p) =>
-        p.title.toLowerCase().includes(trimmed) ||
-        p.subtitle.toLowerCase().includes(trimmed),
-    ).slice(0, 5)
-
-    setSuggestions(matches)
   }
 
-  const handleSelectSuggestion = (place: (typeof NOTABLE_IRANIAN_PLACES)[number]) => {
-    setSearchQuery(`${place.title} (${place.subtitle})`)
+  // Select search suggestion
+  const handleSelectSuggestion = (place: ParsimapSearchResult) => {
+    setSearchQuery(place.description ? `${place.title} (${place.description})` : place.title)
     setSuggestions([])
     setCoords({ lat: place.lat, lng: place.lng })
     if (mapInstanceRef.current) {
@@ -251,7 +281,7 @@ function ParsimapLocationModalContent({
     }
   }
 
-  // Confirm selection
+  // Confirm selection with rich geographic metadata
   const handleConfirm = () => {
     onConfirm({
       lat: coords.lat,
@@ -259,6 +289,8 @@ function ParsimapLocationModalContent({
       province: reverseResult?.province || initialProvince,
       city: reverseResult?.city || initialCity,
       address: reverseResult?.address || undefined,
+      neighborhood: reverseResult?.localAddress || reverseResult?.district || undefined,
+      plate: reverseResult?.plate || undefined,
     })
     onClose()
   }
@@ -299,7 +331,10 @@ function ParsimapLocationModalContent({
             className="w-full bg-surface-card border border-border-warm focus:border-accent-terracotta rounded-xl py-2 pr-9 pl-3 text-xs text-text-espresso outline-none transition-colors"
             aria-label="جستجوی موقعیت روی نقشه"
           />
-          <Icon name="search" className="absolute right-3 top-2.5 text-text-muted text-sm pointer-events-none" />
+          <Icon
+            name={isSearching ? 'progress_activity' : 'search'}
+            className={`absolute right-3 top-2.5 text-text-muted text-sm pointer-events-none ${isSearching ? 'animate-spin text-accent-terracotta' : ''}`}
+          />
 
           {/* Suggestions dropdown */}
           {suggestions.length > 0 && (
@@ -313,7 +348,7 @@ function ParsimapLocationModalContent({
                 >
                   <div>
                     <span className="font-semibold text-text-espresso block">{s.title}</span>
-                    <span className="text-[10px] text-text-muted block">{s.subtitle}</span>
+                    <span className="text-[10px] text-text-muted block">{s.description}</span>
                   </div>
                   <Icon name="north_west" className="text-xs text-text-muted" />
                 </button>
