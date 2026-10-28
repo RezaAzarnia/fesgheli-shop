@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
 import { Icon } from '../components/common/Icon'
-import { ParsimapLocationPicker } from '../components/map/ParsimapLocationPicker'
+import { NeshanLocationPicker } from '../components/map/NeshanLocationPicker'
 import { useAccount } from '../context/account'
 import { useShop, type CheckoutInfo } from '../context/shop'
 import { DELIVERY_SLOTS, validateCheckout } from '../lib/checkout'
@@ -234,9 +234,9 @@ export function ShippingPage() {
                 </div>
               </div>
 
-              {/* Real Parsimap Location Picker */}
+              {/* Real Neshan Location Picker */}
               <div className="pt-1">
-                <ParsimapLocationPicker
+                <NeshanLocationPicker
                   heading="موقعیت تحویل روی نقشه"
                   lat={checkout.lat || (checkout.city === 'تهران' ? 35.6892 : undefined)}
                   lng={checkout.lng || (checkout.city === 'تهران' ? 51.389 : undefined)}
