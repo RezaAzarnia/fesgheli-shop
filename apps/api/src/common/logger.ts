@@ -35,7 +35,7 @@ export function loggerOptions(env: Env, stream?: DestinationStream): Params {
         serializers: {
           req: (req: { id: unknown; method: string; raw: Req }) => ({ id: req.id, method: req.method, path: pathOf(req.raw), ip: (req.raw as Req & { ip?: string }).ip }),
           res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
-          err: (e: unknown) => redact(e),
+          err: (e: { raw?: unknown }) => redact(e?.raw ?? e), // pino-http hands over a copy without the type of the error
         },
       },
     ] as Params['pinoHttp'],
@@ -55,19 +55,27 @@ export function cleanLogger(env: Env, stream?: DestinationStream): Logger {
         const [first] = args
         const fields = first !== null && typeof first === 'object' ? [first instanceof Error ? { err: first } : first] : []
         // Without a text of its own, pino copies the message of the error, which no serializer cleans.
-        const err = (fields[0] as { err?: unknown } | undefined)?.err
+        const err = (fields[0] as { err?: { message?: unknown } } | undefined)?.err
         const [text, ...values] = fields.length ? args.slice(1) : args
-        const message = text === undefined ? (err instanceof Error ? String(err.message) : undefined)
+        const message = text === undefined ? (err?.message === undefined ? undefined : String(err.message))
           // Filled in first and cleaned as a whole: "code %s" and "123456" say nothing on their own.
-          : format(text, ...values.map((v) => (v !== null && typeof v === 'object' ? redact(v) : v)))
+          : formatClean([text, ...values])
         method.apply(this, [...fields, ...(message === undefined ? [] : [redactText(message)])] as never[])
       },
     },
   }, stream ?? process.stdout)
-  // pino has no formatter for the fields of a child. Children inherit this one, so theirs are cleaned too.
+  // pino has no formatter for the fields of a child. Children inherit these two, so theirs are cleaned too.
   const child = logger.child
   logger.child = function (this: Logger, fields: Bindings, options?: object) { return child.call(this, cleanFields(fields), options as never) } as typeof logger.child
+  const setBindings = logger.setBindings
+  logger.setBindings = function (this: Logger, fields: Bindings) { setBindings.call(this, cleanFields(fields)) }
   return logger
+}
+
+/** Objects are cleaned by field name before they become text. Nest adds an undefined value to some calls. */
+export function formatClean(values: unknown[]): string {
+  const end = values.findLastIndex((v) => v !== undefined) + 1
+  return format(...values.slice(0, end).map((v) => (v !== null && typeof v === 'object' ? redact(v) : v)))
 }
 
 /** req, res and err have their own serializers, which run after this. */
