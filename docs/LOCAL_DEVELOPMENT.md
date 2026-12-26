@@ -9,7 +9,7 @@
 | What runs, is it healthy | `status.cmd`, `health.cmd` |
 | All tests | `test.cmd`; with the storefront: `test.cmd -Frontend` |
 | Backup, restore | `backup.cmd`; `restore.cmd` restores the newest one into a **separate** database. Nothing is deleted; `backup.cmd -Prune` removes automatic copies beyond the newest 14 |
-| Self-test of all commands | `powershell -ExecutionPolicy Bypass -File infra\windows\test-environment.ps1`, in an environment of its own under `D:\fesgheli-dev\selftest`. With `-ApiTests`: the test suites there |
+| Self-test of all commands | `powershell -ExecutionPolicy Bypass -File infra\windows\test-environment.ps1`, in an environment of its own under `D:\fesgheli-dev\selftest`. With `-ApiTests`: the test suites there. Several can run at once |
 | Runs left behind | The same script with `-List`, then `-Remove <run id>`. A failed run is kept as evidence |
 | One service only | add `-Only postgres`, `redis`, `api`, `worker`, `storefront` or `infra` |
 
