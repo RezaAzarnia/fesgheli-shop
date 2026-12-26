@@ -13,7 +13,7 @@ if ($List) {
   if (Test-Path $Base) { Get-ChildItem -LiteralPath $Base -Directory | ForEach-Object { try { $s = Resolve-RunScope $Base $_.Name; '{0}  {1}' -f $s.Id, $(if (Test-RunAlive $s) { 'running' } else { 'left behind' }) } catch { "$($_.Exception.Message)" } } }
   exit 0
 }
-if ($Remove) {
+if ($PSBoundParameters.ContainsKey('Remove')) {   # also when it is empty: a mistake must not start a full run
   $s = Resolve-RunScope $Base $Remove; if (Test-RunAlive $s) { throw "refused: run $Remove is still going" }
   $env:FESGHELI_DEV_ROOT = $s.Path; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Script stop
   Remove-RunScope $Base $Remove; Write-Host "removed $Remove"; exit 0
@@ -103,9 +103,22 @@ Sql 'postgres' 'CREATE DATABASE fesgheli_dev_before_20200101000000' | Out-Null
 $left = { @($old | Where-Object { Test-Path -LiteralPath (Join-Path $bk $_) }).Count }
 Run backup | Out-Null; Check 'backup' ($code -eq 0)
 $dump = Get-ChildItem $bk -Filter 'dev-*.dump' | Sort-Object Name | Select-Object -Last 1
-$h = [Security.Cryptography.SHA256]::Create(); $hash = -join ($h.ComputeHash([Text.Encoding]::UTF8.GetBytes([IO.Path]::GetFullPath($Root).ToLowerInvariant())) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') })
-$lock = New-Object Threading.Mutex($false, "Local\fesgheli-$hash"); $lock.WaitOne() | Out-Null
-Check 'a second command at the same time is refused' ((Run restore) -match 'is running on' -and $code -ne 0); $lock.ReleaseMutex(); $lock.Dispose()
+$h = [Security.Cryptography.SHA256]::Create(); $hash = -join ($h.ComputeHash([Text.Encoding]::UTF8.GetBytes([IO.Path]::GetFullPath($Root).TrimEnd('\').ToLowerInvariant())) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') })
+$lock = New-Object Threading.Mutex($false, "Global\fesgheli-$hash"); $lock.WaitOne() | Out-Null
+Check 'a second command at the same time is refused' ((Run restore) -match 'is running on' -and $code -ne 0); 
+Check 'so is stopping the services meanwhile' ((Run stop) -match 'is running on' -and $code -ne 0); $lock.ReleaseMutex(); $lock.Dispose()
+# A client that keeps coming back makes the swap of the databases fail. Development must stay usable.
+$c = 'postgresql://fes_admin:' + ([IO.File]::ReadAllLines((Join-Path $Root 'config\admin.env')) | Where-Object { $_ -like 'PG_ADMIN_PASSWORD=*' }).Split('=')[1] + "@127.0.0.1:$($Ports.postgres)/fesgheli_dev"
+$env:FESGHELI_SELFTEST_URL = $c
+$holder = Start-Process $node -WorkingDirectory $api -ArgumentList "-e `"const pg=require('pg');const go=()=>{const c=new pg.Client(process.env.FESGHELI_SELFTEST_URL);let n=0;const again=()=>{if(!n++)setTimeout(go,5)};c.on('error',again);c.on('end',again);c.connect().catch(again)};for(let i=0;i<4;i++)go();setTimeout(()=>process.exit(),120000)`"" -WindowStyle Hidden -PassThru
+Remove-Item Env:FESGHELI_SELFTEST_URL
+Run stop -Only api | Out-Null; Run stop -Only worker | Out-Null
+$o = Run restore -IntoDev
+Check 'a swap that fails says so' ($o -match 'was NOT replaced' -and $code -ne 0)
+Stop-Process -Id $holder.Id -ErrorAction SilentlyContinue
+Run start -Only api | Out-Null; $a = $code; Run start -Only worker | Out-Null
+Check 'and leaves development usable' ($a -eq 0 -and $code -eq 0 -and (Http '/health/ready') -eq 200)
+Check 'and keeps its data and its safety copy' ((Sql 'fesgheli_dev' "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '1' -and @(Get-ChildItem $bk -Filter 'safety-*.dump').Count -eq 2)
 Sql 'fesgheli_dev' "UPDATE store_settings SET value='2' WHERE key='selftest.marker'" | Out-Null
 Run restore | Out-Null
 Check 'restore into a separate database' ($code -eq 0 -and (Sql 'fesgheli_restore_check' "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '1')
@@ -126,7 +139,15 @@ Check 'the data that was replaced is still in it' ((Sql ($olds | Where-Object { 
 Check 'backup and restore removed no older copy' ((& $left) -eq 18)
 Run backup -Prune | Out-Null
 Check 'prune keeps the newest 14 automatic copies' ($code -eq 0 -and @(Get-ChildItem $bk -File | Where-Object Name -cmatch '^dev-\d{8}-\d{6}-\d{3}\.dump$').Count -eq 14)
-Check 'and never a safety copy or a file with another name' ((Test-Path (Join-Path $bk 'safety-20200101-000000-000.dump')) -and (Test-Path (Join-Path $bk 'my-own-copy.dump')) -and @(Get-ChildItem $bk -Filter 'safety-*.dump').Count -eq 2)
+Check 'and never a safety copy or a file with another name' ((Test-Path (Join-Path $bk 'safety-20200101-000000-000.dump')) -and (Test-Path (Join-Path $bk 'my-own-copy.dump')) -and @(Get-ChildItem $bk -Filter 'safety-*.dump').Count -eq 3)
+
+# tests that were started without this script hold a lock in the test database
+$env:FESGHELI_SELFTEST_ENV = Join-Path $Root 'config\api.test.env'; $flag = Join-Path $Root 'tmp\locked'; $env:FESGHELI_SELFTEST_FLAG = $flag
+$other = Start-Process $node -WorkingDirectory $api -ArgumentList "--env-file=$($env:FESGHELI_SELFTEST_ENV) -e `"const c=new(require('pg').Client)(process.env.DATABASE_URL);c.connect().then(()=>c.query('SELECT pg_advisory_lock(hashtext(\u0027fesgheli-test-run\u0027))')).then(()=>require('fs').writeFileSync(process.env.FESGHELI_SELFTEST_FLAG,'1'));setTimeout(()=>process.exit(),120000)`"" -WindowStyle Hidden -PassThru
+$held = Until { Test-Path $flag } 15
+Check 'the test database is not reset under a running test' ($held -and (Run reset-test-db) -match 'another test run' -and $code -ne 0 -and -not $other.HasExited)
+Stop-Process -Id $other.Id -ErrorAction SilentlyContinue
+Run reset-test-db | Out-Null; Check 'and is reset once that test has ended' ($code -eq 0)
 
 # process ownership
 Run stop -Only api | Out-Null

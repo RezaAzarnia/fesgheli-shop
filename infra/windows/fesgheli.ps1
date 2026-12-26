@@ -25,12 +25,12 @@ $Utf8 = New-Object System.Text.UTF8Encoding($false)
 
 function Say($m) { Write-Host $m }
 function Die($m) { Write-Host "ERROR: $m" -ForegroundColor Red; exit 1 }
-# One command at a time changes the data of one environment. The lock disappears with the process, also after a crash.
+# One command at a time changes one environment, in every Windows session. The lock disappears with the process, also after a crash.
 function Enter-Lock {
-  $h = [Security.Cryptography.SHA256]::Create(); $n = -join ($h.ComputeHash([Text.Encoding]::UTF8.GetBytes([IO.Path]::GetFullPath($Root).ToLowerInvariant())) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') }); $h.Dispose()
-  $script:Lock = New-Object Threading.Mutex($false, "Local\fesgheli-$n")
+  $h = [Security.Cryptography.SHA256]::Create(); $n = -join ($h.ComputeHash([Text.Encoding]::UTF8.GetBytes([IO.Path]::GetFullPath($Root).TrimEnd('\').ToLowerInvariant())) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') }); $h.Dispose()
+  $script:Lock = New-Object Threading.Mutex($false, "Global\fesgheli-$n")
   try { $mine = $script:Lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $mine = $true }
-  if (-not $mine) { Die "another setup, backup, restore or test is running on $Root. Nothing was changed." }
+  if (-not $mine) { Die "another command (setup, start, stop, backup, restore or test) is running on $Root. Nothing was changed." }
 }
 function New-Secret { $b = New-Object byte[] 32; $r = [Security.Cryptography.RandomNumberGenerator]::Create(); $r.GetBytes($b); $r.Dispose(); -join ($b | ForEach-Object { $_.ToString('x2') }) }
 function Read-EnvFile($name) {
@@ -135,7 +135,7 @@ function New-Db($db, $prefix) {
 function Add-JobSchema($db, $prefix) { Invoke-Sql $db "SET client_min_messages=warning; CREATE SCHEMA IF NOT EXISTS pgboss AUTHORIZATION ${prefix}_migrator;" | Out-Null }
 # Environments share the build folder, so only one builds at a time, and an unchanged source is not built again under a running API.
 function Build-Api {
-  $m = New-Object Threading.Mutex($false, 'Local\fesgheli-build')
+  $m = New-Object Threading.Mutex($false, 'Global\fesgheli-build')
   try { $m.WaitOne() | Out-Null } catch [Threading.AbandonedMutexException] { }
   try {
     $stamp = Join-Path $Api 'dist\.built-from'; $now = "$((@(Get-ChildItem (Join-Path $Api 'src'), (Join-Path $Api 'prisma') -Recurse -File | Where-Object FullName -notmatch '\\src\\generated\\') + @(Get-Item (Join-Path $Api 'package-lock.json'), (Join-Path $Api 'tsconfig*.json')) | Sort-Object FullName | ForEach-Object { "$($_.FullName)=$((Get-FileHash $_.FullName).Hash)" }) -join "`n")"
@@ -275,7 +275,7 @@ function Start-Svc($n) {
       if (-not (Test-Path $ViteJs)) { Die 'storefront packages are missing. Run: npm --prefix front ci' }
       $p = Start-Detached $NodeExe "`"$ViteJs`" --host 127.0.0.1 --port $($Ports.storefront) --strictPort" $Front @{} "$Root\logs\storefront"
       [IO.File]::WriteAllText($PidOf.storefront, "$($p.Id)", $Utf8)
-      if (-not (Wait-Until { (Get-Http "http://127.0.0.1:$($Ports.storefront)/").Code -eq 200 } 30)) { Die "the storefront is not ready. See $Root\logs\storefront.err.log" }
+      if (-not (Wait-Until { $p.HasExited -or (Get-Http "http://127.0.0.1:$($Ports.storefront)/").Code -eq 200 } 30) -or $p.HasExited) { Die "the storefront is not ready. See $Root\logs\storefront.err.log" }
     }
   }
   Say "$n started$(if ($Ports.$n) { " on 127.0.0.1:$($Ports.$n)" })"
@@ -365,15 +365,24 @@ function Do-Restore {
   if ((Get-Svc 'api') -or (Get-Svc 'worker')) { Die 'stop the API and the worker first' }
   Do-Backup 'safety' | Out-Null
   $old = 'fesgheli_dev_before_{0}' -f (Get-Date -Format 'yyyyMMddHHmmss')
+  Say "replacing development. If this is interrupted: run 'fesgheli.ps1 setup', which gives the programs their access back"
+  $done = $false
+  try {
   Invoke-Sql 'postgres' "REVOKE CONNECT ON DATABASE fesgheli_dev FROM fesgheli_dev_app, fesgheli_dev_migrator, fesgheli_backup; SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='fesgheli_dev';" | Out-Null
   # Both names change together: a stop in between cannot leave the PC without a development database.
   Invoke-Sql 'postgres' "BEGIN; ALTER DATABASE fesgheli_dev RENAME TO $old; ALTER DATABASE $tmp RENAME TO fesgheli_dev; COMMIT;" | Out-Null
-  Grant-Db 'fesgheli_dev' 'fesgheli_dev'
+  $done = $true
+  } finally {   # also after a failure: otherwise development would stay locked for its own programs
+    if (-not $done) { Say 'the development database was NOT replaced; its programs get their access back' }
+    Grant-Db 'fesgheli_dev' 'fesgheli_dev'
+  }
   Say "development database replaced. The previous one is kept as $old"
 }
 
 # ---- tests ----
 function Reset-TestDb {   # the name is fixed here on purpose; no parameter can point this at another database
+  # The lock of test/helpers/one-run.ts: tests started without this script are not cut off either.
+  if ([int](Invoke-Sql 'postgres' "SELECT count(*) FROM pg_locks l JOIN pg_database d ON d.oid=l.database WHERE l.locktype='advisory' AND l.granted AND d.datname='fesgheli_test' AND l.objid::bigint=(hashtext('fesgheli-test-run')::bigint & 4294967295)")) { Die 'another test run is using the test database. Nothing was changed.' }
   Invoke-Sql 'postgres' 'DROP DATABASE IF EXISTS fesgheli_test WITH (FORCE);' | Out-Null
   New-Db 'fesgheli_test' 'fesgheli_test'; Invoke-Migrate 'test'
 }
@@ -392,7 +401,7 @@ function Do-Test {
   if ($fail) { Die "$fail step(s) failed" }; Say 'all tests passed'
 }
 
-if ($Command -in 'setup','backup','restore','test','reset-test-db') { Enter-Lock }
+if ($Command -notin 'status','health') { Enter-Lock }
 switch ($Command) {
   'setup'         { Do-Setup }
   'start'         { Get-Names | ForEach-Object { Start-Svc $_ } }

@@ -2,15 +2,26 @@
 import { readdirSync, readFileSync } from 'node:fs'
 
 const CANARY = '      - id: canary\n        continue-on-error: true\n'
-/** Places where a non-zero exit is an expected answer. Each one is written out in full. */
-const EXPECTED = ["grep -v '\\.env\\.example$' || true)"]
+/** Places where a non-zero exit is an expected answer, or where a step may be left out. Each one is written out in full; anything else is reported. */
+const EXPECTED = [
+  "grep -v '\\.env\\.example$' || true)",
+  '[ -n "$a" ] && [ "$a" = "$b" ] || exit 1',
+  'npx vite --host 127.0.0.1 --port 3102 --strictPort > vite.log 2>&1 &', // the browser tests need it and fail without it
+  'conrelid::regclass || pg_get_constraintdef(oid)', 'tgrelid::regclass || pg_get_triggerdef(oid)', // joins texts in SQL
+  "if grep -E '^ *Tests .*(skipped|todo)'",
+  'if git fetch -q --depth 1 origin ci-results; then',
+]
+const CONDITIONS = ['always()', "github.ref != 'refs/heads/master' && contains(github.event.head_commit.message, '[gate-proof]')", "always() && github.event_name == 'push'"]
 
 export function problems(source) {
   const text = source.replace(/\r\n/g, '\n').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n')
   const out = []
   const jobsAt = text.search(/^jobs:$/m)
   if (!/^defaults: \{ run: \{ shell: bash \} \}$/m.test(text.slice(0, jobsAt))) out.push('the workflow has no default "shell: bash"')
-  for (const m of text.slice(jobsAt).matchAll(/^ {2}([\w-]+):\n((?:(?: {4}.*)?\n)+)/gm)) {
+  const jobs = [...text.slice(jobsAt).matchAll(/^ {2}([\w-]+):[ \t]*(?:#.*)?\n((?:(?: {4}.*)?\n)+)/gm)]
+  // A job this file cannot read would otherwise pass unseen.
+  if (jobs.length === 0 || jobs.length !== (text.slice(jobsAt).match(/^ {1,3}\S/gm) ?? []).length) out.push('a job is written in a form this check cannot read')
+  for (const m of jobs) {
     const [, job, body] = m
     const own = /^ {4}defaults:(.*)$/m.exec(body)
     if (own && !own[1].includes('shell: bash')) out.push(`${job}: its defaults drop "shell: bash", so pipefail is off`)
@@ -19,7 +30,10 @@ export function problems(source) {
     for (const line of body.split('\n')) {
       let rest = line
       for (const e of EXPECTED) rest = rest.replace(e, '')
-      if (/\|\|\s*(true|:|echo|exit 0)(\s|\)|$)|set \+e|set \+o|;\s*(true|exit 0)\s*$/.test(rest)) out.push(`${job}: hides an exit code: ${line.trim().slice(0, 100)}`)
+      const condition = /^\s*(?:- )?if:\s*(.*?)\s*$/.exec(line)?.[1]
+      if (condition !== undefined) { if (!CONDITIONS.includes(condition)) out.push(`${job}: a condition that is not on the list: ${condition}`); continue }
+      const shell = rest.replace(/\$\{\{.*?\}\}/g, '').replace(/'[^']*'/g, "''")
+      if (/\|\||(?<![&>|<])&(?![&>\d])|(?:^|[\s;(])(?:if|while|until|!)\s|set \+e|set \+o|;\s*(?:true|exit 0)\s*$/.test(shell)) out.push(`${job}: hides an exit code: ${line.trim().slice(0, 100)}`)
       if (/^\s*shell:/.test(line) && !/shell: (bash|powershell)$/.test(line)) out.push(`${job}: a shell without pipefail: ${line.trim()}`)
       if (/--(passWithNoTests|exit-zero|no-error-on-unmatched-pattern)|--exit-code 0/.test(line)) out.push(`${job}: a tool told not to fail: ${line.trim().slice(0, 100)}`)
     }
@@ -39,6 +53,15 @@ if (process.argv.includes('--self-test')) {
     '|| true': good.replace('npm run check:schema 2>&1', '(npm run check:schema || true) 2>&1'),
     'set +e': good.replace('          mkdir out\n', '          set +e\n          mkdir out\n'),
     'shell without pipefail': good.replace('        shell: powershell\n', '        shell: sh\n'),
+    '|| true in the middle of a line': good.replace('npm run check:schema 2>&1', '(npm run check:schema || true; echo done) 2>&1'),
+    '|| /bin/true': good.replace('npm run check:schema 2>&1', '(npm run check:schema || /bin/true) 2>&1'),
+    '|| printf': good.replace('npm run check:schema 2>&1', '(npm run check:schema || printf x) 2>&1'),
+    'a command in the background': good.replace('          mkdir out\n', '          mkdir out\n          npm test & wait\n'),
+    'a command as a condition': good.replace('          mkdir out\n', '          mkdir out\n          if npm test; then echo fine; fi\n'),
+    'a step switched off': good.replace('      - name: No test was skipped\n', '      - name: No test was skipped\n        if: false\n'),
+    'a job switched off': good.replace('  api:\n', '  api:\n    if: false\n'),
+    'a fault in a job with a comment': good.replace('  api:\n', '  api: # x\n').replace('npm run check:schema 2>&1', '(npm run check:schema || true) 2>&1'),
+    'a job in another form': good.replace('  api:\n', '  "api":\n'),
     'a scan that never fails': good.replace('--exit-code 1', '--exit-code 0'),
   }
   let bad = problems(good).length
