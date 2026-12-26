@@ -7,7 +7,7 @@ kept untouched as read-only references).
 ```text
 fesgholi-project/
 ├── front/   React + TypeScript + Vite frontend (runs standalone)
-├── back/    Backend placeholder — not started yet
+├── back/    Old map server, unused and isolated (the backend is `apps/api/`)
 └── docs/    ui-inventory · routes-map · missing-assets · visual-qa
 ```
 

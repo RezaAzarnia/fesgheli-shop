@@ -98,11 +98,23 @@ describe('running jobs', () => {
   it('a schedule creates jobs and a removed schedule disappears', async () => {
     const job = labJob({ schedule: { cron: '* * * * *', timeZone: 'Asia/Tehran', payload: { n: 5 } } }); await install(job)
     const names = () => asApp(async (c) => (await c.query(`SELECT timezone FROM ${JOBS_SCHEMA}.schedule WHERE name=$1`, [job.name])).rows)
-    const w = await work([handler(job, async () => undefined)])
+    const seen: number[] = []
+    const w = await work([handler(job, async (d) => { seen.push(d.n) })])
     expect(await names()).toEqual([{ timezone: 'Asia/Tehran' }])
+    await until(async () => seen.length > 0, 150_000)
+    expect(seen[0]).toBe(5)
     await w.stop()
     await work([])
     expect(await names()).toEqual([])
+  }, 180_000)
+
+  it('does not start without its queue, and takes no job before it is complete', async () => {
+    const ok = labJob(), missing = labJob(); await install(ok)
+    await db.$transaction((tx) => queue.enqueue(tx, ok, { n: 1 }, { requestId }))
+    let ran = false
+    await expect(work([handler(ok, async () => { ran = true }), handler(missing, async () => undefined)])).rejects.toThrow(/queues are missing/)
+    await new Promise((r) => setTimeout(r, 1_500))
+    expect(ran).toBe(false)
   })
 
   it('a killed worker does not lose its job: another one runs it again', async () => {
@@ -135,6 +147,7 @@ describe('rights of the runtime role', () => {
     ['create a queue table', `CREATE TABLE ${JOBS_SCHEMA}.x(id int)`],
     ['change a queue table', `ALTER TABLE ${JOBS_SCHEMA}.job ADD COLUMN x int`],
     ['plant SQL for the installer', `INSERT INTO ${JOBS_SCHEMA}.bam(name, version, status, table_name, command) VALUES ('x',1,'pending','x','DROP TABLE audit_logs')`],
+    ['plant a table name that an upgrade would execute', `UPDATE ${JOBS_SCHEMA}.queue SET partition=true, table_name='x; DROP TABLE audit_logs'`],
     ['fake the schema version', `UPDATE ${JOBS_SCHEMA}.version SET version=1`],
-  ])('cannot %s', (_n, sql) => expect(asApp((c) => c.query(sql))).rejects.toThrow(/permission denied|must be owner/))
+  ])('cannot %s', (_n, sql) => expect(asApp((c) => c.query(sql))).rejects.toThrow(/permission denied|must be owner|fesgheli_common_table_only/))
 })

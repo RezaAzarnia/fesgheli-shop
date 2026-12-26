@@ -11,13 +11,16 @@ ok() { echo "PASS $1"; }
 fail() { echo "FAIL $1"; exit 1; }
 ready() { curl -fsS --max-time 5 http://127.0.0.1:3100/health/ready >/dev/null; }
 
-dc up --build --wait --wait-timeout 240 api worker
+dc build api migrate
+dc up --wait --wait-timeout 240 api worker
 ready && ok 'image builds, migrations run, API and worker are healthy'
 for s in api worker; do
   [ "$(dc exec -T $s id -u)" != 0 ] || fail "$s runs as root"
-  ! dc exec -T $s sh -c 'touch /app/x' 2>/dev/null || fail "$s can write to its image"
-done; ok 'not root, read-only file system'
-! dc exec -T api sh -c 'command -v npm || ls /app/src /app/test /app/.env' >/dev/null 2>&1 || fail 'development files are in the image'
+  [ "$(docker inspect "$(dc ps -q $s)" --format '{{.HostConfig.ReadonlyRootfs}}')" = true ] || fail "$s has a writable file system"
+  ! dc exec -T $s sh -c 'touch /tmp/x' 2>/dev/null || fail "$s can write to its image"
+done
+[ "$(dc exec -T redis id -u)" != 0 ] || fail 'redis runs as root'; ok 'not root, read-only file system'
+dc exec -T api sh -c '! command -v npm && for p in src test prisma .env node_modules/prisma node_modules/typescript; do [ ! -e /app/$p ] || { echo $p; exit 1; }; done' || fail 'development files are in the image'
 [ -z "$(docker inspect fesgheli-api:local --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -iE 'password|secret|_url=|key=' || true)" ] || fail 'the image has secrets in its environment'
 while IFS== read -r _ v; do ! docker history --no-trunc fesgheli-api:local | grep -q "$v" || fail 'a password is in an image layer'; done < "$envfile"
 ok 'no development files or secrets in the image'

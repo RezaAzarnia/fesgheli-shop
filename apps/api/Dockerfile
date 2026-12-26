@@ -5,6 +5,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 
 FROM base AS build
+# Before npm ci: Prisma downloads the engine that fits the OpenSSL it finds, and the "migrate" job has no internet to fetch another.
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 RUN npm ci --no-fund
 COPY prisma ./prisma
 COPY prisma.config.ts tsconfig.json tsconfig.build.json ./
@@ -13,12 +15,12 @@ RUN npm run build
 
 # One-off job: applies migrations and prepares the queues with the migration role, then exits.
 FROM build AS migrate
-RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 USER node
 CMD ["sh", "-c", "node node_modules/prisma/build/index.js migrate deploy && exec node dist/jobs/install-cli.js"]
 
 FROM base AS packages
-RUN npm ci --omit=dev --ignore-scripts --no-fund
+# "optional" too: otherwise the Prisma command line and its tools come along as optional peers.
+RUN npm ci --omit=dev --omit=optional --ignore-scripts --no-fund
 
 FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS runtime
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3100

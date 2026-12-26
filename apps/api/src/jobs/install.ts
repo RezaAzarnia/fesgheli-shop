@@ -15,6 +15,7 @@ export async function installJobs(migratorUrl: string, jobs: JobDefinition[]): P
     const have = new Set((await boss.getQueues()).map((q) => q.name))
     const wanted: [string, object][] = [[DEAD_LETTER, { retentionSeconds: 30 * 86_400, retryLimit: 0 }], ...jobs.map((j): [string, object] => [j.name, queueOptions(j)])]
     for (const [name, options] of wanted) await (have.has(name) ? boss.updateQueue(name, options) : boss.createQueue(name, options))
+    await indexesReady(migratorUrl)
   } finally { await boss.stop({ graceful: false }) }
   if (errors.length) throw errors[0]!
 
@@ -30,6 +31,24 @@ export async function installJobs(migratorUrl: string, jobs: JobDefinition[]): P
       GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${JOBS_SCHEMA} TO fesgheli_runtime;
       REVOKE INSERT, UPDATE, DELETE ON ${JOBS_SCHEMA}.bam, ${JOBS_SCHEMA}.version FROM fesgheli_runtime;
       GRANT UPDATE (cron_on, flow_on, reindex_on, monitor_backoff_on) ON ${JOBS_SCHEMA}.version TO fesgheli_runtime;
+      -- pg-boss runs SQL built from these two columns when it upgrades. We use no partitions, so only this value is ever right.
+      ALTER TABLE ${JOBS_SCHEMA}.queue DROP CONSTRAINT IF EXISTS fesgheli_common_table_only;
+      ALTER TABLE ${JOBS_SCHEMA}.queue ADD CONSTRAINT fesgheli_common_table_only CHECK (NOT partition AND table_name = 'job_common');
       COMMIT`)
+  } finally { await c.end() }
+}
+
+/** An upgrade builds its indexes in the background, and only this process may do that. Wait, or they would never exist. */
+async function indexesReady(url: string): Promise<void> {
+  const c = new pg.Client({ connectionString: url })
+  await c.connect()
+  try {
+    for (let i = 0; i < 1_200; i++) {
+      const { rows } = await c.query(`SELECT count(*) FILTER (WHERE status = 'failed')::int AS failed, count(*) FILTER (WHERE status NOT IN ('failed', 'completed'))::int AS open FROM ${JOBS_SCHEMA}.bam`)
+      if (rows[0].failed) throw new Error('an index of the job tables could not be built; see pgboss.bam')
+      if (!rows[0].open) return
+      await new Promise((r) => setTimeout(r, 500))
+    }
+    throw new Error('the indexes of the job tables are not ready after 10 minutes')
   } finally { await c.end() }
 }

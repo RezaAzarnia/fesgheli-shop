@@ -3,7 +3,6 @@
 # Passwords must be URL-safe (openssl rand -hex 32). There are no defaults on purpose.
 name: fesgheli
 x-app: &app
-  build: { context: ../../apps/api, target: runtime }
   image: fesgheli-api:local
   environment: &app-env
     NODE_ENV: development
@@ -44,7 +43,11 @@ services:
     image: redis:8-bookworm@sha256:af882a19a8c1a631440473ac3442aa399d0c3440a8f2634e74f3e8926d8038a8
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?set it}
-    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction"]
+    # The password goes into a private file: as an argument, every process in the container could read it.
+    command: ["sh", "-c", "umask 077; printf 'requirepass %s\\nappendonly yes\\nmaxmemory 256mb\\nmaxmemory-policy noeviction\\ndir /data\\n' \"$$REDIS_PASSWORD\" > /tmp/redis.conf; exec redis-server /tmp/redis.conf"]
+    user: redis
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     volumes: ["redis:/data"]
     networks: [data]
     mem_limit: 400m
@@ -58,6 +61,7 @@ services:
     depends_on: { postgres: { condition: service_healthy } }
   api:
     <<: *app
+    build: { context: ../../apps/api, target: runtime } # the worker uses the same image
     networks: [data, edge]
     ports: ["127.0.0.1:3100:3100"]
   worker:

@@ -29,9 +29,13 @@ export class JobWorker {
 
   async start(): Promise<void> {
     await this.boss.start()
+    // Everything that can be refused comes first, so no job is taken by a worker that then fails to start.
+    const have = new Set((await this.boss.getQueues()).map((q) => q.name))
+    const missing = this.handlers.filter((h) => !have.has(h.job.name)).map((h) => h.job.name)
+    if (missing.length) throw new Error(`queues are missing, run the migration first: ${missing.join(', ')}`)
+    for (const h of this.handlers) if (h.job.schedule) await this.boss.schedule(h.job.name, h.job.schedule.cron, { requestId: 'schedule', data: h.job.schedule.payload } satisfies Envelope, { tz: h.job.schedule.timeZone })
     for (const h of this.handlers) {
       await this.boss.work(h.job.name, { pollingIntervalSeconds: this.options.pollSeconds ?? 2, localConcurrency: this.options.concurrency ?? 2 }, ([job]) => this.run(h, job as Job<Envelope>))
-      if (h.job.schedule) await this.boss.schedule(h.job.name, h.job.schedule.cron, { requestId: 'schedule', data: h.job.schedule.payload } satisfies Envelope, { tz: h.job.schedule.timeZone })
     }
     const known = new Set(this.handlers.filter((h) => h.job.schedule).map((h) => h.job.name))
     for (const s of await this.boss.getSchedules()) if (!known.has(s.name)) await this.boss.unschedule(s.name, s.key)
@@ -45,6 +49,7 @@ export class JobWorker {
     const t = Date.now()
     try {
       await h.run(h.job.payload.parse(job.data?.data), ctx)
+      if (ctx.signal.aborted) throw new Error('stopped: took too long, was cancelled or the worker is shutting down')
       this.log.log({ ...line, ms: Date.now() - t }, 'job done')
     } catch (err) {
       this.log.error({ ...line, ms: Date.now() - t, err }, 'job failed')

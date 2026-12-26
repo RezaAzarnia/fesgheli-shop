@@ -13,7 +13,8 @@ try {
   const app = await NestFactory.createApplicationContext(AppModule.forRoot(env), { bufferLogs: true, abortOnError: false })
   const log = app.get(Logger)
   app.useLogger(log)
-  const worker = new JobWorker(env, buildHandlers(app))
+  const handlers = buildHandlers(app)
+  let worker = new JobWorker(env, handlers)
   let stopping = false
   const stop = async () => {
     if (stopping) return
@@ -26,6 +27,9 @@ try {
   for (let wait = 1_000; !stopping; wait = Math.min(wait * 2, 30_000)) {
     try { await worker.start(); break } catch (err) {
       log.error({ err }, 'the worker cannot start yet')
+      // A half-started worker is thrown away. Starting it again would add a second set of pollers, and it would look healthy.
+      await worker.stop(0).catch(() => undefined)
+      worker = new JobWorker(env, handlers)
       await new Promise((r) => setTimeout(r, wait))
     }
   }
