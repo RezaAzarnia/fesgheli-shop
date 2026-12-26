@@ -25,6 +25,8 @@ A device id, user agent or IP **sent by the client is never proof of identity**.
 | Second factor | OTP is the sign-in | TOTP always; again within 10 minutes for refunds, roles, exports |
 | Cookie | `__Host-fsid`, Lax | `__Host-fadm`, Strict, other host |
 
+A second mark, `__Host-fkb` or `__Host-fka`, says only "this browser has signed in to this account before". It is no session and opens nothing: [AUTHENTICATION_ARCHITECTURE.md](AUTHENTICATION_ARCHITECTURE.md).
+
 ## 3. States
 
 `ACTIVE` → `EXPIRED` or `REVOKED`. Both are final: a session is never revived, a new sign-in makes a new one.
@@ -34,14 +36,14 @@ A device id, user agent or IP **sent by the client is never proof of identity**.
 | Sign-in | New token and new row; an earlier session of this browser ends (`LOGOUT`). This stops session fixation |
 | Second factor repeated (staff) | New token, same end time; the old one ends as `ROTATED` |
 | Sign out | This row ends and the cookie is cleared |
-| Sign out everywhere | All rows end, the current one included |
+| Sign out everywhere | All rows end, the current one included, and also a sign-in that is being saved at that moment |
 | End one device from the list | Allowed only for the owner's own rows; another id gives 404 |
 | Customer blocked | All sessions end in the same transaction |
 | Phone changed | All other sessions end. Phase 6 |
 | Password or role changed, suspended | All sessions of that person end in the same transaction |
 | Expired token used | 401, cookie cleared |
 | Ended token used | 401 |
-| **Rotated token used** | 401, all sessions of the person end, critical security event: the token was copied |
+| **Rotated token used**, however late | 401, all sessions of the person end, critical security event: the token was copied |
 | Database down | 503. A session is never accepted without a check |
 | Two requests during rotation | The old token may still read for 10 seconds, so an open tab raises no false alarm. A write with it counts as theft |
 | A network loss swallows the new cookie | The next request looks like theft and ends everything. Safe and rare; the person signs in again |

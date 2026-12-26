@@ -34,7 +34,7 @@ flowchart LR
 | T-05 | Two buyers, last item | H | M | Conditional update, CHECK | 50 parallel checkouts, stock 1 |
 | T-06 | Reading another customer's order or address (BOLA) | H | H | Ownership in the query, 404 | Route matrix with two customers |
 | T-07 | Guessing OTP codes | H | H | 5 attempts, 2 minutes, limits | Sixth attempt fails even if right |
-| T-08 | SMS pumping: using our SMS as a weapon or a cost | H | M | Phone, IP and global limits, budget alarm | Limit tests |
+| T-08 | SMS pumping: using our SMS as a weapon or a cost | H | M | Limits per number, address, /48 and shop; warning at half; 20 % kept for known browsers. **Still open: bot check before real SMS, D-24** | Limit tests |
 | T-09 | SIM swap or recycled number | M | M | Session list, sign-out everywhere, notice on new sign-in | Partly accepted, see 5 |
 | T-10 | Stolen or phished staff password | M | H | MFA, short sessions, re-authentication, alerts | Password alone gives nothing |
 | T-11 | Customer reaching admin functions | M | H | Separate tables, cookies, host, guards | Customer cookie on all admin routes |
@@ -55,10 +55,10 @@ flowchart LR
 | T-26 | Using our map key for free | M | L | Session, limits, cache, quota | Limit test |
 | T-27 | Data loss or ransomware | L | H | Offsite, versioned backups, restore tests | Restore drill |
 | T-28 | Denying an action | M | M | Append-only audit and history | UPDATE refused by the database |
-| T-29 | Keeping staff out by failing their sign-in on purpose | M | M | Delay per address; the account-wide one starts at 50 and ends after 15 minutes | Works from another address |
+| T-29 | Keeping staff out by failing their sign-in on purpose | M | M | Delay per address; the account-wide one starts at 50 and ends after 15 minutes; a known browser has its own count | A known browser signs in during an attack |
 | T-30 | Stolen database copy | L | H | Tokens hashed, codes HMAC, TOTP secrets encrypted, keys outside the database | Rows searched for secrets |
 | T-31 | Reusing a code from the authenticator app | M | H | Each step once | Two sign-ins, one code |
-| T-32 | Invitation link read by someone else | L | H | 48 hours, once, shown only to the owner, audited | Link used twice |
+| T-32 | Invitation link read by someone else | L | H | 48 hours, once, bound to the first browser, second opening is a critical event | Link used twice, opened elsewhere |
 | T-33 | Test SMS provider or fixed code in production | L | H | Refused by configuration and by the class; no fixed code exists | Start refused |
 
 Tested in Phase 2: T-06 (sessions), T-07, T-08, T-10, T-11, T-12, T-16, T-22, T-28 to T-33. The others wait for their module.

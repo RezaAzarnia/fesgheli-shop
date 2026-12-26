@@ -15,7 +15,8 @@ The guard checks in this order: allowed origin → session → account status �
 - **Roles** are eight, in the database. One person has one role. The owner decides what each role may do.
 - **Read each time**: role and permissions come from PostgreSQL on every request. No cache, so no stale right.
 - **Owner**: has everything by definition and has no list that could become wrong. `staff.manage` and `roles.manage` can never be given to another role; even a row planted in the database has no effect.
-- **Unknown code** in the database: gives nothing.
+- **Unknown code** in the database: gives nothing, and disappears when the role is next saved.
+- **Sensitive permissions** need a second factor from the last 10 minutes, for reading too, because an export is a read. Only the lists of staff and roles are exempt (`plainRead`).
 
 | Proposed in the request | Decision | Why |
 |---|---|---|
@@ -65,7 +66,7 @@ Every new customer resource needs a test with two customers.
 | Permissions of a role | `role.permissions_change` |
 | Customer blocked, unblocked | `customer.block`, `customer.unblock` |
 | Refused by permission | `access.denied` |
-| Failed sign-in, limits, new device, reused token, recovery code, owner reset | `security_events` |
+| Failed or delayed sign-in, limits, SMS budget at half and full, new device, customer sign-out, reused token, recovery code, invitation link opened, opened elsewhere or failed, owner reset | `security_events` |
 
 Never in it: passwords, codes, tokens, phone numbers, email addresses. A test searches for them.
 **Limit:** a database superuser can switch the trigger off. A daily copy on another machine closes that gap: Phase 7.

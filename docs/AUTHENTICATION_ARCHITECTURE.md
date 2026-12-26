@@ -15,10 +15,10 @@ sequenceDiagram
   participant S as SMS provider
   participant D as PostgreSQL
   B->>A: POST /auth/otp/request {phone}
-  A->>R: check 5 limits, count, store HMAC of the code (one script)
+  A->>R: check 6 limits, count, store HMAC of the code (one script)
   A->>S: send code, 5 s limit
-  A-->>B: 202, the same for every number
-  B->>A: POST /auth/otp/verify {phone, code}
+  A-->>B: 202 {challenge}, the same for every number
+  B->>A: POST /auth/otp/verify {phone, challenge, code}
   A->>R: compare, count, delete (one script)
   A->>D: customer + session + event (one transaction)
   A-->>B: cookie, customer, CSRF token
@@ -27,9 +27,11 @@ sequenceDiagram
 | Rule | Value |
 |---|---|
 | Code | 6 digits from `crypto.randomInt`, 2 minutes, one use, 5 attempts |
-| Stored | Only an HMAC bound to the number; the Redis key holds an HMAC of the number |
-| New code | After 60 s; 5 per hour and 10 per day per number; 60 per hour per address |
-| Whole shop | `SMS_DAILY_LIMIT` messages a day (2,000), then 503 and a critical security event |
+| Stored | Only an HMAC bound to the number and the challenge; no readable number in Redis |
+| Challenge | 256 random bits, returned to the browser that asked. A code works only with its own challenge, so a stranger's wrong codes or new requests do not spoil the owner's code |
+| New code | After 60 s; 5 per hour and 10 per day per number; 60 per hour per address (IPv6: /64), 240 per IPv6 /48 |
+| Known browser | After a sign-in the browser gets a signed mark for this number (`__Host-fkb`, 180 days). It opens nothing; it only gives the browser its own count, so strangers cannot use up the owner's |
+| Whole shop | `SMS_DAILY_LIMIT` messages a day (2,000). Warning event at half. The last 20 % are kept for known browsers; above that 503 and a critical event |
 | Sent as a job | No: the code would have to be stored readable in the queue |
 
 The address limits are generous on purpose: many customers of one mobile operator share an address.
@@ -39,7 +41,7 @@ The address limits are generous on purpose: many customers of one mobile operato
 | Question | Answer |
 |---|---|
 | Actors, precondition | Anyone with an Iranian mobile number. No account needed: the first valid code creates it |
-| States | none → waiting → used, expired, replaced or locked. The last four are final and look the same from outside |
+| States | none → waiting → used, expired or locked. The last three are final and look the same from outside |
 | Forbidden | Used or locked → waiting. There is no command for it |
 | Owner of the data | Redis, for 2 minutes. Losing Redis means asking again |
 | Parallel requests | 10 requests: one message. 15 correct answers at once: one session. 12 wrong ones: locked after 5 |
@@ -48,7 +50,7 @@ The address limits are generous on purpose: many customers of one mobile operato
 | SMS certainly not sent | 503 `SMS_UNAVAILABLE`, code void, a new try at once; hourly and daily counts stay |
 | SMS result unknown | 202 and the code stays valid, because the message may arrive. Never sent twice by itself |
 | Blocked customer | Learns it only after a correct code (`ACCOUNT_BLOCKED`), so strangers learn nothing |
-| Not covered | SIM swap: [THREAT_MODEL.md](THREAT_MODEL.md), T-09 |
+| Not covered | SIM swap: [THREAT_MODEL.md](THREAT_MODEL.md), T-09. An attacker with many addresses can still use up the shared 80 % and keep **new** customers waiting: a bot check is needed before a real SMS provider, decision D-24 |
 
 ## 2. SMS adapter (P2-02)
 
@@ -80,11 +82,11 @@ sequenceDiagram
 | Rule | Value |
 |---|---|
 | Password | 12 to 128 characters; refused if common (1,174 long ones from the NCSC list), repeated, a sequence, or mostly the person's or shop's name. No forced symbols, no periodic change |
-| Hash | Argon2id from Node itself: 64 MiB, 3 passes, 1 lane. An older setting is renewed at sign-in. At most 4 at once, so a flood cannot use up the memory |
+| Hash | Argon2id from Node itself: 64 MiB, 3 passes, 1 lane. An older setting is renewed at sign-in. At most 2 at once and 40 waiting, so a flood cannot use up the memory |
 | Second factor | TOTP (RFC 6238), mandatory. Each step is accepted once. Secret encrypted with AES-256-GCM, bound to the person |
 | Recovery | 10 codes, each once, stored as HMAC. Use is reported |
-| Failed sign-ins | From the 5th at one address: 1, 2, 4, 8, 15 minutes. From the 50th for one account from everywhere: the same. 10 per 15 minutes per address. Never a permanent lock |
-| Codes | 5 per ticket, 10 per 15 minutes per person |
+| Failed sign-ins | From the 5th at one address: 1, 2, 4, 8, 15 minutes. From the 50th for one account from all unknown browsers: the same. A browser that signed in before (`__Host-fka`) has its own count and is not kept out. 10 per 15 minutes per address. Never a permanent lock |
+| Codes | 5 per ticket, 10 per 15 minutes per person, counted apart for sign-in, sign-in from a known browser, and confirming inside a session. Reaching a limit is a critical event |
 | Same answer | Wrong password, unknown, invited and suspended accounts: same text, similar time |
 
 ### Lifecycle sheet P2-03: staff account
@@ -94,12 +96,12 @@ sequenceDiagram
 | Created | By an owner's invitation, or by the server command for the first owner. Never by registration |
 | States | `INVITED` → `ACTIVE` → `SUSPENDED`; any → `INVITED` through "reset access" |
 | Forbidden | `ACTIVE` without password and second factor (CHECK in the database); changing yourself; a change by someone who is no longer an owner; deleting |
-| Invitation | Link with a 256-bit token, 48 hours, one use, shown once to the owner. Only its hash is stored |
+| Invitation | Link with a 256-bit token, 48 hours, one use, shown once to the owner. Only its hash is stored. The first browser that opens it owns it (`__Host-fset`); another one gets "invalid link" and causes a critical event |
 | Return after suspension | Only through "reset access": everything secret is made new |
 | Parallel | All staff changes take one lock and check the actor again inside. Two owners who suspend each other: one stays |
 | Stale page | `version` differs: 409 |
 | Session effect | Role change, suspension, reset and password change end all sessions in the same transaction |
-| Not covered | Two invited people cannot use one link, but whoever gets the link first can use it. Hand it over privately |
+| Not covered | Whoever opens the link first can use it. Hand it over privately; if the invited person sees "invalid link", use "reset access" |
 
 ### First owner, and lost access of the only owner
 
@@ -120,7 +122,7 @@ No screen changed in Phase 2. The storefront joins in Phase 6, the admin panel i
 |---|---|---|
 | Page opens | `GET /auth/session` or `/admin/me` | Loading, then name or sign-in. Keep the CSRF token in memory only |
 | Any change | Header `X-CSRF-Token` | Without it: 403 `CSRF_REFUSED`, read the session again and repeat once |
-| Code requested | 202 with `resendAfterSeconds` | Countdown, then "send again" |
+| Code requested | 202 with `challenge`, `resendAfterSeconds` | Keep `challenge` in memory and send it with the code. Countdown, then "send again"; use the newest challenge |
 | Too many | 429 with `Retry-After` | Show the waiting time |
 | Code refused | 401 `OTP_INVALID` | "The code is wrong or has expired", field stays open |
 | Blocked | 403 `ACCOUNT_BLOCKED` | Contact support |

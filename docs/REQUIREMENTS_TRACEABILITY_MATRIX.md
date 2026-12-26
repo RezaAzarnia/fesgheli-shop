@@ -10,7 +10,7 @@ Each requirement of the owner's phase message, where it is built and what proves
 | P1.1-01 | Checkpoint before the work, Phase 1 marked as locally verified | Tag `checkpoint/phase-1`, [roadmap](DEVELOPMENT_ROADMAP.md) | `git tag` | Tested |
 | P1.1-02 | Repository on drive D | `D:\FESGHELI\fesgheli-shop` | 1090 of 1090 files equal by hash, `git fsck` clean, all tests from the new place | Tested |
 | P1.1-04 | Choose a job queue by comparison and tests | [ADR 0004](adr/0004-background-jobs.md) | Trial of three options | Tested |
-| P1.1-05 | Job engineering: retry, timeout, dead letters, duplicates, shutdown, crash | `src/jobs`, [document](BACKGROUND_JOB_ARCHITECTURE.md) | `test/jobs`, 15 tests | Tested |
+| P1.1-05 | Job engineering: retry, timeout, dead letters, duplicates, shutdown, crash | `src/jobs`, [document](BACKGROUND_JOB_ARCHITECTURE.md) | `test/jobs`, 17 tests | Tested |
 | P1.1-06 | Garnet only for what is proven, defined outage behaviour | [ADR 0003](adr/0003-garnet-in-development.md) | `test/redis`, 19 tests; `limits.test.ts` | Tested |
 | P1.1-06b | Same tests on real Redis | `ci.yml` | Not run | Implemented, external |
 | P1.1-07 | Private repository, secret and history scan, real CI run | `ci.yml`, `check-secrets.mjs` | Repository is private; scans clean; CI not run | Partially Implemented, external |
@@ -45,4 +45,5 @@ Paths are inside `apps/api`; tests inside `apps/api/test`.
 | P2-16 | Contracts and states for the interfaces | [AUTHENTICATION_ARCHITECTURE.md](AUTHENTICATION_ARCHITECTURE.md), section 4; `openapi.json` | The file is compared with the code | Implemented; screens in Phases 5 and 6 |
 | P2-17 | Privacy and retention | [DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md) | Session cleanup | Partially Implemented, D-23 |
 | P2-18 | End-to-end test in a browser | None: no screen uses the API yet | HTTP journeys with cookies, Origin and CSRF token | Planned for Phases 5 and 6 |
+| P2-20 | Strangers cannot keep customers or staff out | Challenge, known browser, budget reserve | `auth/customer.test.ts`, `auth/staff.test.ts` | Tested; bot check open, D-24 |
 | P2-19 | Same tests on real Redis, in CI and in Docker | `ci.yml`, `infra/docker` | Not run | Implemented, external |

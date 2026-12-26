@@ -68,6 +68,7 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 | D-21 | Remove `back/` (old map server, unused) | Remove in Phase 4, when the new map module works | |
 | D-22 | Backup outside this PC: provider, key holder, RPO 15 min, RTO 4 h | [BACKUP_AND_DISASTER_RECOVERY.md](BACKUP_AND_DISASTER_RECOVERY.md) | Launch |
 | D-23 | Legal retention of orders, payments and customer data | Ask your accountant and lawyer; nothing is deleted until then | Launch |
+| D-24 | Bot check before the first SMS (for example a small puzzle in the browser) | Yes, before real SMS is switched on; choose one that works in Iran and sends no data abroad | Real SMS |
 | D-03 | Brand spelling | **Fesgheli, pending final confirmation.** Kept in one setting | Launch |
 | D-04 | Remove unused Parsimap code | **Done** after checking dependencies | |
 | D-05 | People and their roles, second owner | Two owners. Eight roles as in [PERMISSION_MATRIX.md](PERMISSION_MATRIX.md); check what each may do | Phase 5 |
