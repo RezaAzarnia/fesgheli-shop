@@ -21,7 +21,20 @@ describe('distributed rate limiting', () => {
       const r = await request(urls[0]!).get('/api/v1/meta').expect(429)
       expect(r.body.code).toBe('RATE_LIMITED')
       expect(Number(r.headers['retry-after'])).toBeGreaterThan(0)
+      expect(r.headers['x-request-id']).toMatch(/^req_/)
+      expect(r.body.requestId).toBe(r.headers['x-request-id'])
     })
+  })
+  it('a request refused by the baseline limit is in the log with its id', async () => {
+    const log = capture()
+    const { app, url } = await startApp({ RATE_LIMIT_PER_MINUTE: '1' }, { logStream: log.stream })
+    try {
+      await request(url).get('/nope').expect(404)
+      const r = await request(url).get('/nope').expect(429)
+      await new Promise((ok) => setTimeout(ok, 50))
+      const line = log.text().split('\n').find((l) => l.includes(r.headers['x-request-id'] as string))
+      expect(JSON.parse(line!)).toMatchObject({ level: 'warn', req: { method: 'GET', path: '/nope' }, res: { statusCode: 429 } })
+    } finally { await app.close() }
   })
   it('also counts unknown paths, but never blocks the liveness check', () => withApps([{ RATE_LIMIT_PER_MINUTE: '2' }], async ([url]) => {
     await statuses(2, () => request(url!).get('/nope'))

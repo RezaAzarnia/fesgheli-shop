@@ -8,7 +8,9 @@ import helmet from 'helmet'
 import { Logger } from 'nestjs-pino'
 import { isAdminPath } from './access/access.js'
 import { AppModule, type AppOptions } from './app.module.js'
+import { requestLog } from './common/logger.js'
 import { sendProblem, validationProblem } from './common/problem.js'
+import { answerUnreadable } from './common/unreadable.js'
 import type { Env } from './config/env.js'
 import { baselineLimit } from './rate-limit/rate-limit.guard.js'
 import { RateLimiter } from './rate-limit/rate-limiter.js'
@@ -31,6 +33,11 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<Nes
   app.disable('x-powered-by')
   app.set('trust proxy', env.TRUST_PROXY_HOPS)
   app.set('query parser', 'simple') // no nested objects from the query string
+
+  // First of all: whatever refuses a request later, it has an id and a log line.
+  const log = requestLog(env, options.logStream)
+  app.use(log)
+  app.getHttpServer().on('clientError', answerUnreadable(log.logger))
 
   app.use(helmet({
     contentSecurityPolicy: { useDefaults: false, directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"], baseUri: ["'none'"], formAction: ["'none'"] } },
