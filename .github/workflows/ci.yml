@@ -1,0 +1,93 @@
+# First run happens when a branch is pushed. Until then nothing here counts as tested.
+name: ci
+on:
+  push: { branches: [master, "phase-*/**", "fix/**"] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --redact --no-banner
+
+  api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18-bookworm
+        env: { POSTGRES_PASSWORD: ci-only-admin-password }
+        ports: ["127.0.0.1:5434:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+      # The real Redis: this is where compatibility with production is proved. Development uses Garnet.
+      redis:
+        image: redis:8-bookworm
+        ports: ["127.0.0.1:6381:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
+    defaults: { run: { working-directory: apps/api } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: apps/api/package-lock.json }
+      - run: npm ci --no-fund
+      - name: Create roles, database and one-off passwords
+        run: |
+          app=$(openssl rand -hex 32); mig=$(openssl rand -hex 32); red=$(openssl rand -hex 32)
+          for s in "$app" "$mig" "$red"; do echo "::add-mask::$s"; done
+          PGPASSWORD=ci-only-admin-password psql -h 127.0.0.1 -p 5434 -U postgres -d postgres -v db=fesgheli_test -v app_password="$app" -v migrator_password="$mig" -f ../../infra/postgres/init-roles.sql
+          docker exec "${{ job.services.redis.id }}" redis-cli CONFIG SET requirepass "$red"
+          {
+            echo NODE_ENV=test
+            echo "DATABASE_URL=postgresql://fesgheli_test_app:$app@127.0.0.1:5434/fesgheli_test"
+            echo "MIGRATE_DATABASE_URL=postgresql://fesgheli_test_migrator:$mig@127.0.0.1:5434/fesgheli_test"
+            echo "REDIS_URL=redis://:$red@127.0.0.1:6381/0"
+            echo REDIS_KEY_PREFIX=fes:ci:
+            echo SWAGGER_ENABLED=true
+          } >> "$GITHUB_ENV"
+      - run: npm run build
+      - run: npm run lint && npm run typecheck
+      - run: npm run migrate
+      - run: npm test
+      - name: What the real Redis supports, BullMQ included
+        run: npm run probe:redis
+      - name: The committed OpenAPI file matches the code
+        run: env -u MIGRATE_DATABASE_URL npm run openapi && git diff --exit-code openapi.json
+      - run: npm audit --audit-level=high
+
+  storefront:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults: { run: { working-directory: front } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: front/package-lock.json }
+      - run: npm ci --no-fund
+      - run: npm run lint
+      - run: npm run build
+      - run: npm audit --audit-level=high
+      - name: Browser tests
+        env: { BASE: "http://127.0.0.1:3102", CHROME_PATH: /usr/bin/google-chrome }
+        run: |
+          npx vite --host 127.0.0.1 --port 3102 --strictPort > vite.log 2>&1 &
+          timeout 60 sh -c 'until curl -sf http://127.0.0.1:3102/ >/dev/null; do sleep 1; done'
+          npm run test:smoke && npm run test:routes && npm run test:e2e
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: |
+          for v in POSTGRES_ADMIN_PASSWORD APP_DB_PASSWORD MIGRATOR_DB_PASSWORD REDIS_PASSWORD; do echo "$v=$(openssl rand -hex 32)"; done > "$RUNNER_TEMP/compose.env"
+          docker compose --env-file "$RUNNER_TEMP/compose.env" -f infra/docker/compose.yml up --build --wait --wait-timeout 180 api
+          curl -fsS http://127.0.0.1:3100/health/ready
+      - if: failure()
+        run: docker compose --env-file "$RUNNER_TEMP/compose.env" -f infra/docker/compose.yml logs --tail 80
