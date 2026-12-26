@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import { expect, describe, it } from 'vitest'
 import { asApp, asMigrator, withDb } from '../helpers/app.js'
 
@@ -11,10 +10,7 @@ describe('migration on an empty database', () => {
     const { rows } = await c.query(`SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY 1`)
     expect(rows.map((r) => r.table_name)).toEqual(['_prisma_migrations', 'audit_logs', 'cities', 'customer_sessions', 'customers', 'provinces', 'role_permissions', 'roles', 'security_events', 'staff_sessions', 'staff_users', 'store_settings'])
   }))
-  it('matches schema.prisma: no drift', () => {
-    const out = execFileSync(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'diff', '--from-config-datasource', '--to-schema', 'prisma/schema.prisma', '--exit-code'], { env: { ...process.env, CHECKPOINT_DISABLE: '1' }, encoding: 'utf8' })
-    expect(out).toMatch(/No difference/i)
-  })
+  // That it matches schema.prisma is checked by test/schema-drift.mjs, a step of its own in "npm test" and in CI.
   it('uses UTF-8 and UTC', () => asApp(async (c) => {
     expect((await c.query('SHOW server_encoding')).rows[0].server_encoding).toBe('UTF8')
     expect((await c.query('SHOW timezone')).rows[0].TimeZone).toBe('UTC')
@@ -52,11 +48,10 @@ describe('least privilege of the runtime role', () => {
 })
 
 describe('test and development databases are separate', () => {
-  const dev = process.env.FESGHELI_TEST_ENV ? it : it.skip // CI has one database only
-  dev('the test roles cannot open the development database', async () => {
+  it('the test roles cannot open the development database', async () => {
     for (const u of [process.env.DATABASE_URL!, process.env.MIGRATE_DATABASE_URL!]) await refused(withDb(inOther(u, 'fesgheli_dev'), async () => undefined), /pg_hba|permission denied|no pg_hba/i)
   })
-  dev('nor the maintenance database', () => refused(withDb(inOther(process.env.DATABASE_URL!, 'postgres'), async () => undefined), /pg_hba|permission denied/i))
+  it('nor the maintenance database', () => refused(withDb(inOther(process.env.DATABASE_URL!, 'postgres'), async () => undefined), /pg_hba|permission denied/i))
 })
 
 describe('rules inside the database', () => {
