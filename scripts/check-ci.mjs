@@ -1,0 +1,51 @@
+// A workflow step must not be able to fail unseen. Checks every file in .github/workflows; "--self-test" proves that each rule works.
+import { readdirSync, readFileSync } from 'node:fs'
+
+const CANARY = '      - id: canary\n        continue-on-error: true\n'
+/** Places where a non-zero exit is an expected answer. Each one is written out in full. */
+const EXPECTED = ["grep -v '\\.env\\.example$' || true)"]
+
+export function problems(source) {
+  const text = source.replace(/\r\n/g, '\n').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n')
+  const out = []
+  const jobsAt = text.search(/^jobs:$/m)
+  if (!/^defaults: \{ run: \{ shell: bash \} \}$/m.test(text.slice(0, jobsAt))) out.push('the workflow has no default "shell: bash"')
+  for (const m of text.slice(jobsAt).matchAll(/^ {2}([\w-]+):\n((?:(?: {4}.*)?\n)+)/gm)) {
+    const [, job, body] = m
+    const own = /^ {4}defaults:(.*)$/m.exec(body)
+    if (own && !own[1].includes('shell: bash')) out.push(`${job}: its defaults drop "shell: bash", so pipefail is off`)
+    if (/\| *tee\b/.test(body.replace(CANARY, '')) && job !== 'report' && !(body.includes(CANARY) && body.includes('test "${{ steps.canary.outcome }}" = failure'))) out.push(`${job}: uses tee without the canary`)
+    if ((body.match(/continue-on-error/g) ?? []).length > (body.includes(CANARY) ? 1 : 0)) out.push(`${job}: continue-on-error`)
+    for (const line of body.split('\n')) {
+      let rest = line
+      for (const e of EXPECTED) rest = rest.replace(e, '')
+      if (/\|\|\s*(true|:|echo|exit 0)(\s|\)|$)|set \+e|set \+o|;\s*(true|exit 0)\s*$/.test(rest)) out.push(`${job}: hides an exit code: ${line.trim().slice(0, 100)}`)
+      if (/^\s*shell:/.test(line) && !/shell: (bash|powershell)$/.test(line)) out.push(`${job}: a shell without pipefail: ${line.trim()}`)
+      if (/--(passWithNoTests|exit-zero|no-error-on-unmatched-pattern)|--exit-code 0/.test(line)) out.push(`${job}: a tool told not to fail: ${line.trim().slice(0, 100)}`)
+    }
+  }
+  return out
+}
+
+const dir = new URL('../.github/workflows/', import.meta.url)
+const files = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f))
+if (process.argv.includes('--self-test')) {
+  const good = readFileSync(new URL('ci.yml', dir), 'utf8').replace(/\r\n/g, '\n')
+  const broken = {
+    'job defaults without bash': good.replace('{ shell: bash, working-directory: front }', '{ working-directory: front }'),
+    'no workflow default': good.replace('defaults: { run: { shell: bash } }', ''),
+    'no canary': good.replace(CANARY, ''),
+    'continue-on-error': good.replace('    timeout-minutes: 15\n', '    timeout-minutes: 15\n    continue-on-error: true\n'),
+    '|| true': good.replace('npm run check:schema 2>&1', '(npm run check:schema || true) 2>&1'),
+    'set +e': good.replace('          mkdir out\n', '          set +e\n          mkdir out\n'),
+    'shell without pipefail': good.replace('        shell: powershell\n', '        shell: sh\n'),
+    'a scan that never fails': good.replace('--exit-code 1', '--exit-code 0'),
+  }
+  let bad = problems(good).length
+  for (const [name, text] of Object.entries(broken)) { const ok = text !== good && problems(text).length > 0; if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} notices: ${name}`) }
+  if (bad) { console.error('the check itself does not work'); process.exit(1) }
+} else {
+  const found = files.flatMap((f) => problems(readFileSync(new URL(f, dir), 'utf8')).map((p) => `${f}: ${p}`))
+  if (found.length) { console.error(found.join('\n')); process.exit(1) }
+  console.log(`no step can hide a failure in ${files.length} workflow file(s)`)
+}
