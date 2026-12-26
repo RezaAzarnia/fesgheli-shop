@@ -1,0 +1,138 @@
+// Attacks on the SMS budget (D-24): from many addresses, at the same moment, by programs that solve puzzles and by those that do not.
+// The question is always the same two: how much can they spend, and can real customers still sign in.
+import { afterEach, describe, expect, it } from 'vitest'
+import { asApp, capture } from '../helpers/app.js'
+import { Client, newPhone, solve, World } from '../helpers/auth.js'
+import { zeroBits } from '../../src/auth/proof.js'
+import { budget } from '../../src/auth/otp.service.js'
+import { RedisService } from '../../src/infra/redis.service.js'
+import { SmsError, SmsService } from '../../src/sms/sms.js'
+
+const worlds: World[] = []
+afterEach(async () => { await Promise.all(worlds.splice(0).map((w) => w.app.close())) })
+const world = async (limit: number, over: Record<string, string> = {}, options = {}) => { const w = await World.start({ SMS_DAILY_LIMIT: String(limit), ...over }, options); worlds.push(w); return w }
+const count = (list: { status: number }[], s: number) => list.filter((r) => r.status === s).length
+const redis = (w: World) => w.app.get(RedisService).client
+const ask = (c: Client, phone = newPhone()) => c.post('/auth/otp/request', { phone })
+/** Lets every number ask again without waiting a minute. */
+const forgetGap = async (w: World) => { const r = redis(w), p = r.options.keyPrefix!, k = await r.keys(`${p}otp:gap:*`); if (k.length) await r.del(...k.map((x) => x.slice(p.length))) }
+/** Every request from a new address with a new number: limits per address and per number see nothing. */
+async function attack(w: World, n: number, solves: boolean) {
+  const r = []
+  for (let i = 0; i < n; i += 25) r.push(...await Promise.all(Array.from({ length: Math.min(25, n - i) }, () => { const c = w.shop(); c.solves = solves; return ask(c) })))
+  return r
+}
+const events = async (kind: string) => (await asApp((c) => c.query('SELECT details FROM security_events WHERE kind=$1', [kind]))).rowCount!
+
+describe('budget', () => {
+  it('leaves a fifth to known browsers and spreads the rest over the day', () => expect(budget(2_000)).toEqual({ day: 1_600, hour: 400, steps: [40, 100, 200] }))
+  it.each([1, 3, 10, 100, 101, 2_000, 1_000_000])('has steps in rising order for %d messages', (n) => { const b = budget(n); expect(b.steps).toEqual([...b.steps].sort((x, y) => x - y)); expect(b.day).toBeLessThanOrEqual(n); expect(b.steps[0]).toBeGreaterThanOrEqual(20) })
+})
+
+describe('attack from many addresses', () => {
+  it('programs that solve nothing get a tenth of an hour, and customers still sign in', async () => {
+    const w = await world(1_000), b = budget(1_000), known = await w.customer(), before = await events('sms_abuse_suspected')
+    const r = await attack(w, 150, false)
+    expect([count(r, 202), count(r, 428)]).toEqual([b.steps[0], 150 - b.steps[0]!])
+    expect(await events('sms_abuse_suspected') - before).toBeGreaterThanOrEqual(1)
+    const fresh = await w.customer()
+    expect(fresh.client.solved).toBe(1)
+    known.client.solves = false
+    expect((await ask(known.client, known.phone)).status).toBe(202) // no puzzle for a browser that signed in before
+  })
+  it('programs that solve every puzzle stop at the hourly limit, exactly, also when all come at once; the rest of the day is not lost', async () => {
+    const w = await world(400), b = budget(400), known = await w.customer()
+    const r = await Promise.all(Array.from({ length: 160 }, () => ask(w.shop())))
+    expect(count(r, 202)).toBe(b.hour)
+    expect(count(r, 503)).toBe(160 - b.hour)
+    expect(w.inbox).toHaveLength(b.hour + 1)
+    const full = r.find((x) => x.status === 503)!
+    expect([full.body.code, Number(full.headers['retry-after']) > 3_500]).toEqual(['SMS_UNAVAILABLE', true])
+    expect((await ask(known.client, known.phone)).status).toBe(202)
+    // The hour ends: new customers are back without anyone doing anything.
+    await redis(w).pexpire('otp:open', 1); await new Promise((x) => setTimeout(x, 30))
+    await w.customer()
+    expect(Number(await redis(w).get('otp:shop'))).toBe(b.hour + 3)
+  })
+  it('the harder the attack, the harder the puzzle', async () => {
+    const w = await world(1_600), b = budget(1_600), seen: number[] = [] // hour 320, steps 32, 80, 160
+    for (const at of [0, ...b.steps]) {
+      await redis(w).set('otp:open', at, 'PX', 60_000)
+      const c = w.shop(); c.solves = false; const r = await ask(c); seen.push(r.status === 202 ? 0 : r.body.bits as number)
+    }
+    expect(seen).toEqual([0, 4, 6, 8])
+  })
+  it('real sign-ins never look like an attack, however many there are', async () => {
+    const w = await world(100_000) // steps far away; the counter itself is the point
+    for (let i = 0; i < 6; i++) await Promise.all(Array.from({ length: 10 }, () => w.customer()))
+    expect([await redis(w).get('otp:open'), await redis(w).get('otp:shop')]).toEqual(['0', '60'])
+  })
+  it('many customers behind one address of a mobile operator: only unconfirmed requests count', async () => {
+    const w = await world(100_000), ip = '10.9.8.7'
+    for (let i = 0; i < 20; i++) await w.customer(newPhone(), new Client(w.url, 'shop', ip))
+    expect(await redis(w).get(`otp:ip:${ip}`)).toBe('0') // without this the sixth would already need a puzzle
+    const c = new Client(w.url, 'shop', ip); c.solves = false
+    expect((await ask(c)).status).toBe(202)
+  })
+  it('one address with many unconfirmed requests gets puzzles; others do not', async () => {
+    const w = await world(100_000), c = w.shop(); c.solves = false; const s = []
+    for (let i = 0; i < 7; i++) s.push((await ask(c)).status)
+    expect(s).toEqual([202, 202, 202, 202, 202, 428, 428])
+    const other = w.shop(); other.solves = false; expect((await ask(other)).status).toBe(202)
+  })
+  it('one address cannot use up the codes of a number and keep its owner out', async () => {
+    const w = await world(100_000), phone = newPhone(), thief = w.shop(), s = []
+    for (let i = 0; i < 6; i++) { s.push((await ask(thief, phone)).status); await forgetGap(w) }
+    expect(s).toEqual([202, 202, 202, 202, 429, 429])
+    expect((await w.customer(phone)).id).toBeTruthy()
+  })
+})
+
+describe('puzzle', () => {
+  const asked = async (w: World, phone = newPhone()) => { await redis(w).set('otp:open', budget(1_000).steps[0]!, 'PX', 60_000); const c = w.shop(); c.solves = false; const r = await ask(c, phone); expect(r.status).toBe(428); return { phone, c, puzzle: r.body.puzzle as string, bits: r.body.bits as number } }
+  it('the answer says what to do and nothing about the customer', async () => {
+    const w = await world(1_000), known = await w.customer(); await forgetGap(w); const a = await asked(w, known.phone), b = await asked(w)
+    const shape = async (phone: string) => { const c = w.shop(); c.solves = false; const { requestId: _r, puzzle: _p, ...rest } = (await ask(c, phone)).body; return rest }
+    expect(await shape(a.phone)).toEqual(await shape(b.phone))
+    expect(await shape(b.phone)).toEqual({ type: 'about:blank', status: 428, code: 'PUZZLE_REQUIRED', title: expect.any(String), bits: 4 })
+  })
+  it('is spent once, even by twenty requests at the same moment', async () => {
+    const w = await world(1_000), a = await asked(w), body = { phone: a.phone, puzzle: a.puzzle, solution: solve(a.puzzle, a.bits) }
+    const r = await Promise.all(Array.from({ length: 20 }, () => { const c = w.shop(); c.solves = false; return c.post('/auth/otp/request', body) }))
+    expect(count(r, 202)).toBe(1)
+    await forgetGap(w)
+    expect((await a.c.post('/auth/otp/request', body)).status).toBe(428)
+  })
+  it('does not count for another number, or when it is not solved', async () => {
+    const w = await world(1_000), a = await asked(w), solution = solve(a.puzzle, a.bits), wrong = String([...Array(1_000).keys()].find((n) => zeroBits(a.puzzle, String(n)) < a.bits))
+    expect((await a.c.post('/auth/otp/request', { phone: newPhone(), puzzle: a.puzzle, solution })).status).toBe(428)
+    expect((await a.c.post('/auth/otp/request', { phone: a.phone, puzzle: a.puzzle, solution: wrong })).status).toBe(428)
+  })
+  it.each([{ puzzle: 'x'.repeat(161), solution: '1' }, { puzzle: 'x', solution: '-1' }, { puzzle: 'x', solution: 1 }, { puzzle: { a: 1 }, solution: '1' }])('refuses the form %j', async (p) => {
+    const w = await world(1_000); expect((await w.shop().post('/auth/otp/request', { phone: newPhone(), ...p })).status).toBe(422)
+  })
+})
+
+describe('provider in trouble', () => {
+  it('nothing is spent for messages that were not sent; sending pauses and comes back by itself; staff are told', async () => {
+    const log = capture(), w = await world(1_000, {}, { logStream: log.stream }), sms = w.app.get(SmsService), before = await events('sms_provider_down')
+    sms.timing = { ...sms.timing, retryDelayMs: 1, pauseMs: 300 }
+    const provider = (sms as unknown as { provider: { sendOtp: unknown } }).provider, works = provider.sendOtp
+    provider.sendOtp = async () => { throw new SmsError('TEMPORARY', 'TEST') }
+    const first = []; for (let i = 0; i < 5; i++) first.push(await ask(w.shop()))
+    expect(count(first, 503)).toBe(5)
+    expect([await redis(w).get('otp:shop'), await redis(w).get('otp:open')]).toEqual(['0', '0'])
+    const phone = newPhone(), paused = await ask(w.shop(), phone)
+    expect([paused.status, paused.body.code, paused.headers['retry-after']]).toEqual([503, 'SMS_UNAVAILABLE', '1'])
+    expect(await events('sms_provider_down') - before).toBe(1)
+    await new Promise((r) => setTimeout(r, 50)); expect(log.text()).toMatch(/"kind":"sms_provider_down".*"security alert"/)
+    provider.sendOtp = works; await new Promise((r) => setTimeout(r, 320))
+    await w.customer(phone) // the refused request used up nothing of this number
+  })
+  it('a message with an unknown result stays paid for', async () => {
+    const w = await world(1_000), provider = (w.app.get(SmsService) as unknown as { provider: { sendOtp: unknown } }).provider
+    provider.sendOtp = async () => { throw new SmsError('UNKNOWN', 'TEST') }
+    expect((await ask(w.shop())).status).toBe(202)
+    expect(await redis(w).get('otp:shop')).toBe('1')
+  })
+})

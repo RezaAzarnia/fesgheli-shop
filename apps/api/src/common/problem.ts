@@ -5,7 +5,7 @@ export interface FieldError { field: string; code: string }
 
 /** An expected failure with a stable code. The frontend maps the code to Persian text. */
 export class AppError extends HttpException {
-  constructor(status: number, readonly code: string, readonly title: string, readonly errors?: FieldError[], readonly retryAfterSeconds?: number) {
+  constructor(status: number, readonly code: string, readonly title: string, readonly errors?: FieldError[], readonly retryAfterSeconds?: number, readonly extra?: Record<string, string | number>) {
     super(title, status)
   }
 }
@@ -24,11 +24,11 @@ const BY_STATUS: Record<number, [string, string]> = {
   503: ['UNAVAILABLE', 'Temporarily unavailable'],
 }
 
-export function sendProblem(res: Response, status: number, code: string, title: string, errors?: FieldError[]) {
+export function sendProblem(res: Response, status: number, code: string, title: string, errors?: FieldError[], extra?: Record<string, string | number>) {
   if (res.headersSent) return void res.end()
   const requestId = String(res.getHeader('X-Request-Id') ?? '')
   res.status(status).type('application/problem+json').set('Cache-Control', 'no-store')
-  res.send(JSON.stringify({ type: 'about:blank', status, code, title, requestId, ...(errors?.length ? { errors } : {}) }))
+  res.send(JSON.stringify({ ...extra, type: 'about:blank', status, code, title, requestId, ...(errors?.length ? { errors } : {}) }))
 }
 
 /** Names and rule codes only: the rejected value is never echoed. */
@@ -54,7 +54,7 @@ export class ProblemFilter implements ExceptionFilter {
     const req = http.getRequest<Request>()
     const res = http.getResponse<Response>()
     if (error instanceof AppError && error.retryAfterSeconds && !res.headersSent) res.set('Retry-After', String(error.retryAfterSeconds))
-    if (error instanceof AppError) return sendProblem(res, error.getStatus(), error.code, error.title, error.errors)
+    if (error instanceof AppError) return sendProblem(res, error.getStatus(), error.code, error.title, error.errors, error.extra)
     const status = statusOf(error)
     if (status >= 500 && !(error instanceof HttpException)) this.log.error({ err: error, requestId: req.id }, 'unhandled error')
     const [code, title] = BY_STATUS[status] ?? (status >= 500 ? ['INTERNAL', 'Something went wrong'] : ['BAD_REQUEST', 'The request could not be read'])

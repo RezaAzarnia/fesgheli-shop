@@ -29,7 +29,7 @@ export class AuthController {
   @Post('otp/request') @HttpCode(202) @Public() @ApiAcceptedResponse({ type: OtpSentDto })
   async request(@Body() body: OtpRequestDto, @Info() info: RequestInfo, @Req() req: AppRequest): Promise<OtpSentDto> {
     const phone = phoneOf(body.phone)
-    const challenge = await this.otp.request(phone, knownBrowserId(readExtraCookie(req, 'shop'), this.env.AUTH_SECRET, 'shop', phone) !== null, info)
+    const challenge = await this.otp.request(phone, knownBrowserId(readExtraCookie(req, 'shop'), this.env.AUTH_SECRET, 'shop', phone) !== null, info, body)
     return { challenge, resendAfterSeconds: OTP.gapMs / 1000, expiresInSeconds: OTP.ttlMs / 1000 }
   }
 

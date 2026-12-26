@@ -4,6 +4,7 @@ import request from 'supertest'
 import type { AppOptions } from '../../src/app.module.js'
 import { totpAt, totpStep } from '../../src/auth/totp.js'
 import { normalisePhone } from '../../src/auth/phone.js'
+import { zeroBits } from '../../src/auth/proof.js'
 import { decrypt, newToken } from '../../src/auth/tokens.js'
 import { PrismaService } from '../../src/infra/prisma.service.js'
 import type { SandboxSms } from '../../src/sms/providers.js'
@@ -20,6 +21,9 @@ export const newIp = () => `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1
 const challenges = new Map<string, string>()
 export const challengeOf = (phone: string) => challenges.get(normalisePhone(phone) ?? '') ?? newToken()
 
+/** What the page in the browser does with a puzzle. */
+export function solve(puzzle: string, bits: number): string { for (let n = 0; ; n++) if (zeroBits(puzzle, String(n)) >= bits) return String(n) }
+
 type Method = 'get' | 'post' | 'put' | 'delete'
 /** A browser: keeps its cookie, sends Origin, and sends the CSRF token it was given. */
 export class Client {
@@ -30,6 +34,10 @@ export class Client {
   csrf = ''
   /** Pages repeat "setup/info" once when they are asked to. */
   repeatSetup = true
+  /** Pages solve a puzzle when they are asked to, and send the request once more. */
+  solves = true
+  /** Puzzles this browser has solved. */
+  solved = 0
   constructor(readonly url: string, readonly area: 'shop' | 'admin', readonly ip = newIp()) {}
   async send(method: Method, path: string, body?: object, headers: Record<string, string> = {}): Promise<request.Response> {
     let r = request(this.url)[method](`/api/v1${path}`).set({ 'X-Forwarded-For': this.ip, 'User-Agent': 'test-browser' })
@@ -43,6 +51,7 @@ export class Client {
       if (/fsid|fadm/.test(name)) this.cookie = pair.endsWith('=') ? '' : pair; else this.extras.set(name, pair)
     }
     if (res.body?.code === 'SETUP_RETRY' && this.repeatSetup) return this.send(method, path, body, headers)
+    if (res.body?.code === 'PUZZLE_REQUIRED' && this.solves && !(body && 'puzzle' in body)) { this.solved++; return this.send(method, path, { ...body, puzzle: res.body.puzzle, solution: solve(res.body.puzzle, res.body.bits) }, headers) }
     if (res.body?.challenge) challenges.set(normalisePhone(String((body as { phone: string }).phone))!, res.body.challenge)
     if (res.body?.csrfToken) this.csrf = res.body.csrfToken
     return res
@@ -60,7 +69,7 @@ export class World {
   constructor(readonly app: NestExpressApplication, readonly url: string) {}
   static async start(over: Record<string, string> = {}, options: AppOptions = {}) {
     // One trusted proxy, so that each test client can have its own address.
-    const { app, url } = await startApp({ CORS_ORIGINS: SHOP, ADMIN_ORIGINS: ADMIN, TRUST_PROXY_HOPS: '1', SMS_PROVIDER: 'sandbox', ...over }, options)
+    const { app, url } = await startApp({ CORS_ORIGINS: SHOP, ADMIN_ORIGINS: ADMIN, TRUST_PROXY_HOPS: '1', SMS_PROVIDER: 'sandbox', OTP_PUZZLE_BITS: '4', ...over }, options)
     return new World(app, url)
   }
   get db() { return this.app.get(PrismaService) }

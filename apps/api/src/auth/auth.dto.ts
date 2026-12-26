@@ -1,10 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsString, Matches, MaxLength } from 'class-validator'
+import { IsOptional, IsString, Matches, MaxLength } from 'class-validator'
 
-export class OtpRequestDto {
+class PhoneDto {
   @ApiProperty({ example: '09120000000', description: 'Iranian mobile in any usual form, Persian digits too' }) @IsString() @MaxLength(40) phone!: string
 }
-export class OtpVerifyDto extends OtpRequestDto {
+export class OtpRequestDto extends PhoneDto {
+  @ApiProperty({ required: false, description: 'Only after an answer 428 PUZZLE_REQUIRED: the "puzzle" of that answer' }) @IsOptional() @IsString() @MaxLength(160) puzzle?: string
+  @ApiProperty({ required: false, example: '48213', description: 'The first number n, counted from 0, for which SHA-256("<puzzle>.<n>") starts with at least "bits" zero bits' }) @IsOptional() @Matches(/^\d{1,12}$/) solution?: string
+}
+export class OtpVerifyDto extends PhoneDto {
   @ApiProperty({ description: 'From the answer to /auth/otp/request' }) @Matches(/^[A-Za-z0-9_-]{43}$/) challenge!: string
   @ApiProperty({ example: '123456' }) @Matches(/^[0-9۰-۹٠-٩]{6}$/) code!: string
 }
@@ -37,6 +41,8 @@ export class ProblemDto {
   @ApiProperty({ example: 'UNAUTHENTICATED', description: 'Stable; the frontend maps it to Persian text' }) code!: string
   @ApiProperty() title!: string
   @ApiProperty() requestId!: string
+  @ApiProperty({ required: false, description: 'With PUZZLE_REQUIRED' }) puzzle?: string
+  @ApiProperty({ required: false, description: 'With PUZZLE_REQUIRED' }) bits?: number
 }
 
 export const toDevice = (current: string) => (s: { id: string; userAgent: string | null; ip: string | null; createdAt: Date; lastSeenAt: Date }): DeviceDto =>

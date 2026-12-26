@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { parseEnv } from '../../src/config/env.js'
 
 const pw = 'k3'.repeat(16)
-const good = { NODE_ENV: 'development', DATABASE_URL: `postgresql://app:${pw}@127.0.0.1:5434/fesgheli_dev`, REDIS_URL: `redis://:${pw}@127.0.0.1:6381/0`, REDIS_KEY_PREFIX: 'fes:dev:', AUTH_SECRET: '0123456789abcdef'.repeat(4), DATA_ENCRYPTION_KEY: 'fedcba9876543210'.repeat(4) }
-const prod = { ...good, NODE_ENV: 'production', CORS_ORIGINS: 'https://shop.example', ADMIN_ORIGINS: 'https://admin.example', TRUST_PROXY_HOPS: '1' }
+const good = { NODE_ENV: 'development', DATABASE_URL: `postgresql://app:${pw}@127.0.0.1:5434/fesgheli_dev`, REDIS_URL: `redis://:${pw}@127.0.0.1:6381/0`, REDIS_KEY_PREFIX: 'fes:dev:', AUTH_SECRET: '0123456789abcdef'.repeat(4), DATA_ENCRYPTION_KEY: 'fedcba9876543210'.repeat(4) } // gitleaks:allow, not random: checked by a test below
+const prod = { ...good, NODE_ENV: 'production', CORS_ORIGINS: 'https://shop.example', ADMIN_ORIGINS: 'https://admin.example', TRUST_PROXY_HOPS: '1', TRUSTED_PROXIES: '10.0.5.2' }
 
 describe('environment', () => {
   it('uses safe defaults', () => expect(parseEnv(good)).toMatchObject({ HOST: '127.0.0.1', SWAGGER_ENABLED: false, TRUST_PROXY_HOPS: 0, CORS_ORIGINS: [], ADMIN_ORIGINS: [], SMS_PROVIDER: 'none', BODY_LIMIT_KB: 100 }))
@@ -34,8 +34,16 @@ describe('environment', () => {
     ['plain http admin origin', { ADMIN_ORIGINS: 'http://admin.example' }],
     ['debug logs', { LOG_LEVEL: 'debug' }],
   ])('refuses %s in production', (_n, over) => expect(() => parseEnv({ ...prod, ...over })).toThrow('Invalid environment'))
-  it('production must say how many proxies are in front', () => expect(() => parseEnv({ ...prod, TRUST_PROXY_HOPS: undefined })).toThrow('TRUST_PROXY_HOPS'))
-  it('an empty value is no answer; an explicit zero is', () => { expect(() => parseEnv({ ...prod, TRUST_PROXY_HOPS: ' ' })).toThrow('TRUST_PROXY_HOPS'); expect(parseEnv({ ...prod, TRUST_PROXY_HOPS: '0' }).TRUST_PROXY_HOPS).toBe(0) })
+  it.each([
+    ['the number of proxies', { TRUST_PROXY_HOPS: undefined }, 'TRUST_PROXY_HOPS'],
+    ['an empty number', { TRUST_PROXY_HOPS: ' ' }, 'TRUST_PROXY_HOPS'],
+    ['zero proxies: the API speaks plain HTTP', { TRUST_PROXY_HOPS: '0' }, 'TRUST_PROXY_HOPS'],
+    ['the addresses of the proxies', { TRUSTED_PROXIES: undefined }, 'TRUSTED_PROXIES'],
+    ['a puzzle that is too easy', { OTP_PUZZLE_BITS: '8' }, 'OTP_PUZZLE_BITS'],
+  ])('production refuses to start without a safe answer: %s', (_n, over, name) => expect(() => parseEnv({ ...prod, ...over })).toThrow(name))
+  it.each(['0.0.0.0/0', '10.0.0.0/8', '::/0', '2001:db8::/32', '*', 'proxy.example', '10.0.0.1/33', '10.0.0.0/', '10.0.0.0/16/1', 'loopback', '1'])('refuses the proxy %j', (p) => expect(() => parseEnv({ ...prod, TRUSTED_PROXIES: p })).toThrow('TRUSTED_PROXIES'))
+  it('accepts addresses and narrow networks', () => expect(parseEnv({ ...prod, TRUSTED_PROXIES: '10.0.5.2, 172.28.0.0/16,fd00:1::/64' }).TRUSTED_PROXIES).toEqual(['10.0.5.2', '172.28.0.0/16', 'fd00:1::/64']))
+  it('refuses trusted proxies without a number of hops, in every environment', () => expect(() => parseEnv({ ...good, TRUSTED_PROXIES: '10.0.5.2' })).toThrow('TRUST_PROXY_HOPS'))
   it('never prints a value', () => {
     let message = ''
     try { parseEnv({ ...good, DATABASE_URL: 'mysql://app:VerySecretValue99@h/d', PORT: 'VerySecretValue99' }) } catch (e) { message = (e as Error).message }

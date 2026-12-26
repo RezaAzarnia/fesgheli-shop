@@ -1467,6 +1467,14 @@
           },
           "requestId": {
             "type": "string"
+          },
+          "puzzle": {
+            "type": "string",
+            "description": "With PUZZLE_REQUIRED"
+          },
+          "bits": {
+            "type": "number",
+            "description": "With PUZZLE_REQUIRED"
           }
         },
         "required": [
@@ -1483,6 +1491,15 @@
             "type": "string",
             "example": "09120000000",
             "description": "Iranian mobile in any usual form, Persian digits too"
+          },
+          "puzzle": {
+            "type": "string",
+            "description": "Only after an answer 428 PUZZLE_REQUIRED: the \"puzzle\" of that answer"
+          },
+          "solution": {
+            "type": "string",
+            "example": "48213",
+            "description": "The first number n, counted from 0, for which SHA-256(\"<puzzle>.<n>\") starts with at least \"bits\" zero bits"
           }
         },
         "required": [

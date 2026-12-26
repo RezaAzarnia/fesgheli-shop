@@ -1,3 +1,4 @@
+import { isIP } from 'node:net'
 import { z } from 'zod'
 
 const flag = z.enum(['true', 'false']).transform((v) => v === 'true')
@@ -15,6 +16,16 @@ const secretUrl = (...protocols: string[]) =>
 const origins = z.string().transform((value, ctx) => {
   const list = value.split(',').map((o) => o.trim()).filter(Boolean)
   for (const o of list) if (!URL.canParse(o) || new URL(o).origin !== o) ctx.addIssue({ code: 'custom', message: 'each origin must look like https://shop.example, without path or *' })
+  return list
+})
+
+const proxies = z.string().transform((value, ctx) => {
+  const list = value.split(',').map((p) => p.trim()).filter(Boolean)
+  for (const p of list) {
+    const [ip = '', size, more] = p.split('/'), family = isIP(ip), max = family === 6 ? 128 : 32
+    // A network as wide as this would let strangers in; "everyone" is never a proxy.
+    if (!family || more !== undefined || (size !== undefined && (!/^\d{1,3}$/.test(size) || Number(size) > max || Number(size) < (family === 6 ? 48 : 16)))) ctx.addIssue({ code: 'custom', message: 'each entry must be an address or a network such as 10.0.5.0/24, not wider than /16 (IPv6: /48)' })
+  }
   return list
 })
 
@@ -42,8 +53,13 @@ const schema = z
     SMS_SANDBOX_FILE: z.string().optional(),
     /** Upper limit of messages per day for the whole shop: protects the budget from abuse. */
     SMS_DAILY_LIMIT: int(1, 1_000_000, 2_000),
+    /** Zero bits of the easiest sign-in puzzle; under more abuse 2 and 4 more. 16 is well under a second in a browser. */
+    OTP_PUZZLE_BITS: int(1, 24, 16),
     SWAGGER_ENABLED: flag.default(false),
+    /** Proxies in front of the API. Their X-Forwarded-For is believed only if they connect from TRUSTED_PROXIES. */
     TRUST_PROXY_HOPS: int(0, 5, 0),
+    /** Addresses or networks of those proxies, comma separated. */
+    TRUSTED_PROXIES: proxies.default([]),
     BODY_LIMIT_KB: int(1, 1024, 100),
     REQUEST_TIMEOUT_MS: int(100, 60_000, 15_000),
     RATE_LIMIT_PER_MINUTE: int(1, 10_000, 120),
@@ -51,7 +67,12 @@ const schema = z
   .superRefine((e, ctx) => {
     if (e.AUTH_SECRET === e.DATA_ENCRYPTION_KEY) ctx.addIssue({ code: 'custom', path: ['DATA_ENCRYPTION_KEY'], message: 'must differ from AUTH_SECRET' })
     if (e.ADMIN_ORIGINS.some((o) => e.CORS_ORIGINS.includes(o))) ctx.addIssue({ code: 'custom', path: ['ADMIN_ORIGINS'], message: 'must not contain a shop address' })
+    if (e.TRUSTED_PROXIES.length && !e.TRUST_PROXY_HOPS) ctx.addIssue({ code: 'custom', path: ['TRUST_PROXY_HOPS'], message: 'must be at least 1 when TRUSTED_PROXIES is set' })
     if (e.NODE_ENV !== 'production') return
+    // The API speaks plain HTTP, so a proxy with TLS is always in front of it. Without this every visitor would share one address.
+    if (!e.TRUST_PROXY_HOPS) ctx.addIssue({ code: 'custom', path: ['TRUST_PROXY_HOPS'], message: 'must be the number of proxies in front, at least 1, in production' })
+    if (!e.TRUSTED_PROXIES.length) ctx.addIssue({ code: 'custom', path: ['TRUSTED_PROXIES'], message: 'must name the addresses of the proxies in production' })
+    if (e.OTP_PUZZLE_BITS < 16) ctx.addIssue({ code: 'custom', path: ['OTP_PUZZLE_BITS'], message: 'must be at least 16 in production' })
     if (e.SMS_PROVIDER === 'sandbox') ctx.addIssue({ code: 'custom', path: ['SMS_PROVIDER'], message: 'sandbox is not allowed in production' })
     if (e.SMS_SANDBOX_FILE) ctx.addIssue({ code: 'custom', path: ['SMS_SANDBOX_FILE'], message: 'is not allowed in production' })
     if (e.SWAGGER_ENABLED) ctx.addIssue({ code: 'custom', path: ['SWAGGER_ENABLED'], message: 'must be false in production' })
@@ -65,8 +86,6 @@ export const ENV = Symbol('ENV')
 /** Throws with variable names and reasons only. Values never appear in the message. */
 export function parseEnv(source: Record<string, string | undefined>): Env {
   if (source['MIGRATE_DATABASE_URL']) throw new Error('Invalid environment:\n- MIGRATE_DATABASE_URL: the API must not receive the migration role')
-  // Zero is right without a proxy and wrong behind one, where every visitor would share one address. Production must say which.
-  if (source['NODE_ENV'] === 'production' && !source['TRUST_PROXY_HOPS']?.trim()) throw new Error('Invalid environment:\n- TRUST_PROXY_HOPS: must be set in production (number of proxies in front, usually 1)')
   const result = schema.safeParse(source)
   if (result.success) return Object.freeze(result.data)
   const lines = result.error.issues.map((i) => `- ${i.path.join('.') || 'environment'}: ${i.code === 'custom' ? i.message : 'missing or not valid'}`)
