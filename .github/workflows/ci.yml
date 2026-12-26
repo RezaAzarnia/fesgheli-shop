@@ -30,7 +30,8 @@ jobs:
           node scripts/check-secrets.mjs 2>&1 | tee -a out/secrets.log
       - name: Files that must not be in Git
         run: |
-          bad=$(git ls-files | grep -iE '(^|/)(node_modules|dist)/|\.(dump|pid|exe|dll|log|pem|key|p12|sqlite)$|(^|/)\.env(\.|$)' | grep -v '\.env\.example$' || true)
+          git ls-files > /tmp/files; test -s /tmp/files
+          bad=$(grep -iE '(^|/)(node_modules|dist)/|\.(dump|age|dpapi|pid|exe|dll|log|pem|key|p12|sqlite)$|\.dump\.|(^|/)[^/]*\.env(\.|$)' /tmp/files | grep -v '\.env\.example$' || true)
           echo "${bad:-no forbidden files}" | tee -a out/secrets.log; [ -z "$bad" ]
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
