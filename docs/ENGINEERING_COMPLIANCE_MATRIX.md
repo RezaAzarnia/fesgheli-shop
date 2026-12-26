@@ -3,7 +3,7 @@
 What the [standards](ENGINEERING_STANDARDS.md) require, and how far each point is proven. Requirement by requirement, per phase: [REQUIREMENTS_TRACEABILITY_MATRIX.md](REQUIREMENTS_TRACEABILITY_MATRIX.md).
 
 Statuses, in order: Not Applicable, Not Assessed, Planned, Partially Implemented, Implemented, Tested (passed on the development PC), Independently Verified (also passed in CI, staging or with the real provider), Approved (by the owner).
-CI evidence so far is one run, on `aaa1afe` (Phase 1.1). Its jobs `api` and `storefront` could hide a failed step, so only what the logs themselves show is counted. A status is never raised without evidence.
+CI evidence: the runs named below. Run 2 could hide a failed step in the jobs `api` and `storefront`, so later runs count. A status is never raised without evidence.
 
 | ID | Domain | Module | Phase | Risk | Implementation | Test | Evidence | Status | Remaining risk | Approval |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -20,15 +20,16 @@ CI evidence so far is one run, on `aaa1afe` (Phase 1.1). Its jobs `api` and `sto
 | SEC-03 | Configuration and secrets | config | 1 | High | `config/env.ts`, `check-secrets.mjs` | `env.test.ts` | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | Production secret store in Phase 7 | |
 | SEC-04 | Request validation, safe errors, limits | http | 1 | High | `app.ts`, `problem.ts` | `security/http.test.ts` | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | Repeated for each new route | |
 | SEC-05 | Rate limiting between processes | rate-limit | 1 | High | `rate-limiter.ts` | `limits.test.ts` | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | Real Redis not tried | |
-| SEC-06 | Clean logs | logging | 1 | High | `redact.ts`, `logger.ts` | `redact.test.ts` | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | New field names must be added | |
+| SEC-06 | Clean logs, privacy | logging | 1 | High | `redact.ts`, `logger.ts`, `fatal.ts` | `redact.test.ts`: 12 number formats in 3 kinds of digits; `security/http.test.ts` | [run 5](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51962657618) on `87cab39` | Independently Verified | New kinds of secrets must be added | |
 | SEC-07 | Dependencies | supply chain | 1 | Medium | Lock files, exact versions | `npm audit` | 0 findings, 2026-12-26 | Tested | Runs by hand until CI is on | |
 | SEC-08 | Append-only audit trail | database | 1 | High | Trigger and grants | `database.test.ts` | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | A database superuser can still change it | |
 | SEC-09 | Sign-in, sessions, permissions, CSRF | auth, access | 2 | Critical | [SECURITY_ARCHITECTURE.md](SECURITY_ARCHITECTURE.md) | None | Design only | Planned | All of it | |
 | CON-01 | Atomic counters | redis | 1 | High | Lua scripts | `redis/contract.test.ts` | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | Garnet needs a special setting | |
 | CON-02 | Checkout, stock, payment, refund | orders | 4 | Critical | [CONCURRENCY_AND_IDEMPOTENCY.md](CONCURRENCY_AND_IDEMPOTENCY.md) | None | Design only | Planned | All of it | |
 | OPS-01 | Health, recovery after a crash | infra | 1 | Medium | `health`, `fesgheli.ps1` | `test-environment.ps1` | [Phase 1.1](PHASE_1_1_REPORT_FA.md) | Tested | Power loss not simulated | |
-| OPS-02 | Backup and restore | infra | 1 | Critical | `fesgheli.ps1`, [policy](BACKUP_AND_DISASTER_RECOVERY.md) | Restore compared by rows and structure | [Phase 1](PHASE_1_REPORT_FA.md) | Partially Implemented | Backups are on the same PC, not encrypted | D-22 |
-| OPS-03 | Real Redis | redis | 1.1 | Medium | `ci.yml` | 155 passed, 2 skipped, on Redis 8.2 | [run 2](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51949546668) on `aaa1afe`, `tests.log` | Independently Verified | Phase 2 code has not run on it | |
-| OPS-04 | CI pipeline | infra | 1.1 | Medium | `ci.yml`, [GIT_WORKFLOW.md](GIT_WORKFLOW.md) | Ran once | [run 2](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51949546668) on `aaa1afe` | Partially Implemented | Corrected gate and restore check not run yet; rules for master not active | |
-| OPS-05 | Docker | infra | 1.1 | Medium | `Dockerfile`, `infra/docker` | `check.sh`, all checks passed | [run 2](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51949546668) on `aaa1afe`, `docker.log` | Independently Verified | Phase 2 settings have not run | |
+| OPS-02 | Backup and restore | infra | 1 | Critical | `fesgheli.ps1`, `run-scope.ps1`, [policy](BACKUP_AND_DISASTER_RECOVERY.md) | `test-environment.ps1` 33 checks, `test-run-scope.ps1` 22 checks; restore in CI | Local; [run 5](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51962657618) on `87cab39` | Partially Implemented | Backups are on the same PC, not encrypted | D-22 |
+| OPS-03 | Real Redis | redis | 1.1 | Medium | `ci.yml` | 232 passed, 0 skipped, on Redis 8.2 | [run 5](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51962657618) on `87cab39`, `tests.log` | Independently Verified | Phase 2 code has not run on it | |
+| OPS-04 | CI pipeline and gate | infra | 1.1 | High | `ci.yml`, `check-ci.mjs`, [GIT_WORKFLOW.md](GIT_WORKFLOW.md) | A failing test behind `tee` turned the run red, on purpose | [run 5](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51962657618) on `87cab39` | Independently Verified | Rules for `master` need the GitHub Pro plan | |
+| OPS-05 | Docker | infra | 1.1 | Medium | `Dockerfile`, `infra/docker` | `check.sh`, 8 checks | [run 5](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51962657618) on `87cab39`, `docker.log` | Independently Verified | Phase 2 settings have not run | |
+| OPS-07 | Request traceability | http | 1 | High | `app.ts`, `unreadable.ts` | `security/http.test.ts`, `limits.test.ts` | [run 5](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51962657618) on `87cab39` | Independently Verified | | |
 | OPS-06 | Monitoring and alerts | infra | 7 | High | None | None | None | Planned | | |

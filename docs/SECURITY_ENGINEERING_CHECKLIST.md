@@ -21,6 +21,9 @@ Copied into each module's pull request. "No" needs a reason and a name. Test cas
 - [ ] No secret, personal value, SQL or stack in answers or logs, shown by a test
 - [ ] Personal answers are `no-store`; text from users is shown as text
 
+- [ ] Refused requests of the new route have a request id and one log line
+- [ ] New kinds of secrets and personal values are known to `common/redact.ts`, with a test
+
 **Outside**
 - [ ] Fixed hosts, timeout, no redirects; unknown result handled
 - [ ] Test adapter refused in production

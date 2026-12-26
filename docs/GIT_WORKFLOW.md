@@ -13,7 +13,17 @@ Every change reaches `master` through a pull request. Only the owner approves a 
 
 ## Stacked branches
 
-When a branch starts from another unmerged branch, its pull request uses that branch as base, so the review shows only its own changes. After the lower one is merged, change the base to `master`, then check the diff again. Merge from the bottom up.
+When a branch starts from another unmerged branch, its pull request uses that branch as base, so the review shows only its own changes.
+
+- **Every branch is sound on its own**: merge from the bottom up. After each merge, change the base of the next one to `master` and check its diff again.
+- **A lower branch is repaired by a higher one**: merge from the top down, each into the branch below it. The lowest branch then holds the repaired whole, CI proves it there, and `master` receives it in one merge. `master` is never in a broken state, every commit and every review stays.
+
+No branch whose own CI or Docker check fails is merged into `master`.
+
+## Quality gate
+
+Six jobs: `secrets`, `static-analysis`, `api`, `storefront`, `docker`, `windows-scripts`. In each one a canary step fails behind a pipe and the next step checks that the failure was seen. `scripts/check-ci.mjs` refuses workflow files that could hide a failure.
+To see the whole gate turn red, push an empty commit with `[gate-proof]` in its message to a working branch, then a normal commit.
 
 ## After each merge
 
@@ -28,7 +38,7 @@ When a branch starts from another unmerged branch, its pull request uses that br
 | Rule | Value | Reason |
 |---|---|---|
 | Pull request | Required, merge commits only | Rule 2 |
-| Status checks | `secrets`, `static-analysis`, `api`, `storefront`, `docker`; branch up to date | The CI jobs. `report` only stores logs |
+| Status checks | The six jobs above; branch up to date | `report` only stores logs |
 | Approvals | 0 while one person works here | GitHub does not let authors approve their own pull request. Set 1 when a second person joins |
 | Conversations | All resolved | |
 | Force push, deletion | Blocked | |

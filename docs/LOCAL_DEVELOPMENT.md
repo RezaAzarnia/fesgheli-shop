@@ -8,7 +8,9 @@
 | Stop, restart | `stop.cmd`, `restart.cmd` in the same folder |
 | What runs, is it healthy | `status.cmd`, `health.cmd` |
 | All tests | `test.cmd`; with the storefront: `test.cmd -Frontend` |
-| Backup, restore | `backup.cmd`; `restore.cmd` restores the newest one into a **separate** database |
+| Backup, restore | `backup.cmd`; `restore.cmd` restores the newest one into a **separate** database. Nothing is deleted; `backup.cmd -Prune` removes automatic copies beyond the newest 14 |
+| Self-test of all commands | `powershell -ExecutionPolicy Bypass -File infra\windows\test-environment.ps1`, in an environment of its own under `D:\fesgheli-dev\selftest`. With `-ApiTests`: the test suites there |
+| Runs left behind | The same script with `-List`, then `-Remove <run id>`. A failed run is kept as evidence |
 | One service only | add `-Only postgres`, `redis`, `api`, `worker`, `storefront` or `infra` |
 
 `restore.cmd -File <dump> -IntoDev` replaces the development database. Stop the API first. It takes a backup and keeps the old database under another name.

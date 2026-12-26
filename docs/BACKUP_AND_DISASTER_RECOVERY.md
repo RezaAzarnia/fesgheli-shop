@@ -4,7 +4,7 @@ Two different things: the **development** backup exists and is tested. The **pro
 
 ## 1. Development, today
 
-`backup.cmd` writes a dump with a read-only role and a SHA-256 beside it; the newest 14 are kept. `restore.cmd` restores into a separate database.
+`backup.cmd` writes a dump with a read-only role and a SHA-256 beside it; nothing is deleted unless `-Prune` is given, which keeps the newest 14. Before `restore -IntoDev` a `safety-*` copy is written, which is never pruned. The self-test works in an environment of its own and cannot reach these files. `restore.cmd` restores into a separate database.
 Measured on 2026-12-26 with an almost empty database: backup and restore take a few seconds each. Restored tables, constraints, indexes, triggers and rights were identical; a damaged file was refused.
 It lies **on the same disk and is not encrypted**. It protects against mistakes, not against loss of the PC. It holds no real customer data.
 
