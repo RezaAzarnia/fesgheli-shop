@@ -14,14 +14,27 @@ describe('every way into a log line is cleaned', () => {
     ['an object for a placeholder', (l) => l.info('sent %j', { token: 'SECRETVALUE' })],
     ['fields of a child', (l) => l.child({ phone: '09123456789', token: 'SECRETVALUE' }).info('x')],
     ['fields of a child of a child', (l) => l.child({ a: 1 }).child({ note: 'to 09123456789' }).info('x')],
+    ['fields set later', (l) => { const c = l.child({}); c.setBindings({ phone: '09123456789', token: 'SECRETVALUE' }); c.info('x') }],
+    ['an object in place of the text', (l) => l.info({ a: 1 }, { address: 'SECRETVALUE', nationalId: '0012345678' } as never)],
+    ['something like an error', (l) => l.error({ err: { message: 'to 09123456789' } })],
     ['an error alone', (l) => l.error(new Error('to 09123456789'))],
     ['an error in a field', (l) => l.error({ err: new Error('to 09123456789') })],
   ])('%s', (_name, use) => {
     const out = capture()
-    use(cleanLogger(env, out.stream))
+    const log = cleanLogger(env, out.stream)
+    use(log)
     const line = JSON.parse(out.text()) as { service: string }
     expect(line.service).toBe('fesgheli-api')
     expect(out.text()).not.toMatch(/123456|SECRETVALUE/)
+  })
+  it('drops the undefined that Nest adds, and keeps SQLSTATE codes', () => {
+    const out = capture()
+    const log = cleanLogger(env, out.stream)
+    log.error({ context: 'x' }, 'plain message', undefined)
+    log.error(Object.assign(new Error('x'), { code: '23505' }))
+    const [a, b] = out.text().trim().split('\n').map((l) => JSON.parse(l) as { msg: string; err: object })
+    expect(a!.msg).toBe('plain message')
+    expect(b!.err).toMatchObject({ code: '23505' })
   })
   it('keeps the text readable', () => {
     const out = capture()

@@ -77,6 +77,21 @@ describe('headers', () => {
     await raw('GET /api/v1/lab/slow HTTP/1.1\r\nHost: x\r\n\r\nNOT HTTP\r\n\r\n')
     expect(log.text()).toContain('unreadable request, connection closed')
   })
+  it('a refused client that never closes its side holds neither the socket nor the shutdown', async () => {
+    const own = capture()
+    const other = await startApp({}, { logStream: own.stream })
+    const clients = ['CONNECT x:443 HTTP/1.1\r\nHost: x\r\n\r\n', 'NOT HTTP\r\n\r\n'].flatMap((bytes) => Array.from({ length: 5 }, () => {
+      const c = connect({ port: Number(new URL(other.url).port), host: '127.0.0.1', allowHalfOpen: true }, () => { c.write(bytes); setTimeout(() => c.write('MORE RUBBISH\r\n\r\n'), 100) })
+      return c.on('error', () => undefined).on('data', () => undefined)
+    }))
+    try {
+      await new Promise((r) => setTimeout(r, 300))
+      const t = Date.now()
+      await other.app.close()
+      expect(Date.now() - t).toBeLessThan(3_000)
+      expect(own.text().split('\n').filter((l) => l.includes('unreadable'))).toHaveLength(10) // one line each
+    } finally { clients.forEach((c) => c.destroy()) }
+  })
   it('a client cannot choose the request id', async () => expect((await request(url).get('/health/live').set('X-Request-Id', 'evil')).headers['x-request-id']).not.toBe('evil'))
 })
 
