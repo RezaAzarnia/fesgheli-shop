@@ -32,8 +32,8 @@ function Sql($db, $sql) {
   if ($c) { throw "SQL failed on $db (exit $c)" }   # two failed queries would otherwise count as equal
   $o
 }
-# Other PostgreSQL servers on this PC must look the same before and after.
-function Others { (Get-CimInstance Win32_Process -Filter "Name='postgres.exe'" | Where-Object { $_.ExecutablePath -and -not ($_.ExecutablePath -replace '/', '\').StartsWith($Root, 'OrdinalIgnoreCase') -and $_.CommandLine -match ' -D ' } | ForEach-Object { "$($_.ProcessId)@$($_.CreationDate.Ticks)" }) -join ',' }
+# Other PostgreSQL servers on this PC must look the same before and after. Those of other self-tests come and go by themselves.
+function Others { (Get-CimInstance Win32_Process -Filter "Name='postgres.exe'" | Where-Object { $_.ExecutablePath -and -not ($_.ExecutablePath -replace '/', '\').StartsWith("$Base\", 'OrdinalIgnoreCase') -and $_.CommandLine -match ' -D ' } | ForEach-Object { "$($_.ProcessId)@$($_.CreationDate.Ticks)" }) -join ',' }
 $others = Others
 # What a self-test must never change: backups, settings and running services of the development environment.
 function DevState {
@@ -105,7 +105,7 @@ Run backup | Out-Null; Check 'backup' ($code -eq 0)
 $dump = Get-ChildItem $bk -Filter 'dev-*.dump' | Sort-Object Name | Select-Object -Last 1
 $h = [Security.Cryptography.SHA256]::Create(); $hash = -join ($h.ComputeHash([Text.Encoding]::UTF8.GetBytes([IO.Path]::GetFullPath($Root).TrimEnd('\').ToLowerInvariant())) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') })
 $lock = New-Object Threading.Mutex($false, "Global\fesgheli-$hash"); $lock.WaitOne() | Out-Null
-Check 'a second command at the same time is refused' ((Run restore) -match 'is running on' -and $code -ne 0); 
+Check 'a second command at the same time is refused' ((Run restore) -match 'is running on' -and $code -ne 0)
 Check 'so is stopping the services meanwhile' ((Run stop) -match 'is running on' -and $code -ne 0); $lock.ReleaseMutex(); $lock.Dispose()
 # A client that keeps coming back makes the swap of the databases fail. Development must stay usable.
 $c = 'postgresql://fes_admin:' + ([IO.File]::ReadAllLines((Join-Path $Root 'config\admin.env')) | Where-Object { $_ -like 'PG_ADMIN_PASSWORD=*' }).Split('=')[1] + "@127.0.0.1:$($Ports.postgres)/fesgheli_dev"
@@ -146,6 +146,7 @@ $env:FESGHELI_SELFTEST_ENV = Join-Path $Root 'config\api.test.env'; $flag = Join
 $other = Start-Process $node -WorkingDirectory $api -ArgumentList "--env-file=$($env:FESGHELI_SELFTEST_ENV) -e `"const c=new(require('pg').Client)(process.env.DATABASE_URL);c.connect().then(()=>c.query('SELECT pg_advisory_lock(hashtext(\u0027fesgheli-test-run\u0027))')).then(()=>require('fs').writeFileSync(process.env.FESGHELI_SELFTEST_FLAG,'1'));setTimeout(()=>process.exit(),120000)`"" -WindowStyle Hidden -PassThru
 $held = Until { Test-Path $flag } 15
 Check 'the test database is not reset under a running test' ($held -and (Run reset-test-db) -match 'another test run' -and $code -ne 0 -and -not $other.HasExited)
+Check 'nor is its server restarted by setup or stop' ((Run setup) -match 'another test run' -and $code -ne 0 -and (Run stop) -match 'another test run' -and $code -ne 0 -and -not $other.HasExited)
 Stop-Process -Id $other.Id -ErrorAction SilentlyContinue
 Run reset-test-db | Out-Null; Check 'and is reset once that test has ended' ($code -eq 0)
 

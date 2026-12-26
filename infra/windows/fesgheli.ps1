@@ -167,7 +167,12 @@ function Update-ApiEnv($w) {
   [IO.File]::WriteAllText($path, (($lines | Where-Object { $_ }) -join "`n") + "`n", $Utf8)
 }
 
+# The lock of test/helpers/one-run.ts: tests started without this script are not cut off either. A server that is down or broken has none.
+function Assert-NoTestRun {
+  if ((Get-Svc 'postgres') -and [int]("0" + (Invoke-Sql 'postgres' "SELECT count(*) FROM pg_locks l JOIN pg_database d ON d.oid=l.database WHERE l.locktype='advisory' AND l.granted AND d.datname='fesgheli_test' AND l.objid::bigint=(hashtext('fesgheli-test-run')::bigint & 4294967295)" -AllowFail))) { Die 'another test run is using the test database. Nothing was changed.' }
+}
 function Do-Setup {
+  Assert-NoTestRun
   foreach ($d in 'postgres\data','postgres\logs','redis\data','redis\logs','backups','scripts','logs','downloads','config','tmp','cache\npm') { New-Item -ItemType Directory -Force (Join-Path $Root $d) | Out-Null }
   foreach ($f in (Join-Path $PgBin 'postgres.exe'), $RedisExe, (Join-Path $Root 'redis\dotnet\dotnet.exe')) { if (-not (Test-Path $f)) { Die "missing $f. See docs/LOCAL_DEVELOPMENT.md for the verified downloads." } }
   Set-PrivateAcl $Cfg; Set-PrivateAcl (Join-Path $Root 'backups')
@@ -287,7 +292,7 @@ function Start-Svc($n) {
     }
     'storefront' {
       if (-not (Test-Path $ViteJs)) { Die 'storefront packages are missing. Run: npm --prefix front ci' }
-      $p = Start-Detached $NodeExe "`"$ViteJs`" --host 127.0.0.1 --port $($Ports.storefront) --strictPort" $Front @{} "$Root\logs\storefront"
+      $p = Start-Detached $NodeExe "`"$ViteJs`" --host 127.0.0.1 --port $($Ports.storefront) --strictPort" $Front @{ VITE_CACHE_DIR = (Join-Path $Root 'cache\vite') } "$Root\logs\storefront"
       [IO.File]::WriteAllText($PidOf.storefront, "$($p.Id)", $Utf8)
       if (-not (Wait-Until { $p.HasExited -or (Get-Http "http://127.0.0.1:$($Ports.storefront)/").Code -eq 200 } 30) -or $p.HasExited) { Die "the storefront is not ready. See $Root\logs\storefront.err.log" }
     }
@@ -395,8 +400,7 @@ function Do-Restore {
 
 # ---- tests ----
 function Reset-TestDb {   # the name is fixed here on purpose; no parameter can point this at another database
-  # The lock of test/helpers/one-run.ts: tests started without this script are not cut off either.
-  if ([int](Invoke-Sql 'postgres' "SELECT count(*) FROM pg_locks l JOIN pg_database d ON d.oid=l.database WHERE l.locktype='advisory' AND l.granted AND d.datname='fesgheli_test' AND l.objid::bigint=(hashtext('fesgheli-test-run')::bigint & 4294967295)")) { Die 'another test run is using the test database. Nothing was changed.' }
+  Assert-NoTestRun
   Invoke-Sql 'postgres' 'DROP DATABASE IF EXISTS fesgheli_test WITH (FORCE);' | Out-Null
   New-Db 'fesgheli_test' 'fesgheli_test'; Invoke-Migrate 'test'
 }
@@ -420,12 +424,12 @@ if ($Command -notin 'status','health') { Enter-Lock }
 switch ($Command) {
   'setup'         { Do-Setup }
   'start'         { Get-Names | ForEach-Object { Start-Svc $_ } }
-  'stop'          { $n = @(Get-Names); [array]::Reverse($n); $n | ForEach-Object { Stop-Svc $_ } }
-  'restart'       { $n = @(Get-Names); $r = @($n); [array]::Reverse($r); $r | ForEach-Object { Stop-Svc $_ }; $n | ForEach-Object { Start-Svc $_ } }
+  'stop'          { if ('postgres' -in (Get-Names)) { Assert-NoTestRun }; $n = @(Get-Names); [array]::Reverse($n); $n | ForEach-Object { Stop-Svc $_ } }
+  'restart'       { if ('postgres' -in (Get-Names)) { Assert-NoTestRun }; $n = @(Get-Names); $r = @($n); [array]::Reverse($r); $r | ForEach-Object { Stop-Svc $_ }; $n | ForEach-Object { Start-Svc $_ } }
   'status'        { Do-Status }
   'health'        { Do-Health }
   'backup'        { Do-Backup | Out-Null }
   'restore'       { Do-Restore }
   'test'          { Do-Test }
-  'reset-test-db' { Build-Api; Reset-TestDb }
+  'reset-test-db' { Assert-NoTestRun; Build-Api; Reset-TestDb }
 }
