@@ -18,20 +18,26 @@ const RESERVED = 0.2
 
 /**
  * The budget for strangers. A message whose code comes back was wanted; one that stays unconfirmed may be abuse.
- * Only unconfirmed ones count per hour, so a busy day does not look like an attack, and an attack costs an hour, not the day.
+ * Only unconfirmed ones count per hour, so a busy day does not look like an attack. An hour gets an eighth of the day: an attack that
+ * goes on for eight hours still ends the day for new customers, so staff are told in the first one (docs/THREAT_MODEL.md, section 5).
  */
 export function budget(dailyLimit: number) {
-  const day = Math.ceil(dailyLimit * (1 - RESERVED)), hour = Math.max(20, Math.ceil(day / 4)), first = Math.max(20, Math.ceil(hour / 10))
+  const day = Math.ceil(dailyLimit * (1 - RESERVED)), hour = Math.max(20, Math.ceil(day / 8)), first = Math.max(20, Math.ceil(hour / 10))
   return { day, hour, steps: [first, Math.max(first, Math.ceil(hour / 4)), Math.max(first, Math.ceil(hour / 2))] }
 }
 /** Unconfirmed messages for one address before its next request needs a puzzle, a harder one, the hardest one. */
 const IP_STEPS = [5, 15, 30]
+/** From the second step of the shop on, an address (or IPv6 /48, twice as many) with so many unconfirmed messages waits: what is left is for others. */
+const IP_UNDER_ATTACK = 5
+/** So many more codes a day for a number, only for an address that has not asked for it yet: strangers cannot use up the owner's last chance. */
+const LAST_CHANCE = 3
 
 /**
  * Checks every limit and stores the code in one step, so parallel requests cannot pass together. A refused request counts nothing.
  * KEYS: gap, then the counters hour, day, hour and day of this number from this address, address, network, unconfirmed, shop; then code, puzzle.
- * ARGV: 1 known browser, 2-9 limits, 10-17 windows of the counters, 18 gap, 19 digest, 20 life of the code, 21 who (address, or empty),
- *       22 work done, 23 bits of the easiest puzzle, 24-26 steps of the shop, 27-29 steps of the address, 30 life of a used puzzle.
+ * ARGV: 1 known browser, 2-9 limits, 10-17 windows of the counters, 18 gap, 19 digest, 20 life of the code,
+ *       21 counters to give back when the code is used, 22 work done, 23 bits of the easiest puzzle, 24-26 steps of the shop, 27-29 steps of the address, 30 life of a used puzzle,
+ *       31 more codes for a new address, 32 unconfirmed messages of an address under attack, 33 bits forgiven.
  * Returns status, wait or bits, messages today or step of the shop. Status 2-9 names the counter that is full, 10 asks for a puzzle.
  */
 const RESERVE = `
@@ -40,19 +46,29 @@ if redis.call('EXISTS', KEYS[1]) == 1 then return {1, redis.call('PTTL', KEYS[1]
 local n = {}
 for i = 2, 9 do
   n[i] = tonumber(redis.call('GET', KEYS[i]) or '0')
-  if n[i] >= tonumber(ARGV[i]) and not (known and i == 8) then return {i, redis.call('PTTL', KEYS[i]), 0} end
+end
+for i = 2, 9 do
+  local most = tonumber(ARGV[i])
+  if i <= 3 and n[5] == 0 and not known then most = most + tonumber(ARGV[31]) end
+  if n[i] >= most and not (known and i == 8) then return {i, redis.call('PTTL', KEYS[i]), 0} end
 end
 if not known then
-  local shop, address = 0, 0
+  local shop, address, number, most = 0, 0, 0, tonumber(ARGV[32])
   for s = 1, 3 do
     if n[8] >= tonumber(ARGV[23 + s]) then shop = s end
     if n[6] >= tonumber(ARGV[26 + s]) then address = s end
   end
-  local step = math.max(shop, address)
+  if shop >= 2 then
+    if n[6] >= most then return {6, redis.call('PTTL', KEYS[6]), 0} end
+    if n[7] >= 2 * most then return {7, redis.call('PTTL', KEYS[7]), 0} end
+  end
+  local others = n[3] - n[5]
+  if others >= 6 then number = 2 elseif others >= 3 then number = 1 end
+  local step = math.max(shop, address, number)
   if step > 0 then
     local need, done = tonumber(ARGV[23]) + 2 * (step - 1), tonumber(ARGV[22])
     if redis.call('EXISTS', KEYS[11]) == 1 then done = 0 end
-    if done == 0 or done + 2 < need then return {10, need, shop} end
+    if done == 0 or done + tonumber(ARGV[33]) < need then return {10, need, shop} end
   end
 end
 for i = 2, 9 do
@@ -72,9 +88,9 @@ const VERIFY = `
 local h = redis.call('HGET', KEYS[1], 'h')
 if not h then return {0, ''} end
 if h == ARGV[1] then
-  local who = redis.call('HGET', KEYS[1], 'w')
+  local counted = redis.call('HGET', KEYS[1], 'w')
   redis.call('DEL', KEYS[1])
-  return {1, who}
+  return {1, counted}
 end
 if redis.call('HINCRBY', KEYS[1], 'n', 1) >= tonumber(ARGV[2]) then
   redis.call('DEL', KEYS[1])
@@ -85,6 +101,15 @@ return {0, ''}`
 /** Takes one message back out of counters. A counter that ended in the meantime is not started again. */
 const GIVE_BACK = `
 for i = 1, #KEYS do
+  if tonumber(redis.call('GET', KEYS[i]) or '0') > 0 then redis.call('DECR', KEYS[i]) end
+end
+return 1`
+
+/** For a request whose answer never came: if it was counted after all, it is taken back, so the customer can try again at once. */
+const UNDO = `
+if redis.call('DEL', KEYS[1]) == 0 then return 0 end
+redis.call('DEL', KEYS[2])
+for i = 3, #KEYS do
   if tonumber(redis.call('GET', KEYS[i]) or '0') > 0 then redis.call('DECR', KEYS[i]) end
 end
 return 1`
@@ -116,11 +141,15 @@ export class OtpService {
     const p = `${this.phoneKey(phone)}${own}`, pair = `${this.phoneKey(phone)}:${who}${own}`
     const codeKey = this.codeKey(phone, challenge), gapKey = `otp:gap:${p}`
     const work = checkWork(this.env.AUTH_SECRET, phone, proof.puzzle, proof.solution)
+    const ofAddress = [`otp:ip:${who}${own}`, `otp:net:${ipNetwork(ip)}${own}`], ofNumber = [`otp:hour:${p}`, `otp:day:${p}`, `otp:pairhour:${pair}`, `otp:pairday:${pair}`]
+    const spent = known ? ofAddress : [...ofAddress, OPEN]
+    const undo = [codeKey, gapKey, ...ofNumber, SHOP, ...spent]
     const [status, wait, n] = (await this.call(RESERVE,
-      [gapKey, `otp:hour:${p}`, `otp:day:${p}`, `otp:pairhour:${pair}`, `otp:pairday:${pair}`, `otp:ip:${who}${own}`, `otp:net:${ipNetwork(ip)}${own}`, OPEN, SHOP, codeKey, `otp:puzzle:${work?.id ?? 'none'}`],
+      [gapKey, ...ofNumber, ...ofAddress, OPEN, SHOP, codeKey, `otp:puzzle:${work?.id ?? 'none'}`],
       [known ? 1 : 0, OTP.perHour, OTP.perDay, OTP.perPairHour, OTP.perPairDay, OTP.perIpHour, OTP.perNetworkHour, share.hour, known ? limit : share.day,
-        HOUR, DAY, HOUR, DAY, HOUR, HOUR, HOUR, DAY, OTP.gapMs, this.digest(phone, challenge, code), OTP.ttlMs, known ? '' : who,
-        work?.bits ?? 0, this.env.OTP_PUZZLE_BITS, ...share.steps, ...IP_STEPS, PUZZLE_MS])) as [number, number, number]
+        HOUR, DAY, HOUR, DAY, HOUR, HOUR, HOUR, DAY, OTP.gapMs, this.digest(phone, challenge, code), OTP.ttlMs, spent.join(' '),
+        work?.bits ?? 0, this.env.OTP_PUZZLE_BITS, ...share.steps, ...IP_STEPS, PUZZLE_MS, LAST_CHANCE, IP_UNDER_ATTACK, work?.fresh ? 2 : 0],
+      () => void this.redis.client.eval(UNDO, undo.length, ...undo).catch(() => undefined))) as [number, number, number]
     if (status === 9) {
       await this.reportOnce(known ? 'full' : 'reserve', HOUR, info, { kind: 'sms_daily_limit', severity: 'CRITICAL', details: { limit, knownBrowsersOnly: !known } })
       throw noSms(wait)
@@ -145,9 +174,9 @@ export class OtpService {
 
   /** Wrong, expired, used, locked and foreign all look the same to the caller. */
   async consume(phone: string, challenge: string, code: string, info: RequestInfo): Promise<boolean> {
-    const [r, who] = (await this.call(VERIFY, [this.codeKey(phone, challenge)], [this.digest(phone, challenge, code), OTP.attempts])) as [number, string]
+    const [r, counted] = (await this.call(VERIFY, [this.codeKey(phone, challenge)], [this.digest(phone, challenge, code), OTP.attempts])) as [number, string]
     if (r === 2) await this.audit.security(this.db, info, { kind: 'otp_attempts_exceeded', severity: 'WARNING', details: { phoneRef: this.phoneKey(phone).slice(0, 12) } })
-    if (r === 1 && who) await this.giveBack([OPEN, `otp:ip:${who}`]) // confirmed: a real customer, not a sign of abuse
+    if (r === 1 && counted) await this.giveBack(counted.split(' ')) // confirmed: a real customer, not a sign of abuse
     return r === 1
   }
 
@@ -174,7 +203,7 @@ export class OtpService {
   private phoneKey(phone: string) { return mac(this.env.AUTH_SECRET, 'otp-phone', phone) }
   private codeKey(phone: string, challenge: string) { return `otp:code:${mac(this.env.AUTH_SECRET, 'otp-challenge', phone, challenge)}` }
   private digest(phone: string, challenge: string, code: string) { return mac(this.env.AUTH_SECRET, 'otp-code', phone, challenge, code) }
-  private async call(script: string, keys: string[], args: (string | number)[]): Promise<unknown> {
-    try { return await this.redis.client.eval(script, keys.length, ...keys, ...args) } catch { throw unavailable() }
+  private async call(script: string, keys: string[], args: (string | number)[], onLost: () => void = () => undefined): Promise<unknown> {
+    try { return await this.redis.client.eval(script, keys.length, ...keys, ...args) } catch { onLost(); throw unavailable() }
   }
 }

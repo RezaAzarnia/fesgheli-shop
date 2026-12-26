@@ -13,6 +13,9 @@ describe('redaction', () => {
     ['redis://:pw@h', 'redis://[redacted]@h'],
     ['Bearer abc.def', 'Bearer [redacted]'],
     ['order FES-100286', 'order FES-100286'],
+    ['to a@b.c.d.e.f.g.example', 'to [email]'], ['to ali@فروشگاه.ایران now', 'to [email] now'], ['علی@example.com', '[email]'], ['a@xn--mgba3a4f16a.xn--mgba3a4f16a', '[email]'],
+    ['call 02188776655', 'call [phone]'], ['call ۰۲۱-۸۸۷۷ ۶۶۵۵', 'call [phone]'], ['+98 21 8877 6655', '[phone]'], ['0912*3456789', '[phone]'],
+    ['code=1234567890', 'code=[code]'], ['ratio 0.2188776655', 'ratio 0.2188776655'],
   ])('%s', (input, output) => expect(redactText(input)).toBe(output))
 
   const forms = ['09123456789', '989123456789', '+989123456789', '00989123456789', '9123456789', '0912 345 6789', '0912-345-6789', '+98 912 345 6789', '+98 (0) 912 345 67 89', '0912_345_6789', '0912,345,6789', 'phone_9123456789', '9123456789 irregular', '0912/345/6789', '0912\u2011345\u20136789', '0912\u200d3456789', '0912     345 6789', '98-912-345-6789', '(0912) 345.6789', '\u200e+98\u00a0912\u200c3456789']

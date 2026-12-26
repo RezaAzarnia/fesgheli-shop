@@ -16,7 +16,7 @@ let app: NestExpressApplication, db: PrismaService, queue: JobQueue
 const workers: JobWorker[] = [], email = `repair-${randomUUID().slice(0, 8)}@fesgheli.test`
 beforeAll(async () => {
   ({ app } = await startApp()); db = app.get(PrismaService); queue = app.get(JobQueue)
-  await asMigrator((c) => c.query(`INSERT INTO staff_users(email, full_name, role_code, status, password_hash, totp_secret_enc, mfa_enrolled_at) VALUES ($1,'Test Person','finance','ACTIVE','$argon2id$test','x',now()), ($2,'Test Person','finance','INVITED',NULL,NULL,NULL)`, [email, `invited-${email}`]))
+  await asMigrator((c) => c.query(`INSERT INTO staff_users(email, full_name, role_code, status, password_hash, totp_secret_enc, mfa_enrolled_at) VALUES ($1,'Test Person','finance','ACTIVE','$argon2id$test','x',now()), ($2,'Test Person','finance','INVITED',NULL,NULL,NULL), ($3,'Test Person','content','ACTIVE','$argon2id$test','x',now())`, [email, `invited-${email}`, `content-${email}`]))
 })
 // After each test: every worker holds up to four connections, and the server has 60 for everyone.
 afterEach(async () => { await Promise.all(workers.splice(0).map((w) => w.stop(2_000).catch(() => undefined))) })
@@ -51,13 +51,28 @@ describe('the same event after a failure for good', () => {
     await new Promise((x) => setTimeout(x, 1_500))
     expect([state.runs, (await deadFrom(job.name)).length]).toEqual([1, 1])
   })
-  it('sensitive work keeps its id for a year, other work for a week', () => {
-    expect([queueOptions(labJob({ afterFailure: 'person' }) as never).deleteAfterSeconds, queueOptions(labJob() as never).deleteAfterSeconds]).toEqual([365 * 86_400, 7 * 86_400])
+  it('sensitive work is kept for a year, done or still waiting; other work for a week or two', () => {
+    const days = (a: 'again' | 'person') => { const o = queueOptions(labJob({ afterFailure: a }) as never); return [o.deleteAfterSeconds! / 86_400, o.retentionSeconds! / 86_400] }
+    expect([days('person'), days('again')]).toEqual([[365, 365], [7, 14]])
   })
-  it('a cancelled sensitive job is not started again by the event', async () => {
-    const job = labJob({ afterFailure: 'person' }); await install(job)
-    const { id } = await send(job); await db.$transaction((tx) => queue.cancel(tx, job, id))
-    expect((await send(job)).outcome).toBe('held')
+  it('a cancelled sensitive job is not started again by the event; a person can run it or close it', async () => {
+    const job = labJob({ afterFailure: 'person' }), repair = repairOf(job); await install(job); let runs = 0
+    const { id } = await send(job), cancel = () => db.$transaction((tx) => queue.cancel(tx, job, id)), listed = async () => (await repair.list()).filter((j) => j.id === id).map((j) => j.state)
+    await cancel()
+    expect([(await send(job)).outcome, await listed()]).toEqual(['held', ['cancelled']])
+    await expect(repair.retry(decision(job, id, { checked: false }))).rejects.toThrow('--checked')
+    await repair.close(decision(job, id)); expect([await listed(), (await send(job)).outcome]).toEqual([[], 'held'])
+    await repair.retry(decision(job, id)) // a second thought
+    await cancel(); expect(await listed()).toEqual(['cancelled']) // the old "close" does not hide a new cancellation
+    await repair.retry(decision(job, id)); await work(job, async () => { runs++ })
+    await until(async () => (await rowsOf(job.name))[0]?.state === 'completed')
+    expect([runs, await listed()]).toEqual([1, []])
+  })
+  it('a job that is due but that nobody runs is reported', async () => {
+    const waiting = labJob({ afterFailure: 'person' }), other = labJob(), lines: unknown[][] = []; await install(waiting, other); await send(waiting)
+    const w = new JobWorker(testEnv(), [handler(other, async () => undefined)], { pollSeconds: 0.5, superviseSeconds: 1, lateSeconds: 0 }); workers.push(w); await w.start()
+    ;(w as unknown as { log: { error: (...a: unknown[]) => void } }).log.error = (...a) => { lines.push(a) }
+    await until(async () => { await w.report(); return lines.some(([o, m]) => (o as { job?: string }).job === waiting.name && m === 'jobs are due but nobody runs them') })
   })
   it('a rolled back transaction leaves the failed job as it was', async () => {
     const { job, id } = await failed('again')
@@ -77,7 +92,7 @@ describe('a person decides', () => {
     await until(async () => (await rowsOf(job.name))[0]?.state === 'completed')
     expect([state.runs, (await rowsOf(job.name)).length, await deadFrom(job.name)]).toEqual([2, 1, []])
     expect((await send(job)).outcome).toBe('exists')
-    expect(await audit(id)).toEqual([{ action: 'job.retry', actor_role: 'finance', reason: 'bank says it was not paid', after: { job: job.name, checked: true } }])
+    expect(await audit(id)).toEqual([{ action: 'job.retry', actor_role: 'finance', reason: 'bank says it was not paid', after: { job: job.name, checked: true, was: 'failed', via: 'command line' } }])
   })
   it('two people at the same moment: one attempt', async () => {
     const { job, id, state } = await failed('person'), r = await Promise.allSettled(Array.from({ length: 5 }, () => repairOf(job).retry(decision(job, id))))
@@ -97,6 +112,7 @@ describe('a person decides', () => {
     ['without a reason', { reason: ' ' }, /reason/],
     ['as somebody unknown', { by: 'nobody@fesgheli.test' }, /active staff/],
     ['as somebody who is only invited', { by: `invited-${email}` }, /active staff/],
+    ['as somebody without the right for it', { by: `content-${email}` }, /refunds.approve/],
     ['for an unknown job', { job: 'x' }, /unknown job/],
     ['for a job that does not exist', { id: randomUUID() }, /no such job/],
     ['with a wrong id', { id: "' OR 1=1" }, /id of a job/],

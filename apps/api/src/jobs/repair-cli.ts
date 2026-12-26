@@ -21,7 +21,7 @@ try {
     const repair = new JobRepair(app.get(PrismaService), env.DATABASE_URL, app.get(AuditService), JOBS)
     if (command === 'list') {
       const list = await repair.list()
-      process.stdout.write(list.length ? `${list.map((j) => `${j.name}  ${j.id}  ${j.failedAt.toISOString()}  attempts: ${j.attempts}  ${j.requestId ?? ''}\n    ${redactText(j.error ?? '')}`).join('\n')}\n` : 'no job waits for a person\n')
+      process.stdout.write(list.length ? `${list.map((j) => `${j.name}  ${j.id}  ${j.state} ${j.failedAt.toISOString()}  attempts: ${j.attempts}  ${j.requestId ?? ''}\n    ${redactText(j.error ?? '')}`).join('\n')}\n` : 'no job waits for a person\n')
     } else {
       await repair[command as 'retry' | 'close']({ job, id, by: values.by, reason: values.reason, checked: values.checked })
       process.stdout.write(`${command}: ${job} ${id}\n`)

@@ -3,8 +3,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { asApp, capture } from '../helpers/app.js'
 import { Client, newPhone, solve, World } from '../helpers/auth.js'
-import { zeroBits } from '../../src/auth/proof.js'
+import { newPuzzle, zeroBits } from '../../src/auth/proof.js'
 import { budget } from '../../src/auth/otp.service.js'
+import { normalisePhone } from '../../src/auth/phone.js'
+import { ENV, type Env } from '../../src/config/env.js'
 import { RedisService } from '../../src/infra/redis.service.js'
 import { SmsError, SmsService } from '../../src/sms/sms.js'
 
@@ -25,12 +27,12 @@ async function attack(w: World, n: number, solves: boolean) {
 const events = async (kind: string) => (await asApp((c) => c.query('SELECT details FROM security_events WHERE kind=$1', [kind]))).rowCount!
 
 describe('budget', () => {
-  it('leaves a fifth to known browsers and spreads the rest over the day', () => expect(budget(2_000)).toEqual({ day: 1_600, hour: 400, steps: [40, 100, 200] }))
+  it('leaves a fifth to known browsers and spreads the rest over the day', () => expect(budget(2_000)).toEqual({ day: 1_600, hour: 200, steps: [20, 50, 100] }))
   it.each([1, 3, 10, 100, 101, 2_000, 1_000_000])('has steps in rising order for %d messages', (n) => { const b = budget(n); expect(b.steps).toEqual([...b.steps].sort((x, y) => x - y)); expect(b.day).toBeLessThanOrEqual(n); expect(b.steps[0]).toBeGreaterThanOrEqual(20) })
 })
 
 describe('attack from many addresses', () => {
-  it('programs that solve nothing get a tenth of an hour, and customers still sign in', async () => {
+  it('programs that solve nothing get the first step, and customers still sign in', async () => {
     const w = await world(1_000), b = budget(1_000), known = await w.customer(), before = await events('sms_abuse_suspected')
     const r = await attack(w, 150, false)
     expect([count(r, 202), count(r, 428)]).toEqual([b.steps[0], 150 - b.steps[0]!])
@@ -40,7 +42,7 @@ describe('attack from many addresses', () => {
     known.client.solves = false
     expect((await ask(known.client, known.phone)).status).toBe(202) // no puzzle for a browser that signed in before
   })
-  it('programs that solve every puzzle stop at the hourly limit, exactly, also when all come at once; the rest of the day is not lost', async () => {
+  it('programs that solve every puzzle stop at the hourly limit, exactly, also when all come at once; the next hour works again', async () => {
     const w = await world(400), b = budget(400), known = await w.customer()
     const r = await Promise.all(Array.from({ length: 160 }, () => ask(w.shop())))
     expect(count(r, 202)).toBe(b.hour)
@@ -55,7 +57,7 @@ describe('attack from many addresses', () => {
     expect(Number(await redis(w).get('otp:shop'))).toBe(b.hour + 3)
   })
   it('the harder the attack, the harder the puzzle', async () => {
-    const w = await world(1_600), b = budget(1_600), seen: number[] = [] // hour 320, steps 32, 80, 160
+    const w = await world(1_600), b = budget(1_600), seen: number[] = [] // hour 160, steps 20, 40, 80
     for (const at of [0, ...b.steps]) {
       await redis(w).set('otp:open', at, 'PX', 60_000)
       const c = w.shop(); c.solves = false; const r = await ask(c); seen.push(r.status === 202 ? 0 : r.body.bits as number)
@@ -70,7 +72,7 @@ describe('attack from many addresses', () => {
   it('many customers behind one address of a mobile operator: only unconfirmed requests count', async () => {
     const w = await world(100_000), ip = '10.9.8.7'
     for (let i = 0; i < 20; i++) await w.customer(newPhone(), new Client(w.url, 'shop', ip))
-    expect(await redis(w).get(`otp:ip:${ip}`)).toBe('0') // without this the sixth would already need a puzzle
+    expect([await redis(w).get(`otp:ip:${ip}`), await redis(w).get(`otp:net:${ip}`)]).toEqual(['0', '0']) // without this the sixth would already need a puzzle
     const c = new Client(w.url, 'shop', ip); c.solves = false
     expect((await ask(c)).status).toBe(202)
   })
@@ -85,6 +87,40 @@ describe('attack from many addresses', () => {
     for (let i = 0; i < 6; i++) { s.push((await ask(thief, phone)).status); await forgetGap(w) }
     expect(s).toEqual([202, 202, 202, 202, 429, 429])
     expect((await w.customer(phone)).id).toBeTruthy()
+  })
+  it('several addresses cannot either: they need puzzles, and an address that has not asked yet still gets a code', async () => {
+    const w = await world(100_000), phone = newPhone(), thieves = [w.shop(), w.shop(), w.shop()]; let sent = 0
+    for (let hour = 0; hour < 4; hour++) {
+      for (const t of thieves) for (let i = 0; i < 4; i++) { if ((await ask(t, phone)).status === 202) sent++; await forgetGap(w) }
+      const keys = await redis(w).keys(`${redis(w).options.keyPrefix}otp:*hour:*`); if (keys.length) await redis(w).del(...keys.map((k) => k.slice(redis(w).options.keyPrefix!.length))) // the next hour
+    }
+    expect([sent, thieves.some((t) => t.solved > 0)]).toEqual([10, true])
+    expect((await w.customer(phone)).id).toBeTruthy()
+  })
+  it('hour after hour: the day lasts for at least seven hours of a full attack, and staff knew in the first', async () => {
+    const w = await world(200), b = budget(200), before = await events('sms_hourly_limit'); let hours = 0
+    for (; hours < 24; hours++) {
+      const r = await attack(w, 30, true), sent = count(r, 202)
+      if (hours === 0) expect(await events('sms_hourly_limit') - before).toBe(1)
+      if (sent < b.hour) break
+      await redis(w).del('otp:open')
+    }
+    expect([hours, Number(await redis(w).get('otp:shop'))]).toEqual([8, b.day])
+  })
+  it('under attack an address with several unconfirmed messages waits, one without gets through', async () => {
+    const w = await world(1_600), busy = w.shop()
+    for (let i = 0; i < 5; i++) expect((await ask(busy)).status).toBe(202)
+    await redis(w).set('otp:open', budget(1_600).steps[1]!, 'PX', 60_000)
+    expect((await ask(busy)).status).toBe(429)
+    expect((await w.customer()).id).toBeTruthy()
+  })
+  it('a lost answer of Redis costs the customer nothing', async () => {
+    const w = await world(1_000), c = w.shop(), phone = newPhone(), r = redis(w), real = r.eval.bind(r) as (...a: unknown[]) => Promise<unknown>; let lost = 0
+    ;(r as { eval: unknown }).eval = async (...a: unknown[]) => { const x = await real(...a); if (a[1] === 11 && !lost++) throw new Error('Command timed out'); return x }
+    expect((await ask(c, phone)).status).toBe(503)
+    await new Promise((x) => setTimeout(x, 50))
+    expect([await r.get('otp:shop'), await r.get('otp:open'), await r.get(`otp:ip:${c.ip}`)]).toEqual(['0', '0', '0'])
+    expect((await ask(c, phone)).status).toBe(202)
   })
 })
 
@@ -110,6 +146,14 @@ describe('puzzle', () => {
   })
   it.each([{ puzzle: 'x'.repeat(161), solution: '1' }, { puzzle: 'x', solution: '-1' }, { puzzle: 'x', solution: 1 }, { puzzle: { a: 1 }, solution: '1' }])('refuses the form %j', async (p) => {
     const w = await world(1_000); expect((await w.shop().post('/auth/otp/request', { phone: newPhone(), ...p })).status).toBe(422)
+  })
+})
+
+describe('an old, easier puzzle', () => {
+  it('is accepted for a moment after the attack has grown, not for minutes', async () => {
+    const w = await world(1_000), secret = w.app.get<Env>(ENV).AUTH_SECRET, b = budget(1_000); await redis(w).set('otp:open', b.steps[1]!, 'PX', 60_000) // now 6 bits
+    const status = async (ageMs: number) => { const phone = newPhone(), c = w.shop(), puzzle = newPuzzle(secret, normalisePhone(phone)!, 4, Date.now() - ageMs); c.solves = false; return (await c.post('/auth/otp/request', { phone, puzzle, solution: solve(puzzle, 4) })).status }
+    expect([await status(1_000), await status(60_000)]).toEqual([202, 428])
   })
 })
 

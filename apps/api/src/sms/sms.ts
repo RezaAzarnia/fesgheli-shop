@@ -31,26 +31,32 @@ export class SmsService {
   constructor(@Inject(SMS_PROVIDER) private readonly provider: SmsProvider) {}
 
   /**
-   * Circuit breaker, for each process by itself. While it is open nobody waits for a dead provider. After the pause the next message
-   * is the test: one more failure pauses again, a success ends it. PERMANENT does not count, or bad numbers could switch it on.
+   * Circuit breaker, for each process by itself. While it is open nobody waits for a dead provider. After the pause one
+   * message is the test and the others still wait: a failure pauses again, a success ends it. PERMANENT does not count, or bad numbers
+   * could switch it on; as the answer to the test it only lets the next message be the test.
    */
   pausedMs(): number { return Math.max(0, this.pausedUntil - Date.now()) }
   private failed() { if (++this.trouble >= TROUBLE) { this.pausedUntil = Date.now() + this.timing.pauseMs; this.log.error({ provider: this.provider.name, inARow: this.trouble }, 'sms paused: the provider does not work') } }
 
   /** One more attempt, and only when the first one was certainly not sent. Neither the number nor the code is logged. */
   async sendOtp(phone: string, code: string, requestId: string): Promise<SmsResult> {
+    const test = this.trouble >= TROUBLE
+    if (test) {
+      if (this.pausedMs() > 0) return 'FAILED'
+      this.pausedUntil = Date.now() + this.timing.pauseMs
+    }
     for (let attempt = 1; ; attempt++) {
       const t = Date.now()
       const line = { provider: this.provider.name, requestId, attempt }
       try {
         const { messageId } = await this.call(phone, code)
         this.log.log({ ...line, ms: Date.now() - t, messageId }, 'sms accepted')
-        this.trouble = 0
+        this.trouble = this.pausedUntil = 0
         return 'SENT'
       } catch (err) {
         const e = err instanceof SmsError ? err : new SmsError('UNKNOWN', 'UNEXPECTED')
         this.log.error({ ...line, ms: Date.now() - t, kind: e.kind, reason: e.code }, 'sms not confirmed')
-        if (e.kind === 'PERMANENT') return 'FAILED'
+        if (e.kind === 'PERMANENT') { if (test) this.pausedUntil = 0; return 'FAILED' }
         if (e.kind === 'UNKNOWN') { this.failed(); return 'UNKNOWN' }
         if (attempt >= 2) { this.failed(); return 'FAILED' }
         await new Promise((r) => setTimeout(r, this.timing.retryDelayMs * (1 + Math.random())))

@@ -97,13 +97,14 @@ describe('abuse of codes', () => {
     for (let i = 0; i < 6; i++) await thief.post('/auth/otp/verify', { phone, code: wrong(w.codeFor(phone)) })
     expect((await owner.post('/auth/otp/verify', { phone, code, challenge })).status).toBe(200)
   })
-  it('ten per day for one number; a browser that signed in before has its own count', async () => {
+  it('ten per day for one number, three more for addresses that have not asked yet; a browser that signed in before has its own count', async () => {
     const { phone, client } = await w.customer(), s: number[] = []
-    for (let i = 0; i < 10; i++) { await forgetGap('gap'); await forgetGap('hour'); s.push((await w.shop().post('/auth/otp/request', { phone })).status) }
-    expect(s).toEqual([...Array(9).fill(202), 429]) // the sign-in above was the first
+    const asked = w.shop(); for (let i = 0; i < 13; i++) { await forgetGap('gap'); await forgetGap('hour'); s.push((await (i ? w.shop() : asked).post('/auth/otp/request', { phone })).status) }
+    expect(s).toEqual([...Array(12).fill(202), 429]) // the sign-in above was the first
+    await forgetGap('gap'); await forgetGap('hour'); expect((await asked.post('/auth/otp/request', { phone })).status).toBe(429)
     expect((await client.post('/auth/otp/request', { phone })).status).toBe(202)
     const other = w.shop(); other.extras = client.extras // the mark is worth nothing for another number
-    const next = newPhone(); for (let i = 0; i < 6; i++) { await w.shop().post('/auth/otp/request', { phone: next }); await forgetGap() }
+    const next = newPhone(); for (let i = 0; i < 8; i++) { await w.shop().post('/auth/otp/request', { phone: next }); await forgetGap() }
     expect((await other.post('/auth/otp/request', { phone: next })).status).toBe(429)
   })
   it('when strangers have used up their part, browsers that signed in before still get a code', async () => {
@@ -116,11 +117,11 @@ describe('abuse of codes', () => {
     } finally { await small.app.close() }
   })
   it('an IPv6 network has a limit of its own, which does not touch a known browser on it', async () => {
-    const big = await World.start({ SMS_DAILY_LIMIT: '10000' })
+    const big = await World.start({ SMS_DAILY_LIMIT: '100000' })
     try {
       const at = (net: number) => new Client(big.url, 'shop', `2001:db8:77:${net}::1`), a = await big.customer(newPhone(), at(9)), s: number[] = []
       for (let net = 1; net <= 4; net++) for (let i = 0; i < 6; i++) s.push(...(await Promise.all(Array.from({ length: 10 }, () => at(net).post('/auth/otp/request', { phone: newPhone() })))).map((r) => r.status))
-      expect([s.filter((x) => x === 202).length, s.filter((x) => x === 429).length]).toEqual([239, 1]) // with the sign-in above: 240
+      expect([s.filter((x) => x === 202).length, s.filter((x) => x === 429).length]).toEqual([240, 0]) // the sign-in above was confirmed and does not count
       expect((await at(5).post('/auth/otp/request', { phone: newPhone() })).status).toBe(429)
       expect((await a.client.post('/auth/otp/request', { phone: a.phone })).status).toBe(202)
     } finally { await big.app.close() }
@@ -138,15 +139,18 @@ describe('abuse of codes', () => {
     const wait = Number(r.find((x) => x.status === 429)!.headers['retry-after'])
     expect(wait).toBeGreaterThan(50); expect(wait).toBeLessThanOrEqual(60)
   })
-  it('five per hour for one number, from any address', async () => {
-    const phone = newPhone(), s: number[] = []
-    for (let i = 0; i < 6; i++) { s.push((await w.shop().post('/auth/otp/request', { phone })).status); await forgetGap() }
-    expect(s).toEqual([202, 202, 202, 202, 202, 429])
+  it('five per hour for one number, three more for addresses that have not asked yet', async () => {
+    const phone = newPhone(), asked = w.shop(), s: number[] = [], ask = async (c: Client) => { s.push((await c.post('/auth/otp/request', { phone })).status); await forgetGap() }
+    await ask(asked); for (let i = 0; i < 4; i++) await ask(w.shop())
+    await ask(asked); for (let i = 0; i < 4; i++) await ask(w.shop())
+    expect(s).toEqual([202, 202, 202, 202, 202, 429, 202, 202, 202, 429])
   })
   it('sixty per hour for one address, over many numbers', async () => {
-    const c = w.shop()
-    const r = []; for (let i = 0; i < 7; i++) r.push(...await Promise.all(Array.from({ length: 10 }, () => c.post('/auth/otp/request', { phone: newPhone() }))))
-    expect([count(r, 202), count(r, 429)]).toEqual([60, 10])
+    const big = await World.start({ SMS_DAILY_LIMIT: '10000' }) // calm: under attack an address gets less, see sms-abuse.test.ts
+    try {
+      const c = big.shop(), r = []; for (let i = 0; i < 7; i++) r.push(...await Promise.all(Array.from({ length: 10 }, () => c.post('/auth/otp/request', { phone: newPhone() }))))
+      expect([count(r, 202), count(r, 429)]).toEqual([60, 10])
+    } finally { await big.app.close() }
   })
   it('the daily limit of the shop stops all messages and is reported once', async () => {
     const small = await World.start({ SMS_DAILY_LIMIT: '3' })

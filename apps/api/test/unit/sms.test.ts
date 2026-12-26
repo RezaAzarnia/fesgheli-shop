@@ -42,6 +42,18 @@ describe('circuit breaker', () => {
     await new Promise((r) => setTimeout(r, 60)); good = true; await s.send(); good = false; await times(4, s.send); expect(s.paused()).toBe(false)
   })
 })
+describe('the test after a pause', () => {
+  it('is one message; the others get their answer at once and do not reach the provider', async () => {
+    const s = service([fail('UNKNOWN')], 40); for (let i = 0; i < 5; i++) await s.send()
+    await new Promise((r) => setTimeout(r, 60))
+    expect((await Promise.all(Array.from({ length: 20 }, s.send))).sort()).toEqual([...Array(19).fill('FAILED'), 'UNKNOWN'])
+    expect(s.calls()).toBe(6)
+  })
+  it('with a refused number as its answer lets the next message be the test', async () => {
+    const s = service([...Array(5).fill(fail('UNKNOWN')), fail('PERMANENT'), ok], 40); for (let i = 0; i < 5; i++) await s.send()
+    await new Promise((r) => setTimeout(r, 60)); await s.send(); expect(s.paused()).toBe(false); expect(await s.send()).toBe('SENT')
+  })
+})
 describe('test provider', () => {
   it('cannot be created in production', () => expect(() => new SandboxSms({ NODE_ENV: 'production' } as Env)).toThrow(/production/))
   it('nor when only the process says production', () => { const old = process.env.NODE_ENV; process.env.NODE_ENV = 'production'; try { expect(() => new SandboxSms({ NODE_ENV: 'test' } as Env)).toThrow(/production/) } finally { process.env.NODE_ENV = old } })
