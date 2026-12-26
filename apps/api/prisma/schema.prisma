@@ -1,0 +1,78 @@
+// Phase 1 tables only. Later phases add their own (docs/DATABASE_DESIGN.md).
+// CHECK constraints, partial indexes, triggers and grants live in the SQL migrations: Prisma cannot express them.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Province {
+  id     Int    @id
+  name   String @unique
+  cities City[]
+
+  @@map("provinces")
+}
+
+model City {
+  id         Int      @id
+  provinceId Int      @map("province_id")
+  name       String
+  province   Province @relation(fields: [provinceId], references: [id], onDelete: Restrict)
+
+  @@unique([provinceId, name])
+  @@map("cities")
+}
+
+model StoreSetting {
+  key       String   @id
+  value     Json
+  version   Int      @default(1)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@map("store_settings")
+}
+
+model OutboxEvent {
+  id           BigInt    @id @default(autoincrement())
+  topic        String
+  aggregateId  String    @map("aggregate_id") @db.Uuid
+  payload      Json
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  dispatchedAt DateTime? @map("dispatched_at") @db.Timestamptz(6)
+
+  @@map("outbox_events")
+}
+
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  staffId    String?  @map("staff_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  before     Json?
+  after      Json?
+  requestId  String   @map("request_id")
+  ip         String?  @db.Inet
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([entityType, entityId, id(sort: Desc)])
+  @@map("audit_logs")
+}
+
+model SecurityEvent {
+  id          BigInt   @id @default(autoincrement())
+  kind        String
+  severity    String
+  subjectType String?  @map("subject_type")
+  subjectId   String?  @map("subject_id")
+  ip          String?  @db.Inet
+  details     Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([kind, createdAt(sort: Desc)])
+  @@map("security_events")
+}

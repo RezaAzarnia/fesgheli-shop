@@ -1,0 +1,54 @@
+import { type CanActivate, type ExecutionContext, Injectable, Logger, SetMetadata } from '@nestjs/common'
+import { Reflector } from '@nestjs/core'
+import type { NextFunction, Request, Response } from 'express'
+import { AppError, sendProblem } from '../common/problem.js'
+import { ipSubject, RateLimiter, type Verdict } from './rate-limiter.js'
+
+export interface RatePolicy { name: string; limit: number; windowMs: number }
+const KEY = 'rate-policy'
+
+/** Extra limit for a sensitive route (sign-in, OTP, checkout). Refuses requests when Redis is down. */
+export const RateLimit = (policy: RatePolicy) => SetMetadata(KEY, policy)
+
+function setHeaders(res: Response, v: Verdict) {
+  const reset = Math.max(1, Math.ceil(v.resetMs / 1000))
+  res.set({ 'RateLimit-Limit': String(v.limit), 'RateLimit-Remaining': String(v.remaining), 'RateLimit-Reset': String(reset) })
+  if (!v.allowed) res.set('Retry-After', String(reset))
+}
+
+@Injectable()
+export class RateLimitGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector, private readonly limiter: RateLimiter) {}
+
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    const policy = this.reflector.getAllAndOverride<RatePolicy | undefined>(KEY, [ctx.getHandler(), ctx.getClass()])
+    if (!policy) return true
+    const http = ctx.switchToHttp()
+    let v: Verdict
+    try {
+      v = await this.limiter.consume(policy.name, ipSubject(http.getRequest<Request>().ip), policy.limit, policy.windowMs)
+    } catch {
+      throw new AppError(503, 'UNAVAILABLE', 'Temporarily unavailable')
+    }
+    setHeaders(http.getResponse<Response>(), v)
+    if (!v.allowed) throw new AppError(429, 'RATE_LIMITED', 'Too many requests')
+    return true
+  }
+}
+
+/** Baseline for every path, including unknown ones, before the body is read. Browsing continues if Redis is down. */
+export function baselineLimit(limiter: RateLimiter, perMinute: number) {
+  const log = new Logger('RateLimit')
+  let lastWarning = 0
+  return async (req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/health/live') return next()
+    try {
+      const v = await limiter.consume('all', ipSubject(req.ip), perMinute, 60_000)
+      setHeaders(res, v)
+      if (!v.allowed) return sendProblem(res, 429, 'RATE_LIMITED', 'Too many requests')
+    } catch {
+      if (Date.now() - lastWarning > 60_000) { lastWarning = Date.now(); log.warn('redis is down: the baseline limit is not applied') }
+    }
+    next()
+  }
+}
