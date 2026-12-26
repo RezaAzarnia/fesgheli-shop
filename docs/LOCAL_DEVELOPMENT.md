@@ -54,7 +54,7 @@ A schema change: edit `prisma/schema.prisma`, write the SQL migration **with its
 
 ## Docker
 
-Docker is not installed on this PC. `infra/docker/check.sh` builds and checks the whole stack; the CI job `docker` runs it. State: [ENGINEERING_COMPLIANCE_MATRIX.md](ENGINEERING_COMPLIANCE_MATRIX.md), OPS-07.
+Docker is not installed on this PC. `infra/docker/check.sh` builds and checks the whole stack; the CI job `docker` runs it. State: [ENGINEERING_COMPLIANCE_MATRIX.md](ENGINEERING_COMPLIANCE_MATRIX.md), OPS-05.
 
 ## Remove everything
 
