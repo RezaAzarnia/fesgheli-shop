@@ -1,0 +1,7 @@
+https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51949546668
+phase-1.1/engineering-hardening aaa1afe1f9b4205bef49c8e116ed5e5848aee51d
+secrets: success
+static-analysis: success
+api: success
+storefront: success
+docker: success

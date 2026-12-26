@@ -1,0 +1,108 @@
+Unable to find image 'semgrep/semgrep:1.190.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40' locally
+docker.io/semgrep/semgrep@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40: Pulling from semgrep/semgrep
+74c614fb2c68: Pulling fs layer
+033e01edd299: Pulling fs layer
+6ba9028a80c0: Pulling fs layer
+165000cd5cd1: Pulling fs layer
+bd9ddc54bea9: Pulling fs layer
+5dca03e7fe94: Pulling fs layer
+de0248a0ef2e: Pulling fs layer
+1b05cc29c416: Pulling fs layer
+484bcaab2e8a: Pulling fs layer
+2a21653f5bd9: Pulling fs layer
+60c394cc4984: Pulling fs layer
+6e47045701d8: Pulling fs layer
+9bffb95a8db8: Pulling fs layer
+060df5c122f4: Pulling fs layer
+562c72541985: Pulling fs layer
+2a21653f5bd9: Waiting
+165000cd5cd1: Waiting
+bd9ddc54bea9: Waiting
+5dca03e7fe94: Waiting
+60c394cc4984: Waiting
+6e47045701d8: Waiting
+de0248a0ef2e: Waiting
+9bffb95a8db8: Waiting
+1b05cc29c416: Waiting
+484bcaab2e8a: Waiting
+060df5c122f4: Waiting
+562c72541985: Waiting
+033e01edd299: Verifying Checksum
+033e01edd299: Download complete
+74c614fb2c68: Verifying Checksum
+74c614fb2c68: Download complete
+6ba9028a80c0: Verifying Checksum
+6ba9028a80c0: Download complete
+165000cd5cd1: Verifying Checksum
+165000cd5cd1: Download complete
+bd9ddc54bea9: Verifying Checksum
+bd9ddc54bea9: Download complete
+74c614fb2c68: Pull complete
+5dca03e7fe94: Verifying Checksum
+5dca03e7fe94: Download complete
+484bcaab2e8a: Verifying Checksum
+484bcaab2e8a: Download complete
+2a21653f5bd9: Verifying Checksum
+2a21653f5bd9: Download complete
+60c394cc4984: Verifying Checksum
+60c394cc4984: Download complete
+6e47045701d8: Verifying Checksum
+6e47045701d8: Download complete
+de0248a0ef2e: Verifying Checksum
+de0248a0ef2e: Download complete
+9bffb95a8db8: Verifying Checksum
+9bffb95a8db8: Download complete
+060df5c122f4: Verifying Checksum
+060df5c122f4: Download complete
+562c72541985: Verifying Checksum
+562c72541985: Download complete
+1b05cc29c416: Verifying Checksum
+1b05cc29c416: Download complete
+033e01edd299: Pull complete
+6ba9028a80c0: Pull complete
+165000cd5cd1: Pull complete
+bd9ddc54bea9: Pull complete
+5dca03e7fe94: Pull complete
+de0248a0ef2e: Pull complete
+1b05cc29c416: Pull complete
+484bcaab2e8a: Pull complete
+2a21653f5bd9: Pull complete
+60c394cc4984: Pull complete
+6e47045701d8: Pull complete
+9bffb95a8db8: Pull complete
+060df5c122f4: Pull complete
+562c72541985: Pull complete
+Digest: sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
+Status: Downloaded newer image for semgrep/semgrep@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
+               
+               
+┌─────────────┐
+│ Scan Status │
+└─────────────┘
+  Scanning 109 files tracked by git with 121 Code rules:
+                                                                                                                        
+  Language      Rules   Files          Origin      Rules                                                                
+ ─────────────────────────────        ───────────────────                                                               
+  <multilang>      36     109          Community     121                                                                
+  ts               74      87                                                                                           
+  yaml              1       1                                                                                           
+                                                                                                                        
+                
+                
+┌──────────────┐
+│ Scan Summary │
+└──────────────┘
+✅ Scan completed successfully.
+ • Findings: 0 (0 blocking)
+ • Rules run: 111
+ • Targets scanned: 109
+ • Parsed lines: ~100.0%
+ • Scan skipped: 
+   ◦ Files matching .semgrepignore patterns: 15
+ • Scan was limited to files tracked by git
+ • For a detailed list of skipped files and lines, run semgrep with the --verbose flag
+Ran 111 rules on 109 files: 0 findings.
+(need more rules? `semgrep login` for additional free Semgrep Registry rules)
+
+If Semgrep missed a finding, please send us feedback to let us know!
+See https://semgrep.dev/docs/reporting-false-negatives/
