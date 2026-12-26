@@ -15,7 +15,7 @@ sequenceDiagram
   participant S as SMS provider
   participant D as PostgreSQL
   B->>A: POST /auth/otp/request {phone}
-  A->>R: check 6 limits, count, store HMAC of the code (one script)
+  A->>R: check 8 limits, count, store HMAC of the code (one script)
   A->>S: send code, 5 s limit
   A-->>B: 202 {challenge}, the same for every number
   B->>A: POST /auth/otp/verify {phone, challenge, code}
@@ -29,9 +29,13 @@ sequenceDiagram
 | Code | 6 digits from `crypto.randomInt`, 2 minutes, one use, 5 attempts |
 | Stored | Only an HMAC bound to the number and the challenge; no readable number in Redis |
 | Challenge | 256 random bits, returned to the browser that asked. A code works only with its own challenge, so a stranger's wrong codes or new requests do not spoil the owner's code |
-| New code | After 60 s; 5 per hour and 10 per day per number; 60 per hour per address (IPv6: /64), 240 per IPv6 /48 |
+| New code | After 60 s; 5 per hour and 10 per day per number, of these 4 and 7 from one address, and 3 more for an address that has not asked yet; 60 unconfirmed per hour per address (IPv6: /64), 240 per IPv6 /48 |
 | Known browser | After a sign-in the browser gets a signed, dated mark for this number (`__Host-fkb`, 180 days, checked on the server). It opens nothing. The number's known browsers share a second set of counts, for number, address and network, so strangers cannot use up the owner's |
-| Whole shop | `SMS_DAILY_LIMIT` messages a day (2,000). Warning event at half. The last 20 % are kept for known browsers; above that 503 and a critical event |
+| Whole shop, per day | `SMS_DAILY_LIMIT` messages (2,000). Warning at half. The last 20 % are kept for known browsers; above that 503 and a critical event |
+| Whole shop, per hour | At most an eighth of the strangers' share (200) may be **unconfirmed**. A code that is used takes its message back out of this count |
+| Puzzle | From 20, 50 and 100 unconfirmed an hour in the shop, 5, 15 and 30 from one address, or 3 and 6 a day for one number from other addresses: 428 `PUZZLE_REQUIRED` with 16, 18 or 20 zero bits (`OTP_PUZZLE_BITS`). Bound to the number, 5 minutes, once. Never for known browsers. From the second step of the shop on, an address with 5 unconfirmed messages (IPv6 /48: 10) gets 429. Reasons: [ADR 0008](adr/0008-sms-abuse.md) |
+| Provider down | Five messages in a row without an answer: sending pauses for 30 s, then one message is the test; nobody's limits are used, staff are told. A message that was certainly not sent costs nothing |
+| Alerts | `sms_abuse_suspected`, `sms_hourly_limit`, `sms_daily_limit`, `sms_half_of_daily_limit`, `sms_provider_down`: a security event and a log line "security alert", once an hour. Sending them to a phone comes with monitoring, Phase 7 |
 | Sent as a job | No: the code would have to be stored readable in the queue |
 
 The address limits are generous on purpose: many customers of one mobile operator share an address.
@@ -50,7 +54,7 @@ The address limits are generous on purpose: many customers of one mobile operato
 | SMS certainly not sent | 503 `SMS_UNAVAILABLE`, code void, a new try at once; hourly and daily counts stay |
 | SMS result unknown | 202 and the code stays valid, because the message may arrive. Never sent twice by itself |
 | Blocked customer | Learns it only after a correct code (`ACCOUNT_BLOCKED`), so strangers learn nothing |
-| Not covered | SIM swap: [THREAT_MODEL.md](THREAT_MODEL.md), T-09. An attacker with many addresses can still use up the shared 80 % and keep **new** customers waiting: a bot check is needed before a real SMS provider, decision D-24 |
+| Not covered | SIM swap: [THREAT_MODEL.md](THREAT_MODEL.md), T-09. An attacker with strong computers and many addresses can still keep **new** customers waiting: each hour, and after about eight hours for the rest of the day. Many addresses together can still use up the day's codes of one number for unknown browsers |
 
 ## 2. SMS adapter (P2-02)
 
@@ -124,6 +128,7 @@ No screen changed in Phase 2. The storefront joins in Phase 6, the admin panel i
 | Any change | Header `X-CSRF-Token` | Without it: 403 `CSRF_REFUSED`, read the session again and repeat once |
 | Code requested | 202 with `challenge`, `resendAfterSeconds` | Keep `challenge` in memory and send it with the code. Countdown, then "send again"; use the newest challenge |
 | Too many | 429 with `Retry-After` | Show the waiting time |
+| Signs of abuse | 428 `PUZZLE_REQUIRED` with `puzzle`, `bits` | Count n up from 0 until SHA-256("puzzle.n") starts with that many zero bits, in a worker; send the same request with `puzzle` and `solution`. Show "checking", ask the customer nothing |
 | Code refused | 401 `OTP_INVALID` | "The code is wrong or has expired", field stays open |
 | Blocked | 403 `ACCOUNT_BLOCKED` | Contact support |
 | SMS or service out | 503 `SMS_UNAVAILABLE`, `UNAVAILABLE` | "Try again in a few minutes", keep what was typed |

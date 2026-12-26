@@ -19,6 +19,8 @@
 - A failure must be visible: no hidden exit code in CI or scripts, no test skipped, weakened or given more time to get a green run. A test that fails sometimes gets its cause explained.
 - A script deletes only what its own run created, by exact id, never by wildcard. Tests never touch real backups or the development database: infra/windows/test-environment.ps1.
 - Every request has an id from its first moment, refused ones too. Logs pass common/redact.ts; new secrets and personal values are added there with a test.
+- Backups are encrypted; their private key never lies beside them, in Git or in a log. A job that moves money, goods or messages gets `afterFailure: 'person'`.
+- Forwarded addresses are believed only from TRUSTED_PROXIES. Every way to send an SMS goes through the budget in `otp.service.ts` (ADR 0008).
 - A phase closes on evidence for the exact commit, after an independent review, by the owner.
 
 **Limits**

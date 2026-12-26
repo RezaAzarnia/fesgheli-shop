@@ -66,6 +66,8 @@ SVG is refused. Files are served from a separate path or host with `nosniff`. Cu
 Many Iranian mobile users share one IP, so per-IP limits stay generous and per-phone or per-session limits do the real work.
 If Redis is down, sign-in, OTP and checkout refuse requests; browsing continues.
 
+**Whose address is it?** The API believes `X-Forwarded-For` only over `TRUST_PROXY_HOPS` steps that all come from `TRUSTED_PROXIES`. Production does not start without both, nor with a network wider than /16 (IPv6 /48). A request that goes around the proxy, or that the proxy sends without the visitor's address, gets 403 `PROXY_REQUIRED` and a log line, so a wrong setting shows at once. Only `/health/*` answers directly. Model for the server: `infra/docker/compose.proxy.yml` and `nginx.conf`, checked behind a real Nginx in CI.
+
 ## 9. Secrets and data
 
 - Secrets come from the host's secret store or a root-only file, never the repository, image or frontend bundle. `gitleaks` runs in CI and before commits. Each environment has its own keys, with a written rotation procedure.

@@ -7,7 +7,7 @@ Every change reaches `master` through a pull request. Only the owner approves a 
 1. One branch per phase or fix: `phase-<n>/<topic>`, `fix/<topic>`. CI runs on these names and on every pull request.
 2. Merge with **a merge commit**. Squash and rebase give commits new ids, which breaks the checkpoints and the branches stacked on top.
 3. No force push, no rewritten history. A branch is deleted only when the owner says so.
-4. A phase ends with an annotated tag, `checkpoint/phase-<n>`. Tags are never moved.
+4. A phase ends with an annotated tag, `checkpoint/phase-<n>`. Tags are never moved: later repairs get a new name, such as `checkpoint/phase-2-verified`.
 5. The pull request follows the [template](../.github/pull_request_template.md). Red, missing or unread checks mean no merge.
 6. A finding is fixed, or written down as an accepted risk with the owner's name.
 
@@ -24,6 +24,17 @@ No branch whose own CI or Docker check fails is merged into `master`.
 
 Six jobs: `secrets`, `static-analysis`, `api`, `storefront`, `docker`, `windows-scripts`. In each one a canary step fails behind a pipe and the next step checks that the failure was seen. `scripts/check-ci.mjs` refuses workflow files that could hide a failure.
 To see the whole gate turn red, push an empty commit with `[gate-proof]` in its message to a working branch, then a normal commit.
+
+## Security rules (Semgrep)
+
+Tool by image digest, 121 rules by commit and file name ([rules.txt](../infra/semgrep/rules.txt)): the same commit gives the same result next year. Each scan first proves that it finds a planted fault.
+Renew them every three months, and when an advisory names our stack:
+
+1. Clone `github.com/semgrep/semgrep-rules`, run `node infra/semgrep/update.mjs <clone>`; adjust `FILES` in `scan.sh`; for a new tool version change its digest there.
+2. Open a pull request with nothing else in it. Read which rule files came and went.
+3. New finding: repair it in the same pull request, or write down why it is not one with `// nosemgrep: <rule id>` and the reason.
+
+Before a push: `D:\fesgheli-dev\tools\gitleaks\gitleaks.exe git .` and `node scripts/check-secrets.mjs`. A harmless value gets one line in `.gitleaksignore`, by fingerprint, never by rule or folder.
 
 ## After each merge
 

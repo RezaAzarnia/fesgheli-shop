@@ -62,7 +62,10 @@ Each rule came from a real fault. The last column is what stops it from coming b
 | Privacy by design | Personal data is not collected, logged or sent without a need that is written down. Entries in the audit trail hold ids, not phone numbers | [DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md), review |
 | Central log redaction | Every log line passes `common/redact.ts`. A new kind of secret or personal value is added there, with a test, before the code that handles it | `unit/redact.test.ts`, `security/http.test.ts` |
 | Request traceability | Every request has an id from its first moment, in the answer and in exactly one request log line, also when it is refused. Jobs keep the id of the request that caused them | `security/http.test.ts`, `limits.test.ts` |
-| Test isolation | One run per test database. Tests share no counters, keys or accounts | `test/helpers/one-run.ts`, key prefix per app |
+| Reproducible checks | Tools by digest or checksum, rules by commit. An update is a pull request of its own | `infra/semgrep`, [GIT_WORKFLOW.md](GIT_WORKFLOW.md) |
+| Encrypted backups | No readable dump on a disk. The private key lies apart from the backups, never in Git | `infra/backup/check.sh`, `test-environment.ps1` |
+| Sensitive jobs | A failed job that moves money, goods or messages starts again only by a person's decision | `jobs/failure.test.ts` |
+| Test isolation | One run per test database. A test closes the workers and connections it opened. Tests share no counters, keys or accounts | `test/helpers/one-run.ts`, key prefix per app |
 | Test stability | A test that fails sometimes is a fault to be explained, in the test, the code or a tool. A longer time limit or a retry is not an explanation | Repeated runs, recorded in the phase report |
 | Branch governance, pull request review, quality gates | [GIT_WORKFLOW.md](GIT_WORKFLOW.md) | CI, ruleset when the GitHub plan allows it |
 | Evidence-based phase closure | A phase is closed by the owner, on logs of runs of the exact commit. "Green" without reading the logs is not evidence | [DEFINITION_OF_DONE.md](DEFINITION_OF_DONE.md) |

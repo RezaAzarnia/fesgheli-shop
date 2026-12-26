@@ -9,3 +9,5 @@
 | [0005](0005-database-roles.md) | Separate database roles | Accepted |
 | [0006](0006-opaque-sessions.md) | Opaque sessions, no JWT or refresh tokens | Accepted for Phase 2 |
 | [0007](0007-standalone-packages.md) | Standalone packages, no npm workspaces yet | Accepted |
+| [0008](0008-sms-abuse.md) | SMS budget: unconfirmed messages, puzzle, no outside CAPTCHA | Accepted |
+| [0009](0009-encrypted-backups.md) | Backups encrypted with age, private key kept elsewhere | Accepted |
