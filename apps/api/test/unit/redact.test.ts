@@ -35,7 +35,7 @@ describe('redaction', () => {
   ])('hides the secret in %s', (text) => expect(redactText(text)).not.toContain('SECRETVALUE'))
   it.each(['code 123456', 'your code is: 123456', 'OTP=123456', 'otp 123456 was wrong', 'کد ورود شما: ۱۲۳۴۵۶', 'کد ۱۲۳۴۵۶', 'رمز یک‌بارمصرف ١٢٣٤٥٦'])('hides the one-time code in %s', (text) => expect(redactText(text)).not.toContain('123456'))
   it('stays fast on hostile text', () => {
-    for (const s of ['a-', '9 ', '0(', 'token', 'a@', '09-']) { const t = Date.now(); redactText(s.repeat(20_000)); expect(Date.now() - t).toBeLessThan(1_000) }
+    for (const s of ['a-', 'a.', '9 ', '0(', 'token', 'a@', '09-', '+98', 'eyJ-', 'eyJ.', 'code ', 'http://a:', 'x://', 'Bearer ', 'cookie', 'کد ']) { const t = Date.now(); redactText(s.repeat(20_000)); expect(Date.now() - t).toBeLessThan(1_000) }
   })
   it('hides secrets and personal data by key, at any depth', () => {
     const out = JSON.stringify(redact({ user: { password: 'a', otpCode: 'b', phone: 'c', deep: [{ refreshToken: 'd', apiKey: 'e', cardNumber: 'f', postal_code: 'g' }] }, code: 'h', sku: 'keep' }))

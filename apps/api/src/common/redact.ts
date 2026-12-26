@@ -8,12 +8,13 @@ const GAP = '[\\s().\\-\\u200c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]{0,3}
 /** Iranian mobile numbers: 09, 98, +98, 0098, "+98 (0)", with or without separators. Without a prefix only as a word of its own. */
 const PHONE = new RegExp(`(?:(?<!\\d)(?:\\+|00)?98${GAP}(?:0${GAP})?|(?<!\\d)0${GAP}|(?<![\\w-]))9(?:${GAP}\\d){9}(?!\\d)`, 'g')
 const TEXT: [RegExp, string][] = [
-  [/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@]*:[^\s/@]+@/gi, '$1[redacted]@'], // credentials in URLs
+  // Every pattern takes linear time: a repeated part has a limit, or can start only once per word.
+  [/(?<![a-z0-9+.-])([a-z][a-z0-9+.-]{0,30}:\/\/)[^\s/@]{0,300}:[^\s/@]{1,300}@/gi, '$1[redacted]@'], // credentials in URLs
   [/\b(bearer|basic)\s+[a-z0-9._~+/=-]+/gi, '$1 [redacted]'],
   // Headers and "name=value" pairs, also inside JSON text. Header values go up to the end of the line.
   [/\b((?:set-)?cookie|(?:proxy-)?authorization|x-api-key|x-csrf-token)(["']?\s{0,3}[:=]\s{0,3})[^\r\n]+/gi, '$1$2[redacted]'],
   [/\b((?:[\w-]{0,40}(?:password|passwd|secret|token|otp|csrf|api[-_]?key|session[-_]?id)[\w-]{0,40}|pass|pwd|pin|sid|ticket)["']?\s{0,3}[:=]\s{0,3})("[^"\r\n]*"|'[^'\r\n]*'|[^\s,;&"']+)/gi, '$1[redacted]'],
-  [/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, '[token]'],
+  [/(?<![\w-])eyJ[\w-]+\.[\w-]+\.[\w-]*/g, '[token]'],
   [/(?<![\w-])[\w-]{43}(?![\w-])/g, '[token]'], // our own tokens: 32 random bytes in base64url
   [/((?:\b(?:code|otp|pin)\b|کد|رمز)[^\d\r\n]{0,20})(?<!\w)\d{4,8}(?![\d\w])/gi, '$1[code]'],
   [/[\w.+-]{1,64}@(?:[a-z0-9-]{1,63}\.){1,4}[a-z]{2,24}\b/gi, '[email]'],
