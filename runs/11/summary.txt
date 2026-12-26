@@ -1,0 +1,8 @@
+https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51994503735
+phase-2/authentication-and-security 48107f8548fd15071f968f884ce95504d9b9cb37
+secrets: success
+static-analysis: failure
+api: failure
+storefront: success
+docker: success
+windows-scripts: success
