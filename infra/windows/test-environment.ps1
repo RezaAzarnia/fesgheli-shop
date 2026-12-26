@@ -17,7 +17,8 @@ function Sql($db, $sql) {
 function Others { (Get-CimInstance Win32_Process -Filter "Name='postgres.exe'" | Where-Object { $_.ExecutablePath -and -not ($_.ExecutablePath -replace '/', '\').StartsWith($Root, 'OrdinalIgnoreCase') -and $_.CommandLine -match ' -D ' } | ForEach-Object { "$($_.ProcessId)@$($_.CreationDate.Ticks)" }) -join ',' }
 $others = Others
 
-Run start -Only infra | Out-Null; Run start -Only api | Out-Null
+Run start -Only infra | Out-Null; Run start -Only api | Out-Null; Run start -Only worker | Out-Null
+Check 'the worker starts and registers' ($code -eq 0)
 Check 'start' ($code -eq 0 -and (Http '/health/ready') -eq 200)
 Check 'start again is harmless' ((Run start -Only api) -match 'already running' -and $code -eq 0)
 $h = Run health -Only infra; Check 'health of the infrastructure' ($code -eq 0)
@@ -62,8 +63,8 @@ $shape = "SELECT md5(string_agg(x, '|' ORDER BY x)) FROM (SELECT conrelid::regcl
 Check 'constraints, indexes, triggers, owners and grants are identical' ((Sql 'fesgheli_dev' $shape) -eq (Sql 'fesgheli_restore_check' $shape))
 $copy = Join-Path $Root 'tmp\damaged.dump'; $b = [IO.File]::ReadAllBytes($dump.FullName); $b[200] = $b[200] -bxor 255; [IO.File]::WriteAllBytes($copy, $b); Copy-Item "$($dump.FullName).sha256" "$copy.sha256"
 Check 'a damaged backup is refused' ((Run restore -File $copy) -match 'checksum' -and $code -ne 0); Remove-Item $copy, "$copy.sha256"
-Check 'replacing development while the API runs is refused' ((Run restore -File $dump.FullName -IntoDev) -match 'stop the API' -and $code -ne 0)
-Run stop -Only api | Out-Null
+Check 'replacing development while the API runs is refused' ((Run restore -File $dump.FullName -IntoDev) -match 'stop the API and the worker' -and $code -ne 0)
+Run stop -Only api | Out-Null; Run stop -Only worker | Out-Null
 Run restore -File $dump.FullName -IntoDev | Out-Null
 Check 'restore into development' ($code -eq 0 -and (Sql 'fesgheli_dev' "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '1')
 Run start -Only api | Out-Null
