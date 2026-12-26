@@ -1,0 +1,8 @@
+https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51967578111
+fix/ci-quality-gate fa739f94847d1c8519566abbe332354ca06bea0d
+secrets: success
+static-analysis: success
+api: success
+storefront: success
+docker: success
+windows-scripts: success
