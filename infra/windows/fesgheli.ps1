@@ -134,6 +134,20 @@ function Invoke-Migrate($which) {
   if ($r.Code -ne 0) { Die "queue setup failed on ${which}: $($r.Err)" }
   Say "migrations applied: $which"
 }
+# Adds settings that a newer version needs. Values that exist stay as they are; secrets are not printed.
+function Update-ApiEnv($w) {
+  $path = Join-Path $Cfg "api.$w.env"; if (-not (Test-Path $path)) { return }
+  $have = Read-EnvFile "api.$w.env"; $shop = "http://localhost:$($Ports.storefront),http://127.0.0.1:$($Ports.storefront)"
+  $lines = [Collections.Generic.List[string]][IO.File]::ReadAllLines($path)
+  if (-not $have.ADMIN_ORIGINS) {
+    for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -like 'CORS_ORIGINS=*') { $lines[$i] = "CORS_ORIGINS=$shop" } }
+    $lines.Add("ADMIN_ORIGINS=http://localhost:$($Ports.admin),http://127.0.0.1:$($Ports.admin)")
+  }
+  foreach ($k in 'AUTH_SECRET','DATA_ENCRYPTION_KEY') { if (-not $have.$k) { $lines.Add("$k=$(New-Secret)") } }
+  if (-not $have.SMS_PROVIDER) { $lines.Add('SMS_PROVIDER=sandbox'); if ($w -eq 'dev') { $lines.Add("SMS_SANDBOX_FILE=$(Join-Path $Cfg 'sms-sandbox.log')") } }
+  [IO.File]::WriteAllText($path, (($lines | Where-Object { $_ }) -join "`n") + "`n", $Utf8)
+}
+
 function Do-Setup {
   foreach ($d in 'postgres\data','postgres\logs','redis\data','redis\logs','backups','scripts','logs','downloads','config','tmp','cache\npm') { New-Item -ItemType Directory -Force (Join-Path $Root $d) | Out-Null }
   foreach ($f in (Join-Path $PgBin 'postgres.exe'), $RedisExe, (Join-Path $Root 'redis\dotnet\dotnet.exe')) { if (-not (Test-Path $f)) { Die "missing $f. See docs/LOCAL_DEVELOPMENT.md for the verified downloads." } }
@@ -151,8 +165,8 @@ function Do-Setup {
     $h = "127.0.0.1:$($Ports.postgres)/fesgheli_$w"
     Write-NewFile (Join-Path $Cfg "migrate.$w.env") "MIGRATE_DATABASE_URL=postgresql://fesgheli_${w}_migrator:$(New-Secret)@$h`n" | Out-Null
     $nodeEnv = if ($w -eq 'dev') { 'development' } else { 'test' }
-    Write-NewFile (Join-Path $Cfg "api.$w.env") ("NODE_ENV=$nodeEnv`nHOST=127.0.0.1`nPORT=$($Ports.api)`nLOG_LEVEL=info`nDATABASE_URL=postgresql://fesgheli_${w}_app:$(New-Secret)@$h`nREDIS_URL=redis://:$r@127.0.0.1:$($Ports.redis)/$i`nREDIS_KEY_PREFIX=fes:${w}:`nCORS_ORIGINS=http://localhost:$($Ports.storefront),http://127.0.0.1:$($Ports.storefront),http://localhost:$($Ports.admin),http://127.0.0.1:$($Ports.admin)`nSWAGGER_ENABLED=true`n") | Out-Null
-    $i++
+    Write-NewFile (Join-Path $Cfg "api.$w.env") ("NODE_ENV=$nodeEnv`nHOST=127.0.0.1`nPORT=$($Ports.api)`nLOG_LEVEL=info`nDATABASE_URL=postgresql://fesgheli_${w}_app:$(New-Secret)@$h`nREDIS_URL=redis://:$r@127.0.0.1:$($Ports.redis)/$i`nREDIS_KEY_PREFIX=fes:${w}:`nCORS_ORIGINS=http://localhost:$($Ports.storefront),http://127.0.0.1:$($Ports.storefront)`nSWAGGER_ENABLED=true`n") | Out-Null
+    $i++; Update-ApiEnv $w
   }
   $adm = Read-EnvFile 'admin.env'
 
@@ -353,6 +367,7 @@ function Reset-TestDb {   # the name is fixed here on purpose; no parameter can 
   New-Db 'fesgheli_test' 'fesgheli_test'; Invoke-Migrate 'test'
 }
 function Do-Test {
+  Update-ApiEnv 'test'
   foreach ($n in 'postgres','redis') { Start-Svc $n }
   $before = Invoke-Sql 'fesgheli_dev' $CountSql
   Build-Api; Reset-TestDb
