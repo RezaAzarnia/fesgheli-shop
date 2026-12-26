@@ -1,15 +1,18 @@
 import { randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { format } from 'node:util'
 import type { Params } from 'nestjs-pino'
 import { pinoHttp } from 'pino-http'
-import type { DestinationStream } from 'pino'
+import { type Bindings, type DestinationStream, type Logger, pino } from 'pino'
 import type { Env } from '../config/env.js'
 import { redact, redactText } from './redact.js'
 
 type Req = IncomingMessage & { id?: unknown; originalUrl?: string }
 
+/** %30%39 is 09: what stands behind the encoding is what must be cleaned. Twice, because proxies encode again. Never fails on bad input. */
+const decoded = (path: string) => path.replace(/(?:%[\da-f]{2})+/gi, (s) => Buffer.from(s.replaceAll('%', ''), 'hex').toString('utf8'))
 /** Path only: query strings can carry codes and phone numbers. */
-const pathOf = (req: Req) => redactText((req.originalUrl ?? req.url ?? '').split('?')[0]!.slice(0, 300))
+export const pathOf = (req: Pick<Req, 'originalUrl' | 'url'>) => redactText(decoded(decoded((req.originalUrl ?? req.url ?? '').split('?')[0]!))).slice(0, 300)
 
 /** Request ids and the request log. Mounted before everything else, so refused requests can be traced too. */
 export const requestLog = (env: Env, stream?: DestinationStream) => pinoHttp(...(loggerOptions(env, stream).pinoHttp as unknown as Parameters<typeof pinoHttp>))
@@ -21,9 +24,7 @@ export function loggerOptions(env: Env, stream?: DestinationStream): Params {
     useExisting: true, // requestLog has already given the request its logger
     pinoHttp: [
       {
-        level: env.LOG_LEVEL,
-        base: { service: 'fesgheli-api', env: env.NODE_ENV },
-        timestamp: () => `,"time":"${new Date().toISOString()}"`,
+        logger: cleanLogger(env, stream),
         // Always generated here. An id sent by the client could be used to forge or confuse log lines.
         genReqId: (_req: IncomingMessage, res: ServerResponse) => {
           const id = newRequestId()
@@ -36,20 +37,37 @@ export function loggerOptions(env: Env, stream?: DestinationStream): Params {
           res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
           err: (e: unknown) => redact(e),
         },
-        formatters: { level: (label: string) => ({ level: label }), log: (o: Record<string, unknown>) => cleanFields(o) },
-        hooks: {
-          logMethod(args: unknown[], method: (...a: never[]) => void) {
-            // Without a text of its own, pino copies the message of the error, which no serializer cleans.
-            const [first] = args as [unknown]
-            const err = first instanceof Error ? first : (first as { err?: unknown } | null | undefined)?.err
-            const all = err instanceof Error && args[1] === undefined ? [first instanceof Error ? { err } : first, err.message] : args
-            method.apply(this, all.map((a) => (typeof a === 'string' ? redactText(a) : a !== null && typeof a === 'object' && a !== all[0] ? redact(a) : a)) as never[])
-          },
-        },
       },
-      stream ?? process.stdout,
     ] as Params['pinoHttp'],
   }
+}
+
+/** Every way into a log line goes through redact.ts: fields, the finished message, errors, and the fields of child loggers. */
+export function cleanLogger(env: Env, stream?: DestinationStream): Logger {
+  const logger = pino({
+    level: env.LOG_LEVEL,
+    base: { service: 'fesgheli-api', env: env.NODE_ENV },
+    timestamp: () => `,"time":"${new Date().toISOString()}"`,
+    serializers: { err: (e: unknown) => redact(e) },
+    formatters: { level: (label: string) => ({ level: label }), log: (o: Record<string, unknown>) => cleanFields(o) },
+    hooks: {
+      logMethod(args: unknown[], method: (...a: never[]) => void) {
+        const [first] = args
+        const fields = first !== null && typeof first === 'object' ? [first instanceof Error ? { err: first } : first] : []
+        // Without a text of its own, pino copies the message of the error, which no serializer cleans.
+        const err = (fields[0] as { err?: unknown } | undefined)?.err
+        const [text, ...values] = fields.length ? args.slice(1) : args
+        const message = text === undefined ? (err instanceof Error ? String(err.message) : undefined)
+          // Filled in first and cleaned as a whole: "code %s" and "123456" say nothing on their own.
+          : format(text, ...values.map((v) => (v !== null && typeof v === 'object' ? redact(v) : v)))
+        method.apply(this, [...fields, ...(message === undefined ? [] : [redactText(message)])] as never[])
+      },
+    },
+  }, stream ?? process.stdout)
+  // pino has no formatter for the fields of a child. Children inherit this one, so theirs are cleaned too.
+  const child = logger.child
+  logger.child = function (this: Logger, fields: Bindings, options?: object) { return child.call(this, cleanFields(fields), options as never) } as typeof logger.child
+  return logger
 }
 
 /** req, res and err have their own serializers, which run after this. */

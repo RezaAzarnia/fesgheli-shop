@@ -65,6 +65,18 @@ describe('headers', () => {
     }
     expect(log.text()).not.toContain('0912')
   })
+  it('requests that Node would answer or drop by itself have an id and a log line too', async () => {
+    for (const [bytes, status] of [['GET /health/live HTTP/1.1\r\nConnection: close\r\n\r\n', 400], ['GET /health/live HTTP/1.1\r\nHost: x\r\nExpect: 09123456789\r\nConnection: close\r\n\r\n', 417], ['CONNECT x:443 HTTP/1.1\r\nHost: x\r\n\r\n', 405]] as const) {
+      const { text } = await raw(bytes)
+      expect(text).toMatch(new RegExp(`^HTTP/1\\.1 ${status}`))
+      const id = /X-Request-Id: (req_[\w-]+)/.exec(text)?.[1]
+      expect(id).toBeDefined()
+      expect(log.text().split('\n').filter((l) => l.includes(id!))).toHaveLength(1)
+    }
+    // Rubbish behind a running request: no second answer on that connection, but a line of its own.
+    await raw('GET /api/v1/lab/slow HTTP/1.1\r\nHost: x\r\n\r\nNOT HTTP\r\n\r\n')
+    expect(log.text()).toContain('unreadable request, connection closed')
+  })
   it('a client cannot choose the request id', async () => expect((await request(url).get('/health/live').set('X-Request-Id', 'evil')).headers['x-request-id']).not.toBe('evil'))
 })
 
