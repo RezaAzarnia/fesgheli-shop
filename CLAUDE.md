@@ -13,6 +13,7 @@
 
 **Before "done"**
 - docs/DEFINITION_OF_DONE.md and docs/SECURITY_ENGINEERING_CHECKLIST.md, real test runs, updated matrices with evidence and remaining risk. Never report a test that did not run.
+- Every change reaches master through a pull request: docs/GIT_WORKFLOW.md.
 
 **Limits**
 - Work in phases; stop at the end of a phase and wait for the owner. Merging into master and pushing need approval. Never force-push. No secrets or real customer data in Git, logs or output.

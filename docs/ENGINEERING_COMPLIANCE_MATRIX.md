@@ -3,7 +3,7 @@
 What the [standards](ENGINEERING_STANDARDS.md) require, and how far each point is proven. Requirement by requirement, per phase: [REQUIREMENTS_TRACEABILITY_MATRIX.md](REQUIREMENTS_TRACEABILITY_MATRIX.md).
 
 Statuses, in order: Not Applicable, Not Assessed, Planned, Partially Implemented, Implemented, Tested (passed on the development PC), Independently Verified (also passed in CI, staging or with the real provider), Approved (by the owner).
-**Nothing is Independently Verified yet**, because CI has not run. A status is never raised without evidence.
+CI evidence so far is one run, on `aaa1afe` (Phase 1.1). Its jobs `api` and `storefront` could hide a failed step, so only what the logs themselves show is counted. A status is never raised without evidence.
 
 | ID | Domain | Module | Phase | Risk | Implementation | Test | Evidence | Status | Remaining risk | Approval |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -34,7 +34,7 @@ Statuses, in order: Not Applicable, Not Assessed, Planned, Partially Implemented
 | CON-02 | Checkout, stock, payment, refund | orders | 4 | Critical | [CONCURRENCY_AND_IDEMPOTENCY.md](CONCURRENCY_AND_IDEMPOTENCY.md) | None | Design only | Planned | All of it | |
 | OPS-01 | Health, recovery after a crash | infra | 1 | Medium | `health`, `fesgheli.ps1` | `test-environment.ps1` | [Phase 1.1](PHASE_1_1_REPORT_FA.md) | Tested | Power loss not simulated | |
 | OPS-02 | Backup and restore | infra | 1 | Critical | `fesgheli.ps1`, [policy](BACKUP_AND_DISASTER_RECOVERY.md) | Restore compared by rows and structure | [Phase 1](PHASE_1_REPORT_FA.md) | Partially Implemented | Backups are on the same PC, not encrypted | D-22 |
-| OPS-03 | Real Redis | redis | 1.1 | Medium | `ci.yml` | **Not run** | None | Implemented | Differences unknown until it runs | |
-| OPS-04 | CI pipeline | infra | 1.1 | Medium | `ci.yml` | **Not run** | None | Implemented | Needs the branches on GitHub | |
-| OPS-05 | Docker | infra | 1.1 | Medium | `Dockerfile`, `infra/docker` | **Not run** | None | Implemented | May contain errors | |
+| OPS-03 | Real Redis | redis | 1.1 | Medium | `ci.yml` | 155 passed, 2 skipped, on Redis 8.2 | [run 2](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51949546668) on `aaa1afe`, `tests.log` | Independently Verified | Phase 2 code has not run on it | |
+| OPS-04 | CI pipeline | infra | 1.1 | Medium | `ci.yml`, [GIT_WORKFLOW.md](GIT_WORKFLOW.md) | Ran once | [run 2](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51949546668) on `aaa1afe` | Partially Implemented | Corrected gate and restore check not run yet; rules for master not active | |
+| OPS-05 | Docker | infra | 1.1 | Medium | `Dockerfile`, `infra/docker` | `check.sh`, all checks passed | [run 2](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51949546668) on `aaa1afe`, `docker.log` | Independently Verified | Phase 2 settings have not run | |
 | OPS-06 | Monitoring and alerts | infra | 7 | High | None | None | None | Planned | | |

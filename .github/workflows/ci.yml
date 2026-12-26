@@ -4,7 +4,8 @@ on:
   push: { branches: [master, "phase-*/**", "fix/**"] }
   pull_request:
 permissions: { contents: read }
-concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: "${{ github.ref != 'refs/heads/master' }}" } # every merge into master gets a full run
+# "shell: bash" turns on pipefail; without it "| tee" hides a failure. Defaults of a job replace these, so they repeat it.
 defaults: { run: { shell: bash } }
 env:
   TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
@@ -62,7 +63,7 @@ jobs:
         image: redis:8-bookworm@sha256:af882a19a8c1a631440473ac3442aa399d0c3440a8f2634e74f3e8926d8038a8
         ports: ["127.0.0.1:6381:6379"]
         options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
-    defaults: { run: { working-directory: apps/api } }
+    defaults: { run: { shell: bash, working-directory: apps/api } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -93,9 +94,9 @@ jobs:
       - name: Backup and restore into another database
         env: { PG: "${{ job.services.postgres.id }}" }
         run: |
-          shape="SELECT md5(string_agg(x, '|' ORDER BY x)) FROM (SELECT conrelid::regclass || pg_get_constraintdef(oid) x FROM pg_constraint WHERE connamespace IN ('public'::regnamespace,'pgboss'::regnamespace) UNION ALL SELECT indexdef FROM pg_indexes WHERE schemaname IN ('public','pgboss') UNION ALL SELECT tgrelid::regclass || pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal) t"
+          shape="SELECT md5(string_agg(x, '|' ORDER BY x COLLATE \"C\")) FROM (SELECT conrelid::regclass || pg_get_constraintdef(oid) x FROM pg_constraint WHERE connamespace IN ('public'::regnamespace,'pgboss'::regnamespace) UNION ALL SELECT indexdef FROM pg_indexes WHERE schemaname IN ('public','pgboss') UNION ALL SELECT tgrelid::regclass || pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal) t"
           count="SELECT count(*) FROM audit_logs"
-          docker exec "$PG" sh -c "pg_dump -U postgres -Fc fesgheli_test -f /tmp/b.dump && createdb -U postgres -T template0 restored && pg_restore -U postgres -d restored --exit-on-error --single-transaction /tmp/b.dump"
+          docker exec "$PG" sh -c "pg_dump -U postgres -Fc fesgheli_test -f /tmp/b.dump && createdb -U postgres -T template0 --locale-provider=builtin --builtin-locale=C.UTF-8 --locale=C restored && pg_restore -U postgres -d restored --exit-on-error --single-transaction /tmp/b.dump"
           for q in "$shape" "$count"; do a=$(docker exec "$PG" psql -U postgres -At -d fesgheli_test -c "$q"); b=$(docker exec "$PG" psql -U postgres -At -d restored -c "$q"); echo "original $a, restored $b"; [ "$a" = "$b" ]; done 2>&1 | tee "$GITHUB_WORKSPACE/out/restore.log"
       - name: What the real Redis supports
         run: npm run probe:redis 2>&1 | tee "$GITHUB_WORKSPACE/out/redis-probe.log"
@@ -112,7 +113,7 @@ jobs:
   storefront:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    defaults: { run: { working-directory: front } }
+    defaults: { run: { shell: bash, working-directory: front } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
