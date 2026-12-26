@@ -1,19 +1,5 @@
 -- Fesgheli schema, LATER RELEASES. Loads on top of schema-draft.sql without changing any existing row.
--- Release 1.1: suppliers, purchases, expenses. Release 2: in-store till, SMS campaigns, delivery slots, carrier tracking.
-
--- ───────────── release 1.1 ─────────────
-CREATE TABLE suppliers (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL UNIQUE, contact_name text, phone text, address text, note text, is_active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now());
-CREATE TABLE purchases (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), supplier_id uuid NOT NULL REFERENCES suppliers, invoice_no text,
-  status text NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','ORDERED','PARTIAL','RECEIVED','CANCELLED')),
-  purchased_on date NOT NULL, extra_cost_irr bigint NOT NULL DEFAULT 0 CHECK (extra_cost_irr >= 0),  -- freight etc., spread over lines
-  paid_irr bigint NOT NULL DEFAULT 0 CHECK (paid_irr >= 0), note text, created_by uuid NOT NULL REFERENCES staff_users, created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (supplier_id, invoice_no)
-);
-CREATE TABLE purchase_items (purchase_id uuid REFERENCES purchases ON DELETE RESTRICT, variant_id uuid REFERENCES product_variants ON DELETE RESTRICT, qty_ordered integer NOT NULL CHECK (qty_ordered > 0), qty_received integer NOT NULL DEFAULT 0, unit_cost_irr bigint NOT NULL CHECK (unit_cost_irr >= 0), PRIMARY KEY (purchase_id, variant_id), CONSTRAINT not_over_received CHECK (qty_received BETWEEN 0 AND qty_ordered));
-ALTER TABLE inventory_movements ADD COLUMN purchase_id uuid REFERENCES purchases;
-CREATE TABLE expenses (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), category text NOT NULL CHECK (category IN ('RENT','SALARY','PACKAGING','SHIPPING','ADVERTISING','FEES','UTILITIES','OTHER')), amount_irr bigint NOT NULL CHECK (amount_irr > 0), spent_on date NOT NULL, description text NOT NULL, receipt_key text, created_by uuid NOT NULL REFERENCES staff_users, created_at timestamptz NOT NULL DEFAULT now(), voided_at timestamptz);
-CREATE INDEX ON expenses (spent_on) WHERE voided_at IS NULL;
+-- Release 2: till shifts, SMS campaigns, delivery slots, carrier tracking, web push. Order may change.
 
 -- ───────────── release 2 ─────────────
 CREATE TABLE till_shifts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), staff_id uuid NOT NULL REFERENCES staff_users, opened_at timestamptz NOT NULL DEFAULT now(), closed_at timestamptz, opening_cash_irr bigint NOT NULL DEFAULT 0, counted_cash_irr bigint, note text);
@@ -24,3 +10,6 @@ ALTER TABLE notifications ADD COLUMN campaign_id uuid REFERENCES sms_campaigns;
 CREATE TABLE delivery_slots (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), method_id uuid NOT NULL REFERENCES shipping_methods, starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL, capacity integer NOT NULL CHECK (capacity >= 0), booked integer NOT NULL DEFAULT 0, CHECK (ends_at > starts_at), CHECK (booked BETWEEN 0 AND capacity), UNIQUE (method_id, starts_at));
 ALTER TABLE orders ADD COLUMN delivery_slot_id uuid REFERENCES delivery_slots;
 CREATE TABLE shipment_events (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, shipment_id uuid NOT NULL REFERENCES shipments ON DELETE CASCADE, status text NOT NULL, description text, occurred_at timestamptz NOT NULL);
+-- Web push. One row per browser; rules in docs/NOTIFICATION_ARCHITECTURE.md. Only the endpoint identifies a browser; a user agent is never proof of identity.
+CREATE TABLE push_subscriptions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), installation_id uuid NOT NULL UNIQUE, customer_id uuid REFERENCES customers ON DELETE CASCADE, session_id uuid REFERENCES customer_sessions ON DELETE SET NULL, platform text NOT NULL CHECK (platform IN ('WEB','ANDROID','IOS')), endpoint text NOT NULL UNIQUE, p256dh text, auth_secret text, permission text NOT NULL CHECK (permission IN ('GRANTED','DENIED','DEFAULT')), preferences jsonb NOT NULL DEFAULT '{}', failures integer NOT NULL DEFAULT 0, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), last_seen_at timestamptz NOT NULL DEFAULT now(), disabled_at timestamptz, disabled_reason text, CHECK (platform <> 'WEB' OR num_nulls(p256dh, auth_secret) = 0));
+CREATE INDEX ON push_subscriptions (customer_id) WHERE disabled_at IS NULL;

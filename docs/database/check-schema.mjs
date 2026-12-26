@@ -50,12 +50,22 @@ ok('in-store sale split between cash and card', true)
 await rejects('same in-store sale submitted twice', `INSERT INTO orders(channel,staff_id,status,paid_at,idempotency_key,request_hash,items_gross_irr,shipping_irr,total_irr) VALUES ('IN_STORE',${U(2)},'DELIVERED',now(),${U(97)},'\\x00',100,0,100)`, /idempotency_key/)
 await rejects('staff cannot record an online payment', `INSERT INTO payment_attempts(order_id,method,recorded_by,provider,amount_irr) VALUES (${U(10)},'ONLINE',${U(2)},'sandbox',10)`, /online_never_by_staff/)
 await rejects('redirect to another site', `INSERT INTO url_redirects(from_path,to_path) VALUES ('/a','//evil.test')`, /to_path/)
+await db.exec(`INSERT INTO suppliers(id,name) VALUES (${U(40)},'S'); INSERT INTO purchases(id,supplier_id,purchased_on,created_by) VALUES (${U(41)},${U(40)},now(),${U(2)})`)
+await rejects('receiving more than ordered', `INSERT INTO purchase_items(purchase_id,variant_id,qty_ordered,qty_received,unit_cost_irr) VALUES (${U(41)},${U(7)},5,6,10)`, /not_over_received/)
+await rejects('purchase receipt without a cost', `INSERT INTO inventory_movements(variant_id,delta,reason,purchase_id) VALUES (${U(7)},5,'RECEIPT',${U(41)})`, /receipt_has_cost/)
+await rejects('negative expense', `INSERT INTO expenses(category,amount_irr,spent_on,description,created_by) VALUES ('RENT',-1,now(),'x',${U(2)})`, /amount_irr/)
 const count = async () => (await q(`SELECT count(*)::int n FROM information_schema.tables WHERE table_schema='public'`))[0].n
 const first = await count()
 await db.exec(readFileSync(new URL('./schema-future.sql', import.meta.url), 'utf8'))
 ok('later-release schema loads over existing data', true)
-await db.exec(`INSERT INTO suppliers(id,name) VALUES (${U(40)},'S'); INSERT INTO purchases(id,supplier_id,purchased_on,created_by) VALUES (${U(41)},${U(40)},now(),${U(2)})`)
-await rejects('receiving more than ordered', `INSERT INTO purchase_items(purchase_id,variant_id,qty_ordered,qty_received,unit_cost_irr) VALUES (${U(41)},${U(7)},5,6,10)`, /not_over_received/)
+const noPk = await q(`SELECT relname FROM pg_class c WHERE relkind='r' AND relnamespace='public'::regnamespace AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid=c.oid AND contype='p')`)
+ok(`every table has a primary key ${noPk.map((r) => r.relname)}`, noPk.length === 0)
+// A foreign key without an index makes deletes and joins scan the whole table.
+const noIdx = await q(`SELECT c.conrelid::regclass::text t, a.attname col FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=c.conkey[1] WHERE c.contype='f' AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid=c.conrelid AND i.indkey[0]=c.conkey[1]) ORDER BY 1,2`)
+if (process.argv[3] === '--audit') {
+  console.log('FK without index:', noIdx.map((r) => `${r.t}.${r.col}`).join(' '))
+  for (const col of ['created_at', 'updated_at']) console.log(`without ${col}:`, (await q(`SELECT relname FROM pg_class c WHERE relkind='r' AND relnamespace='public'::regnamespace AND NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=c.oid AND attname='${col}') ORDER BY 1`)).map((r) => r.relname).join(' '))
+}
 console.log(`first release ${first} tables, later releases +${(await count()) - first}`)
 const t = (await q(`SELECT count(*)::int n FROM information_schema.tables WHERE table_schema='public'`))[0].n
 console.log(`${t} tables; ${(await q('select version()'))[0].version.slice(0, 16)}; ${bad} failed`)

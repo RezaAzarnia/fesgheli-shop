@@ -1,9 +1,12 @@
 # Database design
 
-PostgreSQL. The full draft is [database/schema-draft.sql](database/schema-draft.sql): 56 tables for the first release, with keys, checks and indexes. [database/schema-future.sql](database/schema-future.sql) adds 8 more for later releases without touching existing rows.
+PostgreSQL. The full draft is [database/schema-draft.sql](database/schema-draft.sql): 60 tables for release 1.0, with keys, checks and indexes. [database/schema-future.sql](database/schema-future.sql) adds 5 more for later releases without touching existing rows.
 Why each table exists, and what was merged from the earlier 60, is in [DATABASE_REVIEW_FA.md](DATABASE_REVIEW_FA.md).
-Both files were loaded into an embedded PostgreSQL and 25 checks passed ([check-schema.mjs](database/check-schema.mjs)).
-That check uses one connection, so **behaviour under concurrency is not yet proven**; it is a Phase 4 gate.
+Both files were loaded into an embedded PostgreSQL and 28 checks passed ([check-schema.mjs](database/check-schema.mjs)).
+That check uses one connection, so **behaviour of the shop tables under concurrency is not yet proven**; it is a Phase 4 gate.
+
+Only the six Phase 1 tables exist as real migrations: `provinces`, `cities`, `store_settings`, `outbox_events`, `audit_logs`, `security_events` ([migration](../apps/api/prisma/migrations/20261226000000_foundation/migration.sql)). The rest is a draft; each phase migrates its own part.
+Life of each kind of data and column rules: [DATA_LIFECYCLE_POLICY.md](DATA_LIFECYCLE_POLICY.md). Parallel requests: [CONCURRENCY_AND_IDEMPOTENCY.md](CONCURRENCY_AND_IDEMPOTENCY.md).
 
 ## 1. Conventions
 

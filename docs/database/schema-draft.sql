@@ -1,4 +1,4 @@
--- Fesgheli schema, FIRST RELEASE (revision 2). Design draft, NOT a production migration.
+-- Fesgheli schema, FIRST RELEASE 1.0 (revision 3: purchasing and expenses moved in). Design draft, NOT a production migration.
 -- Tables for later releases are in schema-future.sql and must load on top of this file unchanged.
 -- Phase 1 turns this into prisma/schema.prisma plus SQL migrations; CHECK constraints, partial
 -- indexes and triggers below are not expressible in the Prisma schema and stay as raw SQL.
@@ -262,6 +262,21 @@ CREATE TABLE audit_logs (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, sta
 CREATE INDEX ON audit_logs (entity_type, entity_id, id DESC);
 CREATE TABLE security_events (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, kind text NOT NULL, severity text NOT NULL CHECK (severity IN ('INFO','WARNING','CRITICAL')), subject_type text, subject_id text, ip inet, details jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL DEFAULT now());
 
+-- ───────────── purchasing + expenses (release 1.0 since 2026-12-26) ─────────────
+CREATE TABLE suppliers (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL UNIQUE, contact_name text, phone text, address text, note text, is_active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE purchases (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), supplier_id uuid NOT NULL REFERENCES suppliers, invoice_no text,
+  status text NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','ORDERED','PARTIAL','RECEIVED','CANCELLED')),
+  purchased_on date NOT NULL, extra_cost_irr bigint NOT NULL DEFAULT 0 CHECK (extra_cost_irr >= 0),  -- freight etc., spread over lines
+  paid_irr bigint NOT NULL DEFAULT 0 CHECK (paid_irr >= 0), note text, created_by uuid NOT NULL REFERENCES staff_users, created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (supplier_id, invoice_no)
+);
+CREATE TABLE purchase_items (purchase_id uuid REFERENCES purchases ON DELETE RESTRICT, variant_id uuid REFERENCES product_variants ON DELETE RESTRICT, qty_ordered integer NOT NULL CHECK (qty_ordered > 0), qty_received integer NOT NULL DEFAULT 0, unit_cost_irr bigint NOT NULL CHECK (unit_cost_irr >= 0), PRIMARY KEY (purchase_id, variant_id), CONSTRAINT not_over_received CHECK (qty_received BETWEEN 0 AND qty_ordered));
+ALTER TABLE inventory_movements ADD COLUMN purchase_id uuid REFERENCES purchases;
+ALTER TABLE inventory_movements ADD CONSTRAINT receipt_has_cost CHECK (purchase_id IS NULL OR (delta > 0 AND reason = 'RECEIPT' AND unit_cost_irr IS NOT NULL));  -- landed cost: price + share of freight
+CREATE TABLE expenses (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), category text NOT NULL CHECK (category IN ('RENT','SALARY','PACKAGING','SHIPPING','ADVERTISING','FEES','UTILITIES','OTHER')), amount_irr bigint NOT NULL CHECK (amount_irr > 0), spent_on date NOT NULL, description text NOT NULL, receipt_key text, created_by uuid NOT NULL REFERENCES staff_users, created_at timestamptz NOT NULL DEFAULT now(), voided_at timestamptz);
+CREATE INDEX ON expenses (spent_on) WHERE voided_at IS NULL;
+
 -- Append-only tables, and frozen money on orders: enforced by the database, not only by the app.
 CREATE FUNCTION forbid_change() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION '% is append-only', TG_TABLE_NAME; END $$;
 CREATE TRIGGER audit_append_only BEFORE UPDATE OR DELETE ON audit_logs FOR EACH ROW EXECUTE FUNCTION forbid_change();
@@ -273,3 +288,38 @@ CREATE FUNCTION freeze_order_money() RETURNS trigger LANGUAGE plpgsql AS $$ BEGI
      IS DISTINCT FROM (OLD.customer_id, OLD.items_gross_irr, OLD.product_discount_irr, OLD.coupon_discount_irr, OLD.shipping_irr, OLD.tax_irr, OLD.total_irr, OLD.ship_to)
   THEN RAISE EXCEPTION 'order totals and snapshot are immutable'; END IF; RETURN NEW; END $$;
 CREATE TRIGGER orders_money_frozen BEFORE UPDATE ON orders FOR EACH ROW EXECUTE FUNCTION freeze_order_money();
+
+-- ───────────── engineering review (2026-12-26) ─────────────
+-- Indexes on foreign keys that are used in lists, joins or cascades. "Who did it" columns are left without one on purpose.
+CREATE INDEX ON categories (parent_id);                       CREATE INDEX ON collection_products (product_id);
+CREATE INDEX ON product_filter_values (filter_value_id);      CREATE INDEX ON product_media (media_id);
+CREATE INDEX ON products (primary_category_id);               CREATE INDEX ON price_history (variant_id, id DESC);
+CREATE INDEX ON promotions (collection_id);                   CREATE INDEX ON stock_reservations (variant_id);
+CREATE INDEX ON inventory_movements (order_id) WHERE order_id IS NOT NULL;
+CREATE INDEX ON inventory_movements (purchase_id) WHERE purchase_id IS NOT NULL;
+CREATE INDEX ON purchase_items (variant_id);                  CREATE INDEX ON order_items (variant_id);
+CREATE INDEX ON order_status_history (order_id, id);          CREATE INDEX ON payment_events (attempt_id);
+CREATE INDEX ON refunds (payment_attempt_id);                 CREATE INDEX ON returns (order_id);
+CREATE INDEX ON returns (customer_id);                        CREATE INDEX ON return_items (order_item_id);
+CREATE INDEX ON shipments (order_id);                         CREATE INDEX ON shipping_rates (method_id);
+CREATE INDEX ON reviews (product_id);                         CREATE INDEX ON notifications (customer_id, created_at DESC);
+CREATE INDEX ON staff_sessions (staff_id) WHERE revoked_at IS NULL;
+CREATE INDEX ON cart_items (variant_id);                      CREATE INDEX ON wishlist_items (product_id);
+
+-- Last change, only where a stuck state must be found or a stale copy detected. Elsewhere audit_logs has the answer.
+ALTER TABLE payment_attempts ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE refunds          ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE returns          ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE shipments        ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE purchases        ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE product_variants ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();
+
+-- Why a session ended: separates an ordinary sign-out from the reuse of a revoked token.
+ALTER TABLE customer_sessions ADD COLUMN revoked_reason text CHECK (revoked_reason IN ('LOGOUT','LOGOUT_ALL','EXPIRED','ROTATED','BLOCKED','PHONE_CHANGED'));
+ALTER TABLE staff_sessions    ADD COLUMN revoked_reason text CHECK (revoked_reason IN ('LOGOUT','LOGOUT_ALL','EXPIRED','ROTATED','SUSPENDED','ROLE_CHANGED','PASSWORD_CHANGED'));
+
+-- Retry without sending twice: dedupe_key is unique, and UNKNOWN is never retried automatically.
+ALTER TABLE notifications DROP CONSTRAINT notifications_status_check;
+ALTER TABLE notifications ADD CONSTRAINT notifications_status_check CHECK (status IN ('QUEUED','SENDING','SENT','DELIVERED','FAILED','UNKNOWN','EXPIRED'));
+ALTER TABLE notifications ADD COLUMN provider_message_id text, ADD COLUMN last_error_code text, ADD COLUMN next_attempt_at timestamptz, ADD COLUMN expires_at timestamptz, ADD COLUMN sent_at timestamptz;
+CREATE INDEX notifications_due ON notifications (next_attempt_at) WHERE status = 'QUEUED';
