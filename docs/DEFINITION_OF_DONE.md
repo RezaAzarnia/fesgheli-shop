@@ -12,11 +12,4 @@ A successful build is not "done". A module is done when all of these are true an
 8. **Documents**: API contract, schema and the [compliance matrix](ENGINEERING_COMPLIANCE_MATRIX.md) are updated.
 9. **Evidence**: commands and real results are in the phase report.
 
-| Status | Meaning |
-|---|---|
-| Planned | Designed or listed. No code |
-| Implemented | Code exists |
-| Tested | Automatic tests passed on the development PC |
-| Verified | Also passed in an independent environment: CI, staging or the real provider |
-
-A status is never raised without its evidence. Nothing is **Verified** while CI has not run.
+Status words are defined once, in [ENGINEERING_COMPLIANCE_MATRIX.md](ENGINEERING_COMPLIANCE_MATRIX.md). A status is never raised without its evidence, and nothing is Independently Verified while CI has not run.

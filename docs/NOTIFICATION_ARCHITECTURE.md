@@ -8,7 +8,7 @@ SMS arrives with Phases 2 and 4. **Push is not part of release 1.0**: this docum
 
 | Question | Answer |
 |---|---|
-| Created | By a business event, through the outbox, in the same transaction |
+| Created | By a business event, as a background job written in the same transaction ([ADR 0004](adr/0004-background-jobs.md)) |
 | Not twice | Unique `dedupe_key`, such as `order-shipped:FES-100286:sms` |
 | Retry | Only after a definite temporary failure: 3 tries with backoff. A timeout after sending is `UNKNOWN`; the provider is asked, the message is not resent |
 | Too late | `expires_at`: an OTP after 2 minutes, a delivery notice after 24 hours. Expired messages are not sent |

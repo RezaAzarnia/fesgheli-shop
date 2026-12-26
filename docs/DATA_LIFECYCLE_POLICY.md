@@ -14,7 +14,7 @@ Retention periods are proposals. **Legal and tax periods need confirmation from 
 | `created_by` | Money, stock, content and staff actions | Customer actions: the customer is already on the row |
 | `version` | Two people can edit the same record: a stale save gets 409 | Append-only rows |
 
-Checked against all 60 tables on 2026-12-26 with `check-schema.mjs --audit`: every table has a primary key. 25 indexes on foreign keys, 6 `updated_at` columns, the end reason of sessions and the retry columns of messages were missing and were added to the draft.
+Checked against all 60 tables of that time on 2026-12-26 with `check-schema.mjs --audit`: every table has a primary key. 25 indexes on foreign keys, 6 `updated_at` columns, the end reason of sessions and the retry columns of messages were missing and were added to the draft.
 Foreign keys without an index are listed by the same command. They are "who did it" columns or point to small lists, and rows there are not deleted.
 
 ## 2. Life of each kind of data
@@ -32,7 +32,7 @@ Foreign keys without an index are listed by the same command. They are "who did 
 | Purchase, expense | Staff | Staff until received; an expense is voided, not deleted | None | Tax period |
 | Content version | Staff | Drafts only | Older than the last 20 published | 24 months |
 | Message (SMS) | System | Delivery status | Text and phone removed first | 12 months |
-| Outbox event | Same transaction as its cause | Dispatch mark | After dispatch | 30 days |
+| Background job | Same transaction as its cause | Worker | Done, or in the dead-letter queue | 7 days after it ends; dead letters 30 days |
 | Audit log | System | Nobody (trigger and grants) | By a maintenance role only | 24 months or longer |
 | Security event | System | Nobody | Same | 12 months |
 | Excel import and export files | Staff | System | Deleted | 7 days |

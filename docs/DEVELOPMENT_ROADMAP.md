@@ -24,9 +24,9 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 
 ### Phase 1: backend base and database
 - **Branch:** `phase-1/backend-foundation`.
-- **State:** built and tested on the development PC; result in [PHASE_1_REPORT_FA.md](PHASE_1_REPORT_FA.md). Daily use: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
-- **Not in it, by the approved Phase 1 scope:** the Neshan module and the worker. Both move to Phase 4, where addresses and jobs are built; `back/` stays until then.
-- **Work:** update vulnerable packages; version compatibility spike; NestJS API; native Windows environment; compose files with PostgreSQL and Redis; configuration validation; logging, errors, health; first migration with the six Phase 1 tables only (provinces, cities, store_settings, outbox_events, audit_logs, security_events); backup and restore check; CI definition.
+- **State: Locally Verified, External Verification Pending.** CI, Docker and real Redis have not run. Results: [Phase 1](PHASE_1_REPORT_FA.md), [Phase 1.1](PHASE_1_1_REPORT_FA.md). Daily use: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
+- **Not in it, by the approved Phase 1 scope:** the Neshan module. It moves to Phase 4, where addresses are built; `back/` stays until then.
+- **Work:** update vulnerable packages; version compatibility spike; NestJS API; native Windows environment; compose files with PostgreSQL and Redis; configuration validation; logging, errors, health; first migration with the six Phase 1 tables only (provinces, cities, store_settings, audit_logs, security_events and an outbox that Phase 1.1 replaced); backup and restore check; CI definition.
 - **Accepted when:** one command starts everything from a clean clone; migrations run on an empty database; malformed requests do not crash the API; storefront tests are no worse than the baseline; `npm audit` shows no critical or high issue.
 
 ### Phase 2: sign-in, permissions, security
@@ -63,7 +63,10 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 |---|---|---|---|
 | D-01 | Stack and architecture | **Approved.** Release 1.0 scope confirmed: purchases, costs, expenses, profit and manual in-store sales included | |
 | D-02 | Development install | **Done:** portable PostgreSQL and Garnet on drive D. Docker later | |
-| D-20 | Background jobs | PostgreSQL outbox worker instead of BullMQ ([ADR 0004](adr/0004-background-jobs.md)) | First background job |
+| D-20 | Background jobs | **Decided in Phase 1.1:** pg-boss on PostgreSQL ([ADR 0004](adr/0004-background-jobs.md)) | |
+| D-21 | Remove `back/` (old map server, unused) | Remove in Phase 4, when the new map module works | |
+| D-22 | Backup outside this PC: provider, key holder, RPO 15 min, RTO 4 h | [BACKUP_AND_DISASTER_RECOVERY.md](BACKUP_AND_DISASTER_RECOVERY.md) | Launch |
+| D-23 | Legal retention of orders, payments and customer data | Ask your accountant and lawyer; nothing is deleted until then | Launch |
 | D-03 | Brand spelling | **Fesgheli, pending final confirmation.** Kept in one setting | Launch |
 | D-04 | Remove unused Parsimap code | **Done** after checking dependencies | |
 | D-05 | Staff list, roles, second owner | Two owners, seven roles as proposed | Phase 2 |

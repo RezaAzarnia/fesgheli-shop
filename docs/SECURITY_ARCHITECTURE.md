@@ -121,7 +121,8 @@ If Redis is down, sign-in, OTP and checkout refuse requests; browsing continues.
 |---|---|
 | S-01, S-02, S-10, S-11 | Phase 2 (server), Phase 6 (storefront) |
 | S-03, S-04, S-05, S-07 | Phase 4 (server), Phase 6 (storefront) |
-| S-06, S-08 | Phase 1, when the Neshan module replaces `back/` |
+| S-06 | Phase 1.1: `back/` is not used by anything, does not start by itself and no longer crashes. Removal: decision D-21 |
+| S-08 | Phase 4, with the Neshan module |
 | S-09 | First step of Phase 1 |
 | S-12 | Phase 1 (Nginx, API), completed in Phase 7 |
 
