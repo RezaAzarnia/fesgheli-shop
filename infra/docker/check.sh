@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../.."
 envfile=$(mktemp); chmod 600 "$envfile"
 for v in POSTGRES_ADMIN_PASSWORD APP_DB_PASSWORD MIGRATOR_DB_PASSWORD REDIS_PASSWORD AUTH_SECRET DATA_ENCRYPTION_KEY; do echo "$v=$(openssl rand -hex 32)"; done > "$envfile"
 dc() { docker compose --env-file "$envfile" -f infra/docker/compose.yml "$@"; }
-finish() { code=$?; if [ $code -ne 0 ]; then dc ps -a; dc logs --tail 60; fi; dc down -v --timeout 10 >/dev/null 2>&1 || true; rm -f "$envfile"; exit $code; }
+finish() { code=${1:-$?}; if [ $code -ne 0 ]; then dc ps -a; dc logs --tail 60; fi; dc down -v --timeout 10 >/dev/null 2>&1 || true; rm -f "$envfile"; exit $code; }
 trap finish EXIT
 ok() { echo "PASS $1"; }
 fail() { echo "FAIL $1"; exit 1; }
@@ -45,4 +45,22 @@ start=$(date +%s); dc stop api worker >/dev/null; took=$(( $(date +%s) - start )
 for s in api worker; do c=$(docker inspect "$(dc ps -aq $s)" --format '{{.State.ExitCode}}'); [ "$c" = 0 ] || [ "$c" = 143 ] || fail "$s did not stop by itself (exit: ${c:-unknown})"; done; ok "graceful stop (${took}s)"
 dc down --timeout 60 >/dev/null; dc up --wait --wait-timeout 180 api worker >/dev/null
 [ "$(sql "SELECT value FROM store_settings WHERE key='check.marker'")" = 1 ] || fail 'data was lost with the containers'; ok 'data survives new containers'
+
+# The production settings behind a real Nginx. The API sees who the visitor is, and believes nobody else.
+dc down --timeout 60 >/dev/null
+dcp() { dc -f infra/docker/compose.proxy.yml "$@"; }
+finish_proxy() { code=$?; if [ $code -ne 0 ]; then dcp ps -a; dcp logs --tail 40 api proxy; fi; dcp down -v --timeout 10 >/dev/null 2>&1 || true; finish "$code"; }
+trap finish_proxy EXIT
+dcp up --wait --wait-timeout 180 api worker proxy >/dev/null; ok 'the API and the worker start with production settings'
+code() { curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$@"; }
+c=$(code -H 'X-Forwarded-For: 9.9.9.9' http://127.0.0.1:3100/api/v1/meta); [ "$c" = 403 ] || fail "going around the proxy is not refused: $c"
+good=0; limited=0
+for i in $(seq 1 30); do
+  c=$(code -H "X-Forwarded-For: 9.9.9.$i" -H "X-Real-IP: 9.9.8.$i" http://127.0.0.1:3180/api/v1/meta)
+  case $c in 200) good=$((good + 1));; 429) limited=$((limited + 1));; *) fail "an unexpected answer behind the proxy: $c";; esac
+done
+[ "$good $limited" = '20 10' ] || fail "a visitor with invented addresses was let through: $good passed, $limited refused, expected 20 and 10"
+c=$(dcp exec -T worker node -e "fetch('http://proxy:8080/api/v1/meta').then((r) => console.log(r.status), (e) => console.log(e.message))"); [ "$c" = 200 ] || fail "another visitor shares the limit of the first: $c"
+ok 'behind Nginx each visitor has a limit of its own, and invented addresses do not help'
+
 docker image inspect fesgheli-api:local --format 'image size: {{.Size}} bytes'

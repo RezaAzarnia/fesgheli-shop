@@ -1,0 +1,20 @@
+# Production settings behind Nginx. Used by check.sh together with compose.yml. The model for the real server in Phase 7, which adds TLS.
+x-production: &production
+  NODE_ENV: production
+  CORS_ORIGINS: https://shop.example
+  ADMIN_ORIGINS: https://admin.example
+  TRUST_PROXY_HOPS: "1"
+  TRUSTED_PROXIES: 172.28.50.10
+  RATE_LIMIT_PER_MINUTE: "20"
+services:
+  api: { environment: *production }
+  worker: { environment: *production }
+  proxy:
+    image: nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    volumes: ["./nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    networks: { edge: { ipv4_address: 172.28.50.10 } }
+    ports: ["127.0.0.1:3180:8080"]
+    depends_on: { api: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/nginx-health"], interval: 3s, retries: 20 }
+networks:
+  edge: { ipam: { config: [{ subnet: 172.28.50.0/24 }] } }
