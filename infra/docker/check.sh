@@ -13,7 +13,8 @@ ready() { curl -fsS --max-time 5 http://127.0.0.1:3100/health/ready >/dev/null; 
 
 dc build api migrate
 dc up --wait --wait-timeout 240 api worker
-ready && ok 'image builds, migrations run, API and worker are healthy'
+# "x && ok" alone would pass over a failure: set -e ignores the left side.
+ready || fail 'the API is not ready'; ok 'image builds, migrations run, API and worker are healthy'
 for s in api worker; do
   [ "$(dc exec -T $s id -u)" != 0 ] || fail "$s runs as root"
   [ "$(docker inspect "$(dc ps -q $s)" --format '{{.HostConfig.ReadonlyRootfs}}')" = true ] || fail "$s has a writable file system"
@@ -35,5 +36,5 @@ dc start redis >/dev/null; timeout 60 bash -c 'until curl -fsS http://127.0.0.1:
 start=$(date +%s); dc stop api worker >/dev/null; took=$(( $(date +%s) - start ))
 for s in api worker; do c=$(docker inspect "$(dc ps -aq $s)" --format '{{.State.ExitCode}}'); [ "$c" != 137 ] || fail "$s had to be killed"; done; ok "graceful stop (${took}s)"
 dc down --timeout 60 >/dev/null; dc up --wait --wait-timeout 180 api worker >/dev/null
-[ "$(sql "SELECT value FROM store_settings WHERE key='check.marker'")" = 1 ] && ok 'data survives new containers'
+[ "$(sql "SELECT value FROM store_settings WHERE key='check.marker'")" = 1 ] || fail 'data was lost with the containers'; ok 'data survives new containers'
 docker image inspect fesgheli-api:local --format 'image size: {{.Size}} bytes'

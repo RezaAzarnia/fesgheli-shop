@@ -28,7 +28,8 @@
           { "context": "static-analysis", "integration_id": 15368 },
           { "context": "api", "integration_id": 15368 },
           { "context": "storefront", "integration_id": 15368 },
-          { "context": "docker", "integration_id": 15368 }
+          { "context": "docker", "integration_id": 15368 },
+          { "context": "windows-scripts", "integration_id": 15368 }
         ]
       }
     }
