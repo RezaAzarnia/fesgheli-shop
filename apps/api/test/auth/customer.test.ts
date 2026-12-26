@@ -151,11 +151,12 @@ describe('abuse of codes', () => {
   it('the daily limit of the shop stops all messages and is reported once', async () => {
     const small = await World.start({ SMS_DAILY_LIMIT: '3' })
     try {
-      const from = Date.now()
+      const events = async () => (await asApp((c) => c.query(`SELECT 1 FROM security_events WHERE kind='sms_daily_limit' AND details->>'limit'='3'`))).rowCount! // the limit marks this shop; others report here too
+      const before = await events()
       const r = await Promise.all(Array.from({ length: 8 }, () => small.shop().post('/auth/otp/request', { phone: newPhone() })))
       expect([count(r, 202), count(r, 503)]).toEqual([3, 5])
       expect(small.inbox).toHaveLength(3)
-      expect((await asApp((c) => c.query(`SELECT 1 FROM security_events WHERE kind='sms_daily_limit' AND created_at > $1`, [new Date(from - 1000)]))).rowCount).toBe(1)
+      expect(await events() - before).toBe(1)
     } finally { await small.app.close() }
   })
 })
