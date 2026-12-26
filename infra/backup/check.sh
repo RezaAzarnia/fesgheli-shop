@@ -20,25 +20,42 @@ field() { node -e 'console.log(JSON.parse(require("fs").readFileSync(process.arg
 
 (umask 077; tool keygen > "$t/key.json"; tool keygen > "$t/other.json")
 BACKUP_RECIPIENT=$(field "$t/key.json" recipient); BACKUP_MAC_KEY=$(field "$t/key.json" macKey); export BACKUP_RECIPIENT BACKUP_MAC_KEY
+node -e 'const [a,b]=process.argv.slice(1).map((f)=>JSON.parse(require("fs").readFileSync(f,"utf8")));console.log(JSON.stringify({...a,identity:b.identity}))' "$t/key.json" "$t/other.json" > "$t/mixed.json"
+tool check-key < "$t/key.json"
+notkey() { tool check-key < "$1"; }
+refused 'does not open the backups' notkey "$t/mixed.json"
 f="$t/out/ci.dump.age"
 export PGDATABASE=fesgheli_test; tool create "$f"; tool verify "$f"
 [ "$(head -c 21 "$f")" = age-encryption.org/v1 ] || fail 'not encrypted'
 if grep -qa PGDMP "$f"; then fail 'readable dump'; fi
 [ "$(find "$t/out" -type f | wc -l)" = 2 ] || fail 'something else was left behind'; echo 'PASS encrypted, nothing readable left behind'
 
+sql postgres 'CREATE DATABASE nothing' >/dev/null; empty() { PGDATABASE=nothing tool create "$t/bad.dump.age"; }
+refused 'nothing to back up' empty
+
 sql postgres "CREATE DATABASE restored TEMPLATE template0 LOCALE_PROVIDER builtin BUILTIN_LOCALE 'C.UTF-8' LOCALE 'C'" >/dev/null
 export PGDATABASE=restored
 back() { tool restore "$1" < "$2"; }
 refused 'the key pack has no private key' back "$f" <(echo '{}')
+refused 'no identity matched' back "$f" "$t/mixed.json"   # everything fits but the private key: age itself refuses
 refused 'the description was changed' back "$f" "$t/other.json"
 mkdir "$t/bad"; cp "$f" "$f.json" "$t/bad/"; printf 'damaged!' | dd of="$t/bad/ci.dump.age" bs=1 seek=5000 conv=notrunc status=none
 refused 'the checksum does not match' back "$t/bad/ci.dump.age" "$t/key.json"
 [ "$(sql restored "SELECT count(*) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog','information_schema')")" = 0 ] || fail 'a refused backup left something in the database'
 back "$f" "$t/key.json"
 refused 'the target database is not empty' back "$f" "$t/key.json"
-shape="SELECT md5(string_agg(x, '|' ORDER BY x COLLATE \"C\")) FROM (SELECT conrelid::regclass || pg_get_constraintdef(oid) x FROM pg_constraint WHERE connamespace IN ('public'::regnamespace,'pgboss'::regnamespace) UNION ALL SELECT indexdef FROM pg_indexes WHERE schemaname IN ('public','pgboss') UNION ALL SELECT tgrelid::regclass || pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal UNION ALL SELECT oid::regclass || relowner::regrole::text || coalesce(relacl::text, '') FROM pg_class WHERE relnamespace IN ('public'::regnamespace,'pgboss'::regnamespace)) t"
-for q in "$shape" 'SELECT count(*) FROM audit_logs' 'SELECT count(*) FROM customers'; do
+shape="SELECT md5(string_agg(x, '|' ORDER BY x COLLATE \"C\")) FROM (SELECT conrelid::regclass || pg_get_constraintdef(oid) x FROM pg_constraint WHERE connamespace IN ('public'::regnamespace,'pgboss'::regnamespace) UNION ALL SELECT indexdef FROM pg_indexes WHERE schemaname IN ('public','pgboss') UNION ALL SELECT tgrelid::regclass || pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal) t"
+# Right by right: after a restore PostgreSQL writes default rights as NULL, which means the same.
+mine="('public'::regnamespace,'pgboss'::regnamespace)"
+rights="SELECT count(*) || ' ' || md5(string_agg(x, '|' ORDER BY x COLLATE \"C\")) FROM (
+  SELECT concat_ws(' ', c.oid::regclass, c.relowner::regrole, a.grantor::regrole, a.grantee::regrole, a.privilege_type, a.is_grantable) x FROM pg_class c LEFT JOIN LATERAL aclexplode(coalesce(c.relacl, acldefault(CASE WHEN c.relkind = 'S' THEN 's' ELSE 'r' END::\"char\", c.relowner))) a ON true WHERE c.relnamespace IN $mine
+  UNION ALL SELECT concat_ws(' ', p.oid::regprocedure, p.proowner::regrole, a.grantor::regrole, a.grantee::regrole, a.privilege_type, a.is_grantable) FROM pg_proc p LEFT JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a ON true WHERE p.pronamespace IN $mine
+  UNION ALL SELECT concat_ws(' ', n.nspname, n.nspowner::regrole, a.grantor::regrole, a.grantee::regrole, a.privilege_type, a.is_grantable) FROM pg_namespace n LEFT JOIN LATERAL aclexplode(coalesce(n.nspacl, acldefault('n', n.nspowner))) a ON true WHERE n.oid IN $mine) t"
+for q in "$shape" "$rights" 'SELECT count(*) FROM audit_logs' 'SELECT count(*) FROM customers'; do
   a=$(sql fesgheli_test "$q"); b=$(sql restored "$q"); echo "original $a, restored $b"
   if [ -z "$a" ] || [ "$a" != "$b" ]; then fail 'the restored database differs'; fi
 done
+# The comparison must be able to find a difference.
+sql restored 'REVOKE SELECT ON customers FROM fesgheli_runtime' >/dev/null
+[ "$(sql fesgheli_test "$rights")" != "$(sql restored "$rights")" ] || fail 'a missing right is not noticed'
 echo 'PASS the restored database is the same: rows, constraints, indexes, triggers, owners, rights'

@@ -36,5 +36,6 @@ desktop.ini
 *.dump.age
 *.dump.age.json
 *.dpapi
+backup.env
 *.pid
 *.part

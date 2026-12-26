@@ -139,26 +139,39 @@ $b = [IO.File]::ReadAllBytes($dump.FullName); $b[400] = $b[400] -bxor 255; [IO.F
 Check 'a damaged backup is refused' ((Run restore -File $copy) -match 'checksum' -and $code -ne 0)
 $j = [IO.File]::ReadAllText("$copy.json") -replace '"sha256": "[0-9a-f]{64}"', "`"sha256`": `"$((Get-FileHash $copy -Algorithm SHA256).Hash.ToLower())`""; [IO.File]::WriteAllText("$copy.json", $j)
 Check 'so is one whose description was changed to match' ((Run restore -File $copy) -match 'description was changed' -and $code -ne 0)
+Check 'nor is an unsigned file taken without being asked' ((Run restore -File (Join-Path $bk 'my-own-copy.dump')) -match 'not signed' -and $code -ne 0)
 Remove-Item "$copy.json"; Check 'and one without a description' ((Run restore -File $copy) -match 'no description' -and $code -ne 0); Remove-Item $copy
 # The copy of the key goes outside the environment: that is what the command demands.
-$out = Join-Path (Split-Path $Base) "tmp\$($Scope.Id)"; New-Item -ItemType Directory $out | Out-Null
+$out = Join-Path (Split-Path $Base) "tmp\$($Scope.Id)"; $safe = "$out-key"; New-Item -ItemType Directory $out, $safe | Out-Null
 try {
-  $k = Join-Path $out 'key.txt'
+  $k = Join-Path $safe 'key[1].txt'   # brackets are ordinary characters in a name
   Check 'the key is not copied next to the backups or into the repository' ((Run backup-key -File (Join-Path $bk 'k.txt')) -match 'not inside' -and $code -ne 0 -and (Run backup-key -File (Join-Path $PSScriptRoot 'k.txt')) -match 'not inside' -and $code -ne 0 -and -not (Test-Path (Join-Path $bk 'k.txt')) -and -not (Test-Path (Join-Path $PSScriptRoot 'k.txt')))
-  $o = Run backup-key -File $k; Check 'a copy of the key is written, and not shown' ($code -eq 0 -and (Test-Path $k) -and $o -notmatch 'AGE-SECRET-KEY')
-  Run backup-key -File $k | Out-Null; Check 'an existing copy is never overwritten' ($code -ne 0)
+  $o = Run backup-key -File $k; Check 'a copy of the key is written, and not shown' ($code -eq 0 -and (Test-Path -LiteralPath $k) -and $o -notmatch 'AGE-SECRET-KEY')
+  $b = [IO.File]::ReadAllText($k); $o = Run backup-key -File $k; Check 'an existing copy is never overwritten' ($code -ne 0 -and $o -match 'exists already' -and [IO.File]::ReadAllText($k) -ceq $b)
+  Check 'a backup is not copied beside the key' ((Run backup -CopyTo $safe) -match 'two disks' -and $code -ne 0 -and @(Get-ChildItem $safe -File).Count -eq 1)
   Run backup -CopyTo $out | Out-Null; $away = Get-ChildItem $out -Filter '*.age'
   Check 'a backup can go to another place, with its description' ($code -eq 0 -and @($away).Count -eq 1 -and (Test-Path "$($away.FullName).json"))
   Check 'but not into the environment itself' ((Run backup -CopyTo $bk) -match 'outside' -and $code -ne 0)
+  Check 'and the key is not copied beside a backup' ((Run backup-key -File (Join-Path $out 'k.txt')) -match 'have both' -and $code -ne 0 -and -not (Test-Path (Join-Path $out 'k.txt')))
+  Rename-Item (Join-Path $Root 'config\backup.env') 'gone.env'; $o = Run setup; Check 'lost settings of the backup are made again from the key' ($code -eq 0 -and [IO.File]::ReadAllText((Join-Path $Root 'config\backup.env')) -ceq [IO.File]::ReadAllText((Join-Path $Root 'config\gone.env'))); Remove-Item (Join-Path $Root 'config\gone.env')
   Rename-Item $keyFile 'gone'   # a new PC: the file and the copy of the key are all there is
   Check 'without the key nothing can be restored' ((Run restore -File $away.FullName) -match 'not on this PC' -and $code -ne 0)
   $o = Run setup; Check 'a lost key is reported, never replaced by a new one' ($code -eq 0 -and $o -match 'not on this PC' -and -not (Test-Path $keyFile))
+  Run start -Only api | Out-Null; Run start -Only worker | Out-Null
+  $n = @(Get-ChildItem $bk -File).Count; $o = Run backup -Prune; Check 'without the key old backups are not removed' ($o -match 'nothing is removed' -and $code -ne 0 -and @(Get-ChildItem $bk -File).Count -eq $n)
+  $o = Run backup; Check 'and a new one comes with a warning' ($code -eq 0 -and $o -match 'WARNING: the key'); $o = Run health; Check 'health says so too' ($code -ne 0 -and $o -match 'FAIL the key of the backups fits')
+  # The new PC has a DATA_ENCRYPTION_KEY of its own; the copy of the key brings the right one along.
+  $e = Join-Path $Root 'config\api.dev.env'; $was = [IO.File]::ReadAllText($e); [IO.File]::WriteAllText($e, ($was -replace '(?m)^DATA_ENCRYPTION_KEY=.*$', "DATA_ENCRYPTION_KEY=$('ab' * 32)"))
+  Check 'a backup that needs another data key says so' ((Run restore -File $away.FullName -KeyFile $k) -match 'needs the DATA_ENCRYPTION_KEY' -and $code -eq 0)
+  Run stop -Only api | Out-Null; Run stop -Only worker | Out-Null
+  Run restore -File $away.FullName -KeyFile $k -IntoDev | Out-Null; $line = { ($args[0] -split "`r?`n") -clike 'DATA_ENCRYPTION_KEY=*' }
+  Check 'and -IntoDev puts the right one into the settings' ($code -eq 0 -and (& $line ([IO.File]::ReadAllText($e))) -ceq (& $line $was)); [IO.File]::WriteAllText($e, $was)
   Run start -Only api | Out-Null; Run start -Only worker | Out-Null
   Run restore -File $away.FullName -KeyFile $k | Out-Null; Check 'with the copy of the key it can' ($code -eq 0 -and (Sql 'fesgheli_restore_check' "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '2')
   $env:AGE = Join-Path $Root 'tools\age\age.exe'; $w = (& $node (Join-Path $PSScriptRoot '..\backup\backup.mjs') keygen | Out-String).Trim(); Remove-Item Env:AGE; [IO.File]::WriteAllText("$k.other", $w)
   Check 'with another key it cannot' ((Run restore -File $away.FullName -KeyFile "$k.other") -match 'refused' -and $code -ne 0)
   Rename-Item (Join-Path $Root 'keys\gone') 'key.dpapi'
-} finally { foreach ($f in @(Get-ChildItem -LiteralPath $out -File)) { Remove-Item -LiteralPath $f.FullName }; Remove-Item -LiteralPath $out }   # this run made this folder
+} finally { foreach ($d in $out, $safe) { foreach ($f in @(Get-ChildItem -LiteralPath $d -File)) { Remove-Item -LiteralPath $f.FullName }; Remove-Item -LiteralPath $d } }   # this run made this folder
 Check 'replacing development while the API runs is refused' ((Run restore -File $dump.FullName -IntoDev) -match 'stop the API and the worker' -and $code -ne 0)
 Run stop -Only api | Out-Null; Run stop -Only worker | Out-Null
 Run restore -File $dump.FullName -IntoDev | Out-Null
@@ -166,12 +179,12 @@ Check 'restore into development' ($code -eq 0 -and (Sql 'fesgheli_dev' "SELECT v
 Run start -Only api | Out-Null
 Check 'the API works on the restored database' ($code -eq 0 -and (Http '/health/ready') -eq 200)
 $olds = @((Sql 'postgres' "SELECT datname FROM pg_database WHERE datname LIKE 'fesgheli\_dev\_before\_%'") -split "`r?`n")
-Check 'the replaced database was kept, and so was the older one' ($olds.Count -eq 2 -and $olds -contains 'fesgheli_dev_before_20200101000000')
-Check 'the data that was replaced is still in it' ((Sql ($olds | Where-Object { $_ -ne 'fesgheli_dev_before_20200101000000' }) "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '2')
+Check 'the replaced database was kept, and so was the older one' ($olds.Count -eq 3 -and $olds -contains 'fesgheli_dev_before_20200101000000')
+Check 'the data that was replaced is still in it' ((Sql ($olds | Sort-Object | Select-Object -Last 1) "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '2')
 Check 'backup and restore removed no older copy' ((& $left) -eq 18)
 Run backup -Prune | Out-Null
 Check 'prune keeps the newest 14 automatic copies' ($code -eq 0 -and @(Get-ChildItem $bk -File | Where-Object Name -cmatch '^dev-\d{8}-\d{6}-\d{3}\.dump(\.age)?$').Count -eq 14)
-Check 'and never a safety copy or a file with another name' ((Test-Path (Join-Path $bk 'safety-20200101-000000-000.dump')) -and (Test-Path (Join-Path $bk 'my-own-copy.dump')) -and (Safeties) -eq 3)
+Check 'and never a safety copy or a file with another name' ((Test-Path (Join-Path $bk 'safety-20200101-000000-000.dump')) -and (Test-Path (Join-Path $bk 'my-own-copy.dump')) -and (Safeties) -eq 4)
 
 # tests that were started without this script hold a lock in the test database
 $env:FESGHELI_SELFTEST_ENV = Join-Path $Root 'config\api.test.env'; $flag = Join-Path $Root 'tmp\locked'; $env:FESGHELI_SELFTEST_FLAG = $flag

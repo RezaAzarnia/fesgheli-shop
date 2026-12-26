@@ -2,13 +2,15 @@
 //   backup.mjs keygen                 prints a new key pack as JSON: { identity, recipient, macKey }
 //   backup.mjs create <file.dump.age> writes the file and <file>.json beside it
 //   backup.mjs verify <file>          checksum and origin; needs no private key
+//   backup.mjs check-key              the key pack on stdin really opens what BACKUP_RECIPIENT closes
 //   backup.mjs restore <file>         decrypts into the database of PG*, which must be empty, and compares every row count. Key pack on stdin
 // Settings come from the environment, never from arguments, which every program on the computer can read:
 //   PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE, PG_BIN (folder of pg_dump), AGE (path of age), BACKUP_RECIPIENT, BACKUP_MAC_KEY
+//   DATA_ENCRYPTION_KEY (optional): only its fingerprint is written down, to notice later that a backup needs another one
 // The readable dump never touches a disk: pg_dump writes into age, age writes into pg_restore.
 import { spawn } from 'node:child_process'
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { createReadStream, existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, createReadStream, existsSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, dirname, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
@@ -18,7 +20,7 @@ const need = (name) => { const v = process.env[name]; if (!v) throw new Error(`$
 const exe = process.platform === 'win32' ? '.exe' : ''
 const age = () => need('AGE'), pg = (tool) => join(need('PG_BIN'), tool + exe)
 /** Secrets of this tool are not handed on to the programs it starts. */
-const quietEnv = () => { const { BACKUP_MAC_KEY: _m, BACKUP_RECIPIENT: _r, ...rest } = process.env; return rest }
+const quietEnv = () => { const { BACKUP_MAC_KEY: _m, BACKUP_RECIPIENT: _r, DATA_ENCRYPTION_KEY: _d, ...rest } = process.env; return rest }
 
 /** Starts a program. "done" fails on any exit code but 0, with the program's own words. */
 function run(file, args, stdio) {
@@ -40,6 +42,11 @@ const macKey = () => { const k = need('BACKUP_MAC_KEY'); if (!/^[0-9a-f]{64}$/.t
 /** Anyone who knows the public recipient could write a file that decrypts. The MAC shows that it is one of ours. */
 const seal = (m) => createHmac('sha256', macKey()).update(JSON.stringify(m)).digest('hex')
 
+/** Parts of the database are encrypted with this key (second factors of the staff). Random 256 bits, so a hash gives nothing away. */
+const dataKey = () => (process.env.DATA_ENCRYPTION_KEY ? createHash('sha256').update(`fesgheli-data-key:${process.env.DATA_ENCRYPTION_KEY}`).digest('hex').slice(0, 16) : null)
+/** Really on the disk, also if the power fails a moment later. */
+const flush = (file) => { const f = openSync(file, 'r+'); try { fsyncSync(f) } finally { closeSync(f) } }
+
 async function connect() {
   const { Client } = createRequire(new URL('../../apps/api/package.json', import.meta.url))('pg')
   const c = new Client({ host: need('PGHOST'), port: Number(need('PGPORT')), user: need('PGUSER'), password: need('PGPASSWORD'), database: need('PGDATABASE') })
@@ -60,22 +67,26 @@ async function create(file) {
   if (!/^age1[0-9a-z]{58,4000}$/.test(recipient)) throw new Error('BACKUP_RECIPIENT is not an age public key')
   macKey() // before the work, not after it
   const c = await connect()
-  let mine = false
+  let mine = false, described = false
   try {
     // The dump and the row counts see the same moment, whatever is written meanwhile.
+    await c.query("SET lock_timeout = '30s'") // a table locked by something else must not hold the backup up for ever
     await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY')
     const { rows: [s] } = await c.query("SELECT pg_export_snapshot() AS id, now() AS at, current_setting('server_version') AS version")
     const rows = await rowCounts(c)
+    if (!rows['public._prisma_migrations']) throw new Error('this database is empty: there is nothing to back up')
     if (existsSync(part)) throw new Error(`${part} exists already`)
     mine = true
-    const dump = run(pg('pg_dump'), ['-Fc', `--snapshot=${s.id}`], ['ignore', 'pipe']), sealed = run(age(), ['-r', recipient, '-o', part], ['pipe', 'ignore'])
+    const dump = run(pg('pg_dump'), ['-Fc', '--lock-wait-timeout=30000', `--snapshot=${s.id}`], ['ignore', 'pipe']), sealed = run(age(), ['-r', recipient, '-o', part], ['pipe', 'ignore'])
     await all(dump.done, sealed.done, pipeline(dump.p.stdout, sealed.p.stdin))
     await c.query('COMMIT')
-    const m = { format: 1, file: basename(file), created: s.at.toISOString(), database: process.env.PGDATABASE, server: s.version, bytes: statSync(part).size, sha256: await sha256(part), recipient, rows }
+    flush(part)
+    const m = { format: 1, file: basename(file), created: s.at.toISOString(), database: process.env.PGDATABASE, server: s.version, bytes: statSync(part).size, sha256: await sha256(part), recipient, dataKey: dataKey(), rows }
     writeFileSync(`${file}.json`, `${JSON.stringify({ ...m, mac: seal(m) }, null, 1)}\n`, { flag: 'wx', mode: 0o600 })
+    described = true; flush(`${file}.json`)
     renameSync(part, file) // the file appears only when it is complete
     return m
-  } catch (e) { if (mine) rmSync(part, { force: true }); throw e } finally { await c.end().catch(() => undefined) }
+  } catch (e) { if (mine) rmSync(part, { force: true }); if (described) rmSync(`${file}.json`, { force: true }); throw e } finally { await c.end().catch(() => undefined) }
 }
 
 async function verify(file) {
@@ -89,9 +100,22 @@ async function verify(file) {
   return m
 }
 
-async function restore(file) {
-  const pack = JSON.parse(await text(process.stdin))
+async function readPack() {
+  let pack
+  try { pack = JSON.parse(await text(process.stdin)) } catch { throw new Error('the key pack is damaged') } // without the text: it holds the key
   if (!/^AGE-SECRET-KEY-[0-9A-Z-]+$/.test(pack.identity ?? '')) throw new Error('the key pack has no private key')
+  return pack
+}
+async function checkKey() {
+  const pack = await readPack(), g = run(join(dirname(age()), `age-keygen${exe}`), ['-y'], ['pipe', 'pipe']), out = text(g.p.stdout)
+  g.p.stdin.on('error', () => undefined).end(`${pack.identity}\n`)
+  await g.done
+  if ((await out).trim() !== need('BACKUP_RECIPIENT') || pack.macKey !== need('BACKUP_MAC_KEY')) throw new Error('this key does not open the backups that are made here')
+  return { file: 'key', rows: {} }
+}
+
+async function restore(file) {
+  const pack = await readPack()
   process.env.BACKUP_MAC_KEY = pack.macKey // the key of the pack, so that it also works on another computer
   const m = await verify(file)
   if (m.recipient !== pack.recipient) throw new Error('refused: this backup was made for another key')
@@ -117,10 +141,10 @@ async function keygen() {
 
 const [command, file] = process.argv.slice(2)
 try {
-  const commands = { keygen, create, verify, restore }
-  if (!Object.hasOwn(commands, command ?? '') || (command !== 'keygen' && !file)) throw new Error('usage: backup.mjs keygen | create <file> | verify <file> | restore <file>')
+  const commands = { keygen, create, verify, restore, 'check-key': checkKey }
+  if (!Object.hasOwn(commands, command ?? '') || (!['keygen', 'check-key'].includes(command) && !file)) throw new Error('usage: backup.mjs keygen | check-key | create <file> | verify <file> | restore <file>')
   const r = await commands[command](file)
-  console.log(JSON.stringify(command === 'keygen' ? r : { ok: command, file: r.file, created: r.created, bytes: r.bytes, tables: Object.keys(r.rows).length, rows: Object.values(r.rows).reduce((a, b) => a + b, 0) }))
+  console.log(JSON.stringify(command === 'keygen' ? r : { ok: command, file: r.file, created: r.created, bytes: r.bytes, dataKey: r.dataKey, tables: Object.keys(r.rows).length, rows: Object.values(r.rows).reduce((a, b) => a + b, 0) }))
 } catch (e) {
   console.error(e instanceof Error ? e.message : String(e)) // messages of PostgreSQL and age: neither prints a password or a key
   process.exitCode = 1

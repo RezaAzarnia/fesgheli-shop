@@ -10,6 +10,7 @@ param(
   [string]$File,          # restore: backup to use (default: newest). backup-key: where to write the copy of the key
   [string]$KeyFile,       # restore: use this copy of the key, for example on a new PC
   [string]$CopyTo,        # backup: also copy it to this folder, such as a USB disk
+  [switch]$Unsigned,      # restore: accept a file from before the encryption, .dump with .sha256. Anyone can make such a file
   [switch]$IntoDev,       # restore: replace the development database (a safety backup is taken first)
   [switch]$Frontend,      # test: also run the storefront suites
   [switch]$Prune          # backup: afterwards remove automatic backups beyond the newest 14. Nothing is removed without it
@@ -42,7 +43,10 @@ function Read-EnvFile($name) {
   $p = Join-Path $Cfg $name; if (-not (Test-Path $p)) { Die "missing $p. Run setup first." }
   $h = @{}; foreach ($l in [IO.File]::ReadAllLines($p)) { if ($l -match '^([A-Z0-9_]+)=(.*)$') { $h[$Matches[1]] = $Matches[2] } }; $h
 }
-function Write-NewFile($path, $text) { if (Test-Path $path) { return $false }; [IO.File]::WriteAllText($path, $text, $Utf8); $true }
+function Write-NewFile($path, $text) {   # never replaces a file, whatever its name looks like
+  if (Test-Path -LiteralPath $path) { return $false }
+  $b = $Utf8.GetBytes($text); $s = New-Object IO.FileStream($path, [IO.FileMode]::CreateNew); try { $s.Write($b, 0, $b.Length); $s.Flush($true) } finally { $s.Dispose() }; $true
+}
 
 # Runs a native program, waits for it (not for its children) and returns its exit code. Output goes to a log.
 function Invoke-Native([string]$exe, [string[]]$argv, [hashtable]$vars = @{}, [string]$cwd = $Root, [string]$stdin = $null, [switch]$Capture) {
@@ -123,7 +127,9 @@ function Invoke-Redis([string[]]$cmd, [string]$db = '0') {
 
 # ---- setup ----
 function Set-PrivateAcl($dir) {   # the folder keeps two entries, and everything inside inherits them
-  & icacls.exe $dir /inheritance:r /grant:r "$([Security.Principal.WindowsIdentity]::GetCurrent().Name):(OI)(CI)F" 'SYSTEM:(OI)(CI)F' /Q | Out-Null; if ($LASTEXITCODE) { Die "cannot protect $dir" }
+  $a = New-Object Security.AccessControl.DirectorySecurity; $a.SetAccessRuleProtection($true, $false)
+  foreach ($who in [Security.Principal.WindowsIdentity]::GetCurrent().User, (New-Object Security.Principal.SecurityIdentifier 'S-1-5-18')) { $a.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($who, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))) }
+  [IO.Directory]::SetAccessControl($dir, $a)
   if (Get-ChildItem $dir -Force) { & icacls.exe "$dir\*" /reset /T /Q | Out-Null; if ($LASTEXITCODE) { Die "cannot protect the files in $dir" } }
 }
 function Grant-Db($db, $prefix) {
@@ -181,6 +187,7 @@ function Do-Setup {
   foreach ($d in 'postgres\data','postgres\logs','redis\data','redis\logs','backups','scripts','logs','downloads','config','tmp','cache\npm') { New-Item -ItemType Directory -Force (Join-Path $Root $d) | Out-Null }
   foreach ($f in (Join-Path $PgBin 'postgres.exe'), $RedisExe, (Join-Path $Root 'redis\dotnet\dotnet.exe'), $Age) { if (-not (Test-Path $f)) { Die "missing $f. See docs/LOCAL_DEVELOPMENT.md for the verified downloads." } }
   Set-PrivateAcl $Cfg; Set-PrivateAcl (Join-Path $Root 'backups')
+  Set-PrivateAcl (Split-Path $Age)   # this program is given the private key
   Write-NewFile $PortsFile ($Ports | ConvertTo-Json) | Out-Null
   foreach ($n in 'postgres','redis') { if (-not (Get-Svc $n)) { Assert-PortFree $n } }
 
@@ -344,6 +351,7 @@ function Do-Health {
   & $check 'postgres accepts connections' ($r.Code -eq 0 -and (Get-Svc 'postgres')) ''
   if ($r.Code -eq 0) { & $check 'migrations recorded in dev' ([int](Invoke-Sql 'fesgheli_dev' 'SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NOT NULL') -gt 0) '' }
   & $check 'redis-compatible service answers' ((Invoke-Redis @('PING')) -eq '+PONG') ''
+  if (Test-Path (Join-Path $Cfg 'backup.env')) { $k = Get-KeyState; & $check 'the key of the backups fits' ($k -eq 'ok') $(if ($k -ne 'ok') { $k }) }
   if ($Only -ne 'infra') {
     & $check 'api live' ((Get-Http "http://127.0.0.1:$($Ports.api)/health/live").Code -eq 200) ''
     & $check 'api ready' ((Get-Http "http://127.0.0.1:$($Ports.api)/health/ready").Code -eq 200) ''
@@ -366,8 +374,11 @@ function Initialize-BackupKey {
   if (Test-Inside $KeyDir (Join-Path $Root 'backups')) { Die 'the key of the backups must not lie beside them' }
   $envFile = Join-Path $Cfg 'backup.env'
   if (Test-Path $envFile) { if (-not (Test-Path $KeyPath)) { Say "warning: the key that opens the backups is not on this PC ($KeyPath). Restoring needs a copy of it: -KeyFile" }; return }
-  # Never a second key by accident: older backups could then no longer be opened.
-  if (Test-Path $KeyPath) { Die "$KeyPath exists, but $envFile is missing. Bring the file back, or move the key away if it is really not needed any more" }
+  # Never a second key by accident: older backups could then no longer be opened. The file is made again from the key.
+  if (Test-Path $KeyPath) {
+    $pack = Read-BackupKey | ConvertFrom-Json
+    Write-NewFile $envFile "BACKUP_RECIPIENT=$($pack.recipient)`nBACKUP_MAC_KEY=$($pack.macKey)`n" | Out-Null; Say "made $envFile again from the key of the backups"; return
+  }
   $r = Invoke-Native $NodeExe @($BackupTool, 'keygen') @{ AGE = $Age } $Root -Capture; if ($r.Code) { Die "no key for the backups: $($r.Err)" }
   $pack = $r.Out | ConvertFrom-Json
   New-Item -ItemType Directory -Force $KeyDir | Out-Null; Set-PrivateAcl $KeyDir
@@ -383,12 +394,33 @@ function Read-BackupKey {
   Add-Type -AssemblyName System.Security
   try { [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($KeyPath), $null, 'CurrentUser')) } catch { Die 'the key of the backups was made by another Windows user, or is damaged. Use a copy: -KeyFile <path>' }
 }
+# 'ok', 'missing' or the reason why the key on this PC does not open the backups that are made here.
+function Get-KeyState {
+  if (-not (Test-Path $KeyPath)) { return 'missing' }
+  Add-Type -AssemblyName System.Security
+  try { $k = [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($KeyPath), $null, 'CurrentUser')) } catch { return 'it was made by another Windows user, or is damaged' }
+  $r = Invoke-BackupTool 'check-key' '-' @{} $k; if ($r.Code) { "$($r.Err)".Trim() } else { 'ok' }
+}
+# Whoever finds one disk must not hold both. Looks into the folder, and on a removable disk into its first levels too.
+function Find-OnSameDisk([string]$folder, [scriptblock]$is) {
+  $d = [IO.Path]::GetPathRoot($folder); $wide = $d -match '^[A-Za-z]:' -and (New-Object IO.DriveInfo $d).DriveType -eq 'Removable'
+  $all = if ($wide) { Get-ChildItem -LiteralPath $d -File -Force -Recurse -Depth 3 -ErrorAction SilentlyContinue } else { Get-ChildItem -LiteralPath $folder -File -Force }
+  $all | Where-Object $is | Select-Object -First 1
+}
+# Some columns are encrypted with DATA_ENCRYPTION_KEY of the API. The backup names its fingerprint.
+function Get-DataKey { $p = Join-Path $Cfg 'api.dev.env'; if (Test-Path $p) { (Read-EnvFile 'api.dev.env').DATA_ENCRYPTION_KEY } }
+function Get-DataKeyMark([string]$k) { if (-not $k) { return '' }; $h = [Security.Cryptography.SHA256]::Create(); try { -join ($h.ComputeHash([Text.Encoding]::UTF8.GetBytes("fesgheli-data-key:$k")) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') }) } finally { $h.Dispose() } }
 function Do-BackupKey {   # the copy is readable by whoever holds it: it belongs in a safe, not in a cloud folder
   if (-not $File) { Die 'say where: backup-key -File <path on a USB disk>' }
   $to = [IO.Path]::GetFullPath($File)
   foreach ($d in $Root, $Repo, $KeyDir) { if (Test-Inside $to $d) { Die "not inside $d. Choose a place outside this PC, such as a USB disk" } }
-  $k = Read-BackupKey
+  if (-not (Test-Path -LiteralPath (Split-Path $to) -PathType Container)) { Die "missing folder: $(Split-Path $to)" }
+  $near = Find-OnSameDisk (Split-Path $to) { $_.Name -like '*.dump.age' }; if ($near) { Die "a backup lies on the same place ($($near.FullName)). Whoever finds it would have both: choose another disk" }
+  $p = Read-BackupKey | ConvertFrom-Json
+  # With the second key a restored database is also usable: the second factors of the staff are encrypted with it.
+  $k = [ordered]@{ identity = $p.identity; recipient = $p.recipient; macKey = $p.macKey; dataEncryptionKey = Get-DataKey } | ConvertTo-Json -Compress
   if (-not (Write-NewFile $to "$k`n")) { Die "$to exists already" }
+  if ([IO.File]::ReadAllText($to).Trim() -cne $k) { Die "$to cannot be read back. Do not rely on it" }
   Say "copy written: $to. Whoever has it can open the backups. Keep it away from them, then test it: restore.cmd -KeyFile <path>"
 }
 function Invoke-BackupTool([string]$command, [string]$path, [hashtable]$vars, [string]$stdin = $null) {
@@ -401,13 +433,19 @@ function Invoke-BackupTool([string]$command, [string]$path, [hashtable]$vars, [s
 function Do-Backup([string]$kind = 'dev') {   # 'safety' copies are made before development is replaced and are never pruned
   $a = Read-EnvFile 'admin.env'; $f = Join-Path $Root ("backups\$kind-{0}.dump.age" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
   if ($CopyTo -and ((Test-Inside $CopyTo $Root) -or -not (Test-Path -LiteralPath $CopyTo -PathType Container))) { Die "-CopyTo must be an existing folder outside $Root" }
-  $r = Invoke-BackupTool 'create' $f @{ PGUSER = 'fesgheli_backup'; PGPASSWORD = $a.PG_BACKUP_PASSWORD; PGDATABASE = 'fesgheli_dev' }
+  if ($CopyTo) { $near = Find-OnSameDisk (Resolve-Path -LiteralPath $CopyTo).Path { $_.Length -lt 64KB -and [IO.File]::ReadAllText($_.FullName).Contains('AGE-SECRET-KEY') }; if ($near) { Die "the key of the backups lies on the same place ($($near.FullName)). Keep them on two disks" } }
+  $state = Get-KeyState
+  if ($state -eq 'missing') { Say 'WARNING: the key that opens this backup is not on this PC. Is there a copy? Without one the backup is worthless'; if ($Prune) { Die 'nothing is removed while the key is missing: older backups may be the only ones that can be opened' } }
+  elseif ($state -ne 'ok') { Die "the key on this PC does not fit: $state. No backup was made" }
+  foreach ($x in @(Get-ChildItem -LiteralPath (Join-Path $Root 'backups') -File -Filter '*.part')) { Say "note: $($x.Name) was left by a backup that was interrupted. It can be deleted" }
+  $r = Invoke-BackupTool 'create' $f @{ PGUSER = 'fesgheli_backup'; PGPASSWORD = $a.PG_BACKUP_PASSWORD; PGDATABASE = 'fesgheli_dev'; DATA_ENCRYPTION_KEY = Get-DataKey }
   if ($r.Code) { Die "backup failed: $($r.Err)" }
   Test-Backup $f
   if ($CopyTo) {
     $to = (Resolve-Path -LiteralPath $CopyTo).Path
-    foreach ($x in $f, "$f.json") { Copy-Item -LiteralPath $x -Destination $to }
-    Test-Backup (Join-Path $to (Split-Path $f -Leaf))   # reads the copy back
+    $c = Join-Path $to (Split-Path $f -Leaf); if ((Test-Path -LiteralPath $c) -or (Test-Path -LiteralPath "$c.json")) { Die "$c exists already" }
+    $why = try { foreach ($x in $f, "$f.json") { Copy-Item -LiteralPath $x -Destination $to }; $r = Invoke-BackupTool 'verify' $c @{}; if ($r.Code) { $r.Err } } catch { $_.Exception.Message }   # reads the copy back
+    if ($why) { foreach ($x in $c, "$c.json") { if (Test-Path -LiteralPath $x) { Remove-Item -LiteralPath $x } }; Die "the backup is good, but its copy is not and was removed: $why" }
     Say "copied to $to"
     if ([IO.Path]::GetPathRoot($to) -eq [IO.Path]::GetPathRoot($f)) { Say 'warning: the copy is on the same drive. It does not help when the drive fails' }
   }
@@ -421,10 +459,11 @@ function Do-Backup([string]$kind = 'dev') {   # 'safety' copies are made before 
 }
 function Test-Backup($path) { $r = Invoke-BackupTool 'verify' $path @{}; if ($r.Code) { Die "$($r.Err)".Trim() } }
 function Do-Restore {
-  $f = if ($File) { (Resolve-Path -LiteralPath $File).Path } else { (Get-ChildItem (Join-Path $Root 'backups') -File | Where-Object Name -cmatch '^dev-\d{8}-\d{6}-\d{3}\.dump(\.age)?$' | Sort-Object Name -Descending | Select-Object -First 1).FullName }
-  if (-not $f) { Die 'no backup found' }
+  $f = if ($File) { (Resolve-Path -LiteralPath $File).Path } else { (Get-ChildItem (Join-Path $Root 'backups') -File | Where-Object Name -cmatch '^dev-\d{8}-\d{6}-\d{3}\.dump\.age$' | Sort-Object Name -Descending | Select-Object -First 1).FullName }
+  if (-not $f) { Die 'no encrypted backup found' }
   $sealed = $f -like '*.age'   # files from before the encryption: .dump with .sha256
   if ($sealed) { $key = Read-BackupKey }
+  elseif (-not $Unsigned) { Die 'this file is not signed: nobody can tell who made it. If you know that it is yours, add -Unsigned' }
   elseif (-not (Test-Path -LiteralPath "$f.sha256")) { Die "no checksum beside $f" }
   elseif ((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash -ne (Get-Content -LiteralPath "$f.sha256" -Raw).Trim()) { Die 'checksum does not match: the backup is damaged or was changed' }
   $tmp = 'fesgheli_restore_check'
@@ -436,6 +475,11 @@ function Do-Restore {
   if ($r.Code) { Die "restore failed: $($r.Err)" }
   Say "restored into $tmp$(if ($sealed) { '; the rows of every table are as many as in the backup' })"
   Say "rows: $(Invoke-Sql $tmp $CountSql)"
+  $mark = if ($sealed) { "$(($r.Out | ConvertFrom-Json).dataKey)" } else { '' }; $newKey = $null
+  if ($mark -and $mark -cne (Get-DataKeyMark (Get-DataKey))) {
+    $k = "$(($key | ConvertFrom-Json).dataEncryptionKey)"; if ((Get-DataKeyMark $k) -ceq $mark) { $newKey = $k }
+    Say $(if ($newKey) { 'this backup needs the DATA_ENCRYPTION_KEY from the copy of the key. -IntoDev puts it into the settings' } else { 'WARNING: this backup was made with another DATA_ENCRYPTION_KEY. Staff cannot use their second factor until it is in config\api.dev.env' })
+  }
   if (-not $IntoDev) { Say 'the development database was not touched. Add -IntoDev to replace it.'; return }
   if ((Get-Svc 'api') -or (Get-Svc 'worker')) { Die 'stop the API and the worker first' }
   Do-Backup 'safety' | Out-Null
@@ -450,6 +494,11 @@ function Do-Restore {
   } finally {   # also after a failure: otherwise development would stay locked for its own programs
     if (-not $done) { Say 'the development database was NOT replaced; its programs get their access back' }
     Grant-Db 'fesgheli_dev' 'fesgheli_dev'
+  }
+  if ($newKey) {   # the old one stays in the file as a comment: the replaced database still needs it
+    $p = Join-Path $Cfg 'api.dev.env'
+    [IO.File]::WriteAllText($p, ((@([IO.File]::ReadAllLines($p) | ForEach-Object { if ($_ -like 'DATA_ENCRYPTION_KEY=*') { "# for ${old}: $_"; "DATA_ENCRYPTION_KEY=$newKey" } else { $_ } }) -join "`n") + "`n"), $Utf8)
+    Say 'DATA_ENCRYPTION_KEY was taken from the copy of the key'
   }
   Say "development database replaced. The previous one is kept as $old"
 }
