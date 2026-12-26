@@ -12,9 +12,9 @@ Each requirement of the owner's phase message, where it is built and what proves
 | P1.1-04 | Choose a job queue by comparison and tests | [ADR 0004](adr/0004-background-jobs.md) | Trial of three options | Tested |
 | P1.1-05 | Job engineering: retry, timeout, dead letters, duplicates, shutdown, crash | `src/jobs`, [document](BACKGROUND_JOB_ARCHITECTURE.md) | `test/jobs`, 17 tests | Tested |
 | P1.1-06 | Garnet only for what is proven, defined outage behaviour | [ADR 0003](adr/0003-garnet-in-development.md) | `test/redis`, 19 tests; `limits.test.ts` | Tested |
-| P1.1-06b | Same tests on real Redis | `ci.yml` | Passed in CI run 2 on `aaa1afe` | Independently Verified |
+| P1.1-06b | Same tests on real Redis | `ci.yml` | Passed in CI run 8 on `fa739f9` | Independently Verified |
 | P1.1-07 | Private repository, secret and history scan, real CI run | `ci.yml`, `check-secrets.mjs` | Repository is private; scans clean; gate proven red and green in CI | Independently Verified |
-| P1.1-08 | Docker build and compose start tested | `Dockerfile`, `infra/docker` | Passed in CI run 2 on `aaa1afe` | Independently Verified |
+| P1.1-08 | Docker build and compose start tested | `Dockerfile`, `infra/docker` | Passed in CI run 8 on `fa739f9` | Independently Verified |
 | P1.1-09 | Backup and disaster recovery policy | [Document](BACKUP_AND_DISASTER_RECOVERY.md) | Local restore tested | Partially Implemented, decision D-22 |
 | P1.1-10 | Old map server assessed and isolated | `back/server.mjs` | Crash reproduced, then fixed; nothing uses it | Tested, decision D-21 |
 | P1.1-11 | Permanent rules for agents | `CLAUDE.md`, `AGENTS.md` | Files | Implemented |
