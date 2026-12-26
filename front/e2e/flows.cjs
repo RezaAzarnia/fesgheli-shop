@@ -98,6 +98,12 @@ const suites = [
         await page.locator('header a:visible:has-text("درباره ما")').click()
         await page.waitForURL(/\/about/)
       }],
+      ['mobile menu: closes on browser back', async (t, page) => {
+        await page.locator('header button[aria-label="منو"]').click()
+        await page.locator('button[aria-label="منو"][aria-expanded=true]').waitFor({ state: 'attached' })
+        await page.goBack()
+        await page.locator('button[aria-label="منو"][aria-expanded=false]').waitFor({ state: 'attached', timeout: 3000 })
+      }],
     ],
   },
   {

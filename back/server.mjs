@@ -82,7 +82,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   // 1. Neshan Reverse Geocoding Proxy (v5 API)
-  if (pathname === '/api/neshan/geocode/reverse' || pathname === '/api/parsimap/geocode/reverse') {
+  if (pathname === '/api/neshan/geocode/reverse') {
     const lat = reqUrl.searchParams.get('lat');
     const lng = reqUrl.searchParams.get('lng');
 
@@ -142,7 +142,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   // 2. Neshan Search API Proxy (v3 Search API)
-  if (pathname === '/api/neshan/geocode/search' || pathname === '/api/neshan/geocode/forward' || pathname === '/api/parsimap/geocode/forward') {
+  if (pathname === '/api/neshan/geocode/search' || pathname === '/api/neshan/geocode/forward') {
     const term = reqUrl.searchParams.get('term') || reqUrl.searchParams.get('q') || '';
     const lat = parseFloat(reqUrl.searchParams.get('lat') || '35.6892');
     const lng = parseFloat(reqUrl.searchParams.get('lng') || '51.389');
