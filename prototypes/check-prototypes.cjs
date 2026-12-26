@@ -22,10 +22,10 @@ const ok = (n, c, x = '') => { if (!c) bad++; console.log(c ? 'PASS' : 'FAIL', n
     await p.click('[data-s=all]'); await shot(p, 'admin-orders-desktop'); await p.fill('#oq', '۱۰۰۲۸۵'); ok('search accepts Persian digits', (await p.locator('tbody tr').count()) === 1)
     await p.click('tbody tr .link'); ok('drawer opens', await p.isVisible('#drawer')); await shot(p, 'admin-order-drawer-desktop', false); await p.click('#adv'); ok('status advances', (await p.locator('#drawer .st').textContent()) === 'بسته‌بندی‌شده')
     await p.keyboard.press('Escape'); ok('Escape closes drawer', !(await p.isVisible('#drawer')))
-    await p.keyboard.press('Control+k'); await p.fill('#pq', 'کوپن'); ok('global search finds module', (await p.locator('#pres a').count()) === 1); await p.keyboard.press('Escape')
+    await p.keyboard.press('Control+k'); await p.fill('#pq', 'کوپن'); ok('global search finds module', (await p.locator('#pres a[href="#coupons"]').count()) === 1); await p.keyboard.press('Escape')
     await p.goto(url('admin-dashboard') + '#variants'); await p.fill('#s00', '۱۵'); await p.press('#s00', 'Tab'); ok('variant edit shows save bar', await p.isVisible('.savebar')); await shot(p, 'admin-variants-desktop')
     for (const s of ['loading', 'empty', 'error']) { await p.selectOption('#state', s); await p.waitForTimeout(80); await shot(p, 'admin-state-' + s, false) }
-    ok('18 modules in navigation', (await p.locator('#side nav a').count()) === 18, await p.locator('#side nav a').count()); ok('admin: no errors', !p.errs.length, p.errs.join())
+    ok('22 modules in navigation', (await p.locator('#side nav a').count()) === 22, await p.locator('#side nav a').count()); ok('admin: no errors', !p.errs.length, p.errs.join())
   }
   const adminM = async () => { const p = await open('admin-dashboard', 390, 844); await fits(p, 'admin 390'); await shot(p, 'admin-dashboard-mobile'); await p.click('#burger'); await p.waitForTimeout(250); ok('mobile menu opens', await p.isVisible('#side nav a')); await shot(p, 'admin-menu-mobile', false); await p.goto(url('admin-dashboard') + '#orders'); await fits(p, 'admin orders 390') }
   const home = async () => {

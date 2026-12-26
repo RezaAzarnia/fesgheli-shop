@@ -222,11 +222,13 @@ function variants() {
 const pal = $('#palette')
 const openPal = () => { back = document.activeElement; pal.hidden = false; $('#pq').value = ''; find(); $('#pq').focus() }
 const closePal = () => { if (!pal.hidden) { pal.hidden = true; back?.focus?.(); back = null } }
+// other words staff use for a module
+const ALIAS = { coupons: 'کوپن کد تخفیف', content: 'بنر اسلایدر لوگو سئو صفحه‌ها منو', marketing: 'پیامک', inventory: 'انبار', finance: 'هزینه', purchases: 'تأمین‌کننده', staff: 'نقش مجوز همکار', shipping: 'پست پیک', returns: 'تعویض سایز', settings: 'تنظیم درگاه', products: 'اکسل کالا' }
 function find() {
   const q = en($('#pq').value).trim()
   const a = ORDERS.filter((o) => !q || en(o.id + ' ' + o.name).toLowerCase().includes(q.toLowerCase())).slice(0, 4).map((o) => `<a href="#orders" data-po="${o.id}"><span>سفارش ${fa(o.id.slice(4))}، ${o.name}</span>${badge(o.s)}</a>`)
   const b = P.filter((p) => q && p.name.includes(q)).slice(0, 4).map((p) => `<a href="#variants"><span>${esc(p.name)}</span><small>${money(p.price)} تومان</small></a>`)
-  const c = Object.values(MOD).filter((m) => q && m[1].includes(q)).map((m) => `<a href="#${m[0]}"><span>${m[1]}</span><small>بخش</small></a>`)
+  const c = Object.values(MOD).filter((m) => q && (m[1] + ' ' + (ALIAS[m[0]] || '')).includes(q)).map((m) => `<a href="#${m[0]}"><span>${m[1]}</span><small>بخش</small></a>`)
   $('#pres').innerHTML = [...c, ...a, ...b].join('') || '<p>نتیجه‌ای پیدا نشد. شماره‌ی سفارش یا بخشی از نام کالا را وارد کنید.</p>'
   $$('#pres a').forEach((x) => (x.onclick = (e) => { pal.hidden = true; if (x.dataset.po) { e.preventDefault(); openOrder(x.dataset.po) } }))
 }
