@@ -9,7 +9,8 @@ param(
   [ValidateSet('all','infra','postgres','redis','api','worker','storefront')][string]$Only = 'all',
   [string]$File,          # restore: dump to use (default: newest)
   [switch]$IntoDev,       # restore: replace the development database (a safety backup is taken first)
-  [switch]$Frontend       # test: also run the storefront suites
+  [switch]$Frontend,      # test: also run the storefront suites
+  [switch]$Prune          # backup: afterwards remove automatic backups beyond the newest 14. Nothing is removed without it
 )
 $ErrorActionPreference = 'Stop'
 $Root = if ($env:FESGHELI_DEV_ROOT) { $env:FESGHELI_DEV_ROOT } else { 'D:\fesgheli-dev' }
@@ -24,6 +25,13 @@ $Utf8 = New-Object System.Text.UTF8Encoding($false)
 
 function Say($m) { Write-Host $m }
 function Die($m) { Write-Host "ERROR: $m" -ForegroundColor Red; exit 1 }
+# One command at a time changes the data of one environment. The lock disappears with the process, also after a crash.
+function Enter-Lock {
+  $h = [Security.Cryptography.SHA256]::Create(); $n = -join ($h.ComputeHash([Text.Encoding]::UTF8.GetBytes([IO.Path]::GetFullPath($Root).ToLowerInvariant())) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') }); $h.Dispose()
+  $script:Lock = New-Object Threading.Mutex($false, "Local\fesgheli-$n")
+  try { $mine = $script:Lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $mine = $true }
+  if (-not $mine) { Die "another setup, backup, restore or test is running on $Root. Nothing was changed." }
+}
 function New-Secret { $b = New-Object byte[] 32; $r = [Security.Cryptography.RandomNumberGenerator]::Create(); $r.GetBytes($b); $r.Dispose(); -join ($b | ForEach-Object { $_.ToString('x2') }) }
 function Read-EnvFile($name) {
   $p = Join-Path $Cfg $name; if (-not (Test-Path $p)) { Die "missing $p. Run setup first." }
@@ -70,9 +78,9 @@ function Get-Svc($n) {
   switch ($n) {
     'postgres'   { Get-Owned (Read-Pid (Join-Path $PgData 'postmaster.pid')) $PgBin $PgData }
     'redis'      { Get-Owned (Read-Pid $PidOf.redis) (Join-Path $Root 'redis\bin') (Join-Path $Cfg 'garnet.conf') }
-    'api'        { Get-Owned (Read-Pid $PidOf.api) $NodeExe $ApiJs }
-    'worker'     { Get-Owned (Read-Pid $PidOf.worker) $NodeExe $WorkerJs }
-    'storefront' { Get-Owned (Read-Pid $PidOf.storefront) $NodeExe $ViteJs }
+    'api'        { Get-Owned (Read-Pid $PidOf.api) $NodeExe "$Cfg\api.dev.env`" `"$ApiJs" }   # the settings file tells two environments of one repository apart
+    'worker'     { Get-Owned (Read-Pid $PidOf.worker) $NodeExe "$Cfg\api.dev.env`" `"$WorkerJs" }
+    'storefront' { Get-Owned (Read-Pid $PidOf.storefront) $NodeExe "$ViteJs`" --host 127.0.0.1 --port $($Ports.storefront) " }
   }
 }
 # Get-NetTCPConnection takes about 3 s per call, so it is used only to name the owner of a taken port.
@@ -96,14 +104,14 @@ function Start-Detached([string]$exe, [string]$argv, [string]$cwd, [hashtable]$v
   Die "$exe ended at once. See $log.err.log"
 }
 # ---- Redis protocol, just enough for PING/SHUTDOWN without a client program ----
-function Invoke-Redis([string[]]$cmd) {
+function Invoke-Redis([string[]]$cmd, [string]$db = '0') {
   $pw = (Read-EnvFile 'redis.env').REDIS_PASSWORD
   $c = New-Object Net.Sockets.TcpClient
   try {
     $c.Connect('127.0.0.1', $Ports.redis); $s = $c.GetStream(); $s.ReadTimeout = 5000
     $enc = { param($a) "*$($a.Count)`r`n" + (($a | ForEach-Object { "`$$($_.Length)`r`n$_`r`n" }) -join '') }
     $rd = New-Object IO.StreamReader($s)
-    foreach ($x in @(@('AUTH', $pw), $cmd)) { $b = [Text.Encoding]::ASCII.GetBytes((& $enc $x)); $s.Write($b, 0, $b.Length); $line = $rd.ReadLine(); if ($line -like '-*') { return $line } }
+    foreach ($x in @(@('AUTH', $pw), @('SELECT', $db), $cmd)) { $b = [Text.Encoding]::ASCII.GetBytes((& $enc $x)); $s.Write($b, 0, $b.Length); $line = $rd.ReadLine(); if ($line -like '-*') { return $line } }
     $line
   } catch { "-ERR $($_.Exception.Message)" } finally { $c.Close() }
 }
@@ -125,7 +133,18 @@ function New-Db($db, $prefix) {
 }
 # Queue tables live in their own schema. Created here, so the migration role needs no right on the database.
 function Add-JobSchema($db, $prefix) { Invoke-Sql $db "SET client_min_messages=warning; CREATE SCHEMA IF NOT EXISTS pgboss AUTHORIZATION ${prefix}_migrator;" | Out-Null }
-function Build-Api { & npm.cmd --prefix $Api run -s build | Out-Null; if ($LASTEXITCODE) { Die 'the API build failed. Run: npm --prefix apps/api ci, then npm --prefix apps/api run build' } }
+# Environments share the build folder, so only one builds at a time, and an unchanged source is not built again under a running API.
+function Build-Api {
+  $m = New-Object Threading.Mutex($false, 'Local\fesgheli-build')
+  try { $m.WaitOne() | Out-Null } catch [Threading.AbandonedMutexException] { }
+  try {
+    $stamp = Join-Path $Api 'dist\.built-from'; $now = "$((@(Get-ChildItem (Join-Path $Api 'src'), (Join-Path $Api 'prisma') -Recurse -File | Where-Object FullName -notmatch '\\src\\generated\\') + @(Get-Item (Join-Path $Api 'package-lock.json'), (Join-Path $Api 'tsconfig*.json')) | Sort-Object FullName | ForEach-Object { "$($_.FullName)=$((Get-FileHash $_.FullName).Hash)" }) -join "`n")"
+    $built = { if (Test-Path $ApiJs) { "$now`n$((Get-Item $ApiJs).LastWriteTimeUtc.Ticks)" } }
+    if ((Test-Path $stamp) -and [IO.File]::ReadAllText($stamp) -eq (& $built)) { return }
+    & npm.cmd --prefix $Api run -s build | Out-Null; if ($LASTEXITCODE) { Die 'the API build failed. Run: npm --prefix apps/api ci, then npm --prefix apps/api run build' }
+    [IO.File]::WriteAllText($stamp, (& $built), $Utf8)
+  } finally { $m.ReleaseMutex(); $m.Dispose() }
+}
 function Invoke-Migrate($which) {
   $m = Read-EnvFile "migrate.$which.env"
   $r = Invoke-Native $NodeExe @((Join-Path $Api 'node_modules\prisma\build\index.js'),'migrate','deploy') @{ MIGRATE_DATABASE_URL = $m.MIGRATE_DATABASE_URL; CHECKPOINT_DISABLE = '1' } $Api -Capture
@@ -226,7 +245,7 @@ host all              all                                              ::/0     
   $verb = if ($have -contains 'fesgheli_backup') { 'ALTER' } else { 'CREATE' }
   Invoke-Sql 'postgres' "$verb ROLE fesgheli_backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE CONNECTION LIMIT 2 PASSWORD '$($adm.PG_BACKUP_PASSWORD)'; GRANT pg_read_all_data TO fesgheli_backup; REVOKE CONNECT ON DATABASE postgres FROM PUBLIC;" | Out-Null
   $dbs = (Invoke-Sql 'postgres' 'SELECT datname FROM pg_database') -split "`r?`n"
-  foreach ($w in 'dev','test') { if ($dbs -notcontains "fesgheli_$w") { New-Db "fesgheli_$w" "fesgheli_$w"; Say "created database fesgheli_$w" } else { Add-JobSchema "fesgheli_$w" "fesgheli_$w" } }
+  foreach ($w in 'dev','test') { if ($dbs -notcontains "fesgheli_$w") { New-Db "fesgheli_$w" "fesgheli_$w"; Say "created database fesgheli_$w" } else { Grant-Db "fesgheli_$w" "fesgheli_$w"; Add-JobSchema "fesgheli_$w" "fesgheli_$w" } }
 
   foreach ($n in 'setup','start','stop','restart','status','health','backup','restore','test') {
     [IO.File]::WriteAllText((Join-Path $Root "scripts\$n.cmd"), "@echo off`r`nrem generated by fesgheli.ps1 setup`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\fesgheli.ps1`" $n %*`r`n", $Utf8)
@@ -250,6 +269,9 @@ function Start-Svc($n) {
       $p = Start-Detached $RedisExe "--config-import-path `"$Cfg\garnet.conf`"" (Join-Path $Root 'redis\bin') @{ DOTNET_ROOT = (Join-Path $Root 'redis\dotnet'); DOTNET_CLI_TELEMETRY_OPTOUT = '1' } "$Root\redis\logs\stdio"
       [IO.File]::WriteAllText($PidOf.redis, "$($p.Id)", $Utf8)
       if (-not (Wait-Until { $p.HasExited -or (Invoke-Redis @('PING')) -eq '+PONG' } 25) -or $p.HasExited) { Die "Garnet did not answer. See $Root\redis\logs" }
+      # Garnet 2.2.15 splits a database other than 0 when several connections are the first to open it: each sees only its own keys (ADR 0003).
+      # Database 1 (tests) is therefore opened once, by one connection, before anyone else can.
+      if ((Invoke-Redis @('SET', 'fes:opened', '1', 'PX', '1000') '1') -ne '+OK') { Die "Garnet database 1 cannot be written. See $Root\redis\logs" }
     }
     'api' {
       if (-not (Test-Path $ApiJs)) { Die 'the API is not built. Run: npm --prefix apps/api run build' }
@@ -324,16 +346,19 @@ function Do-Health {
 
 # ---- backup / restore ----
 $CountSql = "SELECT string_agg(t.relname || '=' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM public.%I', t.relname), false, true, '')))[1]::text, ',' ORDER BY t.relname) FROM pg_class t WHERE t.relnamespace='public'::regnamespace AND t.relkind='r'"
-function Do-Backup {
-  $a = Read-EnvFile 'admin.env'; $f = Join-Path $Root ("backups\dev-{0}.dump" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+function Do-Backup([string]$kind = 'dev') {   # 'safety' copies are made before development is replaced and are never pruned
+  $a = Read-EnvFile 'admin.env'; $f = Join-Path $Root ("backups\$kind-{0}.dump" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
   $r = Invoke-Native (Join-Path $PgBin 'pg_dump.exe') @('-h','127.0.0.1','-p',$Ports.postgres,'-U','fesgheli_backup','-d','fesgheli_dev','-Fc','--serializable-deferrable','-f',"$f.part") @{ PGPASSWORD = $a.PG_BACKUP_PASSWORD } $Root -Capture
   if ($r.Code) { Remove-Item "$f.part" -ErrorAction SilentlyContinue; Die "backup failed: $($r.Err)" }
   $r = Invoke-Native (Join-Path $PgBin 'pg_restore.exe') @('-l',"$f.part") @{} $Root -Capture
   if ($r.Code) { Die 'the new backup cannot be read' }
   Move-Item "$f.part" $f
   [IO.File]::WriteAllText("$f.sha256", (Get-FileHash $f -Algorithm SHA256).Hash, $Utf8)
-  # Keep the newest 14; only files with our own name pattern are considered.
-  Get-ChildItem (Join-Path $Root 'backups') -Filter 'dev-*.dump' | Where-Object Name -match '^dev-\d{8}-\d{6}-\d{3}\.dump$' | Sort-Object Name -Descending | Select-Object -Skip 14 | ForEach-Object { Remove-Item $_.FullName, "$($_.FullName).sha256" -ErrorAction SilentlyContinue }
+  if ($Prune -and $kind -eq 'dev') {   # asked for by a person: one exact file after the other, each one named
+    foreach ($old in @(Get-ChildItem -LiteralPath (Join-Path $Root 'backups') -File | Where-Object Name -cmatch '^dev-\d{8}-\d{6}-\d{3}\.dump$' | Sort-Object Name -Descending | Select-Object -Skip 14)) {
+      Remove-Item -LiteralPath $old.FullName; if (Test-Path -LiteralPath "$($old.FullName).sha256") { Remove-Item -LiteralPath "$($old.FullName).sha256" }; Say "removed old backup: $($old.Name)"
+    }
+  }
   Say "backup written: $f ($([math]::Round((Get-Item $f).Length/1KB,1)) KB)"
   $f
 }
@@ -352,11 +377,11 @@ function Do-Restore {
   Say "rows: $(Invoke-Sql $tmp $CountSql)"
   if (-not $IntoDev) { Say 'the development database was not touched. Add -IntoDev to replace it.'; return }
   if ((Get-Svc 'api') -or (Get-Svc 'worker')) { Die 'stop the API and the worker first' }
-  Do-Backup | Out-Null
+  Do-Backup 'safety' | Out-Null
   $old = 'fesgheli_dev_before_{0}' -f (Get-Date -Format 'yyyyMMddHHmmss')
   Invoke-Sql 'postgres' "REVOKE CONNECT ON DATABASE fesgheli_dev FROM fesgheli_dev_app, fesgheli_dev_migrator, fesgheli_backup; SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='fesgheli_dev';" | Out-Null
-  Invoke-Sql 'postgres' "ALTER DATABASE fesgheli_dev RENAME TO $old;" | Out-Null
-  Invoke-Sql 'postgres' "ALTER DATABASE $tmp RENAME TO fesgheli_dev;" | Out-Null
+  # Both names change together: a stop in between cannot leave the PC without a development database.
+  Invoke-Sql 'postgres' "BEGIN; ALTER DATABASE fesgheli_dev RENAME TO $old; ALTER DATABASE $tmp RENAME TO fesgheli_dev; COMMIT;" | Out-Null
   Grant-Db 'fesgheli_dev' 'fesgheli_dev'
   Say "development database replaced. The previous one is kept as $old"
 }
@@ -382,6 +407,7 @@ function Do-Test {
   if ($fail) { Die "$fail step(s) failed" }; Say 'all tests passed'
 }
 
+if ($Command -in 'setup','backup','restore','test','reset-test-db') { Enter-Lock }
 switch ($Command) {
   'setup'         { Do-Setup }
   'start'         { Get-Names | ForEach-Object { Start-Svc $_ } }
