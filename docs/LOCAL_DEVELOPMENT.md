@@ -45,6 +45,9 @@ Fingerprints: `D:\fesgheli-dev\downloads\SHA256SUMS`. PostgreSQL and Garnet limi
 In `apps/api`: `npm run lint`, `typecheck`, `build`, `test`, `openapi` (rewrites `openapi.json`), `probe:redis` (which Redis commands the running server supports).
 Tests use only `fesgheli_test`, with a role that cannot open the development database.
 
+**Signing in locally.** `SMS_PROVIDER=sandbox` sends nothing: codes are written to `D:\fesgheli-dev\config\sms-sandbox.log`. First owner: `node --env-file=D:\fesgheli-dev\config\api.dev.env dist/staff/create-owner-cli.js --email you@example.com --name "Your Name"` in `apps/api`. The configuration refuses the sandbox in production.
+After an update that needs new settings, run `setup`: it adds the missing ones and keeps the others.
+
 A schema change: edit `prisma/schema.prisma`, write the SQL migration **with its grants**, run `setup`, run the tests. The drift test compares both.
 
 ## Docker

@@ -42,7 +42,7 @@ A deduplicated id works while the job row exists (7 days). Lasting protection be
 
 | Job | Created when, by | Payload | Limit, retries | Safe to repeat because | Phase |
 |---|---|---|---|---|---|
-| `auth.cleanup` | Daily 03:30 by schedule | none | 60 s, 3 | Deletes only rows past their date | 2 |
+| `auth.cleanup` | Daily 03:30 by schedule | none | 600 s, 3 | Deletes only sessions that ended over 90 days ago, 1,000 at a time | 2, built |
 | `reservation.expire` | Checkout, for +15 min | order id | 30 s, 5 | Locks the order and checks its state | 4, planned |
 | `payment.recheck` | Unknown payment result | attempt id | 30 s, 8 | Asks the provider, writes once under a lock | 4, planned |
 | `sms.send` | Order events | message id | 15 s, 3 | Message state; `UNKNOWN` is not resent | 4, planned |

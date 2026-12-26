@@ -1,6 +1,6 @@
 # Security architecture
 
-Status: design. The Phase 1 parts (database roles, validation, headers, CORS, limits, timeouts, redaction, logging) are implemented and tested locally; see [ENGINEERING_COMPLIANCE_MATRIX.md](ENGINEERING_COMPLIANCE_MATRIX.md). The rest is not implemented. Verification target: OWASP ASVS Level 2 for the parts we use, plus the OWASP API Security Top 10.
+Status: sections 1 to 6 and 8 are built and tested locally for sign-in and staff (Phases 1 and 2); the rest comes with its module, see [ENGINEERING_COMPLIANCE_MATRIX.md](ENGINEERING_COMPLIANCE_MATRIX.md). Verification target: OWASP ASVS Level 2 for the parts we use, plus the OWASP API Security Top 10.
 Threats are in [THREAT_MODEL.md](THREAT_MODEL.md). Numbers below are proposed starting values, kept in configuration.
 
 ## 1. Principles
@@ -10,28 +10,9 @@ Threats are in [THREAT_MODEL.md](THREAT_MODEL.md). Numbers below are proposed st
 3. Test doubles (fake SMS, fake gateway) live in separate modules, and the application refuses to start in production if one is selected.
 4. There is no universal code, hidden login or debug switch in any environment.
 
-## 2. Customer sign-in
+## 2. Customer sign-in, 3. Staff sign-in
 
-| Control | Value |
-|---|---|
-| Code | 6 random digits from a cryptographic generator, valid 2 minutes, single use |
-| Storage | HMAC with a server secret, in Redis with expiry. Never logged |
-| Wrong attempts | 5 per code, then the code is void |
-| Resend | After 60 s; 5 per phone per hour, 10 per day |
-| Per IP and global | Limits and a daily SMS spending alarm, to stop SMS pumping |
-| Answer | Same text and similar timing for known and unknown numbers |
-| Session | 256-bit random token; only its SHA-256 is stored. 30 days, 14 idle |
-
-The current design shows 5 digits; moving to 6 changes the OTP screen by one box.
-
-## 3. Staff sign-in
-
-- Invitation only. Password of 12 or more characters, checked against a common-password list, hashed with Argon2id (starting at 64 MiB, 3 passes, tuned on the real server).
-- TOTP is mandatory, with ten single-use recovery codes stored as hashes. The TOTP secret is encrypted.
-- Session: 12 hours, 30 minutes idle. Refund approval, role changes and exports need MFA from the last 10 minutes.
-- Five failures start a growing delay per account and per IP. A permanent lock is avoided, because an attacker could use it to lock staff out.
-- Suspending a person or changing a role revokes their sessions at once.
-- MFA reset needs another owner, or a documented server-side command. **Two owner accounts are recommended.**
+Values, flows and failure behaviour: [AUTHENTICATION_ARCHITECTURE.md](AUTHENTICATION_ARCHITECTURE.md).
 
 ## 4. Sessions, cookies, CSRF
 
@@ -44,14 +25,12 @@ The current design shows 5 digits; moving to 6 changes the OTP screen by one box
 - `__Host-` cookies cannot be shared between the subdomains.
 - State-changing requests need an allow-listed `Origin` and a CSRF token header. Subdomains count as the same site, so SameSite alone is not enough.
 - The gateway callback is the only exception; it relies on server verification.
-- The session id changes at sign-in and at MFA.
+- The session token changes at sign-in and at each repeated second factor.
 - No tokens in `localStorage`.
 
 ## 5. Authorisation
 
-- Guards run in order: session, account status, permission, then ownership.
-- Ownership is part of the query (`WHERE id = $1 AND customer_id = $2`), so forgetting an `if` cannot leak a record.
-- Tests go through every customer and staff route with the wrong identity.
+[AUTHORIZATION_ARCHITECTURE.md](AUTHORIZATION_ARCHITECTURE.md) and [PERMISSION_MATRIX.md](PERMISSION_MATRIX.md).
 
 ## 6. Input, output, transport
 
@@ -79,8 +58,7 @@ SVG is refused. Files are served from a separate path or host with `nosniff`. Cu
 | Group | Start value |
 |---|---|
 | Public read | 120 per minute per IP |
-| OTP request, verify | See section 2 |
-| Staff sign-in | 10 per 15 minutes per IP |
+| OTP request, verify; staff sign-in | [AUTHENTICATION_ARCHITECTURE.md](AUTHENTICATION_ARCHITECTURE.md) |
 | Checkout | 10 per minute per customer |
 | Coupon attempts | 10 per 10 minutes per customer |
 | Map proxy | 30 per minute per session, plus a daily quota |
@@ -95,13 +73,7 @@ If Redis is down, sign-in, OTP and checkout refuse requests; browsing continues.
 - Card data never touches our servers. Only the masked number returned by the gateway is kept.
 - Logs drop cookies, authorisation headers, codes, tokens, addresses and full phone numbers. A test checks this.
 
-| Data | Kept for (proposal, needs legal confirmation) |
-|---|---|
-| Orders, payments, invoices | As tax law requires |
-| Closed customer account | Personal fields anonymised, except those legally needed on orders |
-| Security events | 12 months |
-| Audit log | 24 months or longer |
-| Guest carts | 30 days |
+Periods: [DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md).
 
 ## 10. Audit and detection
 

@@ -11,8 +11,8 @@ Statuses, in order: Not Applicable, Not Assessed, Planned, Partially Implemented
 | ENG-02 | Lifecycle sheets | All | 1 onward | Low | [Template](ENGINEERING_STANDARDS.md) | Review | Sheets in the architecture documents | Implemented | Depends on discipline | |
 | ENG-03 | Database integrity | database | 1 | High | `prisma/migrations` | `database.test.ts` | [Phase 1.1](PHASE_1_1_REPORT_FA.md) | Tested | | |
 | ENG-04 | Schema draft of release 1.0 | database | 3 to 5 | Medium | [schema-draft.sql](database/schema-draft.sql) | `check-schema.mjs`, 28 checks | 59 tables | Planned | Embedded database, one connection | |
-| ENG-05 | Retention and deletion | database | 2 to 5 | High | [DATA_LIFECYCLE_POLICY.md](DATA_LIFECYCLE_POLICY.md) | None | Policy only | Planned | Legal periods not confirmed | D-23 |
-| ENG-06 | External calls | SMS, payment, map | 2, 4 | High | [ERROR_HANDLING_POLICY.md](ERROR_HANDLING_POLICY.md) | None | Policy only | Planned | No provider chosen | D-06, D-07 |
+| ENG-05 | Retention and deletion | database | 2 to 7 | High | [DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md), `auth.cleanup` | Session cleanup in `customer.test.ts` | [Phase 2](PHASE_2_REPORT_FA.md) | Partially Implemented | Legal periods not confirmed | D-23 |
+| ENG-06 | External calls | SMS, payment, map | 2, 4 | High | `src/sms`, [ERROR_HANDLING_POLICY.md](ERROR_HANDLING_POLICY.md) | `unit/sms.test.ts` | [Phase 2](PHASE_2_REPORT_FA.md) | Partially Implemented | No provider chosen | D-06, D-07 |
 | ENG-07 | Background jobs | jobs | 1.1 | High | `src/jobs`, [ADR 0004](adr/0004-background-jobs.md) | `jobs.test.ts` | [Phase 1.1](PHASE_1_1_REPORT_FA.md) | Tested | Delivery is at least once, so each handler must be repeatable | |
 | ENG-08 | Push notifications | notifications | After 1.0 | Low | [NOTIFICATION_ARCHITECTURE.md](NOTIFICATION_ARCHITECTURE.md) | None | Design only | Planned | Reach in Iran unknown | |
 | SEC-01 | Least privilege in the database | database | 1 | High | `init-roles.sql`, migrations | `database.test.ts` | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | Production roles not created | |
@@ -23,7 +23,13 @@ Statuses, in order: Not Applicable, Not Assessed, Planned, Partially Implemented
 | SEC-06 | Clean logs | logging | 1 | High | `redact.ts`, `logger.ts` | `redact.test.ts` | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | New field names must be added | |
 | SEC-07 | Dependencies | supply chain | 1 | Medium | Lock files, exact versions | `npm audit` | 0 findings, 2026-12-26 | Tested | Runs by hand until CI is on | |
 | SEC-08 | Append-only audit trail | database | 1 | High | Trigger and grants | `database.test.ts` | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | A database superuser can still change it | |
-| SEC-09 | Sign-in, sessions, permissions, CSRF | auth, access | 2 | Critical | [SECURITY_ARCHITECTURE.md](SECURITY_ARCHITECTURE.md) | None | Design only | Planned | All of it | |
+| SEC-09 | Customer sign-in | auth | 2 | Critical | `src/auth`, [design](AUTHENTICATION_ARCHITECTURE.md) | `auth/customer.test.ts` | [Phase 2](PHASE_2_REPORT_FA.md) | Tested | No real SMS provider; SIM swap | D-06 |
+| SEC-10 | Staff sign-in and MFA | staff | 2 | Critical | `src/staff` | `auth/staff.test.ts` | [Phase 2](PHASE_2_REPORT_FA.md) | Tested | No screen yet; hash cost to be measured on the real server |  |
+| SEC-11 | Sessions and devices | auth, staff | 2 | Critical | [Design](SESSION_AND_DEVICE_MANAGEMENT.md) | `auth/*.test.ts` | [Phase 2](PHASE_2_REPORT_FA.md) | Tested |  |  |
+| SEC-12 | Permissions, separation of duties | access | 2 | Critical | `src/access`, [matrix](PERMISSION_MATRIX.md) | `auth/access.test.ts` | [Phase 2](PHASE_2_REPORT_FA.md) | Tested | Refund by two people comes in Phase 4 | D-05 |
+| SEC-13 | CSRF, CORS, origin | access | 2 | High | `access.guard.ts`, `app.ts` | `auth/access.test.ts` | [Phase 2](PHASE_2_REPORT_FA.md) | Tested | Real domains and TLS in Phase 7 |  |
+| SEC-14 | Audit trail content | audit | 2 | High | `src/audit` | `auth/staff.test.ts` | [Phase 2](PHASE_2_REPORT_FA.md) | Tested | Copy outside the server in Phase 7 |  |
+| SEC-15 | Privacy, customer requests | customers | 6 | High | [DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md) | None | Policy only | Planned | Legal review | D-23 |
 | CON-01 | Atomic counters | redis | 1 | High | Lua scripts | `redis/contract.test.ts` | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | Garnet needs a special setting | |
 | CON-02 | Checkout, stock, payment, refund | orders | 4 | Critical | [CONCURRENCY_AND_IDEMPOTENCY.md](CONCURRENCY_AND_IDEMPOTENCY.md) | None | Design only | Planned | All of it | |
 | OPS-01 | Health, recovery after a crash | infra | 1 | Medium | `health`, `fesgheli.ps1` | `test-environment.ps1` | [Phase 1.1](PHASE_1_1_REPORT_FA.md) | Tested | Power loss not simulated | |

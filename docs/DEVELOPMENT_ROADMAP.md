@@ -30,6 +30,7 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 - **Accepted when:** one command starts everything from a clean clone; migrations run on an empty database; malformed requests do not crash the API; storefront tests are no worse than the baseline; `npm audit` shows no critical or high issue.
 
 ### Phase 2: sign-in, permissions, security
+- **State: Locally Verified, External Verification Pending.** Result: [PHASE_2_REPORT_FA.md](PHASE_2_REPORT_FA.md).
 - **Work:** OTP with sandbox SMS, sessions, staff password and MFA, roles, audit log, rate limits, CSRF.
 - **Accepted when:** every route has a declared rule; the wrong-identity matrix passes; OTP limits, expiry and revocation tests pass; production start is refused with sandbox adapters.
 
@@ -69,7 +70,7 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 | D-23 | Legal retention of orders, payments and customer data | Ask your accountant and lawyer; nothing is deleted until then | Launch |
 | D-03 | Brand spelling | **Fesgheli, pending final confirmation.** Kept in one setting | Launch |
 | D-04 | Remove unused Parsimap code | **Done** after checking dependencies | |
-| D-05 | Staff list, roles, second owner | Two owners, seven roles as proposed | Phase 2 |
+| D-05 | People and their roles, second owner | Two owners. Eight roles as in [PERMISSION_MATRIX.md](PERMISSION_MATRIX.md); check what each may do | Phase 5 |
 | D-06 | SMS provider | Choose by delivery rate and template approval | Real SMS |
 | D-07 | Payment gateway(s) | One gateway at launch | Real payment |
 | D-08 | Stock hold time | 15 minutes, longer if the gateway session is longer | Phase 4 |

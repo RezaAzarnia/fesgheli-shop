@@ -55,27 +55,9 @@ Homepage rules, chosen to stay far from a page builder:
 - Changes are a draft with a phone preview until published. Previous versions can be restored.
 - Text is stored as structured content, never as raw HTML or script.
 
-## Proposed roles
+## Roles
 
-| Permission area | Owner | Manager | Catalogue | Warehouse | Support | Finance | Content |
-|---|---|---|---|---|---|---|---|
-| Products, variants, prices | ✔ | ✔ | ✔ | read | read | read | read |
-| Publish products | ✔ | ✔ | ✔ | | | | |
-| Stock adjustment | ✔ | ✔ | | ✔ | | | |
-| Orders: fulfil | ✔ | ✔ | | ✔ | | | |
-| Orders: cancel | ✔ | ✔ | | | ✔ | | |
-| Full customer contact details | ✔ | ✔ | | on open orders | ✔ | | |
-| Payments | ✔ | read | | | read | ✔ | |
-| Refund: request | ✔ | ✔ | | | ✔ | ✔ | |
-| Refund: approve | ✔ | | | | | ✔ | |
-| Coupons | ✔ | ✔ | | | read | read | |
-| Content and reviews | ✔ | ✔ | | | reviews | | ✔ |
-| Reports | ✔ | ✔ | | stock | | ✔ | |
-| Staff, roles, settings | ✔ | | | | | | |
-| Audit and security | ✔ | read | | | | | |
-
-Each person has one role. The seven columns are starting points; the owner can edit them. The prototype matrix shows five of them.
-Hiding a menu item is only a convenience. The server checks every request.
+Eight roles, as built: [PERMISSION_MATRIX.md](PERMISSION_MATRIX.md). Reasons: [AUTHORIZATION_ARCHITECTURE.md](AUTHORIZATION_ARCHITECTURE.md).
 
 ## Rules for all modules
 

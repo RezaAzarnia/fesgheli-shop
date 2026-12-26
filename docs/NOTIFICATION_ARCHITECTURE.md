@@ -1,6 +1,6 @@
 # Notification architecture
 
-SMS arrives with Phases 2 and 4. **Push is not part of release 1.0**: this document fixes its rules so that nothing has to be rebuilt. No push code exists.
+The SMS adapter for sign-in codes is built ([AUTHENTICATION_ARCHITECTURE.md](AUTHENTICATION_ARCHITECTURE.md), section 2). Order messages come in Phase 4. **Push is not part of release 1.0**: this document fixes its rules so that nothing has to be rebuilt. No push code exists.
 
 ## 1. One message, one life
 

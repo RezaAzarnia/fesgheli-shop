@@ -19,3 +19,30 @@ Each requirement of the owner's phase message, where it is built and what proves
 | P1.1-10 | Old map server assessed and isolated | `back/server.mjs` | Crash reproduced, then fixed; nothing uses it | Tested, decision D-21 |
 | P1.1-11 | Permanent rules for agents | `CLAUDE.md`, `AGENTS.md` | Files | Implemented |
 | P1.1-13 | Quality gate, independent review | [Report](PHASE_1_1_REPORT_FA.md) | Review by a second agent without the author's notes | Tested |
+
+## Phase 2
+
+Paths are inside `apps/api`; tests inside `apps/api/test`.
+
+| ID | Requirement | Where | Proof | Status |
+|---|---|---|---|---|
+| P2-01 | Customer sign-in: number form, random code, HMAC, expiry, attempts, resend, single use, replay | `src/auth/otp.service.ts`, `phone.ts`, `customer-auth.ts` | `auth/customer.test.ts`, `unit/auth.test.ts` | Tested |
+| P2-02 | SMS adapter: errors, timeout, retry, cost limit, no double sending, impossible test provider in production | `src/sms`, `config/env.ts` | `unit/sms.test.ts`, `unit/env.test.ts` | Tested; real provider: external, D-06 |
+| P2-02b | SMS delivery status | Message log | None | Planned for Phase 4, needs the provider's reports |
+| P2-03 | Staff sign-in: Argon2id, password rules, MFA, delay, recovery, controlled creation | `src/staff`, `src/auth/password.ts`, `totp.ts` | `auth/staff.test.ts`, RFC 6238 vectors | Tested |
+| P2-04 | First owner without a default password | `src/staff/create-owner-cli.ts` | `auth/staff.test.ts`, "first owner" | Tested |
+| P2-05 | Sessions: devices, expiry, revocation, rotation, fixation, limits, cleanup | `session-rules.ts`, `customer-sessions.ts`, `staff-sessions.ts`, `cleanup.ts` | `auth/customer.test.ts`, `auth/staff.test.ts` | Tested |
+| P2-06 | Refresh tokens and their reuse | Not used: [ADR 0006](adr/0006-opaque-sessions.md) | Reuse of a rotated session token is tested instead | Not Applicable |
+| P2-07 | Permissions: deny by default, server side, no escalation | `src/access` | `auth/access.test.ts`: every route from the running app × every role | Tested |
+| P2-08 | Permission matrix | [PERMISSION_MATRIX.md](PERMISSION_MATRIX.md) | `unit/permission-matrix.test.ts` | Tested; the owner still has to confirm the rights, D-05 |
+| P2-09 | IDOR, BOLA | Owner in the query | Two customers, two staff members | Tested for sessions; repeated for each new resource |
+| P2-10 | Mass assignment, input, output, errors | DTOs, `ProblemFilter` | `auth/access.test.ts`, `security/http.test.ts` | Tested |
+| P2-11 | CSRF, CORS | `access.guard.ts`, `app.ts` | `auth/customer.test.ts`, `auth/access.test.ts` | Tested |
+| P2-12 | SQL injection, XSS, SSRF | Prisma parameters; JSON only; no address from users is fetched | `security/http.test.ts`; hostile numbers and tokens | Tested for today's routes; XSS again with the interfaces |
+| P2-13 | Audit trail | `src/audit`, tables and triggers | `auth/staff.test.ts`, `integration/database.test.ts` | Tested |
+| P2-14 | Tamper protection | Trigger, grants | Refused even for the owner of the table | Partially Implemented: copy outside the server in Phase 7 |
+| P2-15 | Failure tests: PostgreSQL, Redis, SMS down, restart, lost network, parallel use | Section "when a service is down", "interruptions" | `auth/customer.test.ts` | Tested |
+| P2-16 | Contracts and states for the interfaces | [AUTHENTICATION_ARCHITECTURE.md](AUTHENTICATION_ARCHITECTURE.md), section 4; `openapi.json` | The file is compared with the code | Implemented; screens in Phases 5 and 6 |
+| P2-17 | Privacy and retention | [DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md) | Session cleanup | Partially Implemented, D-23 |
+| P2-18 | End-to-end test in a browser | None: no screen uses the API yet | HTTP journeys with cookies, Origin and CSRF token | Planned for Phases 5 and 6 |
+| P2-19 | Same tests on real Redis, in CI and in Docker | `ci.yml`, `infra/docker` | Not run | Implemented, external |

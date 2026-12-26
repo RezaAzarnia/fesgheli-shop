@@ -55,6 +55,13 @@ flowchart LR
 | T-26 | Using our map key for free | M | L | Session, limits, cache, quota | Limit test |
 | T-27 | Data loss or ransomware | L | H | Offsite, versioned backups, restore tests | Restore drill |
 | T-28 | Denying an action | M | M | Append-only audit and history | UPDATE refused by the database |
+| T-29 | Keeping staff out by failing their sign-in on purpose | M | M | Delay per address; the account-wide one starts at 50 and ends after 15 minutes | Works from another address |
+| T-30 | Stolen database copy | L | H | Tokens hashed, codes HMAC, TOTP secrets encrypted, keys outside the database | Rows searched for secrets |
+| T-31 | Reusing a code from the authenticator app | M | H | Each step once | Two sign-ins, one code |
+| T-32 | Invitation link read by someone else | L | H | 48 hours, once, shown only to the owner, audited | Link used twice |
+| T-33 | Test SMS provider or fixed code in production | L | H | Refused by configuration and by the class; no fixed code exists | Start refused |
+
+Tested in Phase 2: T-06 (sessions), T-07, T-08, T-10, T-11, T-12, T-16, T-22, T-28 to T-33. The others wait for their module.
 
 ## 5. Risks that remain
 

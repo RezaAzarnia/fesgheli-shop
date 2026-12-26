@@ -1,6 +1,6 @@
 # Sessions and devices
 
-Design for Phase 2. Nothing here is implemented yet. Tables: `customer_sessions`, `staff_sessions`.
+Built in Phase 2: `apps/api/src/auth/session-rules.ts`, `customer-sessions.ts`, `src/staff/staff-sessions.ts`. Tables: `customer_sessions`, `staff_sessions`.
 
 ## 1. Model
 
@@ -31,21 +31,33 @@ A device id, user agent or IP **sent by the client is never proof of identity**.
 
 | Event | Effect |
 |---|---|
-| Sign-in, MFA passed | New token and new row; the earlier token ends (`ROTATED`). This stops session fixation |
-| Sign out | This row ends, the cookie is cleared, the push link of this browser is cut |
+| Sign-in | New token and new row; an earlier session of this browser ends (`LOGOUT`). This stops session fixation |
+| Second factor repeated (staff) | New token, same end time; the old one ends as `ROTATED` |
+| Sign out | This row ends and the cookie is cleared |
 | Sign out everywhere | All rows end, the current one included |
 | End one device from the list | Allowed only for the owner's own rows; another id gives 404 |
-| Phone changed | All other sessions end |
+| Customer blocked | All sessions end in the same transaction |
+| Phone changed | All other sessions end. Phase 6 |
 | Password or role changed, suspended | All sessions of that person end in the same transaction |
 | Expired token used | 401, cookie cleared |
-| **Revoked token used** | 401 and a security event. If it ended by rotation, the token was copied: all sessions of the account end and the customer is told |
+| Ended token used | 401 |
+| **Rotated token used** | 401, all sessions of the person end, critical security event: the token was copied |
 | Database down | 503. A session is never accepted without a check |
-| Two requests during rotation | The old token is accepted for 10 seconds for reads only, so an open tab does not raise a false alarm |
+| Two requests during rotation | The old token may still read for 10 seconds, so an open tab raises no false alarm. A write with it counts as theft |
+| A network loss swallows the new cookie | The next request looks like theft and ends everything. Safe and rare; the person signs in again |
 
 ## 4. Device list
 
 The customer and staff account pages show browser, system, approximate time and "this device", with "end" and "end all". The IP is shown to the account's owner only in shortened form.
 
-## 5. Tests required in Phase 2
+## 5. Why customers have no rotation in between
 
-Two devices at once; ending one leaves the other; end all; expiry and idle limits with a controlled clock; fixation; reuse of a rotated token; role change during a request; another customer's session id; forged and truncated tokens; database failure during the check.
+Rotating while browsing needs the answer to arrive. On mobile networks answers get lost, and each loss would sign the customer out everywhere. A customer's token changes at each sign-in; the 14-day idle limit and the device list limit the damage of a stolen one.
+
+## 6. Rules in the database
+
+A trigger refuses to revive a session, move its end later or change its token. `staff_sessions.mfa_verified_at` is mandatory: no staff session can exist before the second factor.
+
+## 7. Tests
+
+`test/auth/customer.test.ts`, `staff.test.ts`, `database.test.ts`: two devices, end one, end all, absolute and idle limits, fixation, forged tokens, reuse after rotation, parallel sign-ins and the limit, another person's session id, restart of the API, PostgreSQL and Redis down.
