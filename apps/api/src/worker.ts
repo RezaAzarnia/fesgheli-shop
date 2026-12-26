@@ -4,6 +4,7 @@ import { Logger } from 'nestjs-pino'
 import { AppModule } from './app.module.js'
 import { exitCleanly } from './common/fatal.js'
 import { redactText } from './common/redact.js'
+import { startupLogger } from './common/startup-logger.js'
 import { parseEnv } from './config/env.js'
 import { buildHandlers } from './jobs/handlers.js'
 import { JobWorker } from './jobs/job-worker.js'
@@ -12,7 +13,7 @@ import { JobWorker } from './jobs/job-worker.js'
 exitCleanly()
 try {
   const env = parseEnv(process.env)
-  const app = await NestFactory.createApplicationContext(AppModule.forRoot(env), { bufferLogs: true, abortOnError: false })
+  const app = await NestFactory.createApplicationContext(AppModule.forRoot(env), { logger: startupLogger, bufferLogs: true, abortOnError: false })
   const log = app.get(Logger)
   app.useLogger(log)
   const handlers = buildHandlers(app)

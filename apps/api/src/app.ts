@@ -10,7 +10,8 @@ import { isAdminPath } from './access/access.js'
 import { AppModule, type AppOptions } from './app.module.js'
 import { requestLog } from './common/logger.js'
 import { sendProblem, validationProblem } from './common/problem.js'
-import { answerUnreadable } from './common/unreadable.js'
+import { startupLogger } from './common/startup-logger.js'
+import { answerConnect, answerUnreadable } from './common/unreadable.js'
 import type { Env } from './config/env.js'
 import { baselineLimit } from './rate-limit/rate-limit.guard.js'
 import { RateLimiter } from './rate-limit/rate-limiter.js'
@@ -22,12 +23,12 @@ class HardenedAdapter extends ExpressAdapter {
   constructor(private readonly requestTimeout: number) { super() }
   override initHttpServer() {
     const headersTimeout = Math.min(10_000, this.requestTimeout)
-    this.httpServer = createServer({ requestTimeout: this.requestTimeout, headersTimeout, keepAliveTimeout: 65_000, connectionsCheckingInterval: 500, maxHeaderSize: 16_384 }, this.getInstance())
+    this.httpServer = createServer({ requestTimeout: this.requestTimeout, headersTimeout, keepAliveTimeout: 65_000, connectionsCheckingInterval: 500, maxHeaderSize: 16_384, requireHostHeader: false }, this.getInstance())
   }
 }
 
 export async function createApp(env: Env, options: AppOptions = {}): Promise<NestExpressApplication> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env, options), new HardenedAdapter(env.REQUEST_TIMEOUT_MS + 5_000), { bufferLogs: true, bodyParser: false, abortOnError: false })
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env, options), new HardenedAdapter(env.REQUEST_TIMEOUT_MS + 5_000), { logger: startupLogger, bufferLogs: true, bodyParser: false, abortOnError: false })
   app.useLogger(app.get(Logger))
   app.enableShutdownHooks()
   app.disable('x-powered-by')
@@ -37,7 +38,10 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<Nes
   // First of all: whatever refuses a request later, it has an id and a log line.
   const log = requestLog(env, options.logStream)
   app.use(log)
-  app.getHttpServer().on('clientError', answerUnreadable(log.logger))
+  const server = app.getHttpServer()
+  server.on('clientError', answerUnreadable(log.logger))
+  server.on('connect', answerConnect(log.logger))
+  server.on('checkExpectation', app.getHttpAdapter().getInstance()) // otherwise Node answers 417 itself, without a trace
 
   app.use(helmet({
     contentSecurityPolicy: { useDefaults: false, directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"], baseUri: ["'none'"], formAction: ["'none'"] } },
@@ -47,6 +51,11 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<Nes
   }))
   app.use((_req: Request, res: Response, next: NextFunction) => {
     res.set({ 'Cache-Control': 'no-store', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()' })
+    next()
+  })
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.httpVersion === '1.1' && !req.headers.host) return sendProblem(res, 400, 'BAD_REQUEST', 'The Host header is missing')
+    if (req.headers.expect && req.headers.expect.toLowerCase() !== '100-continue') return sendProblem(res, 417, 'EXPECTATION_FAILED', 'This expectation is not supported')
     next()
   })
   // The shop's address may not read admin answers, and the other way round.
