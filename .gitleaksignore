@@ -1,0 +1,5 @@
+# Test values in plain sight, such as '0123456789abcdef'.repeat(4). Each entry is one line of one commit; every other finding still fails the build.
+f8f103da2bec2cef2588a6c718d9fb0e13263518:apps/api/src/openapi.ts:generic-api-key:8
+f8f103da2bec2cef2588a6c718d9fb0e13263518:apps/api/test/auth/staff.test.ts:generic-api-key:113
+f8f103da2bec2cef2588a6c718d9fb0e13263518:apps/api/test/unit/auth.test.ts:generic-api-key:51
+f8f103da2bec2cef2588a6c718d9fb0e13263518:apps/api/test/unit/env.test.ts:generic-api-key:5

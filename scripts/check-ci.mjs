@@ -5,14 +5,11 @@ const CANARY = '      - id: canary\n        continue-on-error: true\n'
 /** Places where a non-zero exit is an expected answer, or where a step may be left out. Each one is written out in full; anything else is reported. */
 const EXPECTED = [
   "grep -v '\\.env\\.example$' || true)",
-  '[ -n "$a" ] && [ "$a" = "$b" ] || exit 1',
   'npx vite --host 127.0.0.1 --port 3102 --strictPort > vite.log 2>&1 &', // the browser tests need it and fail without it
-  'conrelid::regclass || pg_get_constraintdef(oid)', 'tgrelid::regclass || pg_get_triggerdef(oid)', // joins texts in SQL
   "if grep -E '^ *Tests .*(skipped|todo)'",
   'if git fetch -q --depth 1 origin ci-results; then',
   "timeout 60 sh -c 'until curl -sf http://127.0.0.1:3102/ >/dev/null; do", // ends with an error after 60 seconds
   '<(sed ',
-  '-f /tmp/b.dump && createdb -U postgres -T template0 --locale-provider=builtin --builtin-locale=C.UTF-8 --locale=C restored && pg_restore', // last command of sh -c
 ]
 /** Each condition belongs to one place: the text that must stand on the line before or after it. */
 const CONDITIONS = {

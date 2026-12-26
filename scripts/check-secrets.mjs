@@ -7,7 +7,7 @@ import { join } from 'node:path'
 
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 30 })
 const root = git('rev-parse', '--show-toplevel').trim()
-const shapes = [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\bAKIA[0-9A-Z]{16}\b/, /\bgh[pousr]_[A-Za-z0-9]{36}\b/, /\bservice\.[0-9a-f]{32}\b/, /\b(?:postgres(?:ql)?|redis|mysql):\/\/[^\s:/@]*:[0-9a-f]{32,}@/]
+const shapes = [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\bAGE-SECRET-KEY-(?:PQ-)?1[0-9A-Z]{50,}/, /\bAKIA[0-9A-Z]{16}\b/, /\bgh[pousr]_[A-Za-z0-9]{36}\b/, /\bservice\.[0-9a-f]{32}\b/, /\b(?:postgres(?:ql)?|redis|mysql):\/\/[^\s:/@]*:[0-9a-f]{32,}@/]
 const dir = join(process.env.FESGHELI_DEV_ROOT ?? 'D:\\fesgheli-dev', 'config')
 const values = new Set()
 if (existsSync(dir)) for (const f of readdirSync(dir)) for (const m of readFileSync(join(dir, f), 'utf8').matchAll(/[0-9a-f]{64}/g)) values.add(m[0])
