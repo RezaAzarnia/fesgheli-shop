@@ -34,6 +34,7 @@ published=$(dc ps -q | xargs docker inspect --format '{{range .NetworkSettings.P
 [ "$published" = 127.0.0.1:3100 ] || fail "published ports: $published"; ok 'only the API has a port, on localhost'
 reach() { dc exec -T postgres bash -c "if timeout 5 bash -c '</dev/tcp/$1' 2>/dev/null; then echo open; else echo closed; fi"; }
 r=$(reach 127.0.0.1/5432); [ "$r" = open ] || fail 'the network probe itself does not work'
+r=$(dc exec -T api node -e "const s=require('net').connect(443,'1.1.1.1');const say=(x)=>{console.log(x);process.exit()};s.on('connect',()=>say('open')).on('error',()=>say('closed'));setTimeout(()=>say('closed'),5000)"); [ "$r" = open ] || fail 'the address used for the next check cannot be reached from anywhere'
 r=$(reach 1.1.1.1/443); [ "$r" = closed ] || fail 'the database can reach the internet'; ok 'the database network is closed'
 
 sql() { dc exec -T postgres psql -U postgres -At -d fesgheli_dev -c "$1"; }
@@ -41,7 +42,7 @@ sql "INSERT INTO store_settings(key,value) VALUES ('check.marker','1')" >/dev/nu
 dc stop redis >/dev/null; curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/health/ready | grep -q 503 || fail 'ready without Redis'
 dc start redis >/dev/null; timeout 60 bash -c 'until curl -fsS http://127.0.0.1:3100/health/ready >/dev/null 2>&1; do sleep 1; done'; ok 'recovers after Redis was down'
 start=$(date +%s); dc stop api worker >/dev/null; took=$(( $(date +%s) - start ))
-for s in api worker; do c=$(docker inspect "$(dc ps -aq $s)" --format '{{.State.ExitCode}}'); [[ $c =~ ^[0-9]+$ && $c != 137 ]] || fail "$s had to be killed (exit: ${c:-unknown})"; done; ok "graceful stop (${took}s)"
+for s in api worker; do c=$(docker inspect "$(dc ps -aq $s)" --format '{{.State.ExitCode}}'); [ "$c" = 0 ] || [ "$c" = 143 ] || fail "$s did not stop by itself (exit: ${c:-unknown})"; done; ok "graceful stop (${took}s)"
 dc down --timeout 60 >/dev/null; dc up --wait --wait-timeout 180 api worker >/dev/null
 [ "$(sql "SELECT value FROM store_settings WHERE key='check.marker'")" = 1 ] || fail 'data was lost with the containers'; ok 'data survives new containers'
 docker image inspect fesgheli-api:local --format 'image size: {{.Size}} bytes'
