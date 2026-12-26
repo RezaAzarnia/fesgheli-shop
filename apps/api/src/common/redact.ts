@@ -1,5 +1,7 @@
+import { latinDigits } from '../auth/phone.js'
+
 /** Last line of defence for logs: callers should not log secrets, but a mistake must not leak them. */
-const SECRET_KEY = /pass(word|wd)?|secret|token|cookie|authori[sz]ation|api[-_]?key|otp|^code$|^pin$|csrf|session|card|\bpan\b|iban|sheba/i
+const SECRET_KEY = /pass(word|wd)?|secret|token|cookie|authori[sz]ation|api[-_]?key|otp|^code$|^pin$|ticket|csrf|session|card|\bpan\b|iban|sheba/i
 const PERSONAL_KEY = /phone|mobile|address|postal|email|national/i
 const TEXT: [RegExp, string][] = [
   [/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@]*:[^\s/@]+@/gi, '$1[redacted]@'], // credentials in URLs
@@ -9,7 +11,6 @@ const TEXT: [RegExp, string][] = [
 ]
 const MAX_DEPTH = 6
 
-const latinDigits = (s: string) => s.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
 
 export function redactText(text: string): string {
   return TEXT.reduce((t, [re, to]) => t.replace(re, to), latinDigits(text))

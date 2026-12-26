@@ -14,11 +14,13 @@
     "start": "node dist/main.js",
     "start:worker": "node dist/worker.js",
     "migrate": "prisma migrate deploy && node dist/jobs/install-cli.js",
+    "create-owner": "node dist/staff/create-owner-cli.js",
     "openapi": "node dist/openapi.js",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:security": "vitest run --project security",
+    "test:auth": "vitest run --project auth",
     "test:jobs": "vitest run --project jobs",
     "test:redis": "vitest run --project redis",
     "probe:redis": "node test/redis/probe.mjs"

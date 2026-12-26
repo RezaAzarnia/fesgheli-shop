@@ -6,6 +6,7 @@ import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swag
 import type { NextFunction, Request, Response } from 'express'
 import helmet from 'helmet'
 import { Logger } from 'nestjs-pino'
+import { isAdminPath } from './access/access.js'
 import { AppModule, type AppOptions } from './app.module.js'
 import { sendProblem, validationProblem } from './common/problem.js'
 import type { Env } from './config/env.js'
@@ -41,12 +42,12 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<Nes
     res.set({ 'Cache-Control': 'no-store', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()' })
     next()
   })
-  const allowed = new Set(env.CORS_ORIGINS)
-  app.enableCors({
-    origin: (origin: string | undefined, cb: (e: null, ok: boolean) => void) => cb(null, origin !== undefined && allowed.has(origin)),
+  // The shop's address may not read admin answers, and the other way round.
+  app.enableCors((req: Request, cb: (e: null, o: object) => void) => cb(null, {
+    origin: isAdminPath(req.path) ? env.ADMIN_ORIGINS : env.CORS_ORIGINS,
     credentials: true, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowedHeaders: ['Content-Type', 'Idempotency-Key', 'X-CSRF-Token'],
     exposedHeaders: ['X-Request-Id', 'Retry-After', 'RateLimit-Remaining', 'RateLimit-Reset'], maxAge: 600,
-  })
+  }))
   app.use(baselineLimit(app.get(RateLimiter), env.RATE_LIMIT_PER_MINUTE))
   app.use((req: Request, res: Response, next: NextFunction) => {
     const hasBody = req.headers['transfer-encoding'] !== undefined || Number(req.headers['content-length'] ?? 0) > 0

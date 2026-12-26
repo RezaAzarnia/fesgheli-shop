@@ -18,6 +18,8 @@ const origins = z.string().transform((value, ctx) => {
   return list
 })
 
+const key = z.string().regex(/^[0-9a-f]{64}$/, 'needs 64 hexadecimal characters: openssl rand -hex 32').refine((v) => new Set(v).size > 6, 'is not random')
+
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']), // no default: forgetting it must not mean "development"
@@ -28,7 +30,18 @@ const schema = z
     DB_POOL_MAX: int(1, 50, 10),
     REDIS_URL: secretUrl('redis:', 'rediss:'),
     REDIS_KEY_PREFIX: z.string().regex(/^[a-z0-9:_-]{3,32}:$/, 'must end with a colon'),
+    /** Shop addresses. Only these may send changes to customer routes. */
     CORS_ORIGINS: origins.default([]),
+    /** Admin panel addresses. Only these may send changes to /admin routes. */
+    ADMIN_ORIGINS: origins.default([]),
+    /** Signs OTP digests and CSRF tokens. Changing it only cancels codes that are on their way. */
+    AUTH_SECRET: key,
+    /** Encrypts the second-factor secrets of staff. Losing it means every staff member must enrol again. */
+    DATA_ENCRYPTION_KEY: key,
+    SMS_PROVIDER: z.enum(['none', 'sandbox']).default('none'),
+    SMS_SANDBOX_FILE: z.string().optional(),
+    /** Upper limit of messages per day for the whole shop: protects the budget from abuse. */
+    SMS_DAILY_LIMIT: int(1, 1_000_000, 2_000),
     SWAGGER_ENABLED: flag.default(false),
     TRUST_PROXY_HOPS: int(0, 5, 0),
     BODY_LIMIT_KB: int(1, 1024, 100),
@@ -36,9 +49,13 @@ const schema = z
     RATE_LIMIT_PER_MINUTE: int(1, 10_000, 120),
   })
   .superRefine((e, ctx) => {
+    if (e.AUTH_SECRET === e.DATA_ENCRYPTION_KEY) ctx.addIssue({ code: 'custom', path: ['DATA_ENCRYPTION_KEY'], message: 'must differ from AUTH_SECRET' })
+    if (e.ADMIN_ORIGINS.some((o) => e.CORS_ORIGINS.includes(o))) ctx.addIssue({ code: 'custom', path: ['ADMIN_ORIGINS'], message: 'must not contain a shop address' })
     if (e.NODE_ENV !== 'production') return
+    if (e.SMS_PROVIDER === 'sandbox') ctx.addIssue({ code: 'custom', path: ['SMS_PROVIDER'], message: 'sandbox is not allowed in production' })
+    if (e.SMS_SANDBOX_FILE) ctx.addIssue({ code: 'custom', path: ['SMS_SANDBOX_FILE'], message: 'is not allowed in production' })
     if (e.SWAGGER_ENABLED) ctx.addIssue({ code: 'custom', path: ['SWAGGER_ENABLED'], message: 'must be false in production' })
-    if (e.CORS_ORIGINS.some((o) => !o.startsWith('https://'))) ctx.addIssue({ code: 'custom', path: ['CORS_ORIGINS'], message: 'must use https in production' })
+    if ([...e.CORS_ORIGINS, ...e.ADMIN_ORIGINS].some((o) => !o.startsWith('https://'))) ctx.addIssue({ code: 'custom', path: ['CORS_ORIGINS'], message: 'must use https in production' })
     if (e.LOG_LEVEL === 'debug') ctx.addIssue({ code: 'custom', path: ['LOG_LEVEL'], message: 'debug is not allowed in production' })
   })
 

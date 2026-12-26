@@ -5,7 +5,7 @@ export interface FieldError { field: string; code: string }
 
 /** An expected failure with a stable code. The frontend maps the code to Persian text. */
 export class AppError extends HttpException {
-  constructor(status: number, readonly code: string, readonly title: string, readonly errors?: FieldError[]) {
+  constructor(status: number, readonly code: string, readonly title: string, readonly errors?: FieldError[], readonly retryAfterSeconds?: number) {
     super(title, status)
   }
 }
@@ -53,6 +53,7 @@ export class ProblemFilter implements ExceptionFilter {
     const http = host.switchToHttp()
     const req = http.getRequest<Request>()
     const res = http.getResponse<Response>()
+    if (error instanceof AppError && error.retryAfterSeconds && !res.headersSent) res.set('Retry-After', String(error.retryAfterSeconds))
     if (error instanceof AppError) return sendProblem(res, error.getStatus(), error.code, error.title, error.errors)
     const status = statusOf(error)
     if (status >= 500 && !(error instanceof HttpException)) this.log.error({ err: error, requestId: req.id }, 'unhandled error')
@@ -66,5 +67,14 @@ function statusOf(error: unknown): number {
   if (error instanceof UnprocessableEntityException) return 422
   if (error instanceof HttpException) return error.getStatus()
   const s = (error as { status?: unknown } | null)?.status
-  return typeof s === 'number' && s >= 400 && s < 500 ? s : 500
+  return typeof s === 'number' && s >= 400 && s < 500 ? s : isOutage(error) ? 503 : 500
+}
+
+/** PostgreSQL or Redis cannot be reached: "try again later", not "something is broken". */
+function isOutage(error: unknown): boolean {
+  for (let e = error as { code?: unknown; message?: unknown; cause?: unknown } | null | undefined, i = 0; e && typeof e === 'object' && i < 4; e = e.cause as typeof e, i++) {
+    if (/^(P100[128]|P1017|P2024|P2028|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EPIPE|57P0[123]|08\d{3})$/.test(String(e.code))) return true
+    if (/Can't reach database server|ECONNREFUSED|timeout exceeded when trying to connect|Connection terminated|Connection is closed|Stream isn't writeable|Command timed out/.test(String(e.message))) return true
+  }
+  return false
 }

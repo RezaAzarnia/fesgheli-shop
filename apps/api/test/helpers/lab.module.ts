@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Module, Post, Query } from '@nestjs/common'
 import { Type } from 'class-transformer'
 import { ArrayMaxSize, IsArray, IsInt, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator'
+import { Public } from '../../src/access/access.js'
 import { PrismaService } from '../../src/infra/prisma.service.js'
 import { RateLimit } from '../../src/rate-limit/rate-limit.guard.js'
 
@@ -14,6 +15,7 @@ class LabOrder {
 }
 
 /** Routes that exist only in tests: Phase 1 has no business endpoint to attack yet. */
+@Public()
 @Controller({ path: 'lab', version: '1' })
 class LabController {
   constructor(private readonly db: PrismaService) {}

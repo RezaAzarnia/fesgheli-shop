@@ -1,7 +1,14 @@
 import { type DynamicModule, Module } from '@nestjs/common'
-import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core'
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, DiscoveryModule } from '@nestjs/core'
 import { LoggerModule } from 'nestjs-pino'
 import type { DestinationStream } from 'pino'
+import { AccessGuard } from './access/access.guard.js'
+import { RouteRules } from './access/access.js'
+import { AuditService } from './audit/audit.service.js'
+import { AuthController, MeController } from './auth/auth.controller.js'
+import { CustomerAuth } from './auth/customer-auth.js'
+import { CustomerSessions } from './auth/customer-sessions.js'
+import { OtpService } from './auth/otp.service.js'
 import { loggerOptions } from './common/logger.js'
 import { ProblemFilter } from './common/problem.js'
 import { TimeoutInterceptor } from './common/timeout.interceptor.js'
@@ -13,6 +20,14 @@ import { RedisService } from './infra/redis.service.js'
 import { MetaController } from './meta/meta.controller.js'
 import { RateLimitGuard } from './rate-limit/rate-limit.guard.js'
 import { RateLimiter } from './rate-limit/rate-limiter.js'
+import { createSmsProvider } from './sms/providers.js'
+import { SMS_PROVIDER, SmsService } from './sms/sms.js'
+import { LoginThrottle } from './staff/login-throttle.js'
+import { SecondFactor } from './staff/second-factor.js'
+import { StaffAdmin } from './staff/staff-admin.js'
+import { StaffAuth } from './staff/staff-auth.js'
+import { StaffAuthController, StaffController } from './staff/staff.controller.js'
+import { StaffSessions } from './staff/staff-sessions.js'
 
 export interface AppOptions { logStream?: DestinationStream; imports?: DynamicModule['imports'] }
 
@@ -22,16 +37,19 @@ export class AppModule {
     return {
       module: AppModule,
       global: true,
-      imports: [LoggerModule.forRoot(loggerOptions(env, options.logStream)), ...(options.imports ?? [])],
-      controllers: [HealthController, MetaController],
+      imports: [LoggerModule.forRoot(loggerOptions(env, options.logStream)), DiscoveryModule, ...(options.imports ?? [])],
+      controllers: [HealthController, MetaController, AuthController, MeController, StaffAuthController, StaffController],
       providers: [
         { provide: ENV, useValue: env },
         PrismaService,
         RedisService,
         RateLimiter,
         JobQueue,
+        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules,
+        { provide: SMS_PROVIDER, useFactory: () => createSmsProvider(env) },
         { provide: APP_FILTER, useClass: ProblemFilter },
-        { provide: APP_GUARD, useClass: RateLimitGuard },
+        { provide: APP_GUARD, useClass: RateLimitGuard }, // before the access guard: floods must not reach the database
+        { provide: APP_GUARD, useClass: AccessGuard },
         { provide: APP_INTERCEPTOR, useClass: TimeoutInterceptor },
       ],
       exports: [ENV, PrismaService, RedisService, RateLimiter, JobQueue],

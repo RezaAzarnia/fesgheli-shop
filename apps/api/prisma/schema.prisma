@@ -1,4 +1,4 @@
-// Phase 1 tables only. Later phases add their own (docs/DATABASE_DESIGN.md).
+// Tables that exist today. Later phases add their own (docs/DATABASE_DESIGN.md).
 // CHECK constraints, partial indexes, triggers and grants live in the SQL migrations: Prisma cannot express them.
 generator client {
   provider = "prisma-client"
@@ -28,27 +28,35 @@ model City {
 }
 
 model StoreSetting {
-  key       String   @id
+  key       String     @id
   value     Json
-  version   Int      @default(1)
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  version   Int        @default(1)
+  updatedAt DateTime   @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedBy String?    @map("updated_by") @db.Uuid
+  staff     StaffUser? @relation(fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@map("store_settings")
 }
 
 model AuditLog {
-  id         BigInt   @id @default(autoincrement())
-  staffId    String?  @map("staff_id") @db.Uuid
+  id         BigInt     @id @default(autoincrement())
+  staffId    String?    @map("staff_id") @db.Uuid
   action     String
-  entityType String   @map("entity_type")
-  entityId   String   @map("entity_id")
+  entityType String     @map("entity_type")
+  entityId   String     @map("entity_id")
   before     Json?
   after      Json?
-  requestId  String   @map("request_id")
-  ip         String?  @db.Inet
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  requestId  String     @map("request_id")
+  ip         String?    @db.Inet
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  actorRole  String?    @map("actor_role")
+  result     String     @default("SUCCESS")
+  reason     String?
+  userAgent  String?    @map("user_agent")
+  staff      StaffUser? @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@index([entityType, entityId, id(sort: Desc)])
+  @@index([staffId, id(sort: Desc)])
   @@map("audit_logs")
 }
 
@@ -61,7 +69,102 @@ model SecurityEvent {
   ip          String?  @db.Inet
   details     Json     @default("{}")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  requestId   String?  @map("request_id")
 
   @@index([kind, createdAt(sort: Desc)])
+  @@index([subjectType, subjectId, id(sort: Desc)])
   @@map("security_events")
+}
+
+model Customer {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phone              String            @unique
+  firstName          String?           @map("first_name")
+  lastName           String?           @map("last_name")
+  status             String            @default("ACTIVE")
+  marketingConsentAt DateTime?         @map("marketing_consent_at") @db.Timestamptz(6)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  sessions           CustomerSession[]
+
+  @@map("customers")
+}
+
+model CustomerSession {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId    String    @map("customer_id") @db.Uuid
+  tokenHash     Bytes     @unique @map("token_hash")
+  ip            String?   @db.Inet
+  userAgent     String?   @map("user_agent")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastSeenAt    DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedReason String?   @map("revoked_reason")
+  customer      Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([expiresAt])
+  @@map("customer_sessions")
+}
+
+model Role {
+  code        String           @id
+  name        String           @unique
+  permissions RolePermission[]
+  staff       StaffUser[]
+
+  @@map("roles")
+}
+
+model RolePermission {
+  roleCode       String @map("role_code")
+  permissionCode String @map("permission_code")
+  role           Role   @relation(fields: [roleCode], references: [code], onDelete: Cascade)
+
+  @@id([roleCode, permissionCode])
+  @@map("role_permissions")
+}
+
+model StaffUser {
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email              String         @unique
+  fullName           String         @map("full_name")
+  roleCode           String         @map("role_code")
+  status             String         @default("INVITED")
+  passwordHash       String?        @map("password_hash")
+  passwordChangedAt  DateTime?      @map("password_changed_at") @db.Timestamptz(6)
+  totpSecretEnc      Bytes?         @map("totp_secret_enc")
+  totpLastStep       BigInt         @default(0) @map("totp_last_step")
+  mfaEnrolledAt      DateTime?      @map("mfa_enrolled_at") @db.Timestamptz(6)
+  recoveryCodeHashes Bytes[]        @default([]) @map("recovery_code_hashes")
+  setupTokenHash     Bytes?         @unique @map("setup_token_hash")
+  setupExpiresAt     DateTime?      @map("setup_expires_at") @db.Timestamptz(6)
+  version            Int            @default(1)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  role               Role           @relation(fields: [roleCode], references: [code], onDelete: Restrict)
+  sessions           StaffSession[]
+  auditLogs          AuditLog[]
+  settings           StoreSetting[]
+
+  @@index([roleCode])
+  @@map("staff_users")
+}
+
+model StaffSession {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  staffId       String    @map("staff_id") @db.Uuid
+  tokenHash     Bytes     @unique @map("token_hash")
+  mfaVerifiedAt DateTime  @map("mfa_verified_at") @db.Timestamptz(6)
+  ip            String?   @db.Inet
+  userAgent     String?   @map("user_agent")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastSeenAt    DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedReason String?   @map("revoked_reason")
+  staff         StaffUser @relation(fields: [staffId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([expiresAt])
+  @@map("staff_sessions")
 }

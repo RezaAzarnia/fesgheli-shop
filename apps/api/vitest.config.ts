@@ -8,6 +8,6 @@ const project = (name: string, needsServices: boolean) => ({
 export default defineConfig({
   test: {
     environment: 'node', testTimeout: 20_000, hookTimeout: 20_000, reporters: ['default'],
-    projects: [project('unit', false), project('integration', true), project('security', true), project('redis', true), project('jobs', true)],
+    projects: [project('unit', false), project('integration', true), project('security', true), project('redis', true), project('auth', true), project('jobs', true)],
   },
 })

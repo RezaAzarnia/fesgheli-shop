@@ -1,4 +1,5 @@
 import { Controller, Get } from '@nestjs/common'
+import { Public } from '../access/access.js'
 import { ApiOkResponse, ApiProperty, ApiTags } from '@nestjs/swagger'
 
 class MetaDto {
@@ -6,8 +7,9 @@ class MetaDto {
   @ApiProperty({ example: '1' }) apiVersion!: string
 }
 
-/** First versioned route: proves /api/v1 routing. Business modules start in Phase 2. */
+/** Proves /api/v1 routing. */
 @ApiTags('meta')
+@Public()
 @Controller({ path: 'meta', version: '1' })
 export class MetaController {
   @Get()

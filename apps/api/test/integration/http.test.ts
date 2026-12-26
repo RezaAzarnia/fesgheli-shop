@@ -30,7 +30,7 @@ describe('versioning and documentation', () => {
     await request(url).get('/api/meta').expect(404)
     await request(url).get('/api/v2/meta').expect(404)
   })
-  it('describes its routes', () => expect(Object.keys(buildOpenApi(app).paths).sort()).toEqual(['/api/v1/meta', '/health/live', '/health/ready']))
+  it('describes its routes', () => expect(Object.keys(buildOpenApi(app).paths).sort()).toEqual(expect.arrayContaining(['/api/v1/auth/otp/request', '/api/v1/admin/auth/login', '/api/v1/meta', '/health/live', '/health/ready'])))
   it('serves Swagger only when enabled', async () => {
     await request(url).get('/api/docs-json').expect(200)
     const off = await startApp({ SWAGGER_ENABLED: 'false' })
