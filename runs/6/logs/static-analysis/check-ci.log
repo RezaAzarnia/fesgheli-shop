@@ -1,0 +1,9 @@
+PASS notices: job defaults without bash
+PASS notices: no workflow default
+PASS notices: no canary
+PASS notices: continue-on-error
+PASS notices: || true
+PASS notices: set +e
+PASS notices: shell without pipefail
+PASS notices: a scan that never fails
+no step can hide a failure in 1 workflow file(s)
