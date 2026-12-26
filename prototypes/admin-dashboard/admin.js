@@ -23,8 +23,8 @@ const ic = (n, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" f
 const NAV = [
   ['', [['dashboard', 'داشبورد', 'home']]],
   ['فروش', [['orders', 'سفارش‌ها', 'bag'], ['shipping', 'ارسال و تحویل', 'truck'], ['returns', 'مرجوعی و تعویض', 'back'], ['customers', 'مشتریان', 'users'], ['pos', 'فروش حضوری', 'pos', '۲']]],
-  ['کالا', [['products', 'محصولات', 'box'], ['variants', 'تنوع رنگ و سایز', 'grid'], ['categories', 'دسته و کالکشن', 'stack'], ['inventory', 'موجودی انبار', 'tag'], ['sizes', 'راهنمای سایز', 'ruler'], ['purchases', 'خرید و تأمین', 'cart', '۱٫۱']]],
-  ['مالی', [['payments', 'پرداخت و مالی', 'card'], ['finance', 'سود و هزینه', 'coin', '۱٫۱'], ['reports', 'گزارش‌ها', 'chart']]],
+  ['کالا', [['products', 'محصولات', 'box'], ['variants', 'تنوع رنگ و سایز', 'grid'], ['categories', 'دسته و کالکشن', 'stack'], ['inventory', 'موجودی انبار', 'tag'], ['sizes', 'راهنمای سایز', 'ruler'], ['purchases', 'خرید و تأمین', 'cart']]],
+  ['مالی', [['payments', 'پرداخت و مالی', 'card'], ['finance', 'سود و هزینه', 'coin'], ['reports', 'گزارش‌ها', 'chart']]],
   ['سایت و بازاریابی', [['content', 'محتوای سایت', 'page'], ['coupons', 'تخفیف و جشنواره', 'percent'], ['reviews', 'نظرات', 'star'], ['marketing', 'پیام و اعلان', 'send']]],
   ['مدیریت', [['staff', 'کاربران و نقش‌ها', 'key'], ['security', 'امنیت و رخدادها', 'shield'], ['settings', 'تنظیمات فروشگاه', 'gear']]],
 ]
