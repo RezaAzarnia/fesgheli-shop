@@ -13,7 +13,7 @@ export async function installJobs(migratorUrl: string, jobs: JobDefinition[]): P
   try {
     await boss.start()
     const have = new Set((await boss.getQueues()).map((q) => q.name))
-    const wanted: [string, object][] = [[DEAD_LETTER, { retentionSeconds: 30 * 86_400, retryLimit: 0 }], ...jobs.map((j): [string, object] => [j.name, queueOptions(j)])]
+    const wanted: [string, object][] = [[DEAD_LETTER, { retentionSeconds: 365 * 86_400, retryLimit: 0 }], ...jobs.map((j): [string, object] => [j.name, queueOptions(j)])]
     for (const [name, options] of wanted) await (have.has(name) ? boss.updateQueue(name, options) : boss.createQueue(name, options))
     await indexesReady(migratorUrl)
   } finally { await boss.stop({ graceful: false }) }

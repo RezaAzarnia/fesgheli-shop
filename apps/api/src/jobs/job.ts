@@ -12,6 +12,12 @@ export const DEAD_LETTER = 'dead-letter'
 export interface JobDefinition<T extends object = object> {
   name: string
   payload: ZodType<T>
+  /**
+   * What the same event may do after its job has failed for good. The id of an event stays taken as long as its job is stored.
+   * "again": a new request for it starts it afresh. For work that is safe to repeat at any time.
+   * "person": it stays blocked until a person has looked (jobs/repair.ts). For everything that moves money, goods or messages.
+   */
+  afterFailure: 'again' | 'person'
   /** Retries before the job goes to the dead letter queue. Delay doubles from retryDelaySeconds up to one hour. */
   retryLimit: number
   retryDelaySeconds: number
@@ -26,7 +32,8 @@ export function queueOptions(d: JobDefinition): QueueOptions & { deadLetter: str
   return {
     retryLimit: d.retryLimit, retryDelay: d.retryDelaySeconds, retryBackoff: true, retryDelayMax: 3_600,
     expireInSeconds: d.timeoutSeconds, heartbeatSeconds: 30, // a dead worker is noticed in about a minute
-    retentionSeconds: 14 * 86_400, deleteAfterSeconds: 7 * 86_400, deadLetter: DEAD_LETTER,
+    // A sensitive event keeps its id for a year: after a week it could otherwise run a second time.
+    retentionSeconds: 14 * 86_400, deleteAfterSeconds: (d.afterFailure === 'person' ? 365 : 7) * 86_400, deadLetter: DEAD_LETTER,
   }
 }
 

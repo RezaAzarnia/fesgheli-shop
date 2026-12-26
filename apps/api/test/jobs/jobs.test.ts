@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import type { NestExpressApplication } from '@nestjs/platform-express'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { JobQueue } from '../../src/jobs/job-queue.js'
 import { handler, type JobHandler, JobWorker, type WorkerOptions } from '../../src/jobs/job-worker.js'
 import { JOBS_SCHEMA } from '../../src/jobs/job.js'
@@ -13,7 +13,9 @@ let db: PrismaService
 let queue: JobQueue
 const workers: JobWorker[] = []
 beforeAll(async () => { ({ app } = await startApp()); db = app.get(PrismaService); queue = app.get(JobQueue) })
-afterAll(async () => { await Promise.all(workers.map((w) => w.stop(2_000).catch(() => undefined))); await app.close() })
+// After each test: every worker holds up to four connections, and the server has 60 for everyone.
+afterEach(async () => { await Promise.all(workers.splice(0).map((w) => w.stop(2_000).catch(() => undefined))) })
+afterAll(() => app.close())
 const work = async (h: JobHandler[], o: WorkerOptions = {}) => { const w = new JobWorker(testEnv(), h, { pollSeconds: 0.5, superviseSeconds: 1, ...o }); workers.push(w); await w.start(); return w }
 const requestId = 'req_test'
 
@@ -27,8 +29,8 @@ describe('creating a job', () => {
   })
   it('one business event gives one job, also with 20 parallel requests', async () => {
     const job = labJob(); await install(job)
-    const ids = await Promise.all(Array.from({ length: 20 }, () => db.$transaction((tx) => queue.enqueue(tx, job, { n: 1 }, { requestId, dedupeKey: 'order-paid:1' }))))
-    expect(ids.filter(Boolean)).toHaveLength(1)
+    const made = await Promise.all(Array.from({ length: 20 }, () => db.$transaction((tx) => queue.enqueue(tx, job, { n: 1 }, { requestId, dedupeKey: 'order-paid:1' }))))
+    expect([made.filter((m) => m.outcome === 'created').length, made.filter((m) => m.outcome === 'exists').length, new Set(made.map((m) => m.id)).size]).toEqual([1, 19, 1])
     expect(await rowsOf(job.name)).toHaveLength(1)
   })
   it('refuses a payload that does not match its contract', async () => {
@@ -75,8 +77,8 @@ describe('running jobs', () => {
     const seen: number[] = []
     const startAfter = new Date(Date.now() + 2_000)
     await db.$transaction((tx) => queue.enqueue(tx, job, { n: 1 }, { requestId, startAfter }))
-    const id = await db.$transaction((tx) => queue.enqueue(tx, job, { n: 2 }, { requestId, startAfter }))
-    await db.$transaction((tx) => queue.cancel(tx, job, id!))
+    const { id } = await db.$transaction((tx) => queue.enqueue(tx, job, { n: 2 }, { requestId, startAfter }))
+    await db.$transaction((tx) => queue.cancel(tx, job, id))
     await work([handler(job, async (d) => { expect(Date.now()).toBeGreaterThanOrEqual(startAfter.getTime() - 50); seen.push(d.n) })])
     await until(async () => (await rowsOf(job.name)).some((r) => r.state === 'completed'))
     await new Promise((r) => setTimeout(r, 1_000))

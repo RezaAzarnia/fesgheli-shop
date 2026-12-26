@@ -5,7 +5,7 @@ import { installJobs } from '../../src/jobs/install.js'
 import { asApp } from './app.js'
 
 /** A job type of its own for each test: parallel test files share one database. */
-export const labJob = (over: Partial<JobDefinition<{ n: number }>> = {}) => defineJob<{ n: number }>({ name: `lab-${randomUUID()}`, payload: z.strictObject({ n: z.int() }), retryLimit: 2, retryDelaySeconds: 1, timeoutSeconds: 30, ...over })
+export const labJob = (over: Partial<JobDefinition<{ n: number }>> = {}) => defineJob<{ n: number }>({ name: `lab-${randomUUID()}`, payload: z.strictObject({ n: z.int() }), afterFailure: 'again', retryLimit: 2, retryDelaySeconds: 1, timeoutSeconds: 30, ...over })
 export const install = (...jobs: JobDefinition<{ n: number }>[]) => installJobs(process.env.MIGRATE_DATABASE_URL!, jobs as unknown as JobDefinition[])
 
 export interface Row { id: string; state: string; retry_count: number; output: unknown; data: unknown; started_on: Date | null; start_after: Date }
