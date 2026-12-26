@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Params } from 'nestjs-pino'
+import { pinoHttp } from 'pino-http'
 import type { DestinationStream } from 'pino'
 import type { Env } from '../config/env.js'
 import { redact, redactText } from './redact.js'
@@ -10,8 +11,14 @@ type Req = IncomingMessage & { id?: unknown; originalUrl?: string }
 /** Path only: query strings can carry codes and phone numbers. */
 const pathOf = (req: Req) => redactText((req.originalUrl ?? req.url ?? '').split('?')[0]!.slice(0, 300))
 
+/** Request ids and the request log. Mounted before everything else, so refused requests can be traced too. */
+export const requestLog = (env: Env, stream?: DestinationStream) => pinoHttp(...(loggerOptions(env, stream).pinoHttp as unknown as Parameters<typeof pinoHttp>))
+
+export const newRequestId = () => `req_${randomBytes(9).toString('base64url')}`
+
 export function loggerOptions(env: Env, stream?: DestinationStream): Params {
   return {
+    useExisting: true, // requestLog has already given the request its logger
     pinoHttp: [
       {
         level: env.LOG_LEVEL,
@@ -19,7 +26,7 @@ export function loggerOptions(env: Env, stream?: DestinationStream): Params {
         timestamp: () => `,"time":"${new Date().toISOString()}"`,
         // Always generated here. An id sent by the client could be used to forge or confuse log lines.
         genReqId: (_req: IncomingMessage, res: ServerResponse) => {
-          const id = `req_${randomBytes(9).toString('base64url')}`
+          const id = newRequestId()
           res.setHeader('X-Request-Id', id)
           return id
         },
@@ -32,7 +39,11 @@ export function loggerOptions(env: Env, stream?: DestinationStream): Params {
         formatters: { level: (label: string) => ({ level: label }), log: (o: Record<string, unknown>) => cleanFields(o) },
         hooks: {
           logMethod(args: unknown[], method: (...a: never[]) => void) {
-            method.apply(this, args.map((a) => (typeof a === 'string' ? redactText(a) : a)) as never[])
+            // Without a text of its own, pino copies the message of the error, which no serializer cleans.
+            const [first] = args as [unknown]
+            const err = first instanceof Error ? first : (first as { err?: unknown } | null | undefined)?.err
+            const all = err instanceof Error && args[1] === undefined ? [first instanceof Error ? { err } : first, err.message] : args
+            method.apply(this, all.map((a) => (typeof a === 'string' ? redactText(a) : a !== null && typeof a === 'object' && a !== all[0] ? redact(a) : a)) as never[])
           },
         },
       },

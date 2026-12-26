@@ -2,12 +2,14 @@ import 'reflect-metadata'
 import { NestFactory } from '@nestjs/core'
 import { Logger } from 'nestjs-pino'
 import { AppModule } from './app.module.js'
+import { exitCleanly } from './common/fatal.js'
 import { redactText } from './common/redact.js'
 import { parseEnv } from './config/env.js'
 import { buildHandlers } from './jobs/handlers.js'
 import { JobWorker } from './jobs/job-worker.js'
 
 // Second process of the same code: runs background jobs, serves no HTTP.
+exitCleanly()
 try {
   const env = parseEnv(process.env)
   const app = await NestFactory.createApplicationContext(AppModule.forRoot(env), { bufferLogs: true, abortOnError: false })

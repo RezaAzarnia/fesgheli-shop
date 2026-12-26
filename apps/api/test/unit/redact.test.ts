@@ -14,6 +14,29 @@ describe('redaction', () => {
     ['order FES-100286', 'order FES-100286'],
   ])('%s', (input, output) => expect(redactText(input)).toBe(output))
 
+  const forms = ['09123456789', '989123456789', '+989123456789', '00989123456789', '9123456789', '0912 345 6789', '0912-345-6789', '+98 912 345 6789', '+98 (0) 912 345 67 89', '98-912-345-6789', '(0912) 345.6789', '\u200e+98\u00a0912\u200c3456789']
+  const persian = (s: string) => s.replace(/\d/g, (d) => String.fromCharCode(0x06f0 + Number(d)))
+  const arabic = (s: string) => s.replace(/\d/g, (d) => String.fromCharCode(0x0660 + Number(d)))
+  it.each(forms.flatMap((f) => [f, persian(f), arabic(f)]))('hides the phone number %s wherever it stands', (phone) => {
+    for (const around of [(p: string) => p, (p: string) => `to ${p}, retry`, (p: string) => `{"receptor":"${p}"}`, (p: string) => `?to=${p}&x=1`, (p: string) => `Key (phone)=(${p}) already exists`, (p: string) => `به ${p} ارسال شد`]) {
+      const out = redactText(around(phone))
+      expect(out).toContain('[phone]')
+      expect(out).not.toMatch(/\d{3}/)
+    }
+  })
+  it('hides a phone number that is a number, a key, or inside a list', () => {
+    expect(JSON.stringify(redact({ to: 989123456789, big: 989123456789n, list: ['09123456789'], '09123456789': 1 }))).not.toMatch(/912/)
+  })
+  it.each(['req_a1B2c3D4e5F6', '3f0c2a52-6b1e-4d1c-9a51-0f5b7a3f8f11', '2026-12-26T14:01:01.161Z', '1766757661161', '149000000', 'FES-100286', 'P2002', '127.0.0.1:5434', 'tokens are fine', 'exit code 1', 'at Object.<anonymous> (D:\\app\\src\\main.ts:12:34)'])('leaves %s readable', (text) => expect(redactText(text)).toBe(text))
+  it.each([
+    'password=SECRETVALUE', '"password":"SECRETVALUE"', "pwd: 'SECRETVALUE'", 'access_token=SECRETVALUE&x=1', 'refreshToken: SECRETVALUE', '{"refresh_token": "SECRETVALUE"}', 'client_secret=SECRETVALUE', 'x-api-key: SECRETVALUE',
+    'Cookie: sid=SECRETVALUE; other=SECRETVALUE', 'Set-Cookie: sid=SECRETVALUE; HttpOnly', 'Authorization: Basic SECRETVALUE', 'authorization: SECRETVALUE', 'X-CSRF-Token: SECRETVALUE', 'sent Bearer SECRETVALUE',
+    `failed for ${'SECRETVALUE'.padEnd(43, 'x')}`, 'eyJhbGciOi.SECRETVALUE.sig', 'SECRETVALUE@example.com',
+  ])('hides the secret in %s', (text) => expect(redactText(text)).not.toContain('SECRETVALUE'))
+  it.each(['code 123456', 'your code is: 123456', 'OTP=123456', 'otp 123456 was wrong', 'کد ورود شما: ۱۲۳۴۵۶', 'کد ۱۲۳۴۵۶', 'رمز یک‌بارمصرف ١٢٣٤٥٦'])('hides the one-time code in %s', (text) => expect(redactText(text)).not.toContain('123456'))
+  it('stays fast on hostile text', () => {
+    for (const s of ['a-', '9 ', '0(', 'token', 'a@', '09-']) { const t = Date.now(); redactText(s.repeat(20_000)); expect(Date.now() - t).toBeLessThan(1_000) }
+  })
   it('hides secrets and personal data by key, at any depth', () => {
     const out = JSON.stringify(redact({ user: { password: 'a', otpCode: 'b', phone: 'c', deep: [{ refreshToken: 'd', apiKey: 'e', cardNumber: 'f', postal_code: 'g' }] }, code: 'h', sku: 'keep' }))
     expect(out).toContain('keep')
