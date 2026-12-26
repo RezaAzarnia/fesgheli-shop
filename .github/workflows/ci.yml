@@ -82,12 +82,13 @@ jobs:
             echo "REDIS_URL=redis://:$red@127.0.0.1:6381/0"
             echo REDIS_KEY_PREFIX=fes:ci:
             echo SWAGGER_ENABLED=true
+            for k in AUTH_SECRET DATA_ENCRYPTION_KEY; do v=$(openssl rand -hex 32); echo "::add-mask::$v" >&2; echo "$k=$v"; done
           } >> "$GITHUB_ENV"
       - name: Build, lint, types
         run: (npm run build && npm run lint && npm run typecheck) 2>&1 | tee "$GITHUB_WORKSPACE/out/build.log"
       - name: Migrations on an empty database, twice
         run: (npm run migrate && npm run migrate) 2>&1 | tee "$GITHUB_WORKSPACE/out/migrate.log"
-      - name: Unit, integration, security, Redis and job tests
+      - name: Unit, integration, security, sign-in, Redis and job tests
         run: npx vitest run --reporter=verbose 2>&1 | tee "$GITHUB_WORKSPACE/out/tests.log"
       - name: Backup and restore into another database
         env: { PG: "${{ job.services.postgres.id }}" }

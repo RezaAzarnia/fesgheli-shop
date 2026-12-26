@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 envfile=$(mktemp); chmod 600 "$envfile"
-for v in POSTGRES_ADMIN_PASSWORD APP_DB_PASSWORD MIGRATOR_DB_PASSWORD REDIS_PASSWORD; do echo "$v=$(openssl rand -hex 32)"; done > "$envfile"
+for v in POSTGRES_ADMIN_PASSWORD APP_DB_PASSWORD MIGRATOR_DB_PASSWORD REDIS_PASSWORD AUTH_SECRET DATA_ENCRYPTION_KEY; do echo "$v=$(openssl rand -hex 32)"; done > "$envfile"
 dc() { docker compose --env-file "$envfile" -f infra/docker/compose.yml "$@"; }
 finish() { code=$?; if [ $code -ne 0 ]; then dc ps -a; dc logs --tail 60; fi; dc down -v --timeout 10 >/dev/null 2>&1 || true; rm -f "$envfile"; exit $code; }
 trap finish EXIT
