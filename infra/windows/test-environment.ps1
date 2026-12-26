@@ -1,21 +1,64 @@
-# Exercises every management command against the real local services. Development data is kept; one marker row is added and removed.
-# Usage: test-environment.ps1            (takes one to two minutes)
+# Exercises every management command in an environment of its own: own folder, PostgreSQL cluster, Garnet, ports, passwords and backups.
+# The development environment is only read: its programs are copied, and its files are compared before and after.
+# Usage: test-environment.ps1 [-ApiTests] [-Frontend]   self-test, or the test suites, in a new environment (two to four minutes)
+#        test-environment.ps1 -List                     runs that were left behind: failed (kept as evidence) or killed
+#        test-environment.ps1 -Remove <run id>          removes exactly one of them
+param([switch]$ApiTests, [switch]$Frontend, [switch]$List, [string]$Remove, [switch]$FailOnPurpose)
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'run-scope.ps1')
 $Script = Join-Path $PSScriptRoot 'fesgheli.ps1'
-$Root = if ($env:FESGHELI_DEV_ROOT) { $env:FESGHELI_DEV_ROOT } else { 'D:\fesgheli-dev' }
-$Ports = Get-Content (Join-Path $Root 'config\ports.json') -Raw | ConvertFrom-Json
+$Dev = if ($env:FESGHELI_DEV_ROOT) { $env:FESGHELI_DEV_ROOT } else { 'D:\fesgheli-dev' }
+$Base = Join-Path $Dev 'selftest'
+if ($List) {
+  if (Test-Path $Base) { Get-ChildItem -LiteralPath $Base -Directory | ForEach-Object { try { $s = Resolve-RunScope $Base $_.Name; '{0}  {1}' -f $s.Id, $(if (Test-RunAlive $s) { 'running' } else { 'left behind' }) } catch { "$($_.Exception.Message)" } } }
+  exit 0
+}
+if ($Remove) {
+  $s = Resolve-RunScope $Base $Remove; if (Test-RunAlive $s) { throw "refused: run $Remove is still going" }
+  $env:FESGHELI_DEV_ROOT = $s.Path; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Script stop
+  Remove-RunScope $Base $Remove; Write-Host "removed $Remove"; exit 0
+}
+if (-not (Test-Path $Base)) { New-Item -ItemType Directory $Base | Out-Null }
+$Scope = New-RunScope $Base; $Root = $Scope.Path
+Write-Host "run $($Scope.Id)"
 $bad = 0
 function Check($name, $good) { if (-not $good) { $script:bad++ }; Write-Host ('{0} {1}' -f $(if ($good) { 'PASS' } else { 'FAIL' }), $name) }
-function Run { $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Script @args 2>&1 | Out-String; $script:code = $LASTEXITCODE; $o }
+function Run { $ErrorActionPreference = 'Continue'; $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Script @args 2>&1 | Out-String; $script:code = $LASTEXITCODE; $o }
 function Http($path) { try { [int](Invoke-WebRequest "http://127.0.0.1:$($Ports.api)$path" -UseBasicParsing -TimeoutSec 6).StatusCode } catch { if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 } } }
 function Until([scriptblock]$t, $sec) { $w = [Diagnostics.Stopwatch]::StartNew(); while ($w.Elapsed.TotalSeconds -lt $sec) { if (& $t) { return $true }; Start-Sleep -Milliseconds 300 }; $false }
 function Sql($db, $sql) {
   $env:PGPASSWORD = ([IO.File]::ReadAllLines((Join-Path $Root 'config\admin.env')) | Where-Object { $_ -like 'PG_ADMIN_PASSWORD=*' }).Split('=')[1]
-  try { ($sql | & (Join-Path $Root 'postgres\bin\psql.exe') -X -q -A -t -h 127.0.0.1 -p $Ports.postgres -U fes_admin -d $db | Out-String).Trim() } finally { Remove-Item Env:PGPASSWORD }
+  try { $o = ($sql | & (Join-Path $Root 'postgres\bin\psql.exe') -X -q -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -p $Ports.postgres -U fes_admin -d $db | Out-String).Trim(); $c = $LASTEXITCODE } finally { Remove-Item Env:PGPASSWORD }
+  if ($c) { throw "SQL failed on $db (exit $c)" }   # two failed queries would otherwise count as equal
+  $o
 }
 # Other PostgreSQL servers on this PC must look the same before and after.
 function Others { (Get-CimInstance Win32_Process -Filter "Name='postgres.exe'" | Where-Object { $_.ExecutablePath -and -not ($_.ExecutablePath -replace '/', '\').StartsWith($Root, 'OrdinalIgnoreCase') -and $_.CommandLine -match ' -D ' } | ForEach-Object { "$($_.ProcessId)@$($_.CreationDate.Ticks)" }) -join ',' }
 $others = Others
+# What a self-test must never change: backups, settings and running services of the development environment.
+function DevState {
+  $f = foreach ($d in 'backups','config') { if (Test-Path (Join-Path $Dev $d)) { Get-ChildItem -LiteralPath (Join-Path $Dev $d) -Recurse -File | Where-Object Name -ne 'sms-sandbox.log' | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" } } }
+  $p = foreach ($x in 'postgres\data\postmaster.pid','redis\garnet.pid','logs\api.pid','logs\worker.pid','logs\storefront.pid') { $y = Join-Path $Dev $x; if (Test-Path $y) { "$x=$(([IO.File]::ReadAllLines($y))[0])" } }
+  (@($f) + @($p) | Sort-Object) -join "`n"
+}
+$devBefore = DevState
+$finished = $false
+try {
+foreach ($d in 'postgres\bin','postgres\lib','postgres\share','redis\bin','redis\dotnet') {
+  & robocopy.exe (Join-Path $Dev $d) (Join-Path $Root $d) /E /MT:8 /NFL /NDL /NJH /NJS /NP | Out-Null; if ($LASTEXITCODE -ge 8) { throw "cannot copy $d" }
+}
+# Five free ports, held together so that they differ. If another program takes one in between, setup refuses and names it.
+$l = 1..5 | ForEach-Object { $t = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0); $t.Start(); $t }
+$n = @($l | ForEach-Object { $_.LocalEndpoint.Port }); $l | ForEach-Object { $_.Stop() }
+$Ports = [pscustomobject]@{ postgres = $n[0]; redis = $n[1]; api = $n[2]; admin = $n[3]; storefront = $n[4] }
+New-Item -ItemType Directory (Join-Path $Root 'config') | Out-Null
+[IO.File]::WriteAllText((Join-Path $Root 'config\ports.json'), ($Ports | ConvertTo-Json))
+$env:FESGHELI_DEV_ROOT = $Root
+$o = Run setup; Check 'setup of a new environment' ($code -eq 0); if ($code) { throw $o }
+if ($ApiTests) {
+  $a = @('test'); if ($Frontend) { $a += '-Frontend' }
+  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Script @a; Check 'test suites' ($LASTEXITCODE -eq 0)
+} else {
 
 Run start -Only infra | Out-Null; Run start -Only api | Out-Null; Run start -Only worker | Out-Null
 Check 'the worker starts and registers' ($code -eq 0)
@@ -52,9 +95,17 @@ if (((Get-Process -Id $pgpid).Path -replace '/', '\').StartsWith($Root, 'Ordinal
   Check 'committed data survives a crash of PostgreSQL' ((Sql 'fesgheli_dev' "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '1')
 }
 
-# backup and restore
+# backup and restore. Older copies stand in for real ones: no command may remove them.
+$bk = Join-Path $Root 'backups'
+$old = @(1..16 | ForEach-Object { 'dev-20200101-0000{0:00}-000.dump' -f $_ }) + 'safety-20200101-000000-000.dump', 'my-own-copy.dump'
+foreach ($x in $old) { [IO.File]::WriteAllText((Join-Path $bk $x), 'old') }
+Sql 'postgres' 'CREATE DATABASE fesgheli_dev_before_20200101000000' | Out-Null
+$left = { @($old | Where-Object { Test-Path -LiteralPath (Join-Path $bk $_) }).Count }
 Run backup | Out-Null; Check 'backup' ($code -eq 0)
-$dump = Get-ChildItem (Join-Path $Root 'backups') -Filter 'dev-*.dump' | Sort-Object Name | Select-Object -Last 1
+$dump = Get-ChildItem $bk -Filter 'dev-*.dump' | Sort-Object Name | Select-Object -Last 1
+$h = [Security.Cryptography.SHA256]::Create(); $hash = -join ($h.ComputeHash([Text.Encoding]::UTF8.GetBytes([IO.Path]::GetFullPath($Root).ToLowerInvariant())) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') })
+$lock = New-Object Threading.Mutex($false, "Local\fesgheli-$hash"); $lock.WaitOne() | Out-Null
+Check 'a second command at the same time is refused' ((Run restore) -match 'is running on' -and $code -ne 0); $lock.ReleaseMutex(); $lock.Dispose()
 Sql 'fesgheli_dev' "UPDATE store_settings SET value='2' WHERE key='selftest.marker'" | Out-Null
 Run restore | Out-Null
 Check 'restore into a separate database' ($code -eq 0 -and (Sql 'fesgheli_restore_check' "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '1')
@@ -69,8 +120,13 @@ Run restore -File $dump.FullName -IntoDev | Out-Null
 Check 'restore into development' ($code -eq 0 -and (Sql 'fesgheli_dev' "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '1')
 Run start -Only api | Out-Null
 Check 'the API works on the restored database' ($code -eq 0 -and (Http '/health/ready') -eq 200)
-$olds = (Sql 'postgres' "SELECT datname FROM pg_database WHERE datname LIKE 'fesgheli\_dev\_before\_%'") -split "`r?`n" | Where-Object { $_ -match '^fesgheli_dev_before_\d{14}$' }
-Check 'the replaced database was kept' (@($olds).Count -ge 1)
+$olds = @((Sql 'postgres' "SELECT datname FROM pg_database WHERE datname LIKE 'fesgheli\_dev\_before\_%'") -split "`r?`n")
+Check 'the replaced database was kept, and so was the older one' ($olds.Count -eq 2 -and $olds -contains 'fesgheli_dev_before_20200101000000')
+Check 'the data that was replaced is still in it' ((Sql ($olds | Where-Object { $_ -ne 'fesgheli_dev_before_20200101000000' }) "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '2')
+Check 'backup and restore removed no older copy' ((& $left) -eq 18)
+Run backup -Prune | Out-Null
+Check 'prune keeps the newest 14 automatic copies' ($code -eq 0 -and @(Get-ChildItem $bk -File | Where-Object Name -cmatch '^dev-\d{8}-\d{6}-\d{3}\.dump$').Count -eq 14)
+Check 'and never a safety copy or a file with another name' ((Test-Path (Join-Path $bk 'safety-20200101-000000-000.dump')) -and (Test-Path (Join-Path $bk 'my-own-copy.dump')) -and @(Get-ChildItem $bk -Filter 'safety-*.dump').Count -eq 2)
 
 # process ownership
 Run stop -Only api | Out-Null
@@ -82,10 +138,18 @@ Run stop -Only api | Out-Null
 Check 'a stale pid file never stops another program' (-not $stranger.HasExited)
 Stop-Process -Id $stranger.Id; Remove-Item (Join-Path $Root 'logs\api.pid') -ErrorAction SilentlyContinue
 
-# leave things as they were
-Sql 'fesgheli_dev' "DELETE FROM store_settings WHERE key='selftest.marker'" | Out-Null
-foreach ($d in $olds) { Sql 'postgres' "DROP DATABASE $d" | Out-Null }
-Sql 'postgres' 'DROP DATABASE IF EXISTS fesgheli_restore_check' | Out-Null
-& $redis "r=>r.del('fes:selftest')" | Out-Null
-Check 'other PostgreSQL servers on this PC were not affected' ((Others) -eq $others)
-Write-Host "$bad failed"; if ($bad) { exit 1 }
+}
+if ($FailOnPurpose) { Check 'failure on purpose' $false }
+$finished = $true
+} catch { $bad++; Write-Host "FAIL stopped: $($_.Exception.Message)"; Write-Host $_.ScriptStackTrace }
+finally {
+  # Only this run's own services and folder. A failed run keeps its folder: logs, database and backups are the evidence.
+  $env:FESGHELI_DEV_ROOT = $Root
+  Run stop | Out-Null; if ($code) { $bad++; Write-Host 'FAIL some services of this run did not stop' }
+  Check 'development backups, settings and services are unchanged' ((DevState) -ceq $devBefore)
+  Check 'other PostgreSQL servers on this PC were not affected' ((Others) -eq $others)
+  $env:FESGHELI_DEV_ROOT = $Dev
+  if ($finished -and -not $bad) { Remove-RunScope $Base $Scope.Id; Write-Host 'environment removed' }
+  else { Write-Host "evidence kept in $Root. When done: test-environment.ps1 -Remove $($Scope.Id)" }
+}
+Write-Host "$bad failed"; if ($bad) { exit 1 }; exit 0
