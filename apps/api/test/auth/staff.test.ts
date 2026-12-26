@@ -353,6 +353,12 @@ it('the audit trail says who, what, when, from where, and with which result', as
   for (const q of ['limit=1000', 'cursor=x', 'cursor=-1', "action=x' OR 1", 'evil=1']) expect((await p.client.get(`/admin/audit?${q}`)).status).toBe(422)
 })
 
+it('what a person types into a reason is cleaned before it is kept for ever', async () => {
+  const m = await w.staff('manager'), k = await w.customer(), secret = 'q'.repeat(43)
+  expect((await m.client.post(`/admin/customers/${k.id}/block`, { reason: `تماس با ۰۹۱۲ ۳۴۵ ۶۷۸۹ و 98912-345-6789، a.b@example.com, token=${secret}` })).status).toBe(204)
+  const [row] = await asApp(async (c) => (await c.query('SELECT reason, before, after FROM audit_logs WHERE entity_id=$1', [k.id])).rows)
+  expect(row).toEqual({ reason: expect.stringMatching(/^تماس با \[phone\] و \[phone\]، \[email\], token=\[redacted\]$/), before: { status: 'ACTIVE' }, after: { status: 'BLOCKED' } })
+})
 it('no password, code, token or email reaches the logs or the audit trail', async () => {
   const p = await w.staff('support'); await w.admin().post('/admin/auth/login', { email: p.email, password: 'typed-wrong-password' })
   await new Promise((r) => setTimeout(r, 100))
