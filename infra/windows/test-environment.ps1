@@ -146,13 +146,14 @@ $out = Join-Path (Split-Path $Base) "tmp\$($Scope.Id)"; $safe = "$out-key"; New-
 try {
   $k = Join-Path $safe 'key[1].txt'   # brackets are ordinary characters in a name
   Check 'the key is not copied next to the backups or into the repository' ((Run backup-key -File (Join-Path $bk 'k.txt')) -match 'not inside' -and $code -ne 0 -and (Run backup-key -File (Join-Path $PSScriptRoot 'k.txt')) -match 'not inside' -and $code -ne 0 -and -not (Test-Path (Join-Path $bk 'k.txt')) -and -not (Test-Path (Join-Path $PSScriptRoot 'k.txt')))
-  $o = Run backup-key -File $k; Check 'a copy of the key is written, and not shown' ($code -eq 0 -and (Test-Path -LiteralPath $k) -and $o -notmatch 'AGE-SECRET-KEY')
-  $b = [IO.File]::ReadAllText($k); $o = Run backup-key -File $k; Check 'an existing copy is never overwritten' ($code -ne 0 -and $o -match 'exists already' -and [IO.File]::ReadAllText($k) -ceq $b)
+  Check 'a copy of the key on the disk of the backups needs a clear word' ((Run backup-key -File $k) -match 'physical disk' -and $code -ne 0 -and -not (Test-Path -LiteralPath $k))
+  $o = Run backup-key -File $k -SameDisk; Check 'a copy of the key is written, and not shown' ($code -eq 0 -and (Test-Path -LiteralPath $k) -and $o -notmatch 'AGE-SECRET-KEY')
+  $b = [IO.File]::ReadAllText($k); $o = Run backup-key -File $k -SameDisk; Check 'an existing copy is never overwritten' ($code -ne 0 -and $o -match 'exists already' -and [IO.File]::ReadAllText($k) -ceq $b)
   Check 'a backup is not copied beside the key' ((Run backup -CopyTo $safe) -match 'two disks' -and $code -ne 0 -and @(Get-ChildItem $safe -File).Count -eq 1)
   Run backup -CopyTo $out | Out-Null; $away = Get-ChildItem $out -Filter '*.age'
   Check 'a backup can go to another place, with its description' ($code -eq 0 -and @($away).Count -eq 1 -and (Test-Path "$($away.FullName).json"))
   Check 'but not into the environment itself' ((Run backup -CopyTo $bk) -match 'outside' -and $code -ne 0)
-  Check 'and the key is not copied beside a backup' ((Run backup-key -File (Join-Path $out 'k.txt')) -match 'have both' -and $code -ne 0 -and -not (Test-Path (Join-Path $out 'k.txt')))
+  Check 'and the key is not copied beside a backup' ((Run backup-key -File (Join-Path $out 'k.txt') -SameDisk) -match 'have both' -and $code -ne 0 -and -not (Test-Path (Join-Path $out 'k.txt')))
   Rename-Item (Join-Path $Root 'config\backup.env') 'gone.env'; $o = Run setup; Check 'lost settings of the backup are made again from the key' ($code -eq 0 -and [IO.File]::ReadAllText((Join-Path $Root 'config\backup.env')) -ceq [IO.File]::ReadAllText((Join-Path $Root 'config\gone.env'))); Remove-Item (Join-Path $Root 'config\gone.env')
   Rename-Item $keyFile 'gone'   # a new PC: the file and the copy of the key are all there is
   Check 'without the key nothing can be restored' ((Run restore -File $away.FullName) -match 'not on this PC' -and $code -ne 0)
@@ -170,7 +171,11 @@ try {
   Run restore -File $away.FullName -KeyFile $k | Out-Null; Check 'with the copy of the key it can' ($code -eq 0 -and (Sql 'fesgheli_restore_check' "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '2')
   $env:AGE = Join-Path $Root 'tools\age\age.exe'; $w = (& $node (Join-Path $PSScriptRoot '..\backup\backup.mjs') keygen | Out-String).Trim(); Remove-Item Env:AGE; [IO.File]::WriteAllText("$k.other", $w)
   Check 'with another key it cannot' ((Run restore -File $away.FullName -KeyFile "$k.other") -match 'refused' -and $code -ne 0)
-  Rename-Item (Join-Path $Root 'keys\gone') 'key.dpapi'
+  [IO.File]::WriteAllText((Join-Path $Root 'keys\key.dpapi'), 'damaged')
+  Check 'a damaged key stops the backup' ((Run backup) -match 'does not fit' -and $code -ne 0)
+  Run setup -KeyFile "$k.other" | Out-Null; Check 'a key that does not belong here is not taken' ($code -ne 0 -and [IO.File]::ReadAllText((Join-Path $Root 'keys\key.dpapi')) -eq 'damaged')
+  Run setup -KeyFile $k | Out-Null; $a = $code; Run backup | Out-Null; $b = $code; Run restore | Out-Null; Check 'a copy brings the key back' ($a -eq 0 -and $b -eq 0 -and $code -eq 0)
+  Run start -Only api | Out-Null; Run start -Only worker | Out-Null
 } finally { foreach ($d in $out, $safe) { foreach ($f in @(Get-ChildItem -LiteralPath $d -File)) { Remove-Item -LiteralPath $f.FullName }; Remove-Item -LiteralPath $d } }   # this run made this folder
 Check 'replacing development while the API runs is refused' ((Run restore -File $dump.FullName -IntoDev) -match 'stop the API and the worker' -and $code -ne 0)
 Run stop -Only api | Out-Null; Run stop -Only worker | Out-Null
