@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, 
 import { ApiAcceptedResponse, ApiCookieAuth, ApiDefaultResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import type { Response } from 'express'
 import { type AppRequest, type CustomerActor, CustomerOnly, Info, MaybeCustomer, Me, Public, type RequestInfo } from '../access/access.js'
-import { clearSessionCookie, csrfToken, isKnownBrowser, KNOWN_DAYS, knownBrowser, readSessionCookie, setExtraCookie, setSessionCookie } from '../access/cookies.js'
+import { clearSessionCookie, csrfToken, KNOWN_DAYS, knownBrowser, knownBrowserId, readExtraCookie, readSessionCookie, setExtraCookie, setSessionCookie } from '../access/cookies.js'
 import { AppError } from '../common/problem.js'
 import { ENV, type Env } from '../config/env.js'
 import { RateLimit } from '../rate-limit/rate-limit.guard.js'
@@ -29,7 +29,7 @@ export class AuthController {
   @Post('otp/request') @HttpCode(202) @Public() @ApiAcceptedResponse({ type: OtpSentDto })
   async request(@Body() body: OtpRequestDto, @Info() info: RequestInfo, @Req() req: AppRequest): Promise<OtpSentDto> {
     const phone = phoneOf(body.phone)
-    const challenge = await this.otp.request(phone, isKnownBrowser(req, this.env.AUTH_SECRET, 'shop', phone), info)
+    const challenge = await this.otp.request(phone, knownBrowserId(readExtraCookie(req, 'shop'), this.env.AUTH_SECRET, 'shop', phone) !== null, info)
     return { challenge, resendAfterSeconds: OTP.gapMs / 1000, expiresInSeconds: OTP.ttlMs / 1000 }
   }
 

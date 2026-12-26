@@ -6,6 +6,8 @@ import { ipNetwork, ipSubject, RateLimiter, type Verdict } from './rate-limiter.
 
 export interface RatePolicy { name: string; limit: number; windowMs: number }
 const KEY = 'rate-policy'
+/** High, because an operator may put many customers into one /48: it stops a machine, not a neighbourhood. */
+const NETWORK_FACTOR = 20
 
 /** Extra limit for a sensitive route (sign-in, OTP, checkout). Refuses requests when Redis is down. */
 export const RateLimit = (policy: RatePolicy) => SetMetadata(KEY, policy)
@@ -30,7 +32,7 @@ export class RateLimitGuard implements CanActivate {
       v = await this.limiter.consume(policy.name, ipSubject(ip), policy.limit, policy.windowMs)
       const net = ipNetwork(ip)
       if (v.allowed && net !== ipSubject(ip)) {
-        const wide = await this.limiter.consume(`${policy.name}:net`, net, policy.limit * 4, policy.windowMs)
+        const wide = await this.limiter.consume(`${policy.name}:net`, net, policy.limit * NETWORK_FACTOR, policy.windowMs)
         if (!wide.allowed) v = wide
       }
     } catch {

@@ -85,6 +85,7 @@ export class StaffAdmin {
       if (reset) {
         if (existing?.roleCode !== 'owner') throw new Error('no owner has this email')
         const link = this.newLink()
+        await lockStaff(tx, existing.id)
         await this.sessions.endAll(tx, existing.id, 'ACCESS_RESET')
         await tx.staffUser.update({ where: { id: existing.id }, data: { ...this.resetData(existing.id, link.data), version: { increment: 1 } }, select: { id: true } })
         await this.audit.staff(tx, null, info, { action: 'staff.access_reset', entityType: 'staff', entityId: existing.id, reason: 'server command' })

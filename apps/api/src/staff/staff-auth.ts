@@ -19,6 +19,10 @@ const invalid = () => new AppError(401, 'INVALID_CREDENTIALS', 'Email or passwor
 const wrongCode = () => new AppError(401, 'MFA_INVALID', 'The code is wrong or was used before')
 const badLink = () => new AppError(404, 'SETUP_LINK_INVALID', 'This link is not valid any more')
 
+/** Gives the id of the browser's mark if it belongs to this account and its present password. */
+type KnownBrowser = (email: string, stamp: string) => string | null
+const stampOf = (s: Pick<StaffUser, 'passwordChangedAt'> | null) => String(s?.passwordChangedAt?.getTime() ?? 0)
+
 @Injectable()
 export class StaffAuth implements OnModuleInit {
   constructor(
@@ -30,14 +34,15 @@ export class StaffAuth implements OnModuleInit {
   async onModuleInit() { await dummyHash() }
 
   /** Step 1. Unknown, invited and suspended accounts give the same answer in the same time as a wrong password. */
-  async password(email: string, password: string, known: boolean, info: RequestInfo) {
-    const delay = await this.throttle.attempt(email, known, info)
+  async password(email: string, password: string, known: KnownBrowser, info: RequestInfo) {
     const s = await this.db.staffUser.findUnique({ where: { email } })
+    const subject = s ? { subject: { type: 'staff' as const, id: s.id } } : {}, browser = known(email, stampOf(s))
+    const delay = await this.throttle.attempt(email, browser, info)
+    if (delay !== 'none') await this.audit.security(this.db, info, { kind: 'staff_login_delayed', severity: delay === 'account' ? 'CRITICAL' : 'WARNING', ...subject, details: { scope: delay } })
     const usable = s?.status === 'ACTIVE' && s.passwordHash ? s : null
     const { ok, outdated } = await this.busy(async () => verifyPassword(usable?.passwordHash ?? (await dummyHash()), password))
     if (!ok || !usable) {
-      await this.audit.security(this.db, info, { kind: 'staff_login_failed', severity: 'WARNING', ...(s ? { subject: { type: 'staff', id: s.id } } : {}), details: { step: 'password', status: s?.status ?? 'UNKNOWN', knownBrowser: known } })
-      if (delay !== 'none') await this.audit.security(this.db, info, { kind: 'staff_login_delayed', severity: delay === 'account' ? 'CRITICAL' : 'WARNING', ...(s ? { subject: { type: 'staff', id: s.id } } : {}), details: { scope: delay } })
+      await this.audit.security(this.db, info, { kind: 'staff_login_failed', severity: 'WARNING', ...subject, details: { step: 'password', status: s?.status ?? 'UNKNOWN', knownBrowser: browser !== null } })
       throw invalid()
     }
     if (outdated) await this.db.staffUser.updateMany({ where: { id: usable.id, passwordHash: usable.passwordHash }, data: { passwordHash: await this.busy(() => hashPassword(password)) } })
@@ -48,14 +53,15 @@ export class StaffAuth implements OnModuleInit {
   }
 
   /** Step 2. The session is created here and nowhere else. */
-  async secondFactor(ticket: string, code: string, isKnown: (email: string) => boolean, info: RequestInfo, previousToken: string | undefined) {
+  async secondFactor(ticket: string, code: string, known: KnownBrowser, info: RequestInfo, previousToken: string | undefined) {
     const expired = () => new AppError(401, 'LOGIN_EXPIRED', 'Start again with your password')
     const value = isToken(ticket) ? await this.throttle.useTicket(hex(ticket)) : null
     if (!value) throw expired()
     const [id, passwordAt] = value.split(' ') as [string, string]
-    const who = await this.db.staffUser.findUnique({ where: { id }, select: { email: true } })
+    const who = await this.db.staffUser.findUnique({ where: { id }, select: { email: true, passwordChangedAt: true } })
     if (!who) throw expired()
-    await this.limitCodes(id, isKnown(who.email) ? 'sign-in, known browser' : 'sign-in', info)
+    const browser = known(who.email, stampOf(who))
+    await this.limitCodes(id, browser ? 'sign-in, known browser' : 'sign-in', info)
     const done = await this.db.$transaction(async (tx) => {
       const s = await lockStaff(tx, id)
       if (s?.status !== 'ACTIVE' || String(s.passwordChangedAt?.getTime() ?? 0) !== passwordAt) return 'expired' as const
@@ -67,11 +73,11 @@ export class StaffAuth implements OnModuleInit {
       if (!(await tx.staffSession.count({ where: { staffId: id, userAgent: info.userAgent } }))) await this.audit.security(tx, info, { kind: 'staff_new_device', severity: 'INFO', subject })
       const session = await this.sessions.create(tx, id, info, previousToken)
       await this.audit.staff(tx, { id, role: s.roleCode }, info, { action: 'staff.login', entityType: 'staff_session', entityId: session.sessionId, after: { factor: used } })
-      return { ...session, email: s.email }
+      return { ...session, email: s.email, stamp: stampOf(s) }
     })
     if (done === 'expired') throw expired()
     if (done === 'wrong') throw wrongCode()
-    await this.throttle.clear(done.email, info)
+    await this.throttle.clear(done.email, browser, info)
     return done
   }
 
@@ -138,22 +144,21 @@ export class StaffAuth implements OnModuleInit {
   }
 
   /**
-   * What the invited person needs to add the account to an authenticator app. The first browser that opens the link owns it;
-   * it can come back. Another one gets nothing, and the owners can see it: whoever read the secret would hold the second factor for good.
+   * What the invited person needs to add the account to an authenticator app. The first browser that opens the link owns it
+   * ("browser" is the value of its cookie); it can come back. Another one gets nothing, and the owners can see it: whoever read the secret would hold the second factor for good.
    */
-  async openSetup(token: string, browser: string | undefined, info: RequestInfo) {
-    const mine = isToken(browser) ? browser : newToken()
+  async openSetup(token: string, browser: string, info: RequestInfo) {
     return this.db.$transaction(async (tx) => {
       const s = await this.lockInvited(tx, token)
       if (!s) return null
       const subject = { type: 'staff' as const, id: s.id }
-      if (s.setupBrowserHash && !Buffer.from(sha256(mine)).equals(s.setupBrowserHash)) { await this.audit.security(tx, info, { kind: 'staff_setup_opened_elsewhere', severity: 'CRITICAL', subject }); return null }
+      if (s.setupBrowserHash && !Buffer.from(sha256(browser)).equals(s.setupBrowserHash)) { await this.audit.security(tx, info, { kind: 'staff_setup_opened_elsewhere', severity: 'CRITICAL', subject }); return null }
       if (!s.setupBrowserHash) {
-        await tx.staffUser.update({ where: { id: s.id }, data: { setupBrowserHash: sha256(mine) }, select: { id: true } })
+        await tx.staffUser.update({ where: { id: s.id }, data: { setupBrowserHash: sha256(browser) }, select: { id: true } })
         await this.audit.security(tx, info, { kind: 'staff_setup_opened', severity: 'INFO', subject })
       }
       const secret = this.factor.secretOf(s)
-      return { browser: mine, email: s.email, fullName: s.fullName, secret: base32(secret), otpauthUri: otpauthUri(secret, s.email) }
+      return { email: s.email, fullName: s.fullName, secret: base32(secret), otpauthUri: otpauthUri(secret, s.email) }
     }).then((r) => { if (!r) throw badLink(); return r }) // outside, so that the event is kept
   }
 

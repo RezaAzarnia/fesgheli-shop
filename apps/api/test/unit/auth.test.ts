@@ -1,5 +1,6 @@
 import { argon2Sync } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
+import { knownBrowser, knownBrowserId } from '../../src/access/cookies.js'
 import { ALL_PERMISSIONS, DEFAULT_ROLES, isPermission, OWNER_ONLY } from '../../src/access/permissions.js'
 import { hashPassword, PasswordBusyError, passwordProblem, verifyPassword } from '../../src/auth/password.js'
 import { maskPhone, normalisePhone } from '../../src/auth/phone.js'
@@ -85,4 +86,17 @@ describe('role defaults', () => {
   it('use known permissions only and never the owner-only ones', () => { for (const [role, list] of Object.entries(DEFAULT_ROLES)) for (const p of list) { expect(isPermission(p), `${role} ${p}`).toBe(true); expect(OWNER_ONLY.has(p), `${role} ${p}`).toBe(false) } })
   it('the auditor can only look', () => expect(DEFAULT_ROLES['auditor']!.every((p) => p.endsWith('.read'))).toBe(true))
   it('a prototype name is not a permission', () => { expect(isPermission('constructor')).toBe(false); expect(ALL_PERMISSIONS.length).toBeGreaterThan(30) })
+})
+
+describe('mark of a known browser', () => {
+  const S = 's'.repeat(43), mark = knownBrowser(S, 'admin', 'a@x.test', '1', 1_800_000_000_000), day = 86_400_000
+  const ok = (v: string | undefined, account = 'a@x.test', stamp = '1', area: 'admin' | 'shop' = 'admin', after = day) => knownBrowserId(v, S, area, account, stamp, 1_800_000_000_000 + after) !== null
+  it('works for its account, area, password and 180 days only', () => {
+    expect([ok(mark), ok(mark, 'b@x.test'), ok(mark, 'a@x.test', '2'), ok(mark, 'a@x.test', '1', 'shop'), ok(mark, 'a@x.test', '1', 'admin', 181 * day)]).toEqual([true, false, false, false, false])
+  })
+  it('a changed date, a changed id or nonsense is refused', () => {
+    const [, id, sum] = mark.split('.')
+    for (const v of [undefined, '', '..', `1800000000001.${id}.${sum}`, `1800000000000.${'A'.repeat(43)}.${sum}`, `${id}.${sum}`]) expect(ok(v)).toBe(false)
+  })
+  it('every browser gets its own', () => expect(knownBrowser(S, 'admin', 'a@x.test')).not.toBe(knownBrowser(S, 'admin', 'a@x.test')))
 })

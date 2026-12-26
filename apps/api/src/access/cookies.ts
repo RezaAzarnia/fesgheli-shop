@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express'
-import { mac, safeEqual } from '../auth/tokens.js'
+import { isToken, mac, newToken, safeEqual } from '../auth/tokens.js'
 
 export type Area = 'shop' | 'admin'
 /** "__Host-" makes the browser refuse the cookie unless it is Secure, has no Domain and covers "/": no other subdomain can plant one. */
@@ -23,9 +23,18 @@ function readCookie(req: Request, name: string): string | undefined {
 const EXTRA = { shop: '__Host-fkb', admin: '__Host-fka', setup: '__Host-fset' } as const
 export function setExtraCookie(res: Response, kind: keyof typeof EXTRA, value: string, days: number) { res.cookie(EXTRA[kind], value, { httpOnly: true, secure: true, sameSite: kind === 'shop' ? 'lax' : 'strict', path: '/', maxAge: days * 86_400_000 }) }
 export const readExtraCookie = (req: Request, kind: keyof typeof EXTRA) => readCookie(req, EXTRA[kind])
-export const knownBrowser = (secret: string, area: Area, account: string) => mac(secret, 'known-browser', area, account)
-export const isKnownBrowser = (req: Request, secret: string, area: Area, account: string) => safeEqual(readExtraCookie(req, area) ?? '', knownBrowser(secret, area, account))
 export const KNOWN_DAYS = 180
+/** "Stamp" is something that changes when old marks must stop working, such as the time of the last password change. */
+export function knownBrowser(secret: string, area: Area, account: string, stamp = '', now = Date.now()) {
+  const id = newToken()
+  return `${now}.${id}.${mac(secret, 'known-browser', area, account, stamp, String(now), id)}`
+}
+/** The id of the mark, or null if it is missing, forged, too old, or made for something else. */
+export function knownBrowserId(value: string | undefined, secret: string, area: Area, account: string, stamp = '', now = Date.now()): string | null {
+  const [at = '', id = '', sum = ''] = (value ?? '').split('.')
+  if (!/^\d{13}$/.test(at) || !isToken(id) || !safeEqual(sum, mac(secret, 'known-browser', area, account, stamp, at, id))) return null
+  return now - Number(at) < KNOWN_DAYS * 86_400_000 ? id : null
+}
 
 /** Bound to one session: a token from another session, or from before sign-in, is refused. */
 export const csrfToken = (secret: string, area: Area, sessionId: string) => mac(secret, 'csrf', area, sessionId)

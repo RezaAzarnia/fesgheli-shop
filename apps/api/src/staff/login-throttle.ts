@@ -47,20 +47,21 @@ return v`
 export class LoginThrottle {
   constructor(private readonly redis: RedisService, @Inject(ENV) private readonly env: Env) {}
 
-  private keys(email: string, known: boolean, info: RequestInfo) {
-    const who = mac(this.env.AUTH_SECRET, 'staff-login', email), place = `${who}:${known ? 'known' : ipSubject(info.ip ?? undefined)}`
+  private keys(email: string, known: string | null, info: RequestInfo) {
+    const who = mac(this.env.AUTH_SECRET, 'staff-login', email), place = `${who}:${known ? `known:${known}` : ipSubject(info.ip ?? undefined)}`
     return [`login:n:${place}`, `login:w:${place}`, ...(known ? [] : [`login:n:${who}`, `login:w:${who}`])]
   }
   /** Tells which delay this attempt has started, so that it can be recorded. */
-  async attempt(email: string, known: boolean, info: RequestInfo): Promise<'none' | 'place' | 'account'> {
+  async attempt(email: string, known: string | null, info: RequestInfo): Promise<'none' | 'place' | 'account'> {
     const keys = this.keys(email, known, info)
     const [wait, started] = (await this.run(() => this.redis.client.eval(ATTEMPT, keys.length, ...keys, DAY, SAME_PLACE, ANYWHERE))) as [number, number]
     if (wait > 0) throw tooMany(wait)
     return started === 3 ? 'account' : started === 1 ? 'place' : 'none'
   }
   /** After a complete sign-in only. A right password with a wrong second factor keeps counting. */
-  async clear(email: string, info: RequestInfo): Promise<void> {
-    await this.redis.client.del(...this.keys(email, false, info), ...this.keys(email, true, info)).catch(() => 0)
+  async clear(email: string, known: string | null, info: RequestInfo): Promise<void> {
+    // A known browser clears only its own count: the owner's sign-in must not give an attacker a fresh start.
+    await this.redis.client.del(...this.keys(email, known, info)).catch(() => 0)
   }
 
   async openTicket(hash: string, value: string, ttlMs: number): Promise<void> {

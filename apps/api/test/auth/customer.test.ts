@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { asApp, asMigrator, capture } from '../helpers/app.js'
-import { ADMIN, age, challengeOf, newPhone, SHOP, World } from '../helpers/auth.js'
+import { ADMIN, age, challengeOf, Client, newPhone, SHOP, World } from '../helpers/auth.js'
 import { CustomerAuth } from '../../src/auth/customer-auth.js'
 import { CustomerSessions } from '../../src/auth/customer-sessions.js'
 import { newToken } from '../../src/auth/tokens.js'
@@ -114,6 +114,16 @@ describe('abuse of codes', () => {
       expect([count(r, 202), count(r, 503)]).toEqual([7, 2])
       expect((await a.client.post('/auth/otp/request', { phone: a.phone })).status).toBe(202)
     } finally { await small.app.close() }
+  })
+  it('an IPv6 network has a limit of its own, which does not touch a known browser on it', async () => {
+    const big = await World.start({ SMS_DAILY_LIMIT: '10000' })
+    try {
+      const at = (net: number) => new Client(big.url, 'shop', `2001:db8:77:${net}::1`), a = await big.customer(newPhone(), at(9)), s: number[] = []
+      for (let net = 1; net <= 4; net++) for (let i = 0; i < 6; i++) s.push(...(await Promise.all(Array.from({ length: 10 }, () => at(net).post('/auth/otp/request', { phone: newPhone() })))).map((r) => r.status))
+      expect([s.filter((x) => x === 202).length, s.filter((x) => x === 429).length]).toEqual([239, 1]) // with the sign-in above: 240
+      expect((await at(5).post('/auth/otp/request', { phone: newPhone() })).status).toBe(429)
+      expect((await a.client.post('/auth/otp/request', { phone: a.phone })).status).toBe(202)
+    } finally { await big.app.close() }
   })
   it('a new code replaces the old one', async () => {
     const phone = newPhone(); await w.shop().post('/auth/otp/request', { phone }); const first = w.codeFor(phone)

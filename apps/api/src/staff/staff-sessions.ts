@@ -50,7 +50,11 @@ export class StaffSessions {
       // Whoever sent it has a copy of a token that was replaced. We cannot tell which side is the thief, so both are signed out.
       await this.db.$transaction(async (tx) => {
         await lockStaff(tx, s.staffId)
-        if (await this.endAll(tx, s.staffId, 'REUSE')) await this.audit.security(tx, info, { kind: 'staff_token_reuse', severity: 'CRITICAL', subject: { type: 'staff', id: s.staffId }, details: { sessionId: s.id } })
+        // Once per token. Otherwise whoever holds an old, worthless token could sign the person out again and again.
+        const { count } = await tx.staffSession.updateMany({ where: { id: s.id, revokedReason: 'ROTATED' }, data: { revokedReason: 'REUSE' } })
+        if (!count) return
+        await this.endAll(tx, s.staffId, 'REUSE')
+        await this.audit.security(tx, info, { kind: 'staff_token_reuse', severity: 'CRITICAL', subject: { type: 'staff', id: s.staffId }, details: { sessionId: s.id } })
       })
     }
     if (state !== 'ACTIVE' || s.staff.status !== 'ACTIVE') return null

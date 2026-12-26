@@ -28,8 +28,10 @@ export class Client {
   /** "Known browser" and "setup" cookies. */
   extras = new Map<string, string>()
   csrf = ''
+  /** Pages repeat "setup/info" once when they are asked to. */
+  repeatSetup = true
   constructor(readonly url: string, readonly area: 'shop' | 'admin', readonly ip = newIp()) {}
-  async send(method: Method, path: string, body?: object, headers: Record<string, string> = {}) {
+  async send(method: Method, path: string, body?: object, headers: Record<string, string> = {}): Promise<request.Response> {
     let r = request(this.url)[method](`/api/v1${path}`).set({ 'X-Forwarded-For': this.ip, 'User-Agent': 'test-browser' })
     if (path === '/auth/otp/verify' && body && !('challenge' in body)) body = { challenge: challengeOf(String((body as { phone?: unknown }).phone)), ...body }
     const jar = [this.cookie, ...this.extras.values()].filter(Boolean)
@@ -40,6 +42,7 @@ export class Client {
       const pair = line.split(';')[0]!, name = pair.split('=')[0]!
       if (/fsid|fadm/.test(name)) this.cookie = pair.endsWith('=') ? '' : pair; else this.extras.set(name, pair)
     }
+    if (res.body?.code === 'SETUP_RETRY' && this.repeatSetup) return this.send(method, path, body, headers)
     if (res.body?.challenge) challenges.set(normalisePhone(String((body as { phone: string }).phone))!, res.body.challenge)
     if (res.body?.csrfToken) this.csrf = res.body.csrfToken
     return res

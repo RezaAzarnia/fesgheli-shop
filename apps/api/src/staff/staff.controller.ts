@@ -3,8 +3,9 @@ import { ApiCookieAuth, ApiCreatedResponse, ApiDefaultResponse, ApiNoContentResp
 import type { Response } from 'express'
 import { AnyStaff, type AppRequest, Info, MeStaff, Public, type RequestInfo, Staff, type StaffActor } from '../access/access.js'
 import { RECENT_MFA_MS } from '../access/access.guard.js'
-import { clearSessionCookie, csrfToken, isKnownBrowser, KNOWN_DAYS, knownBrowser, readExtraCookie, readSessionCookie, setExtraCookie, setSessionCookie } from '../access/cookies.js'
+import { clearSessionCookie, csrfToken, KNOWN_DAYS, knownBrowser, knownBrowserId, readExtraCookie, readSessionCookie, setExtraCookie, setSessionCookie } from '../access/cookies.js'
 import { DeviceDto, ProblemDto, toDevice } from '../auth/auth.dto.js'
+import { isToken, newToken } from '../auth/tokens.js'
 import { CustomerAuth } from '../auth/customer-auth.js'
 import { AppError } from '../common/problem.js'
 import { ENV, type Env } from '../config/env.js'
@@ -28,20 +29,24 @@ export class StaffAuthController {
   constructor(private readonly auth: StaffAuth, @Inject(ENV) private readonly env: Env) {}
 
   @Post('login') @HttpCode(200) @Public() @RateLimit({ name: 'staff-login', limit: 10, windowMs: QUARTER }) @ApiOkResponse({ type: TicketDto })
-  login(@Body() b: LoginDto, @Info() info: RequestInfo, @Req() req: AppRequest): Promise<TicketDto> { return this.auth.password(b.email, b.password, this.isKnown(req)(b.email), info) }
+  login(@Body() b: LoginDto, @Info() info: RequestInfo, @Req() req: AppRequest): Promise<TicketDto> { return this.auth.password(b.email, b.password, this.known(req), info) }
 
   @Post('mfa') @HttpCode(200) @Public() @RateLimit({ name: 'staff-mfa', limit: 30, windowMs: QUARTER }) @ApiOkResponse({ schema: { properties: { csrfToken: { type: 'string' } } } })
   async mfa(@Body() b: MfaDto, @Info() info: RequestInfo, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
-    const s = await this.auth.secondFactor(b.ticket, b.code, this.isKnown(req), info, readSessionCookie(req, 'admin'))
-    setExtraCookie(res, 'admin', knownBrowser(this.env.AUTH_SECRET, 'admin', s.email), KNOWN_DAYS)
+    const s = await this.auth.secondFactor(b.ticket, b.code, this.known(req), info, readSessionCookie(req, 'admin'))
+    setExtraCookie(res, 'admin', knownBrowser(this.env.AUTH_SECRET, 'admin', s.email, s.stamp), KNOWN_DAYS)
     return this.open(res, s)
   }
 
   @Post('setup/info') @HttpCode(200) @Public() @RateLimit({ name: 'staff-setup', limit: 20, windowMs: QUARTER }) @ApiOkResponse({ type: SetupInfoDto })
   async setupInfo(@Body() b: SetupTokenDto, @Info() info: RequestInfo, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response): Promise<SetupInfoDto> {
-    const { browser, ...rest } = await this.auth.openSetup(b.token, readExtraCookie(req, 'setup'), info)
-    setExtraCookie(res, 'setup', browser, 2)
-    return rest
+    const browser = readExtraCookie(req, 'setup')
+    if (!isToken(browser)) {
+      // The link is given to a browser only after it has shown that it keeps the cookie. Otherwise a lost answer would lock the right person out.
+      setExtraCookie(res, 'setup', newToken(), 2)
+      throw new AppError(409, 'SETUP_RETRY', 'Send the same request again')
+    }
+    return this.auth.openSetup(b.token, browser, info)
   }
 
   @Post('setup/finish') @HttpCode(200) @Public() @RateLimit({ name: 'staff-setup', limit: 20, windowMs: QUARTER }) @ApiOkResponse({ type: RecoveryCodesDto })
@@ -66,7 +71,7 @@ export class StaffAuthController {
   @Post('recovery-codes') @HttpCode(200) @AnyStaff({ recentMfa: true }) @ApiCookieAuth() @ApiOkResponse({ type: RecoveryCodesDto })
   async recoveryCodes(@MeStaff() me: StaffActor, @Info() info: RequestInfo): Promise<RecoveryCodesDto> { return { recoveryCodes: await this.auth.renewRecoveryCodes(me, info) } }
 
-  private isKnown = (req: AppRequest) => (email: string) => isKnownBrowser(req, this.env.AUTH_SECRET, 'admin', email)
+  private known = (req: AppRequest) => (email: string, stamp: string) => knownBrowserId(readExtraCookie(req, 'admin'), this.env.AUTH_SECRET, 'admin', email, stamp)
   private open(res: Response, s: { token: string; sessionId: string; expiresAt: Date }) {
     setSessionCookie(res, 'admin', s.token, s.expiresAt)
     return { csrfToken: csrfToken(this.env.AUTH_SECRET, 'admin', s.sessionId) }

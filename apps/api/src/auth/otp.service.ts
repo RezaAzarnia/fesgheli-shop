@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common'
+import { Inject, Injectable, Logger } from '@nestjs/common'
 import { randomInt } from 'node:crypto'
 import type { RequestInfo } from '../access/access.js'
 import { AuditService, type SecurityEntry } from '../audit/audit.service.js'
@@ -53,6 +53,7 @@ export const tooMany = (ms: number) => new AppError(429, 'RATE_LIMITED', 'Too ma
 
 @Injectable()
 export class OtpService {
+  private readonly log = new Logger('Otp')
   constructor(private readonly redis: RedisService, private readonly sms: SmsService, private readonly audit: AuditService, private readonly db: PrismaService, @Inject(ENV) private readonly env: Env) {}
 
   /**
@@ -61,18 +62,20 @@ export class OtpService {
    */
   async request(phone: string, known: boolean, info: RequestInfo): Promise<string> {
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0'), challenge = newToken()
-    const p = `${this.phoneKey(phone)}${known ? ':known' : ''}`, ip = info.ip ?? undefined, limit = this.env.SMS_DAILY_LIMIT
+    const own = known ? ':known' : '' // strangers on the same address or network do not use up the counts of a known browser
+    const p = `${this.phoneKey(phone)}${own}`, ip = info.ip ?? undefined, limit = this.env.SMS_DAILY_LIMIT
     const codeKey = this.codeKey(phone, challenge), gapKey = `otp:gap:${p}`
-    const [status, wait, today] = (await this.call(RESERVE, [gapKey, `otp:hour:${p}`, `otp:day:${p}`, `otp:ip:${ipSubject(ip)}`, `otp:net:${ipNetwork(ip)}`, 'otp:shop', codeKey],
+    const [status, wait, today] = (await this.call(RESERVE, [gapKey, `otp:hour:${p}`, `otp:day:${p}`, `otp:ip:${ipSubject(ip)}${own}`, `otp:net:${ipNetwork(ip)}${own}`, 'otp:shop', codeKey],
       [OTP.gapMs, OTP.perHour, OTP.perDay, OTP.perIpHour, OTP.perNetworkHour, known ? limit : Math.ceil(limit * (1 - RESERVED)), HOUR, DAY, HOUR, HOUR, DAY, this.digest(phone, challenge, code), OTP.ttlMs])) as [number, number, number]
     if (status === 6) {
-      await this.reportOnce('full', info, { kind: 'sms_daily_limit', severity: 'CRITICAL', details: { limit, knownBrowsersOnly: !known } })
+      await this.reportOnce(known ? 'full' : 'reserve', HOUR, info, { kind: 'sms_daily_limit', severity: 'CRITICAL', details: { limit, knownBrowsersOnly: !known } })
       throw new AppError(503, 'SMS_UNAVAILABLE', 'Messages cannot be sent now')
     }
     if (status !== 0) throw tooMany(wait)
-    if (today === Math.ceil(limit / 2)) await this.reportOnce('half', info, { kind: 'sms_half_of_daily_limit', severity: 'WARNING', details: { limit } })
     // Sent now, not as a job: the code would otherwise have to be stored readable in the queue.
-    if ((await this.sms.sendOtp(phone, code, info.requestId)) !== 'FAILED') return challenge // UNKNOWN may have arrived, so the code stays valid
+    const sent = await this.sms.sendOtp(phone, code, info.requestId)
+    if (today >= Math.ceil(limit / 2)) await this.reportOnce('half', await this.redis.client.pttl('otp:shop').catch(() => HOUR), info, { kind: 'sms_half_of_daily_limit', severity: 'WARNING', details: { limit } })
+    if (sent !== 'FAILED') return challenge // UNKNOWN may have arrived, so the code stays valid
     await this.redis.client.del(gapKey, codeKey).catch(() => undefined) // the hourly and daily counts stay
     throw new AppError(503, 'SMS_UNAVAILABLE', 'Messages cannot be sent now')
   }
@@ -84,11 +87,16 @@ export class OtpService {
     return r === 1
   }
 
-  /** Once an hour. If the event cannot be written, the next request tries again. */
-  private async reportOnce(what: string, info: RequestInfo, e: SecurityEntry) {
+  /** Once per period. A failure never stops the customer; the next request tries again. */
+  private async reportOnce(what: string, periodMs: number, info: RequestInfo, e: SecurityEntry) {
     const key = `otp:reported:${what}`
-    if ((await this.redis.client.set(key, '1', 'EX', 3_600, 'NX')) !== 'OK') return
-    await this.audit.security(this.db, info, e).catch(async (err) => { await this.redis.client.del(key); throw err })
+    try {
+      if ((await this.redis.client.set(key, '1', 'PX', Math.max(1_000, periodMs), 'NX')) !== 'OK') return
+      await this.audit.security(this.db, info, e)
+    } catch {
+      this.log.error(`security event not written: ${e.kind}`)
+      await this.redis.client.del(key).catch(() => undefined)
+    }
   }
 
   /** Numbers are not written to Redis in readable form. */

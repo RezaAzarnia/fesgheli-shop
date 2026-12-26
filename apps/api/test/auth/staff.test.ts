@@ -64,7 +64,7 @@ describe('sign-in with password and second factor', () => {
   it('the delay grows to 15 minutes and stops there', async () => {
     const p = await w.staff('support'), c = w.admin(), r = w.app.get(RedisService).client, pre = r.options.keyPrefix!, waits: number[] = []
     for (let i = 0; i < 12; i++) {
-      const res = await new LoginThrottle(w.app.get(RedisService), testEnv({ REDIS_KEY_PREFIX: pre })).attempt(p.email, false, { requestId: 't', ip: c.ip, userAgent: null }).then(() => 0, () => 1)
+      const res = await new LoginThrottle(w.app.get(RedisService), testEnv({ REDIS_KEY_PREFIX: pre })).attempt(p.email, null, { requestId: 't', ip: c.ip, userAgent: null }).then(() => 0, () => 1)
       expect(res).toBe(0)
       for (const k of await r.keys(`${pre}login:w:*${c.ip}`)) { waits.push(Math.round((await r.pttl(k.slice(pre.length))) / 60_000)); await r.del(k.slice(pre.length)) }
     }
@@ -72,12 +72,25 @@ describe('sign-in with password and second factor', () => {
   })
   it('strangers cannot keep a person out of the browser they always use', async () => {
     const p = await w.staff('support'), t = w.app.get(LoginThrottle)
-    for (let i = 0; i < 50; i++) await t.attempt(p.email, false, { requestId: 't', ip: `10.9.${i}.1`, userAgent: null })
+    for (let i = 0; i < 50; i++) await t.attempt(p.email, null, { requestId: 't', ip: `10.9.${i}.1`, userAgent: null })
     expect((await w.admin().post('/admin/auth/login', { email: p.email, password: PASSWORD })).status).toBe(429)
     await w.login(p, p.client) // carries the mark of the earlier sign-in
     const q = await w.staff('support'); q.client.extras = p.client.extras // the mark is worth nothing for another account
-    for (let i = 0; i < 50; i++) await t.attempt(q.email, false, { requestId: 't', ip: `10.9.${i}.1`, userAgent: null })
+    for (let i = 0; i < 50; i++) await t.attempt(q.email, null, { requestId: 't', ip: `10.9.${i}.1`, userAgent: null })
     expect((await q.client.post('/admin/auth/login', { email: q.email, password: PASSWORD })).status).toBe(429)
+  })
+  it('the mark of a browser ends with the password, and its sign-in does not help an attacker', async () => {
+    const p = await w.staff('support'), t = w.app.get(LoginThrottle)
+    for (let i = 0; i < 50; i++) await t.attempt(p.email, null, { requestId: 't', ip: `10.9.${i}.1`, userAgent: null })
+    await w.login(p, p.client)
+    await expect(t.attempt(p.email, null, { requestId: 't', ip: '10.8.0.1', userAgent: null })).rejects.toMatchObject({ status: 429 })
+    await asMigrator((c) => c.query('UPDATE staff_users SET password_changed_at = now() WHERE id=$1', [p.id]))
+    expect((await p.client.post('/admin/auth/login', { email: p.email, password: PASSWORD })).status).toBe(429)
+  })
+  it('a delay is recorded even if the password was right', async () => {
+    const p = await w.staff('support'), c = w.admin()
+    for (let i = 0; i < 5; i++) await c.post('/admin/auth/login', { email: p.email, password: PASSWORD })
+    expect(await events(p.id)).toContainEqual({ kind: 'staff_login_delayed', severity: 'WARNING' })
   })
   it('parallel guesses cannot get past the limit', async () => {
     const p = await w.staff('support'), c = w.admin()
@@ -152,6 +165,9 @@ describe('sessions of staff', () => {
     await Promise.all(Array.from({ length: 5 }, () => old.copy().get('/admin/me')))
     expect([(await p.client.get('/admin/me')).status, (await other.get('/admin/me')).status]).toEqual([401, 401])
     expect((await events(p.id)).filter((e) => e.kind === 'staff_token_reuse')).toHaveLength(1)
+    // The old token is no weapon: after a new sign-in it does nothing.
+    await w.login(p, p.client); await old.copy().get('/admin/me')
+    expect((await p.client.get('/admin/me')).status).toBe(200)
   })
   it('two confirmations at once leave one working session', async () => {
     const p = await w.staff('support'); await w.freshTotp(p.id)
@@ -210,7 +226,15 @@ describe('invitation and reset', () => {
     const seen = await spy.post('/admin/auth/setup/info', { token: i.token }); expect([seen.status, seen.body.code]).toEqual([404, 'SETUP_LINK_INVALID'])
     expect((await spy.post('/admin/auth/setup/finish', { token: i.token, password: PASSWORD, code: await w.totp(i.id) })).status).toBe(404)
     expect((await first.post('/admin/auth/setup/finish', { token: i.token, password: PASSWORD, code: await w.totp(i.id) })).status).toBe(200)
-    expect((await events(i.id)).map((e) => e.kind)).toEqual(['staff_setup_opened', 'staff_setup_opened_elsewhere'])
+    expect((await events(i.id)).map((e) => e.kind)).toEqual(['staff_setup_opened', 'staff_setup_opened_elsewhere', 'staff_setup_opened_elsewhere']) // opening and finishing
+  })
+  it('is not given away before the browser has shown its cookie: a lost answer locks nobody out', async () => {
+    const i = await invite(), lost = w.admin(); lost.repeatSetup = false
+    const one = await lost.post('/admin/auth/setup/info', { token: i.token }); expect([one.status, one.body.code, one.text.includes('secret')]).toEqual([409, 'SETUP_RETRY', false])
+    const both = w.admin(); both.repeatSetup = false // two at once from a new browser: nothing is bound yet
+    await Promise.all([both.post('/admin/auth/setup/info', { token: i.token }), both.post('/admin/auth/setup/info', { token: i.token })])
+    expect((await both.post('/admin/auth/setup/info', { token: i.token })).status).toBe(200)
+    expect((await events(i.id)).map((e) => e.kind)).toEqual(['staff_setup_opened'])
   })
   it('an expired link and a made-up link are the same', async () => {
     const i = await invite(); await asMigrator((c) => c.query(`UPDATE staff_users SET setup_expires_at=now() WHERE id=$1`, [i.id]))
@@ -301,7 +325,7 @@ describe('first owner', () => {
     expect((await o.client.get('/admin/me')).status).toBe(401)
     expect((await w.admin().post('/admin/auth/setup/info', { token })).body.email).toBe(o.email)
     expect(await events(o.id)).toContainEqual({ kind: 'owner_reset_by_command', severity: 'CRITICAL' })
-  })
+  }, 60_000) // starts the command three times
   it('creates exactly one when there is none', async () => {
     const saved = await w.db.staffUser.findMany({ where: { roleCode: 'owner' }, select: { id: true } }), ids = saved.map((s) => s.id)
     const made = await w.db.$transaction(async (tx) => {

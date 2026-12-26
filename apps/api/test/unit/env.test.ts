@@ -35,6 +35,7 @@ describe('environment', () => {
     ['debug logs', { LOG_LEVEL: 'debug' }],
   ])('refuses %s in production', (_n, over) => expect(() => parseEnv({ ...prod, ...over })).toThrow('Invalid environment'))
   it('production must say how many proxies are in front', () => expect(() => parseEnv({ ...prod, TRUST_PROXY_HOPS: undefined })).toThrow('TRUST_PROXY_HOPS'))
+  it('an empty value is no answer; an explicit zero is', () => { expect(() => parseEnv({ ...prod, TRUST_PROXY_HOPS: ' ' })).toThrow('TRUST_PROXY_HOPS'); expect(parseEnv({ ...prod, TRUST_PROXY_HOPS: '0' }).TRUST_PROXY_HOPS).toBe(0) })
   it('never prints a value', () => {
     let message = ''
     try { parseEnv({ ...good, DATABASE_URL: 'mysql://app:VerySecretValue99@h/d', PORT: 'VerySecretValue99' }) } catch (e) { message = (e as Error).message }
