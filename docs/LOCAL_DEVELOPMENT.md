@@ -1,0 +1,55 @@
+# Local development
+
+## Everyday commands (Windows)
+
+| Task | Command |
+|---|---|
+| Start everything | `D:\fesgheli-dev\scripts\start.cmd` |
+| Stop, restart | `stop.cmd`, `restart.cmd` in the same folder |
+| What runs, is it healthy | `status.cmd`, `health.cmd` |
+| All tests | `test.cmd`; with the storefront: `test.cmd -Frontend` |
+| Backup, restore | `backup.cmd`; `restore.cmd` restores the newest one into a **separate** database |
+| One service only | add `-Only postgres`, `redis`, `api`, `storefront` or `infra` |
+
+`restore.cmd -File <dump> -IntoDev` replaces the development database. Stop the API first. It takes a backup and keeps the old database under another name.
+First setup, or after a clean clone: `powershell -ExecutionPolicy Bypass -File infra\windows\fesgheli.ps1 setup`. It is safe to repeat.
+
+| Service | Address (this PC only) |
+|---|---|
+| PostgreSQL | `127.0.0.1:5434` |
+| Garnet (Redis protocol) | `127.0.0.1:6381` |
+| API; Swagger in development | http://127.0.0.1:3100, `/docs` |
+| Admin, from Phase 5 | 3101 |
+| Storefront | http://127.0.0.1:3102 |
+
+If a port is taken, the script refuses and names the process; it never stops it. Change the number in `D:\fesgheli-dev\config\ports.json` and run `setup` again.
+
+## Where things are
+
+`D:\fesgheli-dev` holds everything that is not source code: `postgres`, `redis` (each with `bin`, `data`, `logs`), `backups`, `config`, `downloads`, `logs`, `scripts`, `cache`, `tmp`. Nothing is installed in Windows: no service, no PATH or registry change.
+Passwords are random and only in `config`, readable by your Windows user. Never copy them into the repository.
+
+## Verified downloads
+
+| Program | Version | Source and check |
+|---|---|---|
+| PostgreSQL | 18.7 | EDB zip, linked from postgresql.org; valid EDB signature |
+| Microsoft Garnet | 2.2.15 | github.com/microsoft/garnet release; digest matches; valid Microsoft signature |
+| .NET runtime (portable, needed by Garnet) | 10.0.16 | Microsoft feed; published SHA-512 matches |
+
+Fingerprints: `D:\fesgheli-dev\downloads\SHA256SUMS`. PostgreSQL and Garnet limits: [ADR 0003](adr/0003-garnet-in-development.md).
+
+## Working on the API
+
+In `apps/api`: `npm run lint`, `typecheck`, `build`, `test`, `openapi` (rewrites `openapi.json`), `probe:redis` (which Redis commands the running server supports).
+Tests use only `fesgheli_test`, with a role that cannot open the development database.
+
+A schema change: edit `prisma/schema.prisma`, write the SQL migration **with its grants**, run `setup`, run the tests. The drift test compares both.
+
+## Docker
+
+`infra/docker/compose.yml` and `apps/api/Dockerfile` are written but **have never been run**. Docker is not installed here.
+
+## Remove everything
+
+Take a backup elsewhere if needed, run `stop.cmd`, delete `D:\fesgheli-dev`. Nothing else remains.

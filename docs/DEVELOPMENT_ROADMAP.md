@@ -20,11 +20,14 @@ Within that order, storefront catalogue pages could be connected once Phase 3 is
 
 ## 2. Phases
 
+Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes against [DEFINITION_OF_DONE.md](DEFINITION_OF_DONE.md) and ends with an update of [ENGINEERING_COMPLIANCE_MATRIX.md](ENGINEERING_COMPLIANCE_MATRIX.md).
+
 ### Phase 1: backend base and database
 - **Branch:** `phase-1/backend-foundation`.
-- **Needs:** approval to install PostgreSQL and Redis for development ([DEV_ENVIRONMENT_FA.md](DEV_ENVIRONMENT_FA.md)).
-- **Work:** update vulnerable packages; version compatibility spike; workspaces; NestJS API and worker; compose with PostgreSQL and Redis; configuration validation; logging, errors, health; first migration with the six Phase 1 tables only (provinces, cities, store_settings, outbox_events, audit_logs, security_events); backup and restore check; Neshan module; CI.
-- **Accepted when:** one command starts everything from a clean clone; migrations run on an empty database; the 25 schema checks for the full draft pass on real PostgreSQL; malformed requests do not crash the API; Neshan paths behave as before; storefront tests are no worse than the baseline; `npm audit` shows no critical or high issue.
+- **State:** built and tested on the development PC; result in [PHASE_1_REPORT_FA.md](PHASE_1_REPORT_FA.md). Daily use: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
+- **Not in it, by the approved Phase 1 scope:** the Neshan module and the worker. Both move to Phase 4, where addresses and jobs are built; `back/` stays until then.
+- **Work:** update vulnerable packages; version compatibility spike; NestJS API; native Windows environment; compose files with PostgreSQL and Redis; configuration validation; logging, errors, health; first migration with the six Phase 1 tables only (provinces, cities, store_settings, outbox_events, audit_logs, security_events); backup and restore check; CI definition.
+- **Accepted when:** one command starts everything from a clean clone; migrations run on an empty database; malformed requests do not crash the API; storefront tests are no worse than the baseline; `npm audit` shows no critical or high issue.
 
 ### Phase 2: sign-in, permissions, security
 - **Work:** OTP with sandbox SMS, sessions, staff password and MFA, roles, audit log, rate limits, CSRF.
@@ -58,8 +61,9 @@ Within that order, storefront catalogue pages could be connected once Phase 3 is
 
 | # | Decision | Recommendation | Blocks |
 |---|---|---|---|
-| D-01 | Stack and architecture | **Approved.** The revised database needs a yes on what moves to 1.1 and 2 | Phase 3 |
-| D-02 | Development install | Portable PostgreSQL and Redis on drive D now; Docker later | **Phase 1** |
+| D-01 | Stack and architecture | **Approved.** Release 1.0 scope confirmed: purchases, costs, expenses, profit and manual in-store sales included | |
+| D-02 | Development install | **Done:** portable PostgreSQL and Garnet on drive D. Docker later | |
+| D-20 | Background jobs | PostgreSQL outbox worker instead of BullMQ ([ADR 0004](adr/0004-background-jobs.md)) | First background job |
 | D-03 | Brand spelling | **Fesgheli, pending final confirmation.** Kept in one setting | Launch |
 | D-04 | Remove unused Parsimap code | **Done** after checking dependencies | |
 | D-05 | Staff list, roles, second owner | Two owners, seven roles as proposed | Phase 2 |
@@ -85,5 +89,5 @@ Within that order, storefront catalogue pages could be connected once Phase 3 is
 | Gateway or SMS contract is late | Adapters; sandbox work continues |
 | New major versions are not compatible with each other | Spike first, pin the previous major |
 | Photos and texts are late | Started now, tracked as launch blockers |
-| Scope growth in the admin | Releases fixed: 1, then 1.1 (purchases, expenses), then 2 (till, campaigns, slots) |
+| Scope growth in the admin | Release 1.0 is fixed. Later: full till, campaigns, delivery slots, loyalty, full accounting |
 | Prisma cannot express some rules | Raw SQL migrations, already in the draft |

@@ -12,15 +12,15 @@ Surface rule: **page** for lists and long forms, **drawer** for one record witho
 | | Shipping `shipping` | Handover list, tracking codes, methods and rates | 1 |
 | | Returns and exchanges `returns` | Full or partial return, size exchange, inspect, restock, refund | 1 |
 | | Customers `customers` | List, orders, addresses, sessions, block; contact details masked | 1 |
-| | In-store sale `pos` | Search or scan, cart, cash or card terminal | 2 |
+| | In-store sale `pos` | Manual record of an in-store sale from shared stock | 1; full till with shifts and scanner 2 |
 | Goods | Products `products` | List, create, edit, duplicate, archive, preview, Excel import with row errors, Excel export | 1 |
 | | Variants `variants` | Colour × size grid for stock, price, SKU; bulk change with preview | 1 |
 | | Categories and collections `categories` | Tree with order, collections: featured, new, best selling | 1 |
 | | Inventory `inventory` | Levels, low stock, adjustment with a required reason, ledger | 1 |
 | | Size guides `sizes` | Own columns and rows per product group | 1 |
-| | Purchases and suppliers `purchases` | Supplier invoice, partial receipt, average cost | 1.1 |
+| | Purchases and suppliers `purchases` | Supplier invoice, partial receipt, average landed cost | 1 |
 | Money | Payments `payments` | Attempts, unknown results, refunds with approval, daily reconciliation | 1 |
-| | Profit and expenses `finance` | Profit and loss, expenses, price history | 1.1 |
+| | Profit and expenses `finance` | Sales profit, basic expenses, price history | 1 |
 | | Reports `reports` | Sales, products, stock, customers; Excel | 1 |
 | Site | Content `content` | See below | 1 |
 | | Discounts and festivals `coupons` | Coupon rules, limits, usage; scheduled festivals | 1 |
@@ -31,7 +31,7 @@ Surface rule: **page** for lists and long forms, **drawer** for one record witho
 | | Settings `settings` | Store, order, returns, payment, holidays | 1 |
 
 Also designed: sign-in with MFA, and the staff member's own account page.
-Price history is recorded from release 1; only its screen inside `finance` arrives in 1.1.
+Scope confirmed by the owner on 2026-12-26: purchases, landed cost, expenses, profit and manual in-store sales belong to release 1. The full till, full accounting, loyalty club and automated marketing come later.
 
 ## Content management
 

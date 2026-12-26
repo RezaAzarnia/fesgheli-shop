@@ -1,6 +1,6 @@
 # Security architecture
 
-Status: design, nothing implemented. Verification target: OWASP ASVS Level 2 for the parts we use, plus the OWASP API Security Top 10.
+Status: design. The Phase 1 parts (database roles, validation, headers, CORS, limits, timeouts, redaction, logging) are implemented and tested locally; see [ENGINEERING_COMPLIANCE_MATRIX.md](ENGINEERING_COMPLIANCE_MATRIX.md). The rest is not implemented. Verification target: OWASP ASVS Level 2 for the parts we use, plus the OWASP API Security Top 10.
 Threats are in [THREAT_MODEL.md](THREAT_MODEL.md). Numbers below are proposed starting values, kept in configuration.
 
 ## 1. Principles

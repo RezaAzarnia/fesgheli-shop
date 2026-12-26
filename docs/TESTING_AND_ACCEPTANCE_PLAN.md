@@ -8,7 +8,7 @@ A successful build proves only that the code compiles. Each phase report include
 |---|---|---|---|
 | Unit | Vitest | Money, coupon split, digits, phone, Jalali, state machines | Every push |
 | Property | fast-check | Any order's lines add up; stock never negative | Every push |
-| Database | Vitest + Testcontainers, real PostgreSQL | Constraints, triggers, migrations | Every push |
+| Database | Vitest on real PostgreSQL: native locally, service container in CI | Constraints, triggers, migrations | Every push |
 | API | Vitest + HTTP + real PostgreSQL and Redis | Every endpoint, errors, contract | Every push |
 | Authorisation | Generated from the route list | Every route × every identity | Every push |
 | Concurrency | Same stack, parallel connections | Section 3 | Every push, longer run nightly |
@@ -108,7 +108,7 @@ Coverage is reported but is not a goal by itself; pricing, stock, payment and pe
 | Admin prototype | Built: all 22 modules, 53 screens; 445 automatic checks passed |
 | Homepage prototype | Built |
 | Shopping path prototype | Built; 50 automatic checks passed |
-| Database review | 56 + 8 tables; 25 checks passed on one connection |
+| Database review | At that time 56 + 8 tables, 25 checks. Now 60 + 5 and 28 checks |
 | Development PC check and install plan | [DEV_ENVIRONMENT_FA.md](DEV_ENVIRONMENT_FA.md) |
 | Persian report | [PHASE_0_REPORT_FA.md](PHASE_0_REPORT_FA.md) |
 | Baseline tag and separate branch | `baseline/pre-phase-0`, `phase-0/audit-and-architecture` |
