@@ -33,9 +33,9 @@ sequenceDiagram
 | Known browser | After a sign-in the browser gets a signed, dated mark for this number (`__Host-fkb`, 180 days, checked on the server). It opens nothing. The number's known browsers share a second set of counts, for number, address and network, so strangers cannot use up the owner's |
 | Whole shop, per day | `SMS_DAILY_LIMIT` messages (2,000). Warning at half. The last 20 % are kept for known browsers; above that 503 and a critical event |
 | Whole shop, per hour | At most an eighth of the strangers' share (200) may be **unconfirmed**. A code that is used takes its message back out of this count |
-| Puzzle | From 20, 50 and 100 unconfirmed an hour in the shop, 5, 15 and 30 from one address, or 3 and 6 a day for one number from other addresses: 428 `PUZZLE_REQUIRED` with 16, 18 or 20 zero bits (`OTP_PUZZLE_BITS`). Bound to the number, 5 minutes, once. Never for known browsers. From the second step of the shop on, an address with 5 unconfirmed messages (IPv6 /48: 10) gets 429. Reasons: [ADR 0008](adr/0008-sms-abuse.md) |
+| Puzzle | From 20, 50 and 100 unconfirmed an hour in the shop, 5, 15 and 30 from one address, or 3 and 6 a day for one number from other addresses: 428 `PUZZLE_REQUIRED` with 16, 18 or 20 zero bits (`OTP_PUZZLE_BITS`). Bound to the number, 5 minutes, once. Never for known browsers. At the last step of the shop an address with 15 unconfirmed messages (IPv6 /48: 30) gets 429, at the second one with 5 the hardest puzzle. Reasons: [ADR 0008](adr/0008-sms-abuse.md) |
 | Provider down | Five messages in a row without an answer: sending pauses for 30 s, then one message is the test; nobody's limits are used, staff are told. A message that was certainly not sent costs nothing |
-| Alerts | `sms_abuse_suspected`, `sms_hourly_limit`, `sms_daily_limit`, `sms_half_of_daily_limit`, `sms_provider_down`: a security event and a log line "security alert", once an hour. Sending them to a phone comes with monitoring, Phase 7 |
+| Alerts | `sms_abuse_suspected`, `sms_hourly_limit`, `sms_daily_limit`, `sms_half_of_daily_limit`, `sms_provider_down`, `otp_number_used_up` (once a day for a number): a security event and a log line "security alert", once an hour. Sending them to a phone comes with monitoring, Phase 7 |
 | Sent as a job | No: the code would have to be stored readable in the queue |
 
 The address limits are generous on purpose: many customers of one mobile operator share an address.
@@ -54,7 +54,7 @@ The address limits are generous on purpose: many customers of one mobile operato
 | SMS certainly not sent | 503 `SMS_UNAVAILABLE`, code void, a new try at once; hourly and daily counts stay |
 | SMS result unknown | 202 and the code stays valid, because the message may arrive. Never sent twice by itself |
 | Blocked customer | Learns it only after a correct code (`ACCOUNT_BLOCKED`), so strangers learn nothing |
-| Not covered | SIM swap: [THREAT_MODEL.md](THREAT_MODEL.md), T-09. An attacker with strong computers and many addresses can still keep **new** customers waiting: each hour, and after about eight hours for the rest of the day. Many addresses together can still use up the day's codes of one number for unknown browsers |
+| Not covered | SIM swap: [THREAT_MODEL.md](THREAT_MODEL.md), T-09. An attacker with strong computers and many addresses can still keep **new** customers waiting: each hour, and after the seventh hour for the rest of the day. Many addresses together can still use up the day's codes of one number for unknown browsers |
 
 ## 2. SMS adapter (P2-02)
 

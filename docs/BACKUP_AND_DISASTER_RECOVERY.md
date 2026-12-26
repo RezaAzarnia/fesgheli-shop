@@ -7,20 +7,22 @@ The **development** backup exists and is tested. The **production** plan uses th
 | Topic | How | Tested |
 |---|---|---|
 | Encryption | `backup.cmd` lets `pg_dump` write straight into age ([ADR 0009](adr/0009-encrypted-backups.md)). No readable dump touches the disk | Yes |
-| Key | Private half: Windows profile (`%LOCALAPPDATA%\Fesgheli`, drive C), encrypted for this Windows user. Backups: drive D. Never in Git, settings or logs | Yes |
+| Key | Private half: Windows profile (`%LOCALAPPDATA%\Fesgheli`), encrypted for this Windows user. Backups: `D:\fesgheli-dev\backups`, on the same physical disk. Never in Git, settings or logs | Yes |
 | Integrity | A signed description beside each file: checksum, size, time, rows of every table. Read back after writing | Damaged, changed and foreign files are refused |
 | Restore check | `restore.cmd` restores into a separate database and compares the rows of every table | Yes, also in CI: constraints, triggers, owners, rights |
 | Access | Folders of key and backups: this Windows user and the system | Yes |
 | Retention | Nothing is deleted by itself. `backup.cmd -Prune` keeps the newest 14; `safety-*` copies stay | Yes |
-| Another place | `backup.cmd -CopyTo E:\backups` copies and reads back. No service outside is used | Yes, with a folder |
+| Another place | `backup.cmd -CopyTo X:\backups` copies and reads back. No service outside is used | Yes, with a folder |
 
 ### The key: do this once
 
-1. `backup-key.cmd -File E:\fesgheli-backup-key.txt` writes a copy to a USB disk. It is readable: keep it in a safe place, best twice. It also holds `DATA_ENCRYPTION_KEY`, without which staff could not use their second factor after a recovery.
-2. `restore.cmd -KeyFile E:\fesgheli-backup-key.txt` proves that the copy works.
-3. Backups go to **another** disk. Both commands refuse a place where the other one lies.
+`X:` stands for a USB disk. **On this PC C:, D: and E: are parts of one physical disk**: a copy on E: is lost together with everything else.
 
-Every backup and `health.cmd` check that the key on this PC still fits. If it is missing, `-Prune` removes nothing.
+1. `backup-key.cmd -File X:\fesgheli-backup-key.txt` writes a copy to a USB disk. It is readable: keep it in a safe place, best twice. It also holds `DATA_ENCRYPTION_KEY`, without which staff could not use their second factor after a recovery.
+2. `restore.cmd -KeyFile X:\fesgheli-backup-key.txt` proves that the copy works.
+3. Backups go to **another** disk. Both commands refuse a place where they find the other one, in the folder or the first levels of the disk.
+
+Every backup and `health.cmd` check that the key on this PC still fits. If it is missing, `-Prune` removes nothing. `setup.cmd -KeyFile X:\fesgheli-backup-key.txt` brings it back.
 
 **If this PC or Windows profile is lost and no copy exists, no backup can ever be opened.** On a new PC: install as in [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md), then `restore.cmd -File <file> -KeyFile <copy>`.
 `-IntoDev` then also puts the right `DATA_ENCRYPTION_KEY` into the settings.
