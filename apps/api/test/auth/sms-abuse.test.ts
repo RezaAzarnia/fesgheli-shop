@@ -88,13 +88,14 @@ describe('attack from many addresses', () => {
     expect(s).toEqual([202, 202, 202, 202, 429, 429])
     expect((await w.customer(phone)).id).toBeTruthy()
   })
-  it('several addresses cannot either: they need puzzles, and an address that has not asked yet still gets a code', async () => {
-    const w = await world(100_000), phone = newPhone(), thieves = [w.shop(), w.shop(), w.shop()]; let sent = 0
+  it('three addresses cannot either: they need puzzles, and an address that has not asked yet still gets a code', async () => {
+    const w = await world(100_000), phone = newPhone(), thieves = [w.shop(), w.shop(), w.shop()], before = await events('otp_number_used_up'); let sent = 0
     for (let hour = 0; hour < 4; hour++) {
       for (const t of thieves) for (let i = 0; i < 4; i++) { if ((await ask(t, phone)).status === 202) sent++; await forgetGap(w) }
       const keys = await redis(w).keys(`${redis(w).options.keyPrefix}otp:*hour:*`); if (keys.length) await redis(w).del(...keys.map((k) => k.slice(redis(w).options.keyPrefix!.length))) // the next hour
     }
     expect([sent, thieves.some((t) => t.solved > 0)]).toEqual([10, true])
+    expect(await events('otp_number_used_up') - before).toBe(1) // staff can see it, once
     expect((await w.customer(phone)).id).toBeTruthy()
   })
   it('hour after hour: the day lasts for at least seven hours of a full attack, and staff knew in the first', async () => {
@@ -107,12 +108,21 @@ describe('attack from many addresses', () => {
     }
     expect([hours, Number(await redis(w).get('otp:shop'))]).toEqual([8, b.day])
   })
-  it('under attack an address with several unconfirmed messages waits, one without gets through', async () => {
+  it('under full attack an address with many unconfirmed messages waits, one without gets through', async () => {
     const w = await world(1_600), busy = w.shop()
-    for (let i = 0; i < 5; i++) expect((await ask(busy)).status).toBe(202)
-    await redis(w).set('otp:open', budget(1_600).steps[1]!, 'PX', 60_000)
+    for (let i = 0; i < 15; i++) expect((await ask(busy)).status).toBe(202)
+    await redis(w).set('otp:open', budget(1_600).steps[2]!, 'PX', 60_000)
     expect((await ask(busy)).status).toBe(429)
     expect((await w.customer()).id).toBeTruthy()
+  })
+  it('one address alone cannot shut out the others, nor the customers who share an address with it', async () => {
+    const w = await world(2_000), b = budget(2_000), ip = '10.6.6.6', bad = new Client(w.url, 'shop', ip), s = []
+    for (let i = 0; i < 7; i++) s.push(...await Promise.all(Array.from({ length: 10 }, () => ask(bad))))
+    expect(count(s, 202)).toBe(60); expect(b.steps[2]).toBeGreaterThan(60) // the step that refuses is out of its reach
+    const operator = '10.7.7.7' // several people behind one address, waiting for their codes at the same time
+    const people = Array.from({ length: 12 }, () => ({ phone: newPhone(), c: new Client(w.url, 'shop', operator) }))
+    for (const p of people) expect((await ask(p.c, p.phone)).status).toBe(202)
+    for (const p of people) expect((await p.c.post('/auth/otp/verify', { phone: p.phone, code: w.codeFor(p.phone) })).status).toBe(200)
   })
   it('a lost answer of Redis costs the customer nothing', async () => {
     const w = await world(1_000), c = w.shop(), phone = newPhone(), r = redis(w), real = r.eval.bind(r) as (...a: unknown[]) => Promise<unknown>; let lost = 0
@@ -172,6 +182,15 @@ describe('provider in trouble', () => {
     await new Promise((r) => setTimeout(r, 50)); expect(log.text()).toMatch(/"kind":"sms_provider_down".*"security alert"/)
     provider.sendOtp = works; await new Promise((r) => setTimeout(r, 320))
     await w.customer(phone) // the refused request used up nothing of this number
+  })
+  it('messages that wait for the test of the provider use up nothing', async () => {
+    const w = await world(100_000), sms = w.app.get(SmsService); sms.timing = { ...sms.timing, retryDelayMs: 1, pauseMs: 100 }
+    const provider = (sms as unknown as { provider: { sendOtp: unknown } }).provider; let calls = 0
+    provider.sendOtp = async () => { calls++; await new Promise((r) => setTimeout(r, 200)); throw new SmsError('UNKNOWN', 'TEST') }
+    await Promise.all(Array.from({ length: 5 }, () => ask(w.shop()))); await new Promise((r) => setTimeout(r, 120)); sms.timing.pauseMs = 60_000
+    const cs = Array.from({ length: 10 }, () => w.shop()), r = await Promise.all(cs.map((c) => ask(c)))
+    expect([calls, count(r, 202), count(r, 503)]).toEqual([6, 1, 9])
+    for (const [i, c] of cs.entries()) if (r[i]!.status === 503) expect(Number(await redis(w).get(`otp:ip:${c.ip}`))).toBe(0)
   })
   it('a message with an unknown result stays paid for', async () => {
     const w = await world(1_000), provider = (w.app.get(SmsService) as unknown as { provider: { sendOtp: unknown } }).provider

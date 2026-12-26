@@ -27,8 +27,11 @@ export function budget(dailyLimit: number) {
 }
 /** Unconfirmed messages for one address before its next request needs a puzzle, a harder one, the hardest one. */
 const IP_STEPS = [5, 15, 30]
-/** From the second step of the shop on, an address (or IPv6 /48, twice as many) with so many unconfirmed messages waits: what is left is for others. */
-const IP_UNDER_ATTACK = 5
+/**
+ * At the last step of the shop an address (or IPv6 /48, twice as many) with so many unconfirmed messages waits: what is left is for others.
+ * Many customers of a mobile operator share one address, so this is high, and one address alone cannot bring the shop to that step.
+ */
+const IP_UNDER_ATTACK = 15
 /** So many more codes a day for a number, only for an address that has not asked for it yet: strangers cannot use up the owner's last chance. */
 const LAST_CHANCE = 3
 
@@ -58,7 +61,8 @@ if not known then
     if n[8] >= tonumber(ARGV[23 + s]) then shop = s end
     if n[6] >= tonumber(ARGV[26 + s]) then address = s end
   end
-  if shop >= 2 then
+  if shop == 2 and n[6] >= tonumber(ARGV[27]) then address = 3 end
+  if shop == 3 then
     if n[6] >= most then return {6, redis.call('PTTL', KEYS[6]), 0} end
     if n[7] >= 2 * most then return {7, redis.call('PTTL', KEYS[7]), 0} end
   end
@@ -105,7 +109,7 @@ for i = 1, #KEYS do
 end
 return 1`
 
-/** For a request whose answer never came: if it was counted after all, it is taken back, so the customer can try again at once. */
+/** For a request whose answer came too late, or that did not reach the provider: takes everything back. If the connection to Redis is gone too, the counts stay. */
 const UNDO = `
 if redis.call('DEL', KEYS[1]) == 0 then return 0 end
 redis.call('DEL', KEYS[2])
@@ -144,12 +148,13 @@ export class OtpService {
     const ofAddress = [`otp:ip:${who}${own}`, `otp:net:${ipNetwork(ip)}${own}`], ofNumber = [`otp:hour:${p}`, `otp:day:${p}`, `otp:pairhour:${pair}`, `otp:pairday:${pair}`]
     const spent = known ? ofAddress : [...ofAddress, OPEN]
     const undo = [codeKey, gapKey, ...ofNumber, SHOP, ...spent]
+    const undoAll = () => this.redis.client.eval(UNDO, undo.length, ...undo).catch(() => undefined)
     const [status, wait, n] = (await this.call(RESERVE,
       [gapKey, ...ofNumber, ...ofAddress, OPEN, SHOP, codeKey, `otp:puzzle:${work?.id ?? 'none'}`],
       [known ? 1 : 0, OTP.perHour, OTP.perDay, OTP.perPairHour, OTP.perPairDay, OTP.perIpHour, OTP.perNetworkHour, share.hour, known ? limit : share.day,
         HOUR, DAY, HOUR, DAY, HOUR, HOUR, HOUR, DAY, OTP.gapMs, this.digest(phone, challenge, code), OTP.ttlMs, spent.join(' '),
         work?.bits ?? 0, this.env.OTP_PUZZLE_BITS, ...share.steps, ...IP_STEPS, PUZZLE_MS, LAST_CHANCE, IP_UNDER_ATTACK, work?.fresh ? 2 : 0],
-      () => void this.redis.client.eval(UNDO, undo.length, ...undo).catch(() => undefined))) as [number, number, number]
+      () => void undoAll())) as [number, number, number]
     if (status === 9) {
       await this.reportOnce(known ? 'full' : 'reserve', HOUR, info, { kind: 'sms_daily_limit', severity: 'CRITICAL', details: { limit, knownBrowsersOnly: !known } })
       throw noSms(wait)
@@ -162,10 +167,12 @@ export class OtpService {
       if (n > 0) await this.reportOnce('abuse', HOUR, info, { kind: 'sms_abuse_suspected', severity: 'WARNING', details: { step: n, hourlyLimit: share.hour } })
       throw new AppError(428, 'PUZZLE_REQUIRED', 'Solve the puzzle and send the request again', undefined, undefined, { puzzle: newPuzzle(this.env.AUTH_SECRET, phone, wait), bits: wait })
     }
+    if (status === 3 && !known) await this.reportOnce(`number:${this.phoneKey(phone)}`, DAY, info, { kind: 'otp_number_used_up', severity: 'WARNING', details: { phoneRef: this.phoneKey(phone).slice(0, 12) } })
     if (status !== 0) throw tooMany(wait)
     // Sent now, not as a job: the code would otherwise have to be stored readable in the queue.
     const sent = await this.sms.sendOtp(phone, code, info.requestId)
     if (n >= Math.ceil(limit / 2)) await this.reportOnce('half', await this.redis.client.pttl(SHOP).catch(() => HOUR), info, { kind: 'sms_half_of_daily_limit', severity: 'WARNING', details: { limit } })
+    if (sent === 'NOT_TRIED') { await undoAll(); throw noSms(this.sms.pausedMs()) }
     if (sent !== 'FAILED') return challenge // UNKNOWN may have arrived, so the code stays valid
     await this.redis.client.del(gapKey, codeKey).catch(() => undefined) // the counts of the number and the address stay
     await this.giveBack(known ? [SHOP] : [SHOP, OPEN]) // nothing was sent, so nothing was spent

@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common'
 import { type Job, PgBoss } from 'pg-boss'
 import { redactText } from '../common/redact.js'
 import type { Env } from '../config/env.js'
-import { DEAD_LETTER, type Envelope, type JobDefinition, JOBS_SCHEMA } from './job.js'
+import { DEAD_LETTER, type Envelope, type JobDefinition, JOBS_SCHEMA, NOT_CLOSED } from './job.js'
 
 export interface JobContext { jobId: string; requestId: string; attempt: number; signal: AbortSignal }
 export interface JobHandler<T extends object = object> { job: JobDefinition<T>; run(data: T, ctx: JobContext): Promise<void> }
@@ -68,6 +68,9 @@ export class JobWorker {
         if (name === DEAD_LETTER) this.log.error({ waiting }, 'jobs have failed for good and wait for a person')
         else this.log.error({ job: name, waiting, seconds }, 'jobs are due but nobody runs them')
       }
+      const sensitive = this.handlers.filter((h) => h.job.afterFailure === 'person').map((h) => h.job.name)
+      const { rows: [c] } = await this.boss.getDb().executeSql(`SELECT count(*)::int AS waiting FROM ${JOBS_SCHEMA}.job j WHERE state = 'cancelled' AND name = ANY($1::text[]) AND ${NOT_CLOSED}`, [sensitive]) as { rows: { waiting: number }[] }
+      if (c?.waiting) this.log.error({ waiting: c.waiting }, 'sensitive jobs were cancelled and wait for a person')
     } catch (err) { this.log.error({ err }, 'the queue could not be looked at') }
   }
 

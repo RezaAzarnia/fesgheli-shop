@@ -68,6 +68,16 @@ describe('the same event after a failure for good', () => {
     await until(async () => (await rowsOf(job.name))[0]?.state === 'completed')
     expect([runs, await listed()]).toEqual([1, []])
   })
+  it('a sensitive job that was cancelled while it ran is reported, and cannot run a second time beside itself', async () => {
+    const job = labJob({ afterFailure: 'person', timeoutSeconds: 2 }), lines: unknown[] = []; await install(job); let started = 0, release = () => undefined as void
+    const w = await work(job, () => { started++; return new Promise<void>((r) => { release = r }) }), { id } = await send(job)
+    await until(async () => started === 1); await db.$transaction((tx) => queue.cancel(tx, job, id))
+    await expect(repairOf(job).retry(decision(job, id))).rejects.toThrow('may still be running')
+    ;(w as unknown as { log: { error: (...a: unknown[]) => void } }).log.error = (...a) => { lines.push(a[1]) }
+    await w.report(); expect(lines).toContain('sensitive jobs were cancelled and wait for a person')
+    release(); await new Promise((r) => setTimeout(r, 2_200)); await repairOf(job).retry(decision(job, id))
+    await until(async () => started === 2); release()
+  })
   it('a job that is due but that nobody runs is reported', async () => {
     const waiting = labJob({ afterFailure: 'person' }), other = labJob(), lines: unknown[][] = []; await install(waiting, other); await send(waiting)
     const w = new JobWorker(testEnv(), [handler(other, async () => undefined)], { pollSeconds: 0.5, superviseSeconds: 1, lateSeconds: 0 }); workers.push(w); await w.start()

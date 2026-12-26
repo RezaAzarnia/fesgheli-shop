@@ -35,7 +35,7 @@ const DIGITS: [RegExp, string][] = [
   [/(?<![\w-])\d{4,8}(?=\s{1,3}(?:is\s{1,3}(?:your|the\s{1,3}code)\b|کد|رمز))/gi, '[code]'],
   [/(?<!\d)[2-9](?:[ -]?\d){15}(?!\d)/g, '[card]'], // no card starts with 1, but times in microseconds do
   [PHONE, '[phone]'],
-  [/(?<!\d)(?!0\.)(?:(?:\+|00)98[ -]?(?:\(0\)[ -]?)?|0)[1-8](?:[ -]?\d){9}(?!\d)/g, '[phone]'], // landlines: 021 8877 6655
+  [/(?<![\d-])(?:(?:\+|00)98[ -]?(?:\(0\)[ -]?)?|0)[1-8]\d(?:[ ./()-]{0,3}\d){8}(?!\d)/g, '[phone]'], // landlines: 021 8877 6655
 ]
 const MAX_DEPTH = 6
 

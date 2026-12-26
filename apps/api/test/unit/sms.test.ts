@@ -46,7 +46,7 @@ describe('the test after a pause', () => {
   it('is one message; the others get their answer at once and do not reach the provider', async () => {
     const s = service([fail('UNKNOWN')], 40); for (let i = 0; i < 5; i++) await s.send()
     await new Promise((r) => setTimeout(r, 60))
-    expect((await Promise.all(Array.from({ length: 20 }, s.send))).sort()).toEqual([...Array(19).fill('FAILED'), 'UNKNOWN'])
+    expect((await Promise.all(Array.from({ length: 20 }, s.send))).sort()).toEqual([...Array(19).fill('NOT_TRIED'), 'UNKNOWN'])
     expect(s.calls()).toBe(6)
   })
   it('with a refused number as its answer lets the next message be the test', async () => {

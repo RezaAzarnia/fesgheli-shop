@@ -5,6 +5,8 @@ import type { Permission } from '../access/permissions.js'
 
 export const JOBS_SCHEMA = 'pgboss'
 export const DEAD_LETTER = 'dead-letter'
+/** For a cancelled job "j": nobody has closed it since (jobs/repair.ts). */
+export const NOT_CLOSED = "NOT EXISTS (SELECT 1 FROM audit_logs a WHERE a.entity_type = 'job' AND a.entity_id = j.id::text AND a.action = 'job.close' AND a.created_at >= j.completed_on)"
 
 /**
  * One kind of background work. The payload holds ids, never phone numbers, codes or tokens: it is stored and backed up.

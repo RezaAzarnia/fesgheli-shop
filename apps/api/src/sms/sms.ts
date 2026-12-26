@@ -16,7 +16,8 @@ export interface SmsProvider {
   sendOtp(phone: string, code: string, signal: AbortSignal): Promise<{ messageId: string }>
 }
 
-export type SmsResult = 'SENT' | 'UNKNOWN' | 'FAILED'
+/** NOT_TRIED: the provider is paused, nobody was asked. */
+export type SmsResult = 'SENT' | 'UNKNOWN' | 'FAILED' | 'NOT_TRIED'
 export interface SmsTiming { timeoutMs: number; retryDelayMs: number; pauseMs: number }
 /** So many messages in a row without an answer mean that the provider is down. */
 const TROUBLE = 5
@@ -42,7 +43,7 @@ export class SmsService {
   async sendOtp(phone: string, code: string, requestId: string): Promise<SmsResult> {
     const test = this.trouble >= TROUBLE
     if (test) {
-      if (this.pausedMs() > 0) return 'FAILED'
+      if (this.pausedMs() > 0) return 'NOT_TRIED'
       this.pausedUntil = Date.now() + this.timing.pauseMs
     }
     for (let attempt = 1; ; attempt++) {

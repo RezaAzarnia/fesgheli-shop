@@ -1,7 +1,7 @@
 import { fromPrisma, PgBoss } from 'pg-boss'
-import type { Prisma, PrismaClient } from '../generated/prisma/client.js'
+import { Prisma, type PrismaClient } from '../generated/prisma/client.js'
 import type { AuditService } from '../audit/audit.service.js'
-import { DEAD_LETTER, type JobDefinition, JOBS_SCHEMA } from './job.js'
+import { DEAD_LETTER, type JobDefinition, JOBS_SCHEMA, NOT_CLOSED } from './job.js'
 
 export interface FailedJob { name: string; id: string; state: 'failed' | 'cancelled'; failedAt: Date; attempts: number; requestId: string | null; error: string | null }
 export interface Decision {
@@ -25,8 +25,7 @@ export class JobRepair {
       SELECT j.name, j.id::text, j.state::text AS state, j.completed_on AS "failedAt", j.retry_count + 1 AS attempts, j.data->>'requestId' AS "requestId", left(j.output->>'message', 200) AS error
       FROM pgboss.job j LEFT JOIN pgboss.job d ON d.name = ${DEAD_LETTER} AND d.source_name = j.name AND d.source_id = j.id AND d.state < 'active'
       WHERE (j.state = 'failed' AND d.id IS NOT NULL)
-        OR (j.state = 'cancelled' AND j.name = ANY(${this.jobs.filter((x) => x.afterFailure === 'person').map((x) => x.name)})
-          AND NOT EXISTS (SELECT 1 FROM audit_logs a WHERE a.entity_type = 'job' AND a.entity_id = j.id::text AND a.action = 'job.close' AND a.created_at >= j.completed_on))
+        OR (j.state = 'cancelled' AND j.name = ANY(${this.jobs.filter((x) => x.afterFailure === 'person').map((x) => x.name)}) AND ${Prisma.raw(NOT_CLOSED)})
       ORDER BY j.completed_on LIMIT 200`
   }
 
@@ -54,9 +53,11 @@ export class JobRepair {
       const staff = await tx.staffUser.findUnique({ where: { email: d.by.toLowerCase() }, select: { id: true, roleCode: true, status: true, role: { select: { permissions: { where: { permissionCode: job.decidedBy } } } } } })
       if (staff?.status !== 'ACTIVE') throw new Error('--by must name an active staff member')
       if (staff.roleCode !== 'owner' && !staff.role.permissions.length) throw new Error(`this decision needs the permission ${job.decidedBy}`)
-      const [row] = await tx.$queryRaw<{ state: string }[]>`SELECT state::text FROM pgboss.job WHERE name = ${job.name} AND id = ${d.id}::uuid FOR UPDATE`
+      const [row] = await tx.$queryRaw<{ state: string; busy: boolean }[]>`SELECT state::text, (started_on IS NOT NULL AND completed_on > now() - ${job.timeoutSeconds}::int * interval '1 second') AS busy FROM pgboss.job WHERE name = ${job.name} AND id = ${d.id}::uuid FOR UPDATE`
       const cancelled = row?.state === 'cancelled' && job.afterFailure === 'person'
       if (!row || (row.state !== 'failed' && !cancelled)) throw new Error(row ? `the job is ${row.state}, not failed` : 'there is no such job')
+      // It may have been cancelled in the middle of its work, and a handler that waits for an answer from outside does not stop at once.
+      if (cancelled && row.busy && action === 'job.retry') throw new Error(`it was cancelled while it ran and may still be running. Wait ${job.timeoutSeconds} seconds`)
       const gone = await tx.$executeRaw`DELETE FROM pgboss.job WHERE name = ${DEAD_LETTER} AND source_name = ${job.name} AND source_id = ${d.id}::uuid`
       if (!gone && !cancelled && action === 'job.close') throw new Error('this job is closed already')
       await act(tx, job, row.state)
