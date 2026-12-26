@@ -1,0 +1,241 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/home/runner/work/fesgheli-shop/fesgheli-shop/apps/api[39m
+
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mmigration on an empty database[2m > [22mcreated exactly the expected tables[32m 59[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mmigration on an empty database[2m > [22muses UTF-8 and UTC[32m 28[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcannot create a table[32m 31[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcannot alter a table[32m 23[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcannot drop a table[32m 23[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcannot disable a trigger[32m 23[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcannot truncate[32m 22[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcannot edit the audit log[32m 17[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcannot delete the audit log[32m 28[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcannot delete security events[32m 32[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mstrings and expiry[2m > [22mSET NX PX lets exactly one of 200 callers win[32m 48[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcannot change reference data[32m 31[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcannot delete settings[32m 25[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcannot read migration history[32m 26[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcannot create a role[32m 21[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcannot read password hashes[32m 16[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mstrings and expiry[2m > [22mINCR loses nothing[32m 156[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcannot read a server file[32m 18[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcannot run a program[32m 23[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcannot become the migration role[32m 20[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mleast privilege of the runtime role[2m > [22mcan do its own work[32m 18[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mtest and development databases are separate[2m > [22mthe test roles cannot open the development database[32m 23[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mtest and development databases are separate[2m > [22mnor the maintenance database[32m 13[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mrules inside the database[2m > [22mappend-only holds even for the table owner[32m 98[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mrules inside the database[2m > [22mlog ids cannot be chosen by the client[32m 22[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mrules inside the database[2m > [22mrefuses unknown severities and bad setting keys[32m 77[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mstrings and expiry[2m > [22ma key disappears after its TTL[33m 462[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mstrings and expiry[2m > [22mINCR keeps the TTL, SET removes it, KEEPTTL keeps it[32m 11[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mstrings and expiry[2m > [22mEXPIRE NX does not extend a window[32m 7[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mstrings and expiry[2m > [22mGETDEL hands a one-time value to one caller[32m 5[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/http.test.ts[2m > [22mhealth[2m > [22mlive[32m 64[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/http.test.ts[2m > [22mhealth[2m > [22mready checks both dependencies[32m 29[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mrules inside the database[2m > [22mstops a runaway query[33m 321[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mLua[2m > [22mscripts are atomic: read, compute, write under contention[32m 84[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mLua[2m > [22mEVALSHA works and an unknown script says NOSCRIPT[32m 4[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mLua[2m > [22ma failing script reports an error and the server keeps working[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mtransactions[2m > [22mMULTI applies all commands together[32m 3[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mtransactions[2m > [22mDISCARD leaves nothing[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mtransactions[2m > [22mWATCH aborts when the key changed[32m 4[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/database.test.ts[2m > [22mrules inside the database[2m > [22mthe role has a default time limit[32m 20[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/http.test.ts[2m > [22mhealth[2m > [22mstarts, stays live and reports not ready without DATABASE_URL[32m 146[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mcreating a job[2m > [22mexists only if the transaction commits[32m 270[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/http.test.ts[2m > [22mhealth[2m > [22mstarts, stays live and reports not ready without REDIS_URL[32m 123[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/http.test.ts[2m > [22mversioning and documentation[2m > [22mserves v1 under /api/v1 only[32m 59[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/http.test.ts[2m > [22mversioning and documentation[2m > [22mdescribes its routes[32m 11[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/http.test.ts[2m > [22mversioning and documentation[2m > [22mserves Swagger only when enabled[32m 149[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mcreating a job[2m > [22mone business event gives one job, also with 20 parallel requests[33m 397[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/http.test.ts[2m > [22mserves 60 parallel queries through a pool of 5[33m 402[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mcreating a job[2m > [22mrefuses a payload that does not match its contract[32m 150[2mms[22m[39m
+ [32m✓[39m [30m[45m integration [49m[39m test/integration/http.test.ts[2m > [22mcloses its connections on shutdown[32m 63[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mpatterns the shop will use[2m > [22mrate-limit window: exact count, and the window ends[33m 965[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mpatterns the shop will use[2m > [22mOTP: the right code works once, even in 50 parallel tries[32m 18[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mpatterns the shop will use[2m > [22mOTP: five wrong tries in parallel burn the code; counting keeps the TTL[32m 10[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mpatterns the shop will use[2m > [22mOTP: expires[33m 404[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mpatterns the shop will use[2m > [22ma lock is released only by its owner[32m 3[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mpatterns the shop will use[2m > [22ma due-time queue in a sorted set gives each item to one worker[32m 43[2mms[22m[39m
+ [32m✓[39m [30m[46m redis [49m[39m test/redis/contract.test.ts[2m > [22mpatterns the shop will use[2m > [22mpublish and subscribe[32m 12[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22msent to 09123456789[32m 6[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22msent to +989123456789[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mارسال به ۰۹۱۲۳۴۵۶۷۸۹[32m 4[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mcard 6219-8612-3456-4915[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mcard 6219861234564915[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mat postgresql://u:pw@h/d[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mredis://:pw@h[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mBearer abc.def[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22morder FES-100286[32m 4[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number 09123456789 wherever it stands[32m 3[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ۰۹۱۲۳۴۵۶۷۸۹ wherever it stands[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ٠٩١٢٣٤٥٦٧٨٩ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number 989123456789 wherever it stands[32m 3[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ۹۸۹۱۲۳۴۵۶۷۸۹ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ٩٨٩١٢٣٤٥٦٧٨٩ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number +989123456789 wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number +۹۸۹۱۲۳۴۵۶۷۸۹ wherever it stands[32m 4[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number +٩٨٩١٢٣٤٥٦٧٨٩ wherever it stands[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number 00989123456789 wherever it stands[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ۰۰۹۸۹۱۲۳۴۵۶۷۸۹ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ٠٠٩٨٩١٢٣٤٥٦٧٨٩ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number 9123456789 wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ۹۱۲۳۴۵۶۷۸۹ wherever it stands[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ٩١٢٣٤٥٦٧٨٩ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number 0912 345 6789 wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ۰۹۱۲ ۳۴۵ ۶۷۸۹ wherever it stands[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ٠٩١٢ ٣٤٥ ٦٧٨٩ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number 0912-345-6789 wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ۰۹۱۲-۳۴۵-۶۷۸۹ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ٠٩١٢-٣٤٥-٦٧٨٩ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number +98 912 345 6789 wherever it stands[32m 4[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number +۹۸ ۹۱۲ ۳۴۵ ۶۷۸۹ wherever it stands[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number +٩٨ ٩١٢ ٣٤٥ ٦٧٨٩ wherever it stands[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number +98 (0) 912 345 67 89 wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number +۹۸ (۰) ۹۱۲ ۳۴۵ ۶۷ ۸۹ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number +٩٨ (٠) ٩١٢ ٣٤٥ ٦٧ ٨٩ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number 98-912-345-6789 wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ۹۸-۹۱۲-۳۴۵-۶۷۸۹ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ٩٨-٩١٢-٣٤٥-٦٧٨٩ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number (0912) 345.6789 wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number (۰۹۱۲) ۳۴۵.۶۷۸۹ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number (٠٩١٢) ٣٤٥.٦٧٨٩ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ‎+98 912‌3456789 wherever it stands[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ‎+۹۸ ۹۱۲‌۳۴۵۶۷۸۹ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the phone number ‎+٩٨ ٩١٢‌٣٤٥٦٧٨٩ wherever it stands[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides a phone number that is a number, a key, or inside a list[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mleaves req_a1B2c3D4e5F6 readable[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mleaves 3f0c2a52-6b1e-4d1c-9a51-0f5b7a3f8f11 readable[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mleaves 2026-12-26T14:01:01.161Z readable[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mleaves 1766757661161 readable[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mleaves 149000000 readable[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mleaves FES-100286 readable[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mleaves P2002 readable[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mleaves 127.0.0.1:5434 readable[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mleaves tokens are fine readable[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mleaves exit code 1 readable[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mleaves at Object.<anonymous> (D:\app\src\main.ts:12:34) readable[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in password=SECRETVALUE[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in "password":"SECRETVALUE"[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in pwd: 'SECRETVALUE'[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in access_token=SECRETVALUE&x=1[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in refreshToken: SECRETVALUE[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in {"refresh_token": "SECRETVALUE"}[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in client_secret=SECRETVALUE[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in x-api-key: SECRETVALUE[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in Cookie: sid=SECRETVALUE; other=SECRETVALUE[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in Set-Cookie: sid=SECRETVALUE; HttpOnly[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in Authorization: Basic SECRETVALUE[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in authorization: SECRETVALUE[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in X-CSRF-Token: SECRETVALUE[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in sent Bearer SECRETVALUE[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in failed for SECRETVALUExxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in eyJhbGciOi.SECRETVALUE.sig[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the secret in SECRETVALUE@example.com[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the one-time code in code 123456[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the one-time code in your code is: 123456[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the one-time code in OTP=123456[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the one-time code in otp 123456 was wrong[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the one-time code in کد ورود شما: ۱۲۳۴۵۶[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the one-time code in کد ۱۲۳۴۵۶[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides the one-time code in رمز یک‌بارمصرف ١٢٣٤٥٦[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mstays fast on hostile text[33m 611[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mhides secrets and personal data by key, at any depth[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22mcleans errors and their causes[32m 14[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/redact.test.ts[2m > [22mredaction[2m > [22msurvives circular objects[32m 3[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22muses safe defaults[32m 18[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22maccepts a valid production setup[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses to start without NODE_ENV[32m 6[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses to start without DATABASE_URL[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses to start without REDIS_URL[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses to start without REDIS_KEY_PREFIX[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses default password[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses short password[32m 3[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses placeholder password[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses redis without password[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses wrong protocol[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses wildcard origin[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses origin with a path[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses port out of range[32m 3[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses unclear boolean[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses migration role given to the API[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses Swagger in production[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses plain http origin in production[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mrefuses debug logs in production[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/env.test.ts[2m > [22menvironment[2m > [22mnever prints a value[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mheaders[2m > [22mare set on success and on errors[32m 110[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mrunning jobs[2m > [22mthree workers run 150 jobs, each once[33m 2890[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/limits.test.ts[2m > [22mdistributed rate limiting[2m > [22mtwo API processes share one counter[33m 810[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/ip.test.ts[2m > [22m1.2.3.4 counts as 1.2.3.4[32m 7[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/ip.test.ts[2m > [22m::ffff:1.2.3.4 counts as 1.2.3.4[32m 3[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/ip.test.ts[2m > [22mundefined counts as unknown[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/ip.test.ts[2m > [22m2001:db8:1:2:3:4:5:6 counts as 2001:db8:1:2::/64[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/ip.test.ts[2m > [22m2001:0db8:1:2::9 counts as 2001:db8:1:2::/64[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/ip.test.ts[2m > [22m2001:db8::1 counts as 2001:db8:0:0::/64[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[42m unit [49m[39m test/unit/ip.test.ts[2m > [22mfe80::1%eth0 counts as fe80:0:0:0::/64[32m 0[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mheaders[2m > [22mevery refused request has an id, also in the body, and exactly one log line[33m 923[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/limits.test.ts[2m > [22mdistributed rate limiting[2m > [22ma request refused by the baseline limit is in the log with its id[32m 136[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mheaders[2m > [22mrequests that Node cannot parse are answered with an id and logged without their content[32m 4[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mheaders[2m > [22ma client cannot choose the request id[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mCORS[2m > [22mallows the listed origin[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mCORS[2m > [22mgives nothing to https://evil.test[32m 4[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mCORS[2m > [22mgives nothing to null[32m 4[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mCORS[2m > [22mgives nothing to http://localhost:3102.evil.test[32m 3[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mCORS[2m > [22mgives nothing to http://localhost:31020[32m 3[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mCORS[2m > [22mgives nothing to https://localhost:3102[32m 3[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mCORS[2m > [22mgives nothing to file://[32m 3[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mrequest validation[2m > [22maccepts a valid body[32m 3[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mrequest validation[2m > [22m422 for unknown field[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mrequest validation[2m > [22m422 for unknown nested field[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mrequest validation[2m > [22m422 for price and role[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mrequest validation[2m > [22m422 for text instead of a number[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mrequest validation[2m > [22m422 for negative quantity[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mrequest validation[2m > [22m422 for fraction[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mrequest validation[2m > [22m422 for object instead of text[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mrequest validation[2m > [22m422 for too many items[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mrequest validation[2m > [22mdoes not echo the rejected value[32m 8[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mrequest validation[2m > [22mcannot pollute prototypes[32m 3[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mrequest validation[2m > [22mSQL text in a parameter stays text[32m 33[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mmalformed and oversized requests[2m > [22mbad JSON is 400 without parser details[32m 5[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mmalformed and oversized requests[2m > [22mother content types are 415[32m 10[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/limits.test.ts[2m > [22mdistributed rate limiting[2m > [22malso counts unknown paths, but never blocks the liveness check[32m 61[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mmalformed and oversized requests[2m > [22ma large body is 413[32m 7[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mmalformed and oversized requests[2m > [22ma large chunked body without a length is 413[32m 4[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mmalformed and oversized requests[2m > [22mGET // gets a 4xx and the process stays alive[32m 10[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mmalformed and oversized requests[2m > [22mGET //evil.test/x gets a 4xx and the process stays alive[32m 7[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mmalformed and oversized requests[2m > [22mGET /% gets a 4xx and the process stays alive[32m 5[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mmalformed and oversized requests[2m > [22mGET /%E0%A4%A gets a 4xx and the process stays alive[32m 4[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mmalformed and oversized requests[2m > [22mGET /../../etc/passwd gets a 4xx and the process stays alive[32m 4[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mmalformed and oversized requests[2m > [22mGET /api/v1/meta/%2e%2e%2f gets a 4xx and the process stays alive[32m 5[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mmalformed and oversized requests[2m > [22mGET /%00 gets a 4xx and the process stays alive[32m 4[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mmalformed and oversized requests[2m > [22mhuge headers are refused[32m 1[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mmalformed and oversized requests[2m > [22mconflicting lengths (request smuggling) are refused[32m 2[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/limits.test.ts[2m > [22mdistributed rate limiting[2m > [22mX-Forwarded-For is ignored unless a proxy is configured[32m 140[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/limits.test.ts[2m > [22mdistributed rate limiting[2m > [22ma sensitive route has its own lower limit[32m 124[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/limits.test.ts[2m > [22mdistributed rate limiting[2m > [22mwithout Redis browsing continues and sensitive routes refuse[32m 37[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/limits.test.ts[2m > [22mrefuses to start with a database role that can change the schema[32m 20[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mtimeouts[2m > [22ma slow handler is answered in bounded time[33m 704[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mrunning jobs[2m > [22mretries with a growing delay, then moves the job to the dead letter queue, without secrets in the stored error[33m 6833[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mtimeouts[2m > [22ma client that never finishes its headers is disconnected[33m 6113[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22merrors do not leak[2m > [22mcrash[32m 6[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22merrors do not leak[2m > [22mdb-error[32m 17[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22merrors do not leak[2m > [22m404 does not repeat the path[32m 6[2mms[22m[39m
+ [32m✓[39m [30m[43m security [49m[39m test/security/http.test.ts[2m > [22mlogs contain no secret or personal data, but keep what is needed to trace a request[32m 170[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mrunning jobs[2m > [22ma job that takes too long is aborted and fails[33m 1698[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mrunning jobs[2m > [22mwaits for startAfter, and a cancelled job never runs[33m 3192[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mrunning jobs[2m > [22mstop() lets a running job finish[33m 2126[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mrunning jobs[2m > [22ma schedule creates jobs and a removed schedule disappears[33m 44122[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mrunning jobs[2m > [22mdoes not start without its queue, and takes no job before it is complete[33m 1569[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mrunning jobs[2m > [22ma killed worker does not lose its job: another one runs it again[33m 12954[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mrunning jobs[2m > [22msurvives losing its database connections[33m 799[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mrights of the runtime role[2m > [22mcannot create a queue table[32m 9[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mrights of the runtime role[2m > [22mcannot change a queue table[32m 11[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mrights of the runtime role[2m > [22mcannot plant SQL for the installer[32m 19[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mrights of the runtime role[2m > [22mcannot plant a table name that an upgrade would execute[32m 8[2mms[22m[39m
+ [32m✓[39m [30m[43m jobs [49m[39m test/jobs/jobs.test.ts[2m > [22mrights of the runtime role[2m > [22mcannot fake the schema version[32m 11[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m9 passed[39m[22m[90m (9)[39m
+[2m      Tests [22m [1m[32m232 passed[39m[22m[90m (232)[39m
+[2m   Start at [22m 14:41:55
+[2m   Duration [22m 80.47s[2m (tests 87%, import 12%, transform 1%)[22m
+

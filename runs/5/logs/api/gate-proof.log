@@ -1,0 +1,31 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/home/runner/work/fesgheli-shop/fesgheli-shop/apps/api[39m
+
+ [31m❯[39m test/gate/fails.test.ts [2m([22m[2m1 test[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 7[2mms[22m[39m
+[31m   [31m×[31m fails on purpose[39m[32m 6[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m test/gate/fails.test.ts[2m > [22mfails on purpose
+[31m[1mAssertionError[22m: expected 'gate' to be 'closed' // Object.is equality[39m
+
+Expected: [32m"closed"[39m
+Received: [31m"gate"[39m
+
+[36m [2m❯[22m test/gate/fails.test.ts:[2m4:45[22m[39m
+    [90m  2|[39m
+    [90m  3|[39m // Not part of the test suites. CI runs it only for a commit whose mes…
+    [90m  4|[39m [34mit[39m([32m'fails on purpose'[39m[33m,[39m () [33m=>[39m [34mexpect[39m([32m'gate'[39m)[33m.[39m[34mtoBe[39m([32m'closed'[39m))
+    [90m   |[39m                                             [31m^[39m
+    [90m  5|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m   Start at [22m 14:43:16
+[2m   Duration [22m 185ms[2m (transform 64%, import 16%, tests 13%, worker 6%)[22m
+
+
+::error file=/home/runner/work/fesgheli-shop/fesgheli-shop/apps/api/test/gate/fails.test.ts,title=test/gate/fails.test.ts > fails on purpose,line=4,column=45::AssertionError: expected 'gate' to be 'closed' // Object.is equality%0A%0AExpected: "closed"%0AReceived: "gate"%0A%0A ❯ test/gate/fails.test.ts:4:45%0A%0A
