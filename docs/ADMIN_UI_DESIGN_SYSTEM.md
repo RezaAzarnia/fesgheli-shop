@@ -38,7 +38,7 @@ Spacing: 4, 8, 12, 14, 16, 20. Radius: 8 cards, 6 controls, 5 badges. Shadow: on
 
 ## 3. Layout
 
-- Right navigation 232 px, collapses to 58 px icons, becomes an overlay below 860 px. 18 entries in five groups.
+- Right navigation 232 px, collapses to 58 px icons, becomes an overlay below 860 px. 22 entries in five groups plus the dashboard.
 - Top bar 56 px: menu, global search (Ctrl+K), create, notifications, user.
 - Content up to 1,360 px. Two columns collapse to one at 1,100 px.
 - Drawers open from the left (the end side in RTL) at 460 px.
@@ -50,6 +50,10 @@ Spacing: 4, 8, 12, 14, 16, 20. Radius: 8 cards, 6 controls, 5 badges. Shadow: on
 | Table | Sticky header on long lists, server sort and pages, column menu, selection bar. On phones, low-priority columns hide |
 | Tabs | For statuses, each with a count |
 | Badge | wait, paid, work, ship, done, bad |
+| Modal | Confirmation or one to three fields. Names the record and the effect; Escape cancels |
+| Switch | On or off that applies to a draft, such as a homepage section. Never for a destructive action |
+| Release tag | Marks a screen planned for release 1.1 or 2, only in the prototype |
+| Global search | Finds orders, products and modules, including other words staff use, such as کوپن |
 | Drawer | Focus moves in, is trapped, returns on close; Escape closes |
 | Unsaved bar | Appears with the number of changes; changed cells turn amber |
 | Form | Label above field, error under the field in words, Persian and Latin digits accepted |

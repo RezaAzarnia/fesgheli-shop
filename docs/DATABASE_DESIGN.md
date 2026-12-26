@@ -1,7 +1,8 @@
 # Database design
 
-PostgreSQL. The full draft is [database/schema-draft.sql](database/schema-draft.sql): 60 tables with keys, checks and indexes.
-It was loaded into an embedded PostgreSQL and 17 invariant checks passed ([check-schema.mjs](database/check-schema.mjs)).
+PostgreSQL. The full draft is [database/schema-draft.sql](database/schema-draft.sql): 56 tables for the first release, with keys, checks and indexes. [database/schema-future.sql](database/schema-future.sql) adds 8 more for later releases without touching existing rows.
+Why each table exists, and what was merged from the earlier 60, is in [DATABASE_REVIEW_FA.md](DATABASE_REVIEW_FA.md).
+Both files were loaded into an embedded PostgreSQL and 25 checks passed ([check-schema.mjs](database/check-schema.mjs)).
 That check uses one connection, so **behaviour under concurrency is not yet proven**; it is a Phase 4 gate.
 
 ## 1. Conventions
@@ -30,7 +31,11 @@ erDiagram
   products ||--o{ product_categories : in
   products ||--o{ collection_products : in
   collections ||--o{ collection_products : lists
-  products ||--o{ product_attribute_values : described_by
+  products ||--o{ product_filter_values : described_by
+  filter_values ||--o{ product_filter_values : in
+  size_guides ||--o{ products : fits
+  collections ||--o{ promotions : discounted_by
+  product_variants ||--o{ price_history : logs
   products ||--o{ product_media : shows
   media_assets ||--o{ product_media : used_by
   products ||--o{ product_variants : has
@@ -47,7 +52,6 @@ erDiagram
   payment_attempts ||--o{ payment_events : receives
   payment_attempts ||--o{ refunds : refunded_by
   orders ||--o{ shipments : ships
-  shipments ||--o{ shipment_events : tracks
   orders ||--o{ returns : returned_by
   returns ||--|{ return_items : contains
   returns ||--o{ refunds : triggers
@@ -59,12 +63,10 @@ erDiagram
 ```mermaid
 erDiagram
   staff_users ||--o{ staff_sessions : has
-  staff_users ||--o{ staff_recovery_codes : has
-  staff_users ||--o{ staff_roles : assigned
-  roles ||--o{ staff_roles : given
+  roles ||--o{ staff_users : given
   roles ||--o{ role_permissions : grants
-  permissions ||--o{ role_permissions : in
   staff_users ||--o{ audit_logs : acts
+  staff_users ||--o{ data_jobs : starts
   content_entries ||--o{ content_versions : versions
   notification_templates ||--o{ notifications : renders
 ```
@@ -82,6 +84,16 @@ erDiagram
 | Payment verified | −q | −q | SALE −q |
 | Cancel after payment, not shipped | +q | | RETURN +q |
 | Return inspected, sellable | +q | | RETURN +q |
+
+**One role per staff member.** Permission codes live in application code; `role_permissions` stores which role has which code. MFA recovery codes are hashes on `staff_users`.
+
+**In-store sales share the same tables.** `orders.channel` is `ONLINE`, `IN_STORE` or `EXCHANGE`, and a payment may be `ONLINE`, `CARD_TERMINAL` or `CASH`. Stock is therefore shared from the first release, although the till screen comes in release 2.
+
+**Profit needs the cost at the moment of sale.** `order_items.unit_cost_irr` and `price_history.cost_irr` exist from the first release because they cannot be rebuilt later. A line without a known cost is reported as unknown, never as zero.
+
+**A festival is a promotion.** It takes a percentage off one collection between two dates. If several apply, the best one wins; they are not added together.
+
+**The homepage is one versioned document.** A `HOME` entry holds an ordered list of sections. Publishing swaps the whole version, so customers never see half a change, and rollback is one step.
 
 **Orders keep copies.** Product name, SKU, colour, size, price, address and shipping method are copied at purchase. Database triggers refuse later changes to the money and address fields or to order items.
 

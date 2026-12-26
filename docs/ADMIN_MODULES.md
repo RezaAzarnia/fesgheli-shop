@@ -1,29 +1,59 @@
 # Admin modules
 
-Separate application on its own subdomain. Prototype: `prototypes/admin-dashboard/index.html`. Screens marked ◆ are clickable there; the rest are placeholders.
+Separate application on its own subdomain. Prototype: `prototypes/admin-dashboard/index.html`.
+All 22 modules are designed: 53 screens, clickable, at desktop and phone width. Data is invented and nothing is saved.
 
-Surface rule: **page** for lists and long forms, **drawer** for looking at one record without losing the list, **modal** only to confirm or for one to three fields.
+Surface rule: **page** for lists and long forms, **drawer** for one record without losing the list, **modal** only to confirm or for one to three fields.
 
-| # | Module | Main screens and actions | Surface | Phase |
-|---|---|---|---|---|
-| 1 | Dashboard ◆ | Order queue by stage with oldest age, sales vs previous period, items needing attention, recent orders, top products | Page | 5 |
-| 2 | Products | List, edit with autosaved draft, preview, publish, archive, duplicate, CSV import | Pages | 5 |
-| 3 | Variants ◆ | Colour × size grid for stock, price, SKU, active; bulk change with a preview | Page | 5 |
-| 4 | Categories and collections | Tree with reorder (drag or buttons), scheduled collections | Page + drawer | 5 |
-| 5 | Inventory | Levels, low stock, receipt, adjustment with a required reason, ledger | Page + drawer | 5 |
-| 6 | Orders ◆ | Status tabs, filters, bulk label printing, detail, next-step button, cancel, notes | Page + drawer | 5 |
-| 7 | Customers | List, order history, addresses, sessions, block; contact details masked | Page | 5 |
-| 8 | Payments and finance | Attempts, unknown results, re-check, refunds with approval, daily reconciliation | Page + drawer | 5 |
-| 9 | Coupons | Rules, limits, schedule, usage | Page + drawer | 5 |
-| 10 | Shipping | Methods, rates by province, slots and holidays, handover list, tracking codes | Pages | 5 |
-| 11 | Returns and exchanges | Request, approve, receive, inspect, restock, refund or exchange | Page + drawer | 5 |
-| 12 | Content | Homepage sections, banners, static pages, FAQ, menus, contact and social links, SEO; draft, preview, schedule, publish, roll back | Pages | 5 |
-| 13 | Reviews | Moderation queue, reply | Page | 5 |
-| 14 | Marketing and notifications | SMS templates, delivery log, campaigns to consenting customers | Pages | 5, campaigns after launch |
-| 15 | Reports | Sales, products, stock value, customers, coupons; CSV | Pages | 5 |
-| 16 | Users, roles, permissions | Invite, suspend, MFA reset, role matrix | Pages | 2 (basic), 5 |
-| 17 | Security and audit | Audit trail with before and after, sign-ins, security events; read only | Page | 2 (data), 5 (screen) |
-| 18 | Store settings | Seller details, shipping threshold, payment methods, legal text versions, holidays | Pages | 5 |
+| Group | Module (route) | Screens and actions | Release |
+|---|---|---|---|
+| | Dashboard `dashboard` | Order queue with oldest age, sales vs previous period, items needing attention, top products | 1 |
+| Sell | Orders `orders` | Status tabs, filters, bulk labels, detail drawer, next step, cancel, notes | 1 |
+| | Shipping `shipping` | Handover list, tracking codes, methods and rates | 1 |
+| | Returns and exchanges `returns` | Full or partial return, size exchange, inspect, restock, refund | 1 |
+| | Customers `customers` | List, orders, addresses, sessions, block; contact details masked | 1 |
+| | In-store sale `pos` | Search or scan, cart, cash or card terminal | 2 |
+| Goods | Products `products` | List, create, edit, duplicate, archive, preview, Excel import with row errors, Excel export | 1 |
+| | Variants `variants` | Colour × size grid for stock, price, SKU; bulk change with preview | 1 |
+| | Categories and collections `categories` | Tree with order, collections: featured, new, best selling | 1 |
+| | Inventory `inventory` | Levels, low stock, adjustment with a required reason, ledger | 1 |
+| | Size guides `sizes` | Own columns and rows per product group | 1 |
+| | Purchases and suppliers `purchases` | Supplier invoice, partial receipt, average cost | 1.1 |
+| Money | Payments `payments` | Attempts, unknown results, refunds with approval, daily reconciliation | 1 |
+| | Profit and expenses `finance` | Profit and loss, expenses, price history | 1.1 |
+| | Reports `reports` | Sales, products, stock, customers; Excel | 1 |
+| Site | Content `content` | See below | 1 |
+| | Discounts and festivals `coupons` | Coupon rules, limits, usage; scheduled festivals | 1 |
+| | Reviews `reviews` | Moderation, reply | 1 |
+| | Messages `marketing` | SMS templates, delivery log | 1; campaigns 2 |
+| Manage | Staff and roles `staff` | Invite, suspend, MFA reset, permission matrix | 1 |
+| | Security `security` | Audit trail with before and after, sign-ins, events; read only | 1 |
+| | Settings `settings` | Store, order, returns, payment, holidays | 1 |
+
+Also designed: sign-in with MFA, and the staff member's own account page.
+Price history is recorded from release 1; only its screen inside `finance` arrives in 1.1.
+
+## Content management
+
+| Need | Where |
+|---|---|
+| Logo, contact details, social links | `content/identity` |
+| Homepage banners, slider, order, on or off | `content` |
+| Featured, new and best-selling products | Product row on the homepage, fed by a collection or an automatic rule |
+| Festivals and discounts | `coupons/festivals` |
+| Menus | `content/menus` |
+| Store rules, buying guide, shipping, returns, static pages | `content/pages` |
+| Size guide | `sizes` |
+| Image library | `content/media` |
+| Title patterns, descriptions, redirects | `content/seo`, plus fields on each product, category and page |
+
+Homepage rules, chosen to stay far from a page builder:
+
+- Nine section types: announcement, slider, age picker, categories, product row, two banners, product tabs, benefits, text with image.
+- Slider, age picker and categories appear once. At most 12 sections and 5 slides.
+- Staff choose content, source, dates, order and visibility. Colours, fonts and spacing are fixed by the design.
+- Changes are a draft with a phone preview until published. Previous versions can be restored.
+- Text is stored as structured content, never as raw HTML or script.
 
 ## Proposed roles
 
@@ -44,6 +74,7 @@ Surface rule: **page** for lists and long forms, **drawer** for looking at one r
 | Staff, roles, settings | ✔ | | | | | | |
 | Audit and security | ✔ | read | | | | | |
 
+Each person has one role. The seven columns are starting points; the owner can edit them. The prototype matrix shows five of them.
 Hiding a menu item is only a convenience. The server checks every request.
 
 ## Rules for all modules

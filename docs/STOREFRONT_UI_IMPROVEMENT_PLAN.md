@@ -1,11 +1,11 @@
 # Storefront UI improvement plan
 
-Improve, do not redesign. Prototype: `prototypes/storefront-home/index.html`. Current state: `docs/evidence/storefront-before/`.
+Improve, do not redesign. Prototypes: `prototypes/storefront-home/index.html` and `prototypes/storefront-shop/index.html`. Current state: `docs/evidence/storefront-before/`.
 Work happens in Phase 6, after the prototype is approved. Finding IDs refer to [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 
 ## 1. Fixed: what will not change
 
-Brand name and logo, the three themes and their switcher, Vazirmatn, all current routes, overall page layouts, the account area structure, and the checkout step order.
+Brand name and logo, the three themes and their switcher, Vazirmatn, all current routes, overall page layouts, the account area structure, and the order of information in checkout.
 
 ## 2. Homepage
 
@@ -32,7 +32,7 @@ The prototype has fewer sections, so part of the difference is removed content, 
 
 | Component | Changes |
 |---|---|
-| Header | Fix F-01; search suggestions from the API; cart count announced to screen readers |
+| Header | F-01 is fixed; search suggestions from the API; cart count announced to screen readers |
 | Product card | Size is chosen before adding (F-09); colour swatches; size range; discount percentage calculated, not typed (F-12); sold-out state; 44 px touch targets |
 | Images | AVIF/WebP, `srcset`, fixed aspect ratio, lazy below the fold |
 | Colour and size selectors | Unavailable combinations are visible but disabled, with the reason |
@@ -56,6 +56,20 @@ The prototype has fewer sections, so part of the difference is removed content, 
 | Account, profile, addresses | API states, change phone with OTP, sign out of all devices | Medium |
 | About, contact | Real details, working form | Medium |
 | 404 | Keep | Low |
+
+### Shopping path prototype
+
+`prototypes/storefront-shop/` shows shop, product, cart, checkout and account in all three themes. What it proposes:
+
+| Today | Proposed |
+|---|---|
+| Sign-in, address and payment on separate pages | One checkout page: phone code, address, shipping, then the gateway. Finished steps fold and stay editable |
+| Quick add picks the first size silently | The card asks for the size |
+| Filters in a side column, and a drawer on phones | Same layout; options show counts and the phone button shows how many items will appear |
+| Size as a bare label | Size with height range, stock state and guide |
+| Cart needs a return to the product to change size | Size and quantity change inside the cart |
+
+This merges pages, so the old addresses redirect and the change needs your approval before any code.
 
 ## 5. New pages
 

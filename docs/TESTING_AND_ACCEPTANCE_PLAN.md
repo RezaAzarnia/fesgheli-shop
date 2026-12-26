@@ -22,7 +22,7 @@ The embedded database used in Phase 0 is not a substitute for real PostgreSQL. S
 
 ## 2. Baseline to protect
 
-Smoke 3 of 3, routes 58 of 58, flows 43 of 44 (known failure F-01). No phase may lower these. When behaviour changes on purpose, the changed test is named in the report.
+Smoke 3 of 3, routes 58 of 58, flows 45 of 45. (Before the F-01 fix: 43 of 44; one new test covers the browser back button.) No phase may lower these. When behaviour changes on purpose, the changed test is named in the report.
 The current scripts move into Playwright Test gradually, keeping their selectors.
 
 ## 3. Tests that must exist
@@ -55,6 +55,34 @@ The current scripts move into Playwright Test gradually, keeping their selectors
 | Robustness | `GET //`, bad JSON, huge headers | 4xx, process alive |
 | Production guard | Sandbox adapter with `NODE_ENV=production` | Refuses to start |
 
+### Security tests by module
+
+A module is not finished until its rows pass. "All" means the test is generated for every route.
+
+| Topic | Test | Module | Phase |
+|---|---|---|---|
+| Authentication | Missing, expired, revoked and forged session | All | 2 |
+| Authorisation, RBAC | Every route × every role; a new route without a rule fails the build | All | 2 |
+| Admin MFA | No session before the second step; reused code; recovery code works once; reset needs a second person | Staff | 2 |
+| Session security | New token at sign-in; cookie flags; role change ends sessions | Auth | 2 |
+| OTP abuse | Attempts, resend, per phone and per IP limits; same answer for unknown phones | Auth | 2 |
+| IDOR / BOLA | A second customer's address, order, return, invoice | Customer, orders, returns | 2, 4 |
+| Privilege escalation | Staff editing own role; granting a permission they lack; customer token on admin routes | Staff | 2 |
+| SQL injection | Payloads in search, sort, filter and import cells; lint rule against unsafe raw queries | Catalogue, admin lists | 1, 3 |
+| XSS | Payloads in names, reviews, page content and addresses, in the shop **and** the admin | Content, reviews, orders | 3, 5, 6 |
+| CSRF | Write without token, from another origin, with a simple content type | All writes | 2 |
+| CORS | Unknown origin, `null` origin, look-alike domain | Base | 1 |
+| SSRF | Private, loopback and metadata addresses; redirects; no user-supplied URL is fetched | Neshan, media, payment | 1, 3, 4 |
+| Mass assignment | Unknown fields such as `role`, `price`, `status`, `isPaid` give 422 | All writes | 1 |
+| File upload | Section 3 cases, plus Excel: formula cells, zip bomb, external links | Media, import | 3 |
+| Rate limiting | Limit reached gives 429; forged `X-Forwarded-For`; Redis down | Base, auth | 1, 2 |
+| Payment and price manipulation | Section 3 cases | Checkout, payment | 4 |
+| Inventory race | 50 buyers, one unit; till and web at the same moment | Stock, orders | 4 |
+| Duplicate payment callback | 20 in parallel | Payment | 4 |
+| Audit logging | Every write leaves one record; update and delete refused by the database | All writes | 1, 2 |
+| Secret management | gitleaks on history; start refused with missing or default secrets; no secret in logs or bundles | Base | 1 |
+| Dependencies | `npm audit` with no critical or high; lock file enforced | All | 1 |
+
 ## 4. End-to-end journeys
 
 1. Guest fills a cart, signs in by OTP, cart merges, pays in the sandbox, sees the order.
@@ -77,12 +105,15 @@ Coverage is reported but is not a goal by itself; pricing, stock, payment and pe
 | Item | State |
 |---|---|
 | 12 required documents | Written |
-| Admin prototype | Built: dashboard, orders, variants. Other modules are placeholders |
+| Admin prototype | Built: all 22 modules, 53 screens; 445 automatic checks passed |
 | Homepage prototype | Built |
+| Shopping path prototype | Built; 50 automatic checks passed |
+| Database review | 56 + 8 tables; 25 checks passed on one connection |
+| Development PC check and install plan | [DEV_ENVIRONMENT_FA.md](DEV_ENVIRONMENT_FA.md) |
 | Persian report | [PHASE_0_REPORT_FA.md](PHASE_0_REPORT_FA.md) |
 | Baseline tag and separate branch | `baseline/pre-phase-0`, `phase-0/audit-and-architecture` |
-| Existing application code unchanged | Yes |
-| Owner approval | **Pending** |
+| Existing application code | Two approved changes: F-01 fix and Parsimap removal |
+| Owner approval | Conditional; prototypes and install plan **pending** |
 
 ## 7. Launch checklist
 

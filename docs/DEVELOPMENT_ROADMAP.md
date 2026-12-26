@@ -21,9 +21,10 @@ Within that order, storefront catalogue pages could be connected once Phase 3 is
 ## 2. Phases
 
 ### Phase 1: backend base and database
-- **Needs:** Phase 0 approval, Docker on the development PC.
-- **Work:** update vulnerable packages; version compatibility spike; workspaces; NestJS API and worker; compose with PostgreSQL and Redis; configuration validation; logging, errors, health; migrations from the approved schema; Neshan module; CI.
-- **Accepted when:** one command starts everything from a clean clone; migrations run on an empty database; all 17 schema checks pass on real PostgreSQL; malformed requests do not crash the API; Neshan paths behave as before; storefront tests are no worse than the baseline; `npm audit` shows no critical or high issue.
+- **Branch:** `phase-1/backend-foundation`.
+- **Needs:** approval to install PostgreSQL and Redis for development ([DEV_ENVIRONMENT_FA.md](DEV_ENVIRONMENT_FA.md)).
+- **Work:** update vulnerable packages; version compatibility spike; workspaces; NestJS API and worker; compose with PostgreSQL and Redis; configuration validation; logging, errors, health; first migration with the six Phase 1 tables only (provinces, cities, store_settings, outbox_events, audit_logs, security_events); backup and restore check; Neshan module; CI.
+- **Accepted when:** one command starts everything from a clean clone; migrations run on an empty database; the 25 schema checks for the full draft pass on real PostgreSQL; malformed requests do not crash the API; Neshan paths behave as before; storefront tests are no worse than the baseline; `npm audit` shows no critical or high issue.
 
 ### Phase 2: sign-in, permissions, security
 - **Work:** OTP with sandbox SMS, sessions, staff password and MFA, roles, audit log, rate limits, CSRF.
@@ -40,7 +41,7 @@ Within that order, storefront catalogue pages could be connected once Phase 3 is
 
 ### Phase 5: admin
 - **Needs:** approved admin prototype and roles.
-- **Work:** the 18 modules, in this order: orders, products and variants, stock, shipping, payments and refunds, returns, customers, content, coupons, reviews, reports, notifications, staff, audit, settings. The dashboard comes last, because it summarises the others.
+- **Work:** the release 1 modules of [ADMIN_MODULES.md](ADMIN_MODULES.md), in this order: orders, products and variants, stock, shipping, payments and refunds, returns, customers, content, coupons, reviews, reports, notifications, staff, audit, settings. The dashboard comes last, because it summarises the others.
 - **Accepted when:** each module has real data, all states, permissions tested in the API and the interface, and audited writes.
 
 ### Phase 6: storefront UI and API
@@ -57,10 +58,10 @@ Within that order, storefront catalogue pages could be connected once Phase 3 is
 
 | # | Decision | Recommendation | Blocks |
 |---|---|---|---|
-| D-01 | Approve stack, architecture and database draft | Approve | Phase 1 |
-| D-02 | Install Docker Desktop on this PC (check its licence terms), or name a server | Docker Desktop with WSL 2 | Phase 1 |
-| D-03 | Brand spelling and domain: Fesgheli or Fesgholi | One spelling everywhere | Phase 1 (names), launch |
-| D-04 | Remove unused Parsimap code | Remove; it stays in Git history | Phase 1 |
+| D-01 | Stack and architecture | **Approved.** The revised database needs a yes on what moves to 1.1 and 2 | Phase 3 |
+| D-02 | Development install | Portable PostgreSQL and Redis on drive D now; Docker later | **Phase 1** |
+| D-03 | Brand spelling | **Fesgheli, pending final confirmation.** Kept in one setting | Launch |
+| D-04 | Remove unused Parsimap code | **Done** after checking dependencies | |
 | D-05 | Staff list, roles, second owner | Two owners, seven roles as proposed | Phase 2 |
 | D-06 | SMS provider | Choose by delivery rate and template approval | Real SMS |
 | D-07 | Payment gateway(s) | One gateway at launch | Real payment |
@@ -69,7 +70,7 @@ Within that order, storefront catalogue pages could be connected once Phase 3 is
 | D-10 | Shipping methods, prices, slots, free limit (now 800,000 toman) | Needs your carrier data | Phase 4 |
 | D-11 | Return rules (site now says 7 days) | Confirm with a lawyer | Phase 4, 6 |
 | D-12 | Approve the admin prototype | Approve or comment | Phase 5 |
-| D-13 | Approve the homepage prototype and removed sections | Approve or comment | Phase 6 |
+| D-13 | Approve the homepage and shopping path prototypes | Approve or comment | Phase 6 |
 | D-14 | Search metadata approach | Server-provided metadata first | Phase 6 |
 | D-15 | Real product photos; replace 15 damaged ones | Start now, usually slow | Launch |
 | D-16 | Phone, address, guild number, eNAMAD, invoice and tax duties | Confirm with your accountant | Launch |
@@ -84,5 +85,5 @@ Within that order, storefront catalogue pages could be connected once Phase 3 is
 | Gateway or SMS contract is late | Adapters; sandbox work continues |
 | New major versions are not compatible with each other | Spike first, pin the previous major |
 | Photos and texts are late | Started now, tracked as launch blockers |
-| Scope growth in the admin | Order above; campaigns after launch |
+| Scope growth in the admin | Releases fixed: 1, then 1.1 (purchases, expenses), then 2 (till, campaigns, slots) |
 | Prisma cannot express some rules | Raw SQL migrations, already in the draft |
