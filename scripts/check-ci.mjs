@@ -25,16 +25,28 @@ const REQUIRED = {
 /** In the scripts: the lines that may drop an exit code, in full, and why. */
 const IN_SCRIPTS = [
   'dc down -v --timeout 10 >/dev/null 2>&1 || true;', 'dcp down -v --timeout 10 >/dev/null 2>&1 || true;', // cleaning up; the code of the check is kept
+  'if timeout 5 bash -c', // a probe of the network: it answers "open" or "closed", and both answers are demanded further down
   'trap finish EXIT', 'trap finish_proxy EXIT', // both end with the code they found
   'code=0; scan "$bad" --no-git-ignore . > "$bad.log" 2>&1 || code=$?', // the next line demands 1
 ]
+/** What each script must still do and say. Without this, one cut down to "echo PASS" would look fine. */
+const REQUIRED_IN_SCRIPTS = {
+  'infra/backup/check.sh': ['tool create "$f"; tool verify "$f"', "refused 'no identity matched'", "refused 'the description was changed'", "refused 'the checksum does not match'", "refused 'nothing to back up'", '\nback "$f" "$t/key.json"\n', "fail 'the restored database differs'", "fail 'a missing right is not noticed'"],
+  'infra/semgrep/scan.sh': ['checkout -q FETCH_HEAD', '--error', 'grep -q detect-child-process', 'grep -q bypass-tls-verification', 'apps infra scripts front/src 2>&1 | tee', '-ge 120'],
+  'infra/docker/check.sh': ['up --wait --wait-timeout 240 api worker', "fail 'the image has secrets", "fail 'the database can reach the internet'", "fail 'ready without Redis'", "fail 'data was lost with the containers'", 'fail "going around the proxy is not refused', "= '20 10' ]"],
+}
 export function scriptProblems(name, source) {
   const lines = source.replace(/\r\n/g, '\n').split('\n').filter((l) => !/^\s*#/.test(l)), out = []
   const plain = /^#!\/bin\/sh\b/.test(source) && lines[0]?.trim() === 'set -eu' && !lines.some((l) => /[^|]\|[^|]/.test(l)) // no pipes, so nothing for pipefail to do
   if (lines[0]?.trim() !== 'set -euo pipefail' && !plain) out.push(`${name}: does not begin with "set -euo pipefail"`)
+  const text = `\n${lines.join('\n')}\n`
+  for (const t of REQUIRED_IN_SCRIPTS[name] ?? []) if (!text.includes(t)) out.push(`${name}: the check is missing: ${t.trim()}`)
   for (const line of lines) {
     let rest = line
     for (const e of IN_SCRIPTS) rest = rest.replace(e, '')
+    // Commands inside quotes run elsewhere and give their answer as text; what is outside must not swallow an exit code.
+    const bare = rest.replace(/'[^']*'/g, "''")
+    if (/\b(?:if|while|until)\s+(?!\[|(?:IFS==\s+)?read\b|grep -q|log=)|(?:^|[;\s])!\s|\becho\s+"?\$\(|\[\s-[nz]\s"\$\(|(?<![&>|<])&(?![&>\d])|(?<!done < )<\((?!echo )|-exec\s|\bexit\s+["']?0/.test(bare) || (bare.includes('&&') && !/\|\|\s*(?:fail\b|\{)/.test(bare))) out.push(`${name}: may hide an exit code: ${line.trim().slice(0, 100)}`)
     if (/\|\|(?!\s*(?:\{.*;\s*exit\s+1;\s*\}|fail\b|exit\s+1\b|pg_get_\w+\(oid\)|' '|md5\())|\bset\s.*\+\w*[eo]|\btrap\b|\bexit\s+0\b|;\s*(?:true|:)\s*$|\b(?:export|local|declare|readonly)\s[^;]*=["']?\$\(/.test(rest.replace(/\] \|\| \[/g, ''))) out.push(`${name}: hides an exit code: ${line.trim().slice(0, 100)}`)
   }
   return out
@@ -126,10 +138,11 @@ if (process.argv.includes('--self-test')) {
   })
   let bad = problems(good).length
   const sh = readFileSync(new URL('infra/backup/check.sh', root), 'utf8').replace(/\r\n/g, '\n')
-  for (const [name, text] of Object.entries({ '|| true': `${sh}tool verify x || true\n`, '|| :': `${sh}tool verify x || :\n`, 'set +e': `${sh}set +e\n`, 'no pipefail': sh.replace('set -euo pipefail', 'set -eu'), 'exit 0': `${sh}exit 0\n`, 'local x=$( )': `${sh}f() { local x=$(false); }\n` })) {
-    const ok = scriptProblems('x', sh).length === 0 && scriptProblems('x', text).length > 0; if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} notices in a script: ${name}`)
+  for (const [name, text] of Object.entries({ '|| true': `${sh}tool verify x || true\n`, '|| :': `${sh}tool verify x || :\n`, 'set +e': `${sh}set +e\n`, 'no pipefail': sh.replace('set -euo pipefail', 'set -eu'), 'exit 0': `${sh}exit 0\n`, 'x && echo': `${sh}tool verify x && echo fine\n`, 'if x': `${sh}if tool verify x; then echo fine; fi\n`, '! x': `${sh}! tool verify x\n`, 'while x': `${sh}while tool verify x; do echo; done\n`, 'echo $( )': `${sh}echo "$(tool verify x)"\n`, '[ -z $( ) ]': `${sh}[ -z "$(tool verify x)" ]\n`, 'x &': `${sh}tool verify x & wait\n`, '<( )': `${sh}cat <(tool verify x)\n`, '-exec': `${sh}find . -exec false \\;\n`, 'local x=$( )': `${sh}f() { local x=$(false); }\n` })) {
+    const ok = scriptProblems('infra/backup/check.sh', sh).length === 0 && scriptProblems('x', text).length > 0; if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} notices in a script: ${name}`)
   }
   for (const [name, text] of Object.entries(broken)) { const ok = text !== good && problems(text).length > 0; if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} notices: ${name}`) }
+  { const ok = scriptProblems('infra/backup/check.sh', 'set -euo pipefail\necho PASS\n').length > 0; if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} notices a script that checks nothing any more`) }
   if (bad) { console.error('the check itself does not work'); process.exit(1) }
 } else {
   const found = files.flatMap((f) => problems(readFileSync(new URL(f, dir), 'utf8')).map((p) => `${f}: ${p}`))
