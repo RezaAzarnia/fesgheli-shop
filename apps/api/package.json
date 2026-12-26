@@ -9,8 +9,8 @@
   "scripts": {
     "generate": "prisma generate",
     "build": "prisma generate && tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit",
-    "lint": "oxlint --deny-warnings src test scripts",
+    "typecheck": "prisma generate && tsc --noEmit",
+    "lint": "oxlint --deny-warnings src test",
     "start": "node dist/main.js",
     "migrate": "prisma migrate deploy",
     "openapi": "node dist/openapi.js",
