@@ -33,5 +33,8 @@ desktop.ini
 
 # Runtime and tooling output
 *.dump
+*.dump.age
+*.dump.age.json
+*.dpapi
 *.pid
 *.part

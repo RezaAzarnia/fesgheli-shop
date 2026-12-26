@@ -1,13 +1,15 @@
 # Fesgheli local development environment for Windows. No admin rights, no services, no PATH changes.
-# Usage: fesgheli.ps1 <setup|start|stop|restart|status|health|backup|restore|test|reset-test-db> [options]
+# Usage: fesgheli.ps1 <setup|start|stop|restart|status|health|backup|restore|backup-key|test|reset-test-db> [options]
 # Runtime lives in D:\fesgheli-dev (override: FESGHELI_DEV_ROOT). This file is ASCII only: Windows PowerShell 5.1.
 #
 # Safety rule: a process is touched only if its executable AND command line prove that it belongs to Fesgheli.
 # Nothing here ever stops processes by name.
 param(
-  [Parameter(Position = 0)][ValidateSet('setup','start','stop','restart','status','health','backup','restore','test','reset-test-db')][string]$Command = 'status',
+  [Parameter(Position = 0)][ValidateSet('setup','start','stop','restart','status','health','backup','restore','backup-key','test','reset-test-db')][string]$Command = 'status',
   [ValidateSet('all','infra','postgres','redis','api','worker','storefront')][string]$Only = 'all',
-  [string]$File,          # restore: dump to use (default: newest)
+  [string]$File,          # restore: backup to use (default: newest). backup-key: where to write the copy of the key
+  [string]$KeyFile,       # restore: use this copy of the key, for example on a new PC
+  [string]$CopyTo,        # backup: also copy it to this folder, such as a USB disk
   [switch]$IntoDev,       # restore: replace the development database (a safety backup is taken first)
   [switch]$Frontend,      # test: also run the storefront suites
   [switch]$Prune          # backup: afterwards remove automatic backups beyond the newest 14. Nothing is removed without it
@@ -16,6 +18,7 @@ $ErrorActionPreference = 'Stop'
 $Root = if ($env:FESGHELI_DEV_ROOT) { $env:FESGHELI_DEV_ROOT } else { 'D:\fesgheli-dev' }
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Api = Join-Path $Repo 'apps\api'; $Front = Join-Path $Repo 'front'
+$Age = Join-Path $Root 'tools\age\age.exe'; $BackupTool = Join-Path $Repo 'infra\backup\backup.mjs'
 $Cfg = Join-Path $Root 'config'; $PgBin = Join-Path $Root 'postgres\bin'; $PgData = Join-Path $Root 'postgres\data'
 $RedisExe = Join-Path $Root 'redis\bin\GarnetServer.exe'
 $PortsFile = Join-Path $Cfg 'ports.json'
@@ -25,9 +28,11 @@ $Utf8 = New-Object System.Text.UTF8Encoding($false)
 
 function Say($m) { Write-Host $m }
 function Die($m) { Write-Host "ERROR: $m" -ForegroundColor Red; exit 1 }
+# One name per environment, from its folder.
+function Get-RootId { $h = [Security.Cryptography.SHA256]::Create(); try { -join ($h.ComputeHash([Text.Encoding]::UTF8.GetBytes([IO.Path]::GetFullPath($Root).TrimEnd('\').ToLowerInvariant())) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') }) } finally { $h.Dispose() } }
 # One command at a time changes one environment, in every Windows session. The lock disappears with the process, also after a crash.
 function Enter-Lock {
-  $h = [Security.Cryptography.SHA256]::Create(); $n = -join ($h.ComputeHash([Text.Encoding]::UTF8.GetBytes([IO.Path]::GetFullPath($Root).TrimEnd('\').ToLowerInvariant())) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') }); $h.Dispose()
+  $n = Get-RootId
   $script:Lock = New-Object Threading.Mutex($false, "Global\fesgheli-$n")
   try { $mine = $script:Lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $mine = $true }
   if (-not $mine) { Die "another command (setup, start, stop, backup, restore or test) is running on $Root. Nothing was changed." }
@@ -174,7 +179,7 @@ function Assert-NoTestRun {
 function Do-Setup {
   Assert-NoTestRun
   foreach ($d in 'postgres\data','postgres\logs','redis\data','redis\logs','backups','scripts','logs','downloads','config','tmp','cache\npm') { New-Item -ItemType Directory -Force (Join-Path $Root $d) | Out-Null }
-  foreach ($f in (Join-Path $PgBin 'postgres.exe'), $RedisExe, (Join-Path $Root 'redis\dotnet\dotnet.exe')) { if (-not (Test-Path $f)) { Die "missing $f. See docs/LOCAL_DEVELOPMENT.md for the verified downloads." } }
+  foreach ($f in (Join-Path $PgBin 'postgres.exe'), $RedisExe, (Join-Path $Root 'redis\dotnet\dotnet.exe'), $Age) { if (-not (Test-Path $f)) { Die "missing $f. See docs/LOCAL_DEVELOPMENT.md for the verified downloads." } }
   Set-PrivateAcl $Cfg; Set-PrivateAcl (Join-Path $Root 'backups')
   Write-NewFile $PortsFile ($Ports | ConvertTo-Json) | Out-Null
   foreach ($n in 'postgres','redis') { if (-not (Get-Svc $n)) { Assert-PortFree $n } }
@@ -193,6 +198,7 @@ function Do-Setup {
     $i++; Update-ApiEnv $w
   }
   $adm = Read-EnvFile 'admin.env'
+  Initialize-BackupKey
 
   if (-not (Test-Path (Join-Path $PgData 'PG_VERSION'))) {
     $pw = Join-Path $Cfg 'initdb.tmp'; [IO.File]::WriteAllText($pw, $adm.PG_ADMIN_PASSWORD, $Utf8)
@@ -252,7 +258,7 @@ host all              all                                              ::/0     
   $dbs = (Invoke-Sql 'postgres' 'SELECT datname FROM pg_database') -split "`r?`n"
   foreach ($w in 'dev','test') { if ($dbs -notcontains "fesgheli_$w") { New-Db "fesgheli_$w" "fesgheli_$w"; Say "created database fesgheli_$w" } else { Grant-Db "fesgheli_$w" "fesgheli_$w"; Add-JobSchema "fesgheli_$w" "fesgheli_$w" } }
 
-  foreach ($n in 'setup','start','stop','restart','status','health','backup','restore','test') {
+  foreach ($n in 'setup','start','stop','restart','status','health','backup','restore','backup-key','test') {
     [IO.File]::WriteAllText((Join-Path $Root "scripts\$n.cmd"), "@echo off`r`nrem generated by fesgheli.ps1 setup`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\fesgheli.ps1`" $n %*`r`n", $Utf8)
   }
   Start-Svc 'redis'
@@ -351,34 +357,84 @@ function Do-Health {
 
 # ---- backup / restore ----
 $CountSql = "SELECT string_agg(t.relname || '=' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM public.%I', t.relname), false, true, '')))[1]::text, ',' ORDER BY t.relname) FROM pg_class t WHERE t.relnamespace='public'::regnamespace AND t.relkind='r'"
+# The key that opens backups lives in the Windows profile, on another drive than the backups, encrypted for this Windows user (DPAPI).
+# The backup program only gets the public half and the key that signs descriptions: config\backup.env.
+$KeyDir = if ($env:FESGHELI_KEY_DIR) { $env:FESGHELI_KEY_DIR } else { Join-Path $env:LOCALAPPDATA "Fesgheli\backup-key-$(Get-RootId)" }
+$KeyPath = Join-Path $KeyDir 'key.dpapi'
+function Test-Inside([string]$path, [string]$folder) { ([IO.Path]::GetFullPath($path).TrimEnd('\') + '\').StartsWith([IO.Path]::GetFullPath($folder).TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) }
+function Initialize-BackupKey {
+  if (Test-Inside $KeyDir (Join-Path $Root 'backups')) { Die 'the key of the backups must not lie beside them' }
+  $envFile = Join-Path $Cfg 'backup.env'
+  if (Test-Path $envFile) { if (-not (Test-Path $KeyPath)) { Say "warning: the key that opens the backups is not on this PC ($KeyPath). Restoring needs a copy of it: -KeyFile" }; return }
+  # Never a second key by accident: older backups could then no longer be opened.
+  if (Test-Path $KeyPath) { Die "$KeyPath exists, but $envFile is missing. Bring the file back, or move the key away if it is really not needed any more" }
+  $r = Invoke-Native $NodeExe @($BackupTool, 'keygen') @{ AGE = $Age } $Root -Capture; if ($r.Code) { Die "no key for the backups: $($r.Err)" }
+  $pack = $r.Out | ConvertFrom-Json
+  New-Item -ItemType Directory -Force $KeyDir | Out-Null; Set-PrivateAcl $KeyDir
+  Add-Type -AssemblyName System.Security
+  [IO.File]::WriteAllBytes($KeyPath, [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($r.Out.Trim()), $null, 'CurrentUser'))
+  if ((Read-BackupKey) -cne $r.Out.Trim()) { Die 'the key of the backups cannot be read back' }
+  Write-NewFile $envFile "BACKUP_RECIPIENT=$($pack.recipient)`nBACKUP_MAC_KEY=$($pack.macKey)`n" | Out-Null
+  Say "generated the key of the backups. Keep a copy outside this PC: backup-key.cmd -File <path on a USB disk>"
+}
+function Read-BackupKey {
+  if ($KeyFile) { if (-not (Test-Path -LiteralPath $KeyFile)) { Die "missing $KeyFile" }; return [IO.File]::ReadAllText((Resolve-Path -LiteralPath $KeyFile).Path).Trim() }
+  if (-not (Test-Path $KeyPath)) { Die "the key that opens the backups is not on this PC ($KeyPath). Use a copy: -KeyFile <path>" }
+  Add-Type -AssemblyName System.Security
+  try { [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($KeyPath), $null, 'CurrentUser')) } catch { Die 'the key of the backups was made by another Windows user, or is damaged. Use a copy: -KeyFile <path>' }
+}
+function Do-BackupKey {   # the copy is readable by whoever holds it: it belongs in a safe, not in a cloud folder
+  if (-not $File) { Die 'say where: backup-key -File <path on a USB disk>' }
+  $to = [IO.Path]::GetFullPath($File)
+  foreach ($d in $Root, $Repo, $KeyDir) { if (Test-Inside $to $d) { Die "not inside $d. Choose a place outside this PC, such as a USB disk" } }
+  $k = Read-BackupKey
+  if (-not (Write-NewFile $to "$k`n")) { Die "$to exists already" }
+  Say "copy written: $to. Whoever has it can open the backups. Keep it away from them, then test it: restore.cmd -KeyFile <path>"
+}
+function Invoke-BackupTool([string]$command, [string]$path, [hashtable]$vars, [string]$stdin = $null) {
+  $e = Read-EnvFile 'backup.env'
+  $v = @{ PGHOST = '127.0.0.1'; PGPORT = $Ports.postgres; PG_BIN = $PgBin; AGE = $Age; BACKUP_RECIPIENT = $e.BACKUP_RECIPIENT; BACKUP_MAC_KEY = $e.BACKUP_MAC_KEY }
+  foreach ($k in $vars.Keys) { $v[$k] = $vars[$k] }
+  Invoke-Native $NodeExe @($BackupTool, $command, $path) $v $Root $stdin -Capture
+}
+
 function Do-Backup([string]$kind = 'dev') {   # 'safety' copies are made before development is replaced and are never pruned
-  $a = Read-EnvFile 'admin.env'; $f = Join-Path $Root ("backups\$kind-{0}.dump" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
-  $r = Invoke-Native (Join-Path $PgBin 'pg_dump.exe') @('-h','127.0.0.1','-p',$Ports.postgres,'-U','fesgheli_backup','-d','fesgheli_dev','-Fc','--serializable-deferrable','-f',"$f.part") @{ PGPASSWORD = $a.PG_BACKUP_PASSWORD } $Root -Capture
-  if ($r.Code) { Remove-Item "$f.part" -ErrorAction SilentlyContinue; Die "backup failed: $($r.Err)" }
-  $r = Invoke-Native (Join-Path $PgBin 'pg_restore.exe') @('-l',"$f.part") @{} $Root -Capture
-  if ($r.Code) { Die 'the new backup cannot be read' }
-  Move-Item "$f.part" $f
-  [IO.File]::WriteAllText("$f.sha256", (Get-FileHash $f -Algorithm SHA256).Hash, $Utf8)
+  $a = Read-EnvFile 'admin.env'; $f = Join-Path $Root ("backups\$kind-{0}.dump.age" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+  if ($CopyTo -and ((Test-Inside $CopyTo $Root) -or -not (Test-Path -LiteralPath $CopyTo -PathType Container))) { Die "-CopyTo must be an existing folder outside $Root" }
+  $r = Invoke-BackupTool 'create' $f @{ PGUSER = 'fesgheli_backup'; PGPASSWORD = $a.PG_BACKUP_PASSWORD; PGDATABASE = 'fesgheli_dev' }
+  if ($r.Code) { Die "backup failed: $($r.Err)" }
+  Test-Backup $f
+  if ($CopyTo) {
+    $to = (Resolve-Path -LiteralPath $CopyTo).Path
+    foreach ($x in $f, "$f.json") { Copy-Item -LiteralPath $x -Destination $to }
+    Test-Backup (Join-Path $to (Split-Path $f -Leaf))   # reads the copy back
+    Say "copied to $to"
+    if ([IO.Path]::GetPathRoot($to) -eq [IO.Path]::GetPathRoot($f)) { Say 'warning: the copy is on the same drive. It does not help when the drive fails' }
+  }
   if ($Prune -and $kind -eq 'dev') {   # asked for by a person: one exact file after the other, each one named
-    foreach ($old in @(Get-ChildItem -LiteralPath (Join-Path $Root 'backups') -File | Where-Object Name -cmatch '^dev-\d{8}-\d{6}-\d{3}\.dump$' | Sort-Object Name -Descending | Select-Object -Skip 14)) {
-      Remove-Item -LiteralPath $old.FullName; if (Test-Path -LiteralPath "$($old.FullName).sha256") { Remove-Item -LiteralPath "$($old.FullName).sha256" }; Say "removed old backup: $($old.Name)"
+    foreach ($old in @(Get-ChildItem -LiteralPath (Join-Path $Root 'backups') -File | Where-Object Name -cmatch '^dev-\d{8}-\d{6}-\d{3}\.dump(\.age)?$' | Sort-Object Name -Descending | Select-Object -Skip 14)) {
+      Remove-Item -LiteralPath $old.FullName; foreach ($x in 'json','sha256') { if (Test-Path -LiteralPath "$($old.FullName).$x") { Remove-Item -LiteralPath "$($old.FullName).$x" } }; Say "removed old backup: $($old.Name)"
     }
   }
-  Say "backup written: $f ($([math]::Round((Get-Item $f).Length/1KB,1)) KB)"
+  Say "backup written: $f ($([math]::Round((Get-Item $f).Length/1KB,1)) KB, encrypted)"
   $f
 }
+function Test-Backup($path) { $r = Invoke-BackupTool 'verify' $path @{}; if ($r.Code) { Die "$($r.Err)".Trim() } }
 function Do-Restore {
-  $f = if ($File) { (Resolve-Path $File).Path } else { (Get-ChildItem (Join-Path $Root 'backups') -Filter 'dev-*.dump' | Sort-Object Name -Descending | Select-Object -First 1).FullName }
+  $f = if ($File) { (Resolve-Path -LiteralPath $File).Path } else { (Get-ChildItem (Join-Path $Root 'backups') -File | Where-Object Name -cmatch '^dev-\d{8}-\d{6}-\d{3}\.dump(\.age)?$' | Sort-Object Name -Descending | Select-Object -First 1).FullName }
   if (-not $f) { Die 'no backup found' }
-  if (-not (Test-Path "$f.sha256")) { Die "no checksum beside $f" }
-  if ((Get-FileHash $f -Algorithm SHA256).Hash -ne (Get-Content "$f.sha256" -Raw).Trim()) { Die 'checksum does not match: the backup is damaged or was changed' }
+  $sealed = $f -like '*.age'   # files from before the encryption: .dump with .sha256
+  if ($sealed) { $key = Read-BackupKey }
+  elseif (-not (Test-Path -LiteralPath "$f.sha256")) { Die "no checksum beside $f" }
+  elseif ((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash -ne (Get-Content -LiteralPath "$f.sha256" -Raw).Trim()) { Die 'checksum does not match: the backup is damaged or was changed' }
   $tmp = 'fesgheli_restore_check'
   Invoke-Sql 'postgres' "DROP DATABASE IF EXISTS $tmp WITH (FORCE);" | Out-Null
   Invoke-Sql 'postgres' "CREATE DATABASE $tmp TEMPLATE template0;" | Out-Null
   $a = Read-EnvFile 'admin.env'
-  $r = Invoke-Native (Join-Path $PgBin 'pg_restore.exe') @('-h','127.0.0.1','-p',$Ports.postgres,'-U','fes_admin','-d',$tmp,'--exit-on-error','--single-transaction',$f) @{ PGPASSWORD = $a.PG_ADMIN_PASSWORD } $Root -Capture
+  $r = if ($sealed) { Invoke-BackupTool 'restore' $f @{ PGUSER = 'fes_admin'; PGPASSWORD = $a.PG_ADMIN_PASSWORD; PGDATABASE = $tmp } $key }
+    else { Invoke-Native (Join-Path $PgBin 'pg_restore.exe') @('-h','127.0.0.1','-p',$Ports.postgres,'-U','fes_admin','-d',$tmp,'--exit-on-error','--single-transaction',$f) @{ PGPASSWORD = $a.PG_ADMIN_PASSWORD } $Root -Capture }
   if ($r.Code) { Die "restore failed: $($r.Err)" }
-  Say "restored into $tmp"
+  Say "restored into $tmp$(if ($sealed) { '; the rows of every table are as many as in the backup' })"
   Say "rows: $(Invoke-Sql $tmp $CountSql)"
   if (-not $IntoDev) { Say 'the development database was not touched. Add -IntoDev to replace it.'; return }
   if ((Get-Svc 'api') -or (Get-Svc 'worker')) { Die 'stop the API and the worker first' }
@@ -430,6 +486,7 @@ switch ($Command) {
   'health'        { Do-Health }
   'backup'        { Do-Backup | Out-Null }
   'restore'       { Do-Restore }
+  'backup-key'    { Do-BackupKey }
   'test'          { Do-Test }
   'reset-test-db' { Assert-NoTestRun; Build-Api; Reset-TestDb }
 }
