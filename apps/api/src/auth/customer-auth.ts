@@ -7,7 +7,7 @@ import { PrismaService } from '../infra/prisma.service.js'
 import { CustomerSessions } from './customer-sessions.js'
 import { OtpService } from './otp.service.js'
 
-type Locked = Pick<Customer, 'id' | 'phone' | 'firstName' | 'lastName' | 'status'>
+type Locked = Pick<Customer, 'id' | 'firstName' | 'lastName' | 'status'> & { phone: string }
 
 @Injectable()
 export class CustomerAuth {
@@ -17,11 +17,11 @@ export class CustomerAuth {
    * The code is used up before anything is written. If the database fails after that, the customer asks for a new code:
    * the other order would let one code open two sessions.
    */
-  async signIn(phone: string, code: string, info: RequestInfo, previousToken: string | undefined) {
-    if (!(await this.otp.consume(phone, code, info))) throw new AppError(401, 'OTP_INVALID', 'The code is wrong or has expired')
+  async signIn(phone: string, challenge: string, code: string, info: RequestInfo, previousToken: string | undefined) {
+    if (!(await this.otp.consume(phone, challenge, code, info))) throw new AppError(401, 'OTP_INVALID', 'The code is wrong or has expired')
     const result = await this.db.$transaction(async (tx) => {
       const [c] = await tx.$queryRaw<Locked[]>`
-        INSERT INTO customers (phone) VALUES (${phone}) ON CONFLICT (phone) DO UPDATE SET phone = EXCLUDED.phone
+        INSERT INTO customers (phone) VALUES (${phone}) ON CONFLICT (phone) DO UPDATE SET status = customers.status
         RETURNING id, phone, first_name AS "firstName", last_name AS "lastName", status`
       const subject = { type: 'customer' as const, id: c!.id }
       if (c!.status !== 'ACTIVE') { await this.audit.security(tx, info, { kind: 'customer_login_blocked', severity: 'WARNING', subject }); return null }
@@ -35,8 +35,7 @@ export class CustomerAuth {
   }
 
   async signOut(me: CustomerActor, info: RequestInfo) {
-    await this.sessions.end(me.id, me.sessionId)
-    await this.audit.security(this.db, info, { kind: 'customer_logout', severity: 'INFO', subject: { type: 'customer', id: me.id }, details: { sessionId: me.sessionId } })
+    await this.sessions.end(me.id, me.sessionId, info)
   }
 
   async signOutEverywhere(me: CustomerActor, info: RequestInfo) {

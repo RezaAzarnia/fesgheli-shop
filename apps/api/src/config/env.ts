@@ -65,6 +65,8 @@ export const ENV = Symbol('ENV')
 /** Throws with variable names and reasons only. Values never appear in the message. */
 export function parseEnv(source: Record<string, string | undefined>): Env {
   if (source['MIGRATE_DATABASE_URL']) throw new Error('Invalid environment:\n- MIGRATE_DATABASE_URL: the API must not receive the migration role')
+  // Zero is right without a proxy and wrong behind one, where every visitor would share one address. Production must say which.
+  if (source['NODE_ENV'] === 'production' && source['TRUST_PROXY_HOPS'] === undefined) throw new Error('Invalid environment:\n- TRUST_PROXY_HOPS: must be set in production (number of proxies in front, usually 1)')
   const result = schema.safeParse(source)
   if (result.success) return Object.freeze(result.data)
   const lines = result.error.issues.map((i) => `- ${i.path.join('.') || 'environment'}: ${i.code === 'custom' ? i.message : 'missing or not valid'}`)

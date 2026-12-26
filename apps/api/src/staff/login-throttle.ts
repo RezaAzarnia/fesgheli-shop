@@ -9,27 +9,29 @@ import { ipSubject } from '../rate-limit/rate-limiter.js'
 const DAY = 86_400_000
 /** From this many attempts on, each one adds a delay: 1, 2, 4, 8, 15, 15 … minutes. Never a permanent lock. */
 const SAME_PLACE = 5
-/** For one account from all addresses together. Higher, so a stranger cannot easily keep the real person out. */
+/** For one account from all unknown browsers together. A browser that signed in before has its own counter and is not kept out. */
 const ANYWHERE = 50
 
-/** Counted before the password is checked, so parallel guesses cannot slip through. KEYS: count, delay, count, delay */
+/** Counted before the password is checked, so parallel guesses cannot slip through. KEYS: count, delay (, count, delay). Returns wait, delays started */
 const ATTEMPT = `
-for i = 2, 4, 2 do
+for i = 2, #KEYS, 2 do
   local wait = redis.call('PTTL', KEYS[i])
-  if wait > 0 then return wait end
+  if wait > 0 then return {wait, 0} end
 end
-for i = 1, 3, 2 do
+local started = 0
+for i = 1, #KEYS, 2 do
   local n = redis.call('INCR', KEYS[i])
-  if n == 1 then redis.call('PEXPIRE', KEYS[i], ARGV[3]) end
-  local over = n - tonumber(ARGV[(i + 1) / 2])
+  if n == 1 then redis.call('PEXPIRE', KEYS[i], ARGV[1]) end
+  local over = n - tonumber(ARGV[i == 1 and 2 or 3])
   if over >= 0 then
     local ms = 60000 -- doubled as a whole number: "2 ^ n" is a fraction type in newer Lua versions, which PX refuses
     while over > 0 and ms < 900000 do ms = ms * 2; over = over - 1 end
     if ms > 900000 then ms = 900000 end
     redis.call('SET', KEYS[i + 1], '1', 'PX', ms)
+    started = i
   end
 end
-return 0`
+return {0, started}`
 
 /** KEYS: ticket. Returns the staff id while attempts are left. */
 const TICKET = `
@@ -45,18 +47,20 @@ return v`
 export class LoginThrottle {
   constructor(private readonly redis: RedisService, @Inject(ENV) private readonly env: Env) {}
 
-  private keys(email: string, info: RequestInfo) {
-    const who = mac(this.env.AUTH_SECRET, 'staff-login', email)
-    const place = `${who}:${ipSubject(info.ip ?? undefined)}`
-    return [`login:n:${place}`, `login:w:${place}`, `login:n:${who}`, `login:w:${who}`]
+  private keys(email: string, known: boolean, info: RequestInfo) {
+    const who = mac(this.env.AUTH_SECRET, 'staff-login', email), place = `${who}:${known ? 'known' : ipSubject(info.ip ?? undefined)}`
+    return [`login:n:${place}`, `login:w:${place}`, ...(known ? [] : [`login:n:${who}`, `login:w:${who}`])]
   }
-  async attempt(email: string, info: RequestInfo): Promise<void> {
-    const wait = (await this.run(() => this.redis.client.eval(ATTEMPT, 4, ...this.keys(email, info), SAME_PLACE, ANYWHERE, DAY))) as number
+  /** Tells which delay this attempt has started, so that it can be recorded. */
+  async attempt(email: string, known: boolean, info: RequestInfo): Promise<'none' | 'place' | 'account'> {
+    const keys = this.keys(email, known, info)
+    const [wait, started] = (await this.run(() => this.redis.client.eval(ATTEMPT, keys.length, ...keys, DAY, SAME_PLACE, ANYWHERE))) as [number, number]
     if (wait > 0) throw tooMany(wait)
+    return started === 3 ? 'account' : started === 1 ? 'place' : 'none'
   }
   /** After a complete sign-in only. A right password with a wrong second factor keeps counting. */
   async clear(email: string, info: RequestInfo): Promise<void> {
-    await this.redis.client.del(...this.keys(email, info)).catch(() => 0)
+    await this.redis.client.del(...this.keys(email, false, info), ...this.keys(email, true, info)).catch(() => 0)
   }
 
   async openTicket(hash: string, value: string, ttlMs: number): Promise<void> {

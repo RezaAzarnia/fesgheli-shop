@@ -3,7 +3,7 @@ import { parseEnv } from '../../src/config/env.js'
 
 const pw = 'k3'.repeat(16)
 const good = { NODE_ENV: 'development', DATABASE_URL: `postgresql://app:${pw}@127.0.0.1:5434/fesgheli_dev`, REDIS_URL: `redis://:${pw}@127.0.0.1:6381/0`, REDIS_KEY_PREFIX: 'fes:dev:', AUTH_SECRET: '0123456789abcdef'.repeat(4), DATA_ENCRYPTION_KEY: 'fedcba9876543210'.repeat(4) }
-const prod = { ...good, NODE_ENV: 'production', CORS_ORIGINS: 'https://shop.example', ADMIN_ORIGINS: 'https://admin.example' }
+const prod = { ...good, NODE_ENV: 'production', CORS_ORIGINS: 'https://shop.example', ADMIN_ORIGINS: 'https://admin.example', TRUST_PROXY_HOPS: '1' }
 
 describe('environment', () => {
   it('uses safe defaults', () => expect(parseEnv(good)).toMatchObject({ HOST: '127.0.0.1', SWAGGER_ENABLED: false, TRUST_PROXY_HOPS: 0, CORS_ORIGINS: [], ADMIN_ORIGINS: [], SMS_PROVIDER: 'none', BODY_LIMIT_KB: 100 }))
@@ -34,6 +34,7 @@ describe('environment', () => {
     ['plain http admin origin', { ADMIN_ORIGINS: 'http://admin.example' }],
     ['debug logs', { LOG_LEVEL: 'debug' }],
   ])('refuses %s in production', (_n, over) => expect(() => parseEnv({ ...prod, ...over })).toThrow('Invalid environment'))
+  it('production must say how many proxies are in front', () => expect(() => parseEnv({ ...prod, TRUST_PROXY_HOPS: undefined })).toThrow('TRUST_PROXY_HOPS'))
   it('never prints a value', () => {
     let message = ''
     try { parseEnv({ ...good, DATABASE_URL: 'mysql://app:VerySecretValue99@h/d', PORT: 'VerySecretValue99' }) } catch (e) { message = (e as Error).message }

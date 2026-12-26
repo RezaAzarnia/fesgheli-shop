@@ -1,5 +1,5 @@
 import { argon2Sync } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ALL_PERMISSIONS, DEFAULT_ROLES, isPermission, OWNER_ONLY } from '../../src/access/permissions.js'
 import { hashPassword, PasswordBusyError, passwordProblem, verifyPassword } from '../../src/auth/password.js'
 import { maskPhone, normalisePhone } from '../../src/auth/phone.js'
@@ -41,8 +41,15 @@ describe('passwords', () => {
   })
   it('a flood is refused instead of using up the memory', async () => {
     const r = await Promise.allSettled(Array.from({ length: 60 }, () => hashPassword('violet-harbour-lantern')))
-    expect(r.filter((x) => x.status === 'rejected' && x.reason instanceof PasswordBusyError)).toHaveLength(16)
-    expect(r.filter((x) => x.status === 'fulfilled')).toHaveLength(44)
+    expect(r.filter((x) => x.status === 'rejected' && x.reason instanceof PasswordBusyError)).toHaveLength(18)
+    expect(r.filter((x) => x.status === 'fulfilled')).toHaveLength(42)
+  }, 60_000)
+  it('a failed preparation of the stand-in hash is not remembered', async () => {
+    vi.resetModules()
+    const m = await import('../../src/auth/password.js'), flood = Promise.allSettled(Array.from({ length: 42 }, () => m.hashPassword('violet-harbour-lantern')))
+    await expect(m.dummyHash()).rejects.toThrow(/too many/)
+    await flood
+    expect(await m.dummyHash()).toMatch(/^\$argon2id\$/)
   }, 60_000)
   it.each([['short', 'TOO_SHORT'], ['x'.repeat(200), 'TOO_LONG'], ['aaaaaaaaaaaaaa', 'TOO_COMMON'], ['abcabcabcabcabc', 'TOO_COMMON'], ['1234567890123', 'TOO_COMMON'], ['zxcvbnmzxcvbnm', 'TOO_COMMON'], ['ZXCVBNMzxcvbnm', 'TOO_COMMON'], ['fesgheli12345', 'TOO_PERSONAL'], ['maryam-1234', 'TOO_SHORT'], ['maryam-karimi-1', 'TOO_PERSONAL'], ['گلدان‌آبی‌روی‌میز', null], ['violet-harbour-lantern', null]])('%s: %s', (p, want) => expect(passwordProblem(p, ['maryam@shop.test', 'Maryam Karimi'])).toBe(want))
 })
@@ -69,6 +76,7 @@ describe('session rules', () => {
     ['just before idle', s({ lastSeenAt: at(-STAFF_LIMITS.idleMs + 1) }), false, 'ACTIVE'], ['signed out', s({ revokedAt: at(-1), revokedReason: 'LOGOUT' }), false, 'REVOKED'],
     ['just rotated, read', s({ revokedAt: at(-9_999), revokedReason: 'ROTATED' }), false, 'ACTIVE'], ['just rotated, write', s({ revokedAt: at(-1), revokedReason: 'ROTATED' }), true, 'REUSED'],
     ['rotated earlier', s({ revokedAt: at(-10_000), revokedReason: 'ROTATED' }), false, 'REUSED'],
+    ['rotated, idle for hours', s({ lastSeenAt: at(-9e6), expiresAt: at(-1), revokedAt: at(-9e6), revokedReason: 'ROTATED' }), false, 'REUSED'],
   ])('%s', (_n, row, changes, want) => expect(sessionState(row as never, STAFF_LIMITS, now, changes)).toBe(want))
   it('staff limits are stricter', () => { expect(STAFF_LIMITS.absoluteMs).toBeLessThan(CUSTOMER_LIMITS.absoluteMs); expect(STAFF_LIMITS.max).toBeLessThan(CUSTOMER_LIMITS.max) })
 })

@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { asApp, asMigrator, capture } from '../helpers/app.js'
-import { ADMIN, age, newPhone, SHOP, World } from '../helpers/auth.js'
+import { ADMIN, age, challengeOf, newPhone, SHOP, World } from '../helpers/auth.js'
+import { CustomerAuth } from '../../src/auth/customer-auth.js'
+import { CustomerSessions } from '../../src/auth/customer-sessions.js'
+import { newToken } from '../../src/auth/tokens.js'
 import { runAuthCleanup } from '../../src/auth/cleanup.js'
 import { SmsError, SmsService } from '../../src/sms/sms.js'
 import { RedisService } from '../../src/infra/redis.service.js'
@@ -13,13 +16,13 @@ const wrong = (code: string) => String((Number(code) + 1) % 1_000_000).padStart(
 const events = (id: string) => asApp(async (c) => (await c.query('SELECT kind, severity, details FROM security_events WHERE subject_id=$1 ORDER BY id', [id])).rows as { kind: string; severity: string; details: Record<string, unknown> }[])
 const count = (list: { status: number }[], s: number) => list.filter((r) => r.status === s).length
 /** Lets a number ask again without waiting a minute. */
-const forgetGap = async () => { const r = w.app.get(RedisService).client; const p = r.options.keyPrefix!; const keys = await r.keys(`${p}otp:gap:*`); if (keys.length) await r.del(...keys.map((k) => k.slice(p.length))) }
+const forgetGap = async (what = 'gap') => { const r = w.app.get(RedisService).client; const p = r.options.keyPrefix!; const keys = await r.keys(`${p}otp:${what}:*`); if (keys.length) await r.del(...keys.map((k) => k.slice(p.length))) }
 
 describe('sign-in with a code', () => {
   it('works from start to end, with a safe cookie', async () => {
     const phone = newPhone(), c = w.shop()
     const asked = await c.post('/auth/otp/request', { phone })
-    expect([asked.status, asked.body]).toEqual([202, { resendAfterSeconds: 60, expiresInSeconds: 120 }])
+    expect([asked.status, asked.body]).toEqual([202, { challenge: expect.stringMatching(/^[\w-]{43}$/), resendAfterSeconds: 60, expiresInSeconds: 120 }])
     expect(asked.text).not.toContain(w.codeFor(phone))
     const r = await c.post('/auth/otp/verify', { phone, code: w.codeFor(phone) })
     expect(r.status).toBe(200)
@@ -85,6 +88,32 @@ describe('abuse of codes', () => {
     const [a, b] = [newPhone(), newPhone()]
     await w.shop().post('/auth/otp/request', { phone: a }); await w.shop().post('/auth/otp/request', { phone: b })
     if (w.codeFor(a) !== w.codeFor(b)) expect((await w.shop().post('/auth/otp/verify', { phone: b, code: w.codeFor(a) })).status).toBe(401)
+  })
+  it('a stranger who types wrong codes or asks for new ones does not disturb the owner', async () => {
+    const phone = newPhone(), owner = w.shop(), thief = w.shop()
+    await owner.post('/auth/otp/request', { phone }); const code = w.codeFor(phone), challenge = challengeOf(phone)
+    for (let i = 0; i < 6; i++) await thief.post('/auth/otp/verify', { phone, code, challenge: newToken() })
+    await forgetGap(); await thief.post('/auth/otp/request', { phone })
+    for (let i = 0; i < 6; i++) await thief.post('/auth/otp/verify', { phone, code: wrong(w.codeFor(phone)) })
+    expect((await owner.post('/auth/otp/verify', { phone, code, challenge })).status).toBe(200)
+  })
+  it('ten per day for one number; a browser that signed in before has its own count', async () => {
+    const { phone, client } = await w.customer(), s: number[] = []
+    for (let i = 0; i < 10; i++) { await forgetGap('gap'); await forgetGap('hour'); s.push((await w.shop().post('/auth/otp/request', { phone })).status) }
+    expect(s).toEqual([...Array(9).fill(202), 429]) // the sign-in above was the first
+    expect((await client.post('/auth/otp/request', { phone })).status).toBe(202)
+    const other = w.shop(); other.extras = client.extras // the mark is worth nothing for another number
+    const next = newPhone(); for (let i = 0; i < 6; i++) { await w.shop().post('/auth/otp/request', { phone: next }); await forgetGap() }
+    expect((await other.post('/auth/otp/request', { phone: next })).status).toBe(429)
+  })
+  it('when strangers have used up their part, browsers that signed in before still get a code', async () => {
+    const small = await World.start({ SMS_DAILY_LIMIT: '10' })
+    try {
+      const a = await small.customer(), r = []
+      for (let i = 0; i < 9; i++) r.push(await small.shop().post('/auth/otp/request', { phone: newPhone() }))
+      expect([count(r, 202), count(r, 503)]).toEqual([7, 2])
+      expect((await a.client.post('/auth/otp/request', { phone: a.phone })).status).toBe(202)
+    } finally { await small.app.close() }
   })
   it('a new code replaces the old one', async () => {
     const phone = newPhone(); await w.shop().post('/auth/otp/request', { phone }); const first = w.codeFor(phone)
@@ -170,8 +199,9 @@ describe('sessions', () => {
     await w.customer(a.phone, a.client)
     expect(a.client.cookie).not.toBe(old.cookie)
     expect((await old.get('/me')).status).toBe(401)
-    const planted = w.shop(); planted.cookie = `__Host-fsid=${'A'.repeat(43)}`
-    const victim = await w.customer(newPhone(), planted); expect(victim.client.cookie).not.toContain('AAAA')
+    const thief = await w.customer(), planted = w.shop(); planted.cookie = thief.client.cookie
+    const victim = await w.customer(newPhone(), planted); expect(victim.client.cookie).not.toBe(thief.client.cookie)
+    expect((await thief.client.get('/me')).status).toBe(401) // the planted session is dead, for the one who planted it too
   })
   it.each([['expires_at', '1 second'], ['last_seen_at', '14 days 1 minute']])('ends by time: %s', async (col, by) => { const a = await w.customer(); await age('customer_sessions', col, a.id, by); const r = await a.client.get('/me'); expect(r.status).toBe(401); expect(String(r.headers['set-cookie'])).toContain('__Host-fsid=;') })
   it('activity is recorded, but not more than once a minute', async () => {
@@ -192,12 +222,23 @@ describe('sessions', () => {
     const a = await w.customer(), other = await World.start()
     try { const c = other.shop(); c.cookie = a.client.cookie; expect((await c.get('/me')).status).toBe(200) } finally { await other.app.close() }
   })
-  it('sign-ins at the same moment keep the limit true', async () => {
-    const a = await w.customer()
-    const { CustomerSessions } = await import('../../src/auth/customer-sessions.js')
-    const s = w.app.get(CustomerSessions), info = { requestId: 't', ip: null, userAgent: null }
-    for (let i = 0; i < 3; i++) await Promise.all(Array.from({ length: 5 }, () => w.db.$transaction(async (tx) => { await tx.$queryRaw`SELECT 1 FROM customers WHERE id=${a.id}::uuid FOR UPDATE`; await s.create(tx, a.id, info, undefined) }, { maxWait: 10_000 })))
+  it('fifteen sign-ins at the same moment keep the limit of ten', async () => {
+    const a = await w.customer(), auth = w.app.get(CustomerAuth) as unknown as { otp: object; signIn: CustomerAuth['signIn'] }, otp = auth.otp
+    auth.otp = { consume: async () => true } // only the code check is skipped; the rest is the real sign-in
+    try { for (let i = 0; i < 3; i++) await Promise.all(Array.from({ length: 5 }, () => auth.signIn(`+98${a.phone.slice(1)}`, '', '', { requestId: 't', ip: null, userAgent: null }, undefined))) } finally { auth.otp = otp }
     expect((await asApp((c) => c.query('SELECT 1 FROM customer_sessions WHERE customer_id=$1 AND revoked_at IS NULL', [a.id]))).rowCount).toBe(10)
+  })
+  it('sign out everywhere also ends a sign-in that is just being saved', async () => {
+    const a = await w.customer(), info = { requestId: 't', ip: null, userAgent: null }, s = w.app.get(CustomerSessions)
+    let ending: Promise<unknown> = Promise.resolve()
+    await w.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM customers WHERE id=${a.id}::uuid FOR NO KEY UPDATE`
+      await s.create(tx, a.id, info, undefined)
+      ending = w.db.$transaction((t) => s.endAll(t, a.id, 'LOGOUT_ALL', info))
+      await new Promise((r) => setTimeout(r, 300))
+    })
+    await ending
+    expect((await asApp((c) => c.query('SELECT 1 FROM customer_sessions WHERE customer_id=$1 AND revoked_at IS NULL', [a.id]))).rowCount).toBe(0)
   })
 })
 
@@ -259,7 +300,7 @@ describe('interruptions', () => {
   })
   it('the browser disappears during sign-in: the server goes on, and the code is used up', async () => {
     const phone = newPhone(); await w.shop().post('/auth/otp/request', { phone }); const code = w.codeFor(phone)
-    await fetch(`${w.url}/api/v1/auth/otp/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: SHOP }, body: JSON.stringify({ phone, code }), signal: AbortSignal.timeout(4) }).catch(() => undefined)
+    await fetch(`${w.url}/api/v1/auth/otp/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: SHOP }, body: JSON.stringify({ phone, code, challenge: challengeOf(phone) }), signal: AbortSignal.timeout(4) }).catch(() => undefined)
     await new Promise((r) => setTimeout(r, 300))
     expect([200, 401]).toContain((await w.shop().post('/auth/otp/verify', { phone, code })).status)
     expect((await asApp((c) => c.query(`SELECT 1 FROM customer_sessions s JOIN customers k ON k.id=s.customer_id WHERE k.phone=$1`, [`+98${phone.slice(1)}`]))).rowCount).toBe(1)

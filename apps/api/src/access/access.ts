@@ -7,14 +7,15 @@ import type { Permission } from './permissions.js'
 export type AccessRule =
   | { kind: 'public' }
   | { kind: 'customer'; optional?: boolean }
-  | { kind: 'staff'; permission?: Permission; recentMfa?: boolean }
+  | { kind: 'staff'; permission?: Permission; recentMfa?: boolean; plainRead?: boolean }
 export const ACCESS = 'access-rule'
 
 export const Public = () => SetMetadata(ACCESS, { kind: 'public' } satisfies AccessRule)
 export const CustomerOnly = () => SetMetadata(ACCESS, { kind: 'customer' } satisfies AccessRule)
 /** Works signed in and signed out; the handler sees which. */
 export const MaybeCustomer = () => SetMetadata(ACCESS, { kind: 'customer', optional: true } satisfies AccessRule)
-export const Staff = (permission: Permission) => SetMetadata(ACCESS, { kind: 'staff', permission } satisfies AccessRule)
+/** A sensitive permission also needs a recent second factor, for reading too (exports are reads). "plainRead" is for lists that may be seen without. */
+export const Staff = (permission: Permission, o: { plainRead?: boolean } = {}) => SetMetadata(ACCESS, { kind: 'staff', permission, ...o } satisfies AccessRule)
 /** Any signed-in staff member, for their own account only. */
 export const AnyStaff = (o: { recentMfa?: boolean } = {}) => SetMetadata(ACCESS, { kind: 'staff', ...o } satisfies AccessRule)
 

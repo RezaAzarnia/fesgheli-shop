@@ -56,7 +56,7 @@ export class StaffAdmin {
       if (s.status === 'SUSPENDED') throw conflict('INVALID_STATE', 'The account is already suspended')
       await this.sessions.endAll(tx, id, 'SUSPENDED')
       await this.audit.staff(tx, actor, info, { action: 'staff.suspend', entityType: 'staff', entityId: id, before: { status: s.status }, after: { status: 'SUSPENDED' }, reason })
-      return { status: 'SUSPENDED', setupTokenHash: null, setupExpiresAt: null }
+      return { status: 'SUSPENDED', setupTokenHash: null, setupBrowserHash: null, setupExpiresAt: null }
     })
   }
 
@@ -74,7 +74,7 @@ export class StaffAdmin {
     return { staff, setupToken: link.token, setupExpiresAt: link.data.setupExpiresAt }
   }
   private resetData(id: string, link: { setupTokenHash: Uint8Array<ArrayBuffer>; setupExpiresAt: Date }) {
-    return { status: 'INVITED', passwordHash: null, passwordChangedAt: null, mfaEnrolledAt: null, totpLastStep: 0, recoveryCodeHashes: [], totpSecretEnc: this.factor.newSecret(id), ...link }
+    return { status: 'INVITED', passwordHash: null, passwordChangedAt: null, mfaEnrolledAt: null, totpLastStep: 0, recoveryCodeHashes: [], totpSecretEnc: this.factor.newSecret(id), setupBrowserHash: null, ...link }
   }
 
   /** The command on the server, for the day no owner can sign in. */
@@ -108,7 +108,7 @@ export class StaffAdmin {
       await this.lockOwners(tx, actor)
       const role = await tx.role.findUnique({ where: { code }, include: { permissions: true } })
       if (!role) throw new AppError(404, 'NOT_FOUND', 'Not found')
-      const before = role.permissions.map((p) => p.permissionCode).sort(), after = [...new Set(wanted)].sort()
+      const before = role.permissions.map((p) => p.permissionCode).filter(isPermission).sort(), after = [...new Set(wanted)].sort()
       if (before.join() !== [...new Set(expected)].sort().join()) throw conflict('VERSION_CONFLICT', 'The role has changed meanwhile')
       await tx.rolePermission.deleteMany({ where: { roleCode: code, permissionCode: { notIn: after } } })
       await tx.rolePermission.createMany({ data: after.map((permissionCode) => ({ roleCode: code, permissionCode })), skipDuplicates: true })

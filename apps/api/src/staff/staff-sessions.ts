@@ -6,6 +6,7 @@ import { STAFF_LIMITS as LIMITS, sessionState, TOUCH_EVERY_MS } from '../auth/se
 import { isToken, newToken, sha256 } from '../auth/tokens.js'
 import type { Prisma } from '../generated/prisma/client.js'
 import { PrismaService } from '../infra/prisma.service.js'
+import { lockStaff } from './second-factor.js'
 
 type Reason = 'LOGOUT' | 'LOGOUT_ALL' | 'REUSE' | 'SUSPENDED' | 'ROLE_CHANGED' | 'PASSWORD_CHANGED' | 'ACCESS_RESET'
 export interface NewSession { token: string; sessionId: string; expiresAt: Date }
@@ -48,6 +49,7 @@ export class StaffSessions {
     if (state === 'REUSED') {
       // Whoever sent it has a copy of a token that was replaced. We cannot tell which side is the thief, so both are signed out.
       await this.db.$transaction(async (tx) => {
+        await lockStaff(tx, s.staffId)
         if (await this.endAll(tx, s.staffId, 'REUSE')) await this.audit.security(tx, info, { kind: 'staff_token_reuse', severity: 'CRITICAL', subject: { type: 'staff', id: s.staffId }, details: { sessionId: s.id } })
       })
     }

@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { asApp, asMigrator, capture, testEnv } from '../helpers/app.js'
 import { age, newIp, PASSWORD, type Person, World } from '../helpers/auth.js'
 import { RedisService } from '../../src/infra/redis.service.js'
+import { LoginThrottle } from '../../src/staff/login-throttle.js'
 import { StaffAdmin } from '../../src/staff/staff-admin.js'
 
 const log = capture()
@@ -15,7 +16,7 @@ const events = (id: string) => asApp(async (c) => (await c.query('SELECT kind, s
 const version = async (id: string) => (await w.db.staffUser.findUniqueOrThrow({ where: { id } })).version
 /** Other tests may have left the second factor old. */
 const fresh = async (p: Person) => {
-  await w.app.get(RedisService).client.del(`rl:mfa-code:${p.id}`) // the limit has its own test
+  await w.app.get(RedisService).client.del(`rl:mfa-code:${p.id}:confirm`) // the limit has its own test
   expect((await p.client.post('/admin/auth/reauth', { code: await w.freshTotp(p.id) })).status).toBe(200)
 }
 const ticketFor = async (p: Person, client = w.admin()) => ({ client, ticket: (await client.post('/admin/auth/login', { email: p.email, password: PASSWORD })).body.ticket as string })
@@ -63,11 +64,20 @@ describe('sign-in with password and second factor', () => {
   it('the delay grows to 15 minutes and stops there', async () => {
     const p = await w.staff('support'), c = w.admin(), r = w.app.get(RedisService).client, pre = r.options.keyPrefix!, waits: number[] = []
     for (let i = 0; i < 12; i++) {
-      const res = await new (await import('../../src/staff/login-throttle.js')).LoginThrottle(w.app.get(RedisService), testEnv({ REDIS_KEY_PREFIX: pre })).attempt(p.email, { requestId: 't', ip: c.ip, userAgent: null }).then(() => 0, () => 1)
+      const res = await new LoginThrottle(w.app.get(RedisService), testEnv({ REDIS_KEY_PREFIX: pre })).attempt(p.email, false, { requestId: 't', ip: c.ip, userAgent: null }).then(() => 0, () => 1)
       expect(res).toBe(0)
       for (const k of await r.keys(`${pre}login:w:*${c.ip}`)) { waits.push(Math.round((await r.pttl(k.slice(pre.length))) / 60_000)); await r.del(k.slice(pre.length)) }
     }
     expect(waits).toEqual([1, 2, 4, 8, 15, 15, 15, 15])
+  })
+  it('strangers cannot keep a person out of the browser they always use', async () => {
+    const p = await w.staff('support'), t = w.app.get(LoginThrottle)
+    for (let i = 0; i < 50; i++) await t.attempt(p.email, false, { requestId: 't', ip: `10.9.${i}.1`, userAgent: null })
+    expect((await w.admin().post('/admin/auth/login', { email: p.email, password: PASSWORD })).status).toBe(429)
+    await w.login(p, p.client) // carries the mark of the earlier sign-in
+    const q = await w.staff('support'); q.client.extras = p.client.extras // the mark is worth nothing for another account
+    for (let i = 0; i < 50; i++) await t.attempt(q.email, false, { requestId: 't', ip: `10.9.${i}.1`, userAgent: null })
+    expect((await q.client.post('/admin/auth/login', { email: q.email, password: PASSWORD })).status).toBe(429)
   })
   it('parallel guesses cannot get past the limit', async () => {
     const p = await w.staff('support'), c = w.admin()
@@ -193,6 +203,15 @@ describe('invitation and reset', () => {
     expect([count(both, 200), count(both, 404)]).toEqual([1, 1])
     expect((await c.post('/admin/auth/setup/info', { token: i.token })).status).toBe(404)
   })
+  it('belongs to the first browser: the second one learns nothing and is reported', async () => {
+    const i = await invite(), first = w.admin(), spy = w.admin()
+    expect((await first.post('/admin/auth/setup/info', { token: i.token })).status).toBe(200)
+    expect((await first.post('/admin/auth/setup/info', { token: i.token })).status).toBe(200) // reload
+    const seen = await spy.post('/admin/auth/setup/info', { token: i.token }); expect([seen.status, seen.body.code]).toEqual([404, 'SETUP_LINK_INVALID'])
+    expect((await spy.post('/admin/auth/setup/finish', { token: i.token, password: PASSWORD, code: await w.totp(i.id) })).status).toBe(404)
+    expect((await first.post('/admin/auth/setup/finish', { token: i.token, password: PASSWORD, code: await w.totp(i.id) })).status).toBe(200)
+    expect((await events(i.id)).map((e) => e.kind)).toEqual(['staff_setup_opened', 'staff_setup_opened_elsewhere'])
+  })
   it('an expired link and a made-up link are the same', async () => {
     const i = await invite(); await asMigrator((c) => c.query(`UPDATE staff_users SET setup_expires_at=now() WHERE id=$1`, [i.id]))
     for (const token of [i.token, 'A'.repeat(43), 'x']) expect((await w.admin().post('/admin/auth/setup/info', { token })).body.code).toBe('SETUP_LINK_INVALID')
@@ -239,6 +258,21 @@ describe('changing people and roles', () => {
   it('even a planted owner-only right in the database gives nothing', async () => {
     const p = await w.staff('content'); await asApp((c) => c.query(`INSERT INTO role_permissions VALUES ('content','staff.manage')`))
     try { expect((await p.client.get('/admin/staff')).status).toBe(403) } finally { await asApp((c) => c.query(`DELETE FROM role_permissions WHERE role_code='content' AND permission_code='staff.manage'`)) }
+  })
+  it('a right that the code no longer knows does not block editing the role', async () => {
+    await asApp((c) => c.query(`INSERT INTO role_permissions VALUES ('content','old.removed')`)); await fresh(owner)
+    const now = (await owner.client.get('/admin/roles')).body.find((r: { code: string }) => r.code === 'content').permissions
+    expect(now).not.toContain('old.removed')
+    expect((await owner.client.put('/admin/roles/content/permissions', { expected: now, permissions: now })).status).toBe(204)
+    expect((await asApp((c) => c.query(`SELECT 1 FROM role_permissions WHERE permission_code='old.removed'`))).rowCount).toBe(0)
+  })
+  it('signing out and being suspended at the same moment never fails', async () => {
+    await fresh(owner)
+    const people = await Promise.all(Array.from({ length: 6 }, () => w.staff('support')))
+    for (const p of people) {
+      const v = await version(p.id), r = await Promise.all([owner.client.post(`/admin/staff/${p.id}/suspend`, { version: v, reason: 'race' }), p.client.post('/admin/auth/logout-all')])
+      expect(r[0].status).toBe(200); expect([204, 401]).toContain(r[1].status)
+    }
   })
   it('sensitive actions need a fresh second factor', async () => { const o = await w.staff('owner'); await age('staff_sessions', 'mfa_verified_at', o.id, '11 minutes'); expect((await o.client.post('/admin/staff', { email: 'a@b.test', fullName: 'xx', role: 'support' })).body.code).toBe('REAUTH_REQUIRED'); expect((await o.client.get('/admin/staff')).status).toBe(200) })
   it('blocking a customer ends the sessions and stops new ones; unblocking allows them', async () => {

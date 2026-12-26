@@ -3,7 +3,7 @@ import { ApiCookieAuth, ApiCreatedResponse, ApiDefaultResponse, ApiNoContentResp
 import type { Response } from 'express'
 import { AnyStaff, type AppRequest, Info, MeStaff, Public, type RequestInfo, Staff, type StaffActor } from '../access/access.js'
 import { RECENT_MFA_MS } from '../access/access.guard.js'
-import { clearSessionCookie, csrfToken, readSessionCookie, setSessionCookie } from '../access/cookies.js'
+import { clearSessionCookie, csrfToken, isKnownBrowser, KNOWN_DAYS, knownBrowser, readExtraCookie, readSessionCookie, setExtraCookie, setSessionCookie } from '../access/cookies.js'
 import { DeviceDto, ProblemDto, toDevice } from '../auth/auth.dto.js'
 import { CustomerAuth } from '../auth/customer-auth.js'
 import { AppError } from '../common/problem.js'
@@ -28,18 +28,24 @@ export class StaffAuthController {
   constructor(private readonly auth: StaffAuth, @Inject(ENV) private readonly env: Env) {}
 
   @Post('login') @HttpCode(200) @Public() @RateLimit({ name: 'staff-login', limit: 10, windowMs: QUARTER }) @ApiOkResponse({ type: TicketDto })
-  login(@Body() b: LoginDto, @Info() info: RequestInfo): Promise<TicketDto> { return this.auth.password(b.email, b.password, info) }
+  login(@Body() b: LoginDto, @Info() info: RequestInfo, @Req() req: AppRequest): Promise<TicketDto> { return this.auth.password(b.email, b.password, this.isKnown(req)(b.email), info) }
 
   @Post('mfa') @HttpCode(200) @Public() @RateLimit({ name: 'staff-mfa', limit: 30, windowMs: QUARTER }) @ApiOkResponse({ schema: { properties: { csrfToken: { type: 'string' } } } })
   async mfa(@Body() b: MfaDto, @Info() info: RequestInfo, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
-    return this.open(res, await this.auth.secondFactor(b.ticket, b.code, info, readSessionCookie(req, 'admin')))
+    const s = await this.auth.secondFactor(b.ticket, b.code, this.isKnown(req), info, readSessionCookie(req, 'admin'))
+    setExtraCookie(res, 'admin', knownBrowser(this.env.AUTH_SECRET, 'admin', s.email), KNOWN_DAYS)
+    return this.open(res, s)
   }
 
   @Post('setup/info') @HttpCode(200) @Public() @RateLimit({ name: 'staff-setup', limit: 20, windowMs: QUARTER }) @ApiOkResponse({ type: SetupInfoDto })
-  setupInfo(@Body() b: SetupTokenDto): Promise<SetupInfoDto> { return this.auth.setupInfo(b.token) }
+  async setupInfo(@Body() b: SetupTokenDto, @Info() info: RequestInfo, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response): Promise<SetupInfoDto> {
+    const { browser, ...rest } = await this.auth.openSetup(b.token, readExtraCookie(req, 'setup'), info)
+    setExtraCookie(res, 'setup', browser, 2)
+    return rest
+  }
 
   @Post('setup/finish') @HttpCode(200) @Public() @RateLimit({ name: 'staff-setup', limit: 20, windowMs: QUARTER }) @ApiOkResponse({ type: RecoveryCodesDto })
-  async setupFinish(@Body() b: SetupFinishDto, @Info() info: RequestInfo): Promise<RecoveryCodesDto> { return { recoveryCodes: await this.auth.finishSetup(b.token, b.password, b.code, info) } }
+  async setupFinish(@Body() b: SetupFinishDto, @Info() info: RequestInfo, @Req() req: AppRequest): Promise<RecoveryCodesDto> { return { recoveryCodes: await this.auth.finishSetup(b.token, readExtraCookie(req, 'setup'), b.password, b.code, info) } }
 
   @Post('reauth') @HttpCode(200) @AnyStaff() @ApiCookieAuth() @ApiOkResponse({ schema: { properties: { csrfToken: { type: 'string' } } } })
   async reauth(@MeStaff() me: StaffActor, @Body() b: CodeDto, @Info() info: RequestInfo, @Res({ passthrough: true }) res: Response) { return this.open(res, await this.auth.confirm(me, b.code, info)) }
@@ -60,6 +66,7 @@ export class StaffAuthController {
   @Post('recovery-codes') @HttpCode(200) @AnyStaff({ recentMfa: true }) @ApiCookieAuth() @ApiOkResponse({ type: RecoveryCodesDto })
   async recoveryCodes(@MeStaff() me: StaffActor, @Info() info: RequestInfo): Promise<RecoveryCodesDto> { return { recoveryCodes: await this.auth.renewRecoveryCodes(me, info) } }
 
+  private isKnown = (req: AppRequest) => (email: string) => isKnownBrowser(req, this.env.AUTH_SECRET, 'admin', email)
   private open(res: Response, s: { token: string; sessionId: string; expiresAt: Date }) {
     setSessionCookie(res, 'admin', s.token, s.expiresAt)
     return { csrfToken: csrfToken(this.env.AUTH_SECRET, 'admin', s.sessionId) }
@@ -83,7 +90,7 @@ export class StaffController {
   @Delete('me/sessions/:id') @HttpCode(204) @AnyStaff() @ApiNoContentResponse()
   async endDevice(@MeStaff() me: StaffActor, @Param('id', ParseUUIDPipe) id: string, @Info() info: RequestInfo) { if (!(await this.auth.signOut(me, info, id))) throw notFound() }
 
-  @Get('staff') @Staff('staff.manage') @ApiOkResponse({ type: StaffDto, isArray: true })
+  @Get('staff') @Staff('staff.manage', { plainRead: true }) @ApiOkResponse({ type: StaffDto, isArray: true })
   list(): Promise<StaffDto[]> { return this.admin.list() }
   @Post('staff') @Staff('staff.manage') @ApiCreatedResponse({ type: InvitedDto })
   invite(@MeStaff() me: StaffActor, @Body() b: InviteDto, @Info() info: RequestInfo): Promise<InvitedDto> { return this.admin.invite(me, b, info) }
@@ -95,7 +102,7 @@ export class StaffController {
   @Post('staff/:id/reset-access') @HttpCode(200) @Staff('staff.manage') @ApiOkResponse({ type: InvitedDto })
   reset(@MeStaff() me: StaffActor, @Param('id', ParseUUIDPipe) id: string, @Body() b: VersionReasonDto, @Info() info: RequestInfo): Promise<InvitedDto> { return this.admin.resetAccess(me, id, b.version, b.reason, info) }
 
-  @Get('roles') @Staff('roles.manage') @ApiOkResponse({ type: RoleDto, isArray: true })
+  @Get('roles') @Staff('roles.manage', { plainRead: true }) @ApiOkResponse({ type: RoleDto, isArray: true })
   roles(): Promise<RoleDto[]> { return this.admin.roles() }
   @Put('roles/:code/permissions') @HttpCode(204) @Staff('roles.manage') @ApiNoContentResponse()
   permissions(@MeStaff() me: StaffActor, @Param('code') code: string, @Body() b: PermissionsDto, @Info() info: RequestInfo) { return this.admin.setPermissions(me, code, b.expected, b.permissions, info) }

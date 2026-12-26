@@ -5,9 +5,11 @@ export class OtpRequestDto {
   @ApiProperty({ example: '09120000000', description: 'Iranian mobile in any usual form, Persian digits too' }) @IsString() @MaxLength(40) phone!: string
 }
 export class OtpVerifyDto extends OtpRequestDto {
+  @ApiProperty({ description: 'From the answer to /auth/otp/request' }) @Matches(/^[A-Za-z0-9_-]{43}$/) challenge!: string
   @ApiProperty({ example: '123456' }) @Matches(/^[0-9۰-۹٠-٩]{6}$/) code!: string
 }
 export class OtpSentDto {
+  @ApiProperty({ description: 'Send it back with the code. Not secret by itself' }) challenge!: string
   @ApiProperty({ example: 60 }) resendAfterSeconds!: number
   @ApiProperty({ example: 120 }) expiresInSeconds!: number
 }

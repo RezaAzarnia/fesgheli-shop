@@ -37,8 +37,8 @@ export class SecondFactor {
   private hash(staffId: string, code: string) { return new Uint8Array(Buffer.from(mac(this.env.DATA_ENCRYPTION_KEY, 'recovery', staffId, normaliseRecoveryCode(code)), 'base64url')) }
 }
 
-/** Reads the row and keeps it locked until the transaction ends. */
+/** Reads the row and keeps it locked until the transaction ends. Always the first lock on a person: the same order everywhere prevents deadlocks. */
 export async function lockStaff(tx: Prisma.TransactionClient, id: string): Promise<StaffUser | null> {
-  await tx.$queryRaw`SELECT 1 FROM staff_users WHERE id = ${id}::uuid FOR UPDATE`
+  await tx.$queryRaw`SELECT 1 FROM staff_users WHERE id = ${id}::uuid FOR NO KEY UPDATE`
   return tx.staffUser.findUnique({ where: { id } })
 }

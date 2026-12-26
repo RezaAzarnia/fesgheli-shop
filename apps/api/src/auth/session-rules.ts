@@ -12,8 +12,8 @@ interface Row { lastSeenAt: Date; expiresAt: Date; revokedAt: Date | null; revok
 export type SessionState = 'ACTIVE' | 'EXPIRED' | 'REVOKED' | 'REUSED'
 
 export function sessionState(s: Row, limits: SessionLimits, now: number, changes: boolean): SessionState {
+  // Before the time limits: a copied token is just as stolen when it is used an hour later.
+  if (s.revokedAt && s.revokedReason === 'ROTATED') return !changes && now - s.revokedAt.getTime() < ROTATION_GRACE_MS ? 'ACTIVE' : 'REUSED'
   if (s.expiresAt.getTime() <= now || s.lastSeenAt.getTime() + limits.idleMs <= now) return 'EXPIRED'
-  if (!s.revokedAt) return 'ACTIVE'
-  if (s.revokedReason !== 'ROTATED') return 'REVOKED'
-  return !changes && now - s.revokedAt.getTime() < ROTATION_GRACE_MS ? 'ACTIVE' : 'REUSED'
+  return s.revokedAt ? 'REVOKED' : 'ACTIVE'
 }

@@ -2,7 +2,7 @@ import { type CanActivate, type ExecutionContext, Injectable, Logger, SetMetadat
 import { Reflector } from '@nestjs/core'
 import type { NextFunction, Request, Response } from 'express'
 import { AppError, sendProblem } from '../common/problem.js'
-import { ipSubject, RateLimiter, type Verdict } from './rate-limiter.js'
+import { ipNetwork, ipSubject, RateLimiter, type Verdict } from './rate-limiter.js'
 
 export interface RatePolicy { name: string; limit: number; windowMs: number }
 const KEY = 'rate-policy'
@@ -24,9 +24,15 @@ export class RateLimitGuard implements CanActivate {
     const policy = this.reflector.getAllAndOverride<RatePolicy | undefined>(KEY, [ctx.getHandler(), ctx.getClass()])
     if (!policy) return true
     const http = ctx.switchToHttp()
+    const ip = http.getRequest<Request>().ip
     let v: Verdict
     try {
-      v = await this.limiter.consume(policy.name, ipSubject(http.getRequest<Request>().ip), policy.limit, policy.windowMs)
+      v = await this.limiter.consume(policy.name, ipSubject(ip), policy.limit, policy.windowMs)
+      const net = ipNetwork(ip)
+      if (v.allowed && net !== ipSubject(ip)) {
+        const wide = await this.limiter.consume(`${policy.name}:net`, net, policy.limit * 4, policy.windowMs)
+        if (!wide.allowed) v = wide
+      }
     } catch {
       throw new AppError(503, 'UNAVAILABLE', 'Temporarily unavailable')
     }

@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, 
 import { ApiAcceptedResponse, ApiCookieAuth, ApiDefaultResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import type { Response } from 'express'
 import { type AppRequest, type CustomerActor, CustomerOnly, Info, MaybeCustomer, Me, Public, type RequestInfo } from '../access/access.js'
-import { clearSessionCookie, csrfToken, readSessionCookie, setSessionCookie } from '../access/cookies.js'
+import { clearSessionCookie, csrfToken, isKnownBrowser, KNOWN_DAYS, knownBrowser, readSessionCookie, setExtraCookie, setSessionCookie } from '../access/cookies.js'
 import { AppError } from '../common/problem.js'
 import { ENV, type Env } from '../config/env.js'
 import { RateLimit } from '../rate-limit/rate-limit.guard.js'
@@ -27,15 +27,18 @@ export class AuthController {
 
   /** The answer is the same for every number, known or not. */
   @Post('otp/request') @HttpCode(202) @Public() @ApiAcceptedResponse({ type: OtpSentDto })
-  async request(@Body() body: OtpRequestDto, @Info() info: RequestInfo): Promise<OtpSentDto> {
-    await this.otp.request(phoneOf(body.phone), info)
-    return { resendAfterSeconds: OTP.gapMs / 1000, expiresInSeconds: OTP.ttlMs / 1000 }
+  async request(@Body() body: OtpRequestDto, @Info() info: RequestInfo, @Req() req: AppRequest): Promise<OtpSentDto> {
+    const phone = phoneOf(body.phone)
+    const challenge = await this.otp.request(phone, isKnownBrowser(req, this.env.AUTH_SECRET, 'shop', phone), info)
+    return { challenge, resendAfterSeconds: OTP.gapMs / 1000, expiresInSeconds: OTP.ttlMs / 1000 }
   }
 
   @Post('otp/verify') @HttpCode(200) @Public() @RateLimit({ name: 'otp-verify', limit: 60, windowMs: 600_000 }) @ApiOkResponse({ type: CustomerSessionDto })
   async verify(@Body() body: OtpVerifyDto, @Info() info: RequestInfo, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response): Promise<CustomerSessionDto> {
-    const s = await this.auth.signIn(phoneOf(body.phone), latinDigits(body.code), info, readSessionCookie(req, 'shop'))
+    const phone = phoneOf(body.phone)
+    const s = await this.auth.signIn(phone, body.challenge, latinDigits(body.code), info, readSessionCookie(req, 'shop'))
     setSessionCookie(res, 'shop', s.token, s.expiresAt)
+    setExtraCookie(res, 'shop', knownBrowser(this.env.AUTH_SECRET, 'shop', phone), KNOWN_DAYS)
     return { authenticated: true, customer: view(s.customer), csrfToken: csrfToken(this.env.AUTH_SECRET, 'shop', s.sessionId) }
   }
 
@@ -73,7 +76,7 @@ export class MeController {
   async devices(@Me() me: CustomerActor): Promise<DeviceDto[]> { return (await this.sessions.list(me.id)).map(toDevice(me.sessionId)) }
 
   @Delete('sessions/:id') @HttpCode(204) @ApiNoContentResponse()
-  async end(@Me() me: CustomerActor, @Param('id', ParseUUIDPipe) id: string) {
-    if (!(await this.sessions.end(me.id, id))) throw new AppError(404, 'NOT_FOUND', 'Not found')
+  async end(@Me() me: CustomerActor, @Param('id', ParseUUIDPipe) id: string, @Info() info: RequestInfo) {
+    if (!(await this.sessions.end(me.id, id, info))) throw new AppError(404, 'NOT_FOUND', 'Not found')
   }
 }

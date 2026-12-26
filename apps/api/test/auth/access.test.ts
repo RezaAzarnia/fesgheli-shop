@@ -4,14 +4,17 @@ import { CustomerOnly, RouteRules, Staff } from '../../src/access/access.js'
 import { DEFAULT_ROLES, type Permission } from '../../src/access/permissions.js'
 import { buildOpenApi, createApp } from '../../src/app.js'
 import { testEnv, capture } from '../helpers/app.js'
-import { ADMIN, type Client, type Person, SHOP, World } from '../helpers/auth.js'
+import { ADMIN, age, type Client, type Person, SHOP, World } from '../helpers/auth.js'
 import request from 'supertest'
 
 let w: World, customer: Client
 const people: Record<string, Person> = {}
 const ROLES = [...Object.keys(DEFAULT_ROLES), 'owner']
+/** Exports do not exist yet. This stands for them: a read that needs a fresh second factor. */
+@Controller({ path: 'admin/lab-export', version: '1' }) class LabExport { @Get() @Staff('customers.export') get() { return { ok: true } } }
+@Module({ controllers: [LabExport] }) class LabExportModule {}
 beforeAll(async () => {
-  w = await World.start(); customer = (await w.customer()).client
+  w = await World.start({}, { imports: [LabExportModule] }); customer = (await w.customer()).client
   for (const r of ROLES) people[r] = await w.staff(r)
 }, 60_000)
 afterAll(() => w.app.close())
@@ -20,7 +23,7 @@ const ID = '3f0c2a52-6b1e-4d1c-9a51-0f5b7a3f8f11'
 type Method = 'get' | 'post' | 'put' | 'delete'
 /** Every real route, taken from the running application, not from a list that someone must remember to update. */
 const routes = () => Object.entries(buildOpenApi(w.app).paths).flatMap(([path, ops]) => Object.keys(ops).map((m) => ({ method: m as Method, path: path.replace('/api/v1', '').replace(/\{id\}/g, ID).replace('{code}', 'nobody'), raw: path })))
-  .filter((r) => r.raw.startsWith('/api/v1'))
+  .filter((r) => r.raw.startsWith('/api/v1') && !r.raw.includes('lab-export'))
 const PUBLIC = ['get /meta', 'post /auth/otp/request', 'post /auth/otp/verify', 'get /auth/session', 'post /admin/auth/login', 'post /admin/auth/mfa', 'post /admin/auth/setup/info', 'post /admin/auth/setup/finish']
 const NEEDS: Record<string, Permission> = {
   'get /admin/staff': 'staff.manage', 'post /admin/staff': 'staff.manage', [`put /admin/staff/${ID}/role`]: 'staff.manage', [`post /admin/staff/${ID}/suspend`]: 'staff.manage', [`post /admin/staff/${ID}/reset-access`]: 'staff.manage',
@@ -50,6 +53,10 @@ describe('every route, with the wrong identity', () => {
       expect(res.status === 403, `${role} ${r.method} ${r.path} gave ${res.status}`).toBe(!may)
       if (may) expect([200, 404, 409, 422]).toContain(res.status)
     }
+  })
+  it('reading an export needs a second factor from the last ten minutes', async () => {
+    const o = await w.staff('owner'); expect((await o.client.get('/admin/lab-export')).status).toBe(200)
+    await age('staff_sessions', 'mfa_verified_at', o.id, '11 minutes'); expect((await o.client.get('/admin/lab-export')).body.code).toBe('REAUTH_REQUIRED')
   })
   it('extra fields such as role or status are refused', async () => {
     for (const extra of [{ status: 'ACTIVE' }, { roleCode: 'owner' }, { permissions: ['x'] }, { id: ID }]) expect((await people['owner']!.client.post('/admin/staff', { email: 'm@x.test', fullName: 'Mass', role: 'support', ...extra })).body.errors[0].code).toBe('UNKNOWN_FIELD')

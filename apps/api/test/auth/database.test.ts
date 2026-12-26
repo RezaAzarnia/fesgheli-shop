@@ -19,6 +19,10 @@ describe('rules the database keeps, whatever the code does', () => {
   it('one account per email, always in small letters', async () => { await refused(`INSERT INTO staff_users(email, full_name, role_code) VALUES ('A@x.test','ab','support')`, /check constraint/); await refused(`INSERT INTO staff_users(email, full_name, role_code) VALUES ('d@x.test','ab','support'),('d@x.test','ab','support')`, /staff_users_email_key/) })
   it('no unknown role; the owner has no list', async () => { await refused(staff('', '').replace("'support'", "'god'"), /foreign key/); await refused(`INSERT INTO role_permissions VALUES ('owner','audit.read')`, /check constraint/) })
   it('no malformed number', async () => { for (const p of ['09123456789', '+98912345678', '+1202555']) await refused(`INSERT INTO customers(phone) VALUES ('${p}')`, /check constraint/) })
+  it('only a closed account may have no number', () => tx(async (q) => {
+    await q('SAVEPOINT a'); await expect(q('INSERT INTO customers(phone) VALUES (NULL)')).rejects.toThrow(/only_closed_accounts/)
+    await q('ROLLBACK TO a'); await q(`INSERT INTO customers(phone, status) VALUES (NULL, 'ANONYMIZED')`)
+  }))
   it('an ended session cannot be revived, prolonged or given a new token', () => tx(async (q) => {
     await q(`INSERT INTO customers(id, phone) VALUES ('11111111-1111-4111-8111-111111111111', '+989000000001')`)
     await q(`INSERT INTO customer_sessions(customer_id, token_hash, expires_at, revoked_at, revoked_reason) VALUES ('11111111-1111-4111-8111-111111111111', sha256('a'), now() + interval '1 day', now(), 'LOGOUT')`)

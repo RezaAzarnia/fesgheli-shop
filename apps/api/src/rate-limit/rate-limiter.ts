@@ -28,7 +28,11 @@ export class RateLimiter {
 }
 
 /** One IPv6 customer usually owns a whole /64, so the /64 is the unit. */
-export function ipSubject(ip: string | undefined): string {
+export const ipSubject = (ip: string | undefined) => subject(ip, 4)
+/** For sensitive routes: one IPv6 order can hold a /48, which is 65,536 of those. The same as ipSubject for IPv4. */
+export const ipNetwork = (ip: string | undefined) => subject(ip, 3)
+
+function subject(ip: string | undefined, groups: 3 | 4): string {
   if (!ip) return 'unknown'
   const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)
   if (v4) return v4[1]!
@@ -37,5 +41,5 @@ export function ipSubject(ip: string | undefined): string {
   const left = head ? head.split(':') : []
   const right = tail ? tail.split(':') : []
   const full = tail === undefined ? left : [...left, ...Array<string>(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]
-  return `${full.slice(0, 4).map((h) => h.replace(/^0+(?=.)/, '')).join(':')}::/64`
+  return `${full.slice(0, groups).map((h) => h.replace(/^0+(?=.)/, '')).join(':')}::/${groups * 16}`
 }

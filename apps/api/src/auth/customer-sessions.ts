@@ -29,7 +29,7 @@ export class CustomerSessions {
     if (!s || s.customer.status !== 'ACTIVE' || sessionState(s, LIMITS, Date.now(), changes) !== 'ACTIVE') return null
     await this.db.customerSession.updateMany({ where: { id: s.id, revokedAt: null, lastSeenAt: { lt: new Date(Date.now() - TOUCH_EVERY_MS) } }, data: { lastSeenAt: new Date() } })
     const { id, phone, firstName, lastName } = s.customer
-    return { kind: 'customer', id, phone, firstName, lastName, sessionId: s.id }
+    return phone === null ? null : { kind: 'customer', id, phone, firstName, lastName, sessionId: s.id }
   }
 
   list(customerId: string) {
@@ -38,11 +38,17 @@ export class CustomerSessions {
   }
 
   /** The owner is part of the condition, so another customer's id simply matches nothing. */
-  async end(customerId: string, sessionId: string): Promise<boolean> {
-    return (await this.db.customerSession.updateMany({ where: { id: sessionId, customerId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: 'LOGOUT' } })).count === 1
+  async end(customerId: string, sessionId: string, info: RequestInfo): Promise<boolean> {
+    return this.db.$transaction(async (tx) => {
+      const { count } = await tx.customerSession.updateMany({ where: { id: sessionId, customerId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: 'LOGOUT' } })
+      if (count) await this.audit.security(tx, info, { kind: 'customer_logout', severity: 'INFO', subject: { type: 'customer', id: customerId }, details: { sessionId } })
+      return count === 1
+    })
   }
 
+  /** Locks the customer first: a sign-in at the same moment either finishes before and is ended, or starts after. */
   async endAll(tx: Prisma.TransactionClient, customerId: string, reason: Reason, info: RequestInfo): Promise<number> {
+    await tx.$queryRaw`SELECT 1 FROM customers WHERE id = ${customerId}::uuid FOR NO KEY UPDATE`
     const { count } = await tx.customerSession.updateMany({ where: { customerId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: reason } })
     await this.audit.security(tx, info, { kind: 'customer_sessions_ended', severity: 'INFO', subject: { type: 'customer', id: customerId }, details: { reason, count } })
     return count

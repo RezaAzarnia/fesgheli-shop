@@ -51,7 +51,7 @@ export class AccessGuard implements CanActivate {
       await this.audit.staff(this.db, actor, info, { action: 'access.denied', entityType: 'permission', entityId: rule.permission, result: 'DENIED', reason: `${req.method} ${ctx.getClass().name}.${ctx.getHandler().name}` })
       throw new AppError(403, 'FORBIDDEN', 'Not allowed')
     }
-    if ((rule.recentMfa || (rule.permission && changes && isSensitive(rule.permission))) && Date.now() - actor.mfaVerifiedAt.getTime() > RECENT_MFA_MS) throw new AppError(403, 'REAUTH_REQUIRED', 'Confirm with your second factor')
+    if ((rule.recentMfa || (rule.permission && isSensitive(rule.permission) && (changes || !rule.plainRead))) && Date.now() - actor.mfaVerifiedAt.getTime() > RECENT_MFA_MS) throw new AppError(403, 'REAUTH_REQUIRED', 'Confirm with your second factor')
     return true
   }
 }

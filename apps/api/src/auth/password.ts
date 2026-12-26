@@ -10,7 +10,8 @@ const b64 = (b: Buffer) => b.toString('base64').replace(/=+$/, '')
 const bytes = (password: string) => Buffer.from(password.normalize('NFKC'))
 
 /** Each hash takes 64 MiB. Without a queue, a burst of sign-ins could use up the memory of the server. */
-const MAX_PARALLEL = 4, MAX_WAITING = 40
+// Two of Node's four worker threads: the others stay free, or name lookups for new connections would wait behind sign-ins.
+const MAX_PARALLEL = 2, MAX_WAITING = 40
 let running = 0
 const waiting: (() => void)[] = []
 export class PasswordBusyError extends Error {}
@@ -40,9 +41,9 @@ export async function verifyPassword(encoded: string, password: string): Promise
   return { ok: timingSafeEqual(got, want), outdated: memory !== M || passes !== T || parallelism !== P }
 }
 
-/** Used when the account does not exist, so that both answers take the same time. */
+/** Used when the account does not exist, so that both answers take the same time. Made at start; a failure is not remembered. */
 let dummy: Promise<string> | undefined
-export const dummyHash = () => (dummy ??= hashPassword(randomBytes(16).toString('hex')))
+export const dummyHash = () => (dummy ??= hashPassword(randomBytes(16).toString('hex')).catch((e) => { dummy = undefined; throw e }))
 
 export const PASSWORD_MIN = 12, PASSWORD_MAX = 128
 /** Length and known-bad lists, no "one capital, one digit" rules: those make passwords worse (NIST SP 800-63B). */

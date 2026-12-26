@@ -3,7 +3,8 @@ import { randomInt, randomUUID } from 'node:crypto'
 import request from 'supertest'
 import type { AppOptions } from '../../src/app.module.js'
 import { totpAt, totpStep } from '../../src/auth/totp.js'
-import { decrypt } from '../../src/auth/tokens.js'
+import { normalisePhone } from '../../src/auth/phone.js'
+import { decrypt, newToken } from '../../src/auth/tokens.js'
 import { PrismaService } from '../../src/infra/prisma.service.js'
 import type { SandboxSms } from '../../src/sms/providers.js'
 import { SMS_PROVIDER } from '../../src/sms/sms.js'
@@ -15,19 +16,31 @@ export const PASSWORD = 'violet-harbour-lantern-52'
 export const newPhone = () => `0912${String(randomInt(0, 10_000_000)).padStart(7, '0')}`
 export const newIp = () => `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`
 
+/** The newest request per number, so that a test can answer from another browser. */
+const challenges = new Map<string, string>()
+export const challengeOf = (phone: string) => challenges.get(normalisePhone(phone) ?? '') ?? newToken()
+
 type Method = 'get' | 'post' | 'put' | 'delete'
 /** A browser: keeps its cookie, sends Origin, and sends the CSRF token it was given. */
 export class Client {
+  /** The session cookie. */
   cookie = ''
+  /** "Known browser" and "setup" cookies. */
+  extras = new Map<string, string>()
   csrf = ''
   constructor(readonly url: string, readonly area: 'shop' | 'admin', readonly ip = newIp()) {}
   async send(method: Method, path: string, body?: object, headers: Record<string, string> = {}) {
     let r = request(this.url)[method](`/api/v1${path}`).set({ 'X-Forwarded-For': this.ip, 'User-Agent': 'test-browser' })
-    if (this.cookie) r = r.set('Cookie', this.cookie)
+    if (path === '/auth/otp/verify' && body && !('challenge' in body)) body = { challenge: challengeOf(String((body as { phone?: unknown }).phone)), ...body }
+    const jar = [this.cookie, ...this.extras.values()].filter(Boolean)
+    if (jar.length) r = r.set('Cookie', jar.join('; '))
     if (method !== 'get') r = r.set({ Origin: this.area === 'shop' ? SHOP : ADMIN, ...(this.csrf ? { 'X-CSRF-Token': this.csrf } : {}) })
     const res = await r.set(headers).send(body)
-    const set = (res.headers['set-cookie'] as unknown as string[] | undefined)?.[0]
-    if (set) this.cookie = set.split(';')[0]!.endsWith('=') ? '' : set.split(';')[0]!
+    for (const line of (res.headers['set-cookie'] as unknown as string[] | undefined) ?? []) {
+      const pair = line.split(';')[0]!, name = pair.split('=')[0]!
+      if (/fsid|fadm/.test(name)) this.cookie = pair.endsWith('=') ? '' : pair; else this.extras.set(name, pair)
+    }
+    if (res.body?.challenge) challenges.set(normalisePhone(String((body as { phone: string }).phone))!, res.body.challenge)
     if (res.body?.csrfToken) this.csrf = res.body.csrfToken
     return res
   }
@@ -35,7 +48,7 @@ export class Client {
   post = (p: string, b: object = {}, h?: Record<string, string>) => this.send('post', p, b, h)
   put = (p: string, b: object = {}, h?: Record<string, string>) => this.send('put', p, b, h)
   del = (p: string, h?: Record<string, string>) => this.send('delete', p, undefined, h)
-  copy() { const c = new Client(this.url, this.area, this.ip); c.cookie = this.cookie; c.csrf = this.csrf; return c }
+  copy() { const c = new Client(this.url, this.area, this.ip); c.cookie = this.cookie; c.csrf = this.csrf; c.extras = new Map(this.extras); return c }
 }
 
 export interface Person { id: string; email: string; client: Client; recovery: string[] }
@@ -65,6 +78,7 @@ export class World {
     const email = `${role}-${randomUUID().slice(0, 8)}@fesgheli.test`
     const { setupToken: token, staff } = await this.db.$transaction((tx) => this.app.get(StaffAdmin).insertInvited(tx, null, { email, fullName: 'Test Person', role }, { requestId: 'test', ip: null, userAgent: null }))
     const client = this.admin()
+    await client.post('/admin/auth/setup/info', { token })
     const done = await client.post('/admin/auth/setup/finish', { token, password: PASSWORD, code: await this.totp(staff.id) })
     if (done.status !== 200) throw new Error(`setup failed: ${done.text}`)
     const p = { id: staff.id, email, client, recovery: done.body.recoveryCodes as string[] }
