@@ -15,7 +15,7 @@ Isolation stays at READ COMMITTED with the tools above. Deadlock and serializati
 | Operation | Parallel or repeated request | Protection | Phase |
 |---|---|---|---|
 | Rate limit | Many processes | Atomic script. **Tested** | 1 |
-| Taking outbox work | Several workers | `FOR UPDATE SKIP LOCKED`. **Tested: 6 workers, 200 rows, each once** | 1 (pattern), 4 |
+| Taking jobs | Several workers | pg-boss row locks. **Tested: 3 workers, 150 jobs, each once** | 1.1 |
 | OTP check | 50 parallel tries | One script: count, compare, delete. **Pattern tested** | 2 |
 | Checkout | Double click, retry after a lost answer | `Idempotency-Key` + hash of the request, unique per customer. Same key and content: same answer. Different content: 409 | 4 |
 | Last item in stock | Web and in-store at once | Conditional update + `no_oversell` CHECK | 4 |
@@ -27,10 +27,10 @@ Isolation stays at READ COMMITTED with the tools above. Deadlock and serializati
 | SMS | Retry after a timeout | Unique `dedupe_key`; `UNKNOWN` is not resent automatically | 2, 4 |
 | Publishing the homepage | Two editors | `version`; the published version is switched in one update | 5 |
 
-## 3. Outbox
+## 3. Jobs
 
-An event is written in the same transaction as its cause, so neither can exist without the other. Delivery is **at least once**: every consumer must accept a repeat.
-A worker marks work before the outside call and records the result after it. If it dies in between, the item becomes `UNKNOWN`, not "send again".
+A job is written in the same transaction as its cause, so neither can exist without the other. Delivery is **at least once**: every handler must accept a repeat. Details: [BACKGROUND_JOB_ARCHITECTURE.md](BACKGROUND_JOB_ARCHITECTURE.md).
+For an outside call the handler marks the work before the call and records the result after it. If it dies in between, the item becomes `UNKNOWN`, not "send again".
 
 ## 4. Server stops half-way
 

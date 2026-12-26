@@ -52,7 +52,7 @@ Phase 1 pinned exact versions after a compatibility check. The reasons are in [a
 | PostgreSQL | 18.7 | Transactions, row locks, partial unique indexes and CHECKs carry the stock and payment guarantees | MongoDB: weaker fit for orders and stock |
 | Prisma | 7.10 ([why not 8](adr/0002-prisma-7.md)) | Typed queries, reviewed SQL migrations | Drizzle or raw SQL. Prisma cannot express partial indexes, CHECKs or triggers: these live in raw SQL migrations |
 | Redis with ioredis | Redis 8 in CI and production; Garnet 2.2 in development ([limits](adr/0003-garnet-in-development.md)) | Shared rate limits, OTP storage with expiry | In-memory limits: fail with two processes |
-| Jobs | open: [ADR 0004](adr/0004-background-jobs.md) | Proposed: outbox worker on PostgreSQL, because BullMQ does not run on Garnet | BullMQ |
+| Jobs: pg-boss | 12.43 ([why](adr/0004-background-jobs.md)) | A job is written in the same transaction as its cause | BullMQ, Graphile Worker |
 | REST + OpenAPI | `@nestjs/swagger` 12.2 | Generates the typed client; easy to inspect | GraphQL: no need here, and harder to rate limit |
 | React + Vite for admin | same as storefront | Shared skills, tokens and client | Next.js: admin needs no SEO |
 | TanStack Query and Table | 5.108 / 9.3 | Caching, invalidation, large tables | Hand-written fetching in contexts |
