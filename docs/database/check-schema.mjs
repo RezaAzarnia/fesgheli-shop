@@ -13,7 +13,8 @@ const rejects = async (n, sql, re) => { try { await db.query(sql); ok(n + ' (was
 const U = (n) => `'00000000-0000-0000-0000-${String(n).padStart(12, '0')}'`
 await db.exec(`
  INSERT INTO customers(id,phone) VALUES (${U(1)},'+989123456789');
- INSERT INTO staff_users(id,email,full_name,password_hash) VALUES (${U(2)},'a@x.ir','A','h'),(${U(3)},'b@x.ir','B','h');
+ INSERT INTO roles(id,code,name) VALUES (${U(9)},'owner','O');
+ INSERT INTO staff_users(id,email,full_name,password_hash,role_id) VALUES (${U(2)},'a@x.ir','A','h',${U(9)}),(${U(3)},'b@x.ir','B','h',${U(9)});
  INSERT INTO products(id,slug,name) VALUES (${U(4)},'p','P');
  INSERT INTO colors(id,code,name,hex) VALUES (${U(5)},'c','C','#ffffff');
  INSERT INTO sizes(id,code,label,sort_order) VALUES (${U(6)},'0-3','S',1);
@@ -41,6 +42,21 @@ await rejects('negative cart quantity', `WITH c AS (INSERT INTO carts(customer_i
 await db.exec(`INSERT INTO audit_logs(action,entity_type,entity_id,request_id) VALUES ('x','y','z','r')`)
 await rejects('audit log cannot be edited', `UPDATE audit_logs SET action='q'`, /append-only/)
 await rejects('audit log cannot be deleted', `DELETE FROM audit_logs`, /append-only/)
+await rejects('online order without customer', `INSERT INTO orders(idempotency_key,request_hash,items_gross_irr,shipping_irr,total_irr,reservation_expires_at) VALUES (${U(95)},'\\x00',10,0,10,now())`, /online_needs_customer/)
+await rejects('in-store sale without a staff member', `INSERT INTO orders(channel,status,paid_at,idempotency_key,request_hash,items_gross_irr,shipping_irr,total_irr) VALUES ('IN_STORE','DELIVERED',now(),${U(96)},'\\x00',10,0,10)`, /staff_channel_needs_staff/)
+await db.exec(`INSERT INTO orders(id,channel,staff_id,status,paid_at,idempotency_key,request_hash,items_gross_irr,shipping_irr,total_irr) VALUES (${U(30)},'IN_STORE',${U(2)},'DELIVERED',now(),${U(97)},'\\x00',100,0,100)`)
+await db.exec(`INSERT INTO payment_attempts(order_id,method,recorded_by,provider,amount_irr,status,verified_at) VALUES (${U(30)},'CASH',${U(2)},'till',40,'SUCCEEDED',now()),(${U(30)},'CARD_TERMINAL',${U(2)},'till',60,'SUCCEEDED',now())`)
+ok('in-store sale split between cash and card', true)
+await rejects('same in-store sale submitted twice', `INSERT INTO orders(channel,staff_id,status,paid_at,idempotency_key,request_hash,items_gross_irr,shipping_irr,total_irr) VALUES ('IN_STORE',${U(2)},'DELIVERED',now(),${U(97)},'\\x00',100,0,100)`, /idempotency_key/)
+await rejects('staff cannot record an online payment', `INSERT INTO payment_attempts(order_id,method,recorded_by,provider,amount_irr) VALUES (${U(10)},'ONLINE',${U(2)},'sandbox',10)`, /online_never_by_staff/)
+await rejects('redirect to another site', `INSERT INTO url_redirects(from_path,to_path) VALUES ('/a','//evil.test')`, /to_path/)
+const count = async () => (await q(`SELECT count(*)::int n FROM information_schema.tables WHERE table_schema='public'`))[0].n
+const first = await count()
+await db.exec(readFileSync(new URL('./schema-future.sql', import.meta.url), 'utf8'))
+ok('later-release schema loads over existing data', true)
+await db.exec(`INSERT INTO suppliers(id,name) VALUES (${U(40)},'S'); INSERT INTO purchases(id,supplier_id,purchased_on,created_by) VALUES (${U(41)},${U(40)},now(),${U(2)})`)
+await rejects('receiving more than ordered', `INSERT INTO purchase_items(purchase_id,variant_id,qty_ordered,qty_received,unit_cost_irr) VALUES (${U(41)},${U(7)},5,6,10)`, /not_over_received/)
+console.log(`first release ${first} tables, later releases +${(await count()) - first}`)
 const t = (await q(`SELECT count(*)::int n FROM information_schema.tables WHERE table_schema='public'`))[0].n
 console.log(`${t} tables; ${(await q('select version()'))[0].version.slice(0, 16)}; ${bad} failed`)
 process.exit(bad ? 1 : 0)

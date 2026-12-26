@@ -12,21 +12,24 @@ const ICON = {
   face: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM9 11h.01M15 11h.01M9 14.5c1.5 1.8 4.5 1.8 6 0',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM20 20l-4-4', plus: 'M12 5v14M5 12h14', bell: 'M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4', menu: 'M4 7h16M4 12h16M4 17h16',
   home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z', box: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8', grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', tag: 'M4 4h8l8 8-8 8-8-8zM8 8h.01', stack: 'M12 4 4 8l8 4 8-4zM4 12l8 4 8-4M4 16l8 4 8-4',
+  ruler: 'M3 15 15 3l6 6L9 21zM7 11l2 2M10 8l3 3M13 5l2 2', cart: 'M3 5h3l2 10h10l2-7H7M9 19h.01M17 19h.01', coin: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM12 8v8M9.500 10h4a1.500 1.500 0 0 1 0 3h-3', pos: 'M5 4h14v7H5zM4 11h16v9H4zM8 15h3',
   bag: 'M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0', users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 20c0-4 3-6 6-6s6 2 6 6M16 4a3.5 3.5 0 0 1 0 7M18 14c2 1 3 3 3 6', card: 'M3 6h18v12H3zM3 10h18M7 15h3', percent: 'M6 18 18 6M8 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM16 18a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z',
   truck: 'M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z', back: 'M9 7 4 12l5 5M4 12h11a5 5 0 0 1 5 5', page: 'M6 3h8l4 4v14H6zM9 11h6M9 15h6', star: 'm12 4 2.4 5 5.6.8-4 3.9.9 5.5L12 16.600l-4.900 2.600.9-5.500-4-3.900 5.600-.8z', send: 'M4 12 20 4l-5 16-3-7z',
   chart: 'M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6', key: 'M8 15a4 4 0 1 1 3.500-6H21v3h-2v3h-3v-3h-4.500A4 4 0 0 1 8 15Z', shield: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100', close: 'M6 6l12 12M18 6 6 18', warn: 'M12 4 3 20h18zM12 10v4M12 17h.01',
 }
 const ic = (n, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[n]}"/></svg>`
 
-/* 18 modules of the brief. `built` = clickable screen in this prototype. */
+/* 18 modules of the brief, plus size guides, purchasing, profit and the in-store till. Third value: icon, fourth: later release. */
 const NAV = [
-  ['', [['dashboard', 'داشبورد', 'home', '', 1]]],
-  ['فروش', [['orders', 'سفارش‌ها', 'bag', '', 1], ['payments', 'پرداخت و مالی', 'card', 'تلاش‌های پرداخت، مغایرت‌گیری روزانه با درگاه و بازپرداخت دو مرحله‌ای.'], ['shipping', 'ارسال و تحویل', 'truck', 'صف بسته‌بندی، ثبت کد رهگیری، تعرفه‌ی استان‌ها و بازه‌های تحویل.'], ['returns', 'مرجوعی و تعویض', 'back', 'بررسی درخواست، دریافت کالا، بازگشت به موجودی و تسویه.'], ['customers', 'مشتریان', 'users', 'پرونده‌ی مشتری، سابقه‌ی خرید، نشست‌های فعال و مسدودسازی.']]],
-  ['کالا', [['products', 'محصولات', 'box', 'فهرست، ویرایش، پیش‌نویس، انتشار و بایگانی محصول.'], ['variants', 'تنوع رنگ و سایز', 'grid', '', 1], ['categories', 'دسته و کالکشن', 'stack', 'درخت دسته‌ها، ترتیب نمایش و کالکشن‌های زمان‌دار.'], ['inventory', 'موجودی انبار', 'tag', 'رسید انبار، اصلاح با ذکر دلیل و تاریخچه‌ی همه‌ی جابه‌جایی‌ها.']]],
-  ['بازاریابی و محتوا', [['coupons', 'تخفیف و کوپن', 'percent', 'کد تخفیف با سقف مصرف، بازه‌ی زمانی و محدودیت هر مشتری.'], ['content', 'محتوای سایت', 'page', 'بنرها، بخش‌های صفحه‌ی اصلی، صفحات ثابت و سئو با پیش‌نمایش و انتشار.'], ['reviews', 'نظرات', 'star', 'تأیید، رد و پاسخ به نظر خریداران واقعی.'], ['marketing', 'پیام و اعلان', 'send', 'قالب‌های پیامک و ارسال به گروه‌هایی که رضایت داده‌اند.']]],
-  ['مدیریت', [['reports', 'گزارش‌ها', 'chart', 'فروش، محصول، موجودی و مشتری با خروجی CSV.'], ['staff', 'کاربران و نقش‌ها', 'key', 'دعوت همکار، نقش‌ها، مجوزها و ورود دومرحله‌ای.'], ['security', 'امنیت و رخدادها', 'shield', 'تاریخچه‌ی تغییرات مدیران و رخدادهای امنیتی، فقط خواندنی.'], ['settings', 'تنظیمات فروشگاه', 'gear', 'مشخصات فروشنده، ارسال رایگان، روش‌های پرداخت و قوانین.']]],
+  ['', [['dashboard', 'داشبورد', 'home']]],
+  ['فروش', [['orders', 'سفارش‌ها', 'bag'], ['shipping', 'ارسال و تحویل', 'truck'], ['returns', 'مرجوعی و تعویض', 'back'], ['customers', 'مشتریان', 'users'], ['pos', 'فروش حضوری', 'pos', '۲']]],
+  ['کالا', [['products', 'محصولات', 'box'], ['variants', 'تنوع رنگ و سایز', 'grid'], ['categories', 'دسته و کالکشن', 'stack'], ['inventory', 'موجودی انبار', 'tag'], ['sizes', 'راهنمای سایز', 'ruler'], ['purchases', 'خرید و تأمین', 'cart', '۱٫۱']]],
+  ['مالی', [['payments', 'پرداخت و مالی', 'card'], ['finance', 'سود و هزینه', 'coin', '۱٫۱'], ['reports', 'گزارش‌ها', 'chart']]],
+  ['سایت و بازاریابی', [['content', 'محتوای سایت', 'page'], ['coupons', 'تخفیف و جشنواره', 'percent'], ['reviews', 'نظرات', 'star'], ['marketing', 'پیام و اعلان', 'send']]],
+  ['مدیریت', [['staff', 'کاربران و نقش‌ها', 'key'], ['security', 'امنیت و رخدادها', 'shield'], ['settings', 'تنظیمات فروشگاه', 'gear']]],
 ]
 const MOD = Object.fromEntries(NAV.flatMap(([, l]) => l.map((m) => [m[0], m])))
+MOD.account = ['account', 'حساب من', 'key']; MOD.login = ['login', 'ورود', 'key']
 
 const ST = {
   wait: ['در انتظار پرداخت', 'wait'], paid: ['پرداخت‌شده', 'paid'], work: ['در حال آماده‌سازی', 'work'], packed: ['بسته‌بندی‌شده', 'work'], ship: ['ارسال‌شده', 'ship'], done: ['تحویل‌شده', 'done'], review: ['بررسی پرداخت', 'bad'], cancel: ['لغوشده', 'wait'],
@@ -48,13 +51,13 @@ const toast = (t) => { const e = $('#toast'); e.textContent = t; e.classList.add
 
 /* ── chrome ── */
 function chrome(cur) {
-  const n = { orders: ORDERS.filter((o) => ['paid', 'work', 'packed', 'review'].includes(o.s)).length, returns: 2, reviews: 5 }
+  const n = { orders: ORDERS.filter((o) => ['paid', 'work', 'packed', 'review'].includes(o.s)).length, returns: RET.filter((r) => r.st !== 'بسته شد').length, reviews: REV.filter((r) => r[3] === 'منتظر').length }
   $('#side').innerHTML = `<div class="brand"><i>${ic('face', 20)}</i><div><b>فسقلی</b><small>پنل مدیریت</small></div></div><nav>` +
-    NAV.map(([h, l]) => (h ? `<h3>${h}</h3>` : '') + l.map((m) => `<a href="#${m[0]}" title="${m[1]}" ${m[0] === cur ? 'aria-current="page"' : ''}><span data-i>${ic(m[2])}</span><span>${m[1]}</span>${n[m[0]] ? `<em>${fa(n[m[0]])}</em>` : ''}</a>`).join('')).join('') + '</nav>'
+    NAV.map(([h, l]) => (h ? `<h3>${h}</h3>` : '') + l.map((m) => `<a href="#${m[0]}" title="${m[1]}" ${m[0] === cur ? 'aria-current="page"' : ''}><span data-i>${ic(m[2])}</span><span>${m[1]}</span>${n[m[0]] ? `<em>${fa(n[m[0]])}</em>` : m[3] ? `<small class="later">نسخه ${m[3]}</small>` : ''}</a>`).join('')).join('') + '</nav>'
 }
 $$('[data-i]').forEach((e) => (e.innerHTML = ic(e.dataset.i)))
 $('#burger').innerHTML = ic('menu')
-$('#quickPop').innerHTML = ['محصول جدید', 'رسید انبار', 'کد تخفیف', 'بنر صفحه‌ی اصلی'].map((t) => `<button data-toast="${t}: این فرم در نمونه ساخته نشده است.">${t}</button>`).join('')
+$('#quickPop').innerHTML = [['محصول تازه', '#products/new'], ['ورود محصولات از اکسل', '#products/import'], ['کد تخفیف', '#coupons'], ['ویرایش صفحه‌ی اصلی', '#content']].map(([t, h]) => `<a href="${h}">${t}</a>`).join('')
 $('#bellPop').innerHTML = [['یک پرداخت نیاز به بررسی دارد', 'پاسخ درگاه نامشخص است، ۶۵ دقیقه پیش', '#orders'], ['موجودی «سرهمی بافت ملو» رو به پایان است', 'سایز ۳ تا ۶ ماه، ۲ عدد باقی مانده', '#variants'], ['۲ درخواست مرجوعی تازه', 'در انتظار بررسی', '#returns']].map(([a, b, h]) => `<a href="${h}">${a}<small>${b}</small></a>`).join('')
 const pops = [['#quick', '#quickPop'], ['#bell', '#bellPop']]
 const closePops = () => pops.forEach(([b, p]) => { $(p).hidden = true; $(b).setAttribute('aria-expanded', 'false') })
@@ -157,7 +160,7 @@ function orders() {
   const PS = 10, pages = Math.max(1, Math.ceil(list.length / PS)); of.page = Math.min(of.page, pages - 1)
   const rows = list.slice(of.page * PS, of.page * PS + PS)
   const focus = document.activeElement?.id === 'oq' ? document.activeElement.selectionStart : null
-  $('#view').innerHTML = `<div class="head"><h1>سفارش‌ها</h1><button class="btn" data-toast="خروجی CSV در نمونه ساخته نشده است.">خروجی CSV</button></div><section class="card">
+  $('#view').innerHTML = `<div class="head"><h1>سفارش‌ها</h1><button class="btn" data-toast="خروجی اکسل در نمونه ساخته نمی‌شود.">خروجی اکسل</button></div><section class="card">
     <div class="tabs" role="tablist">${[['all', 'همه'], ...Object.entries(ST).map(([k, x]) => [k, x[0]])].map(([k, t]) => `<button role="tab" aria-selected="${of.s === k}" data-s="${k}">${t}<small>${fa(count(k))}</small></button>`).join('')}</div>
     <div class="tools"><input class="field" id="oq" placeholder="شماره سفارش یا نام مشتری" aria-label="جستجو در سفارش‌ها" value="${esc(of.q)}"><select class="field" id="oc" aria-label="شهر"><option value="">همه‌ی شهرها</option>${CITY.map((c) => `<option ${c === of.city ? 'selected' : ''}>${c}</option>`).join('')}</select><span class="sp"></span><div class="pop-wrap"><button class="btn" id="cols" aria-haspopup="true">ستون‌ها</button><div class="pop" id="colsPop" hidden>${[['city', 'شهر'], ['items', 'تعداد کالا']].map(([k, t]) => `<label style="display:block;padding:5px 10px"><input type="checkbox" data-col="${k}" ${of.cols[k] ? 'checked' : ''}> ${t}</label>`).join('')}</div></div></div>
     ${of.sel.size ? `<div class="bulk"><b>${fa(of.sel.size)} سفارش انتخاب شده</b><button class="btn sm" data-toast="چاپ برگه‌ی ارسال در نمونه ساخته نشده است.">چاپ برگه‌ی ارسال</button><button class="btn sm" id="clr">لغو انتخاب</button></div>` : ''}
@@ -215,8 +218,6 @@ function variants() {
   if (n) { $('#undo').onclick = () => { vs = null; variants() }; $('#save').onclick = () => { toast('در نسخه‌ی واقعی ذخیره و در تاریخچه ثبت می‌شود. این‌جا فقط نمونه است.'); vs = null; variants() } }
 }
 
-function stub(m) { $('#view').innerHTML = `<div class="head"><h1>${m[1]}</h1></div><section class="card blank"><b>این صفحه در نمونه ساخته نشده است</b><p>${m[3]}</p><a class="btn" href="#dashboard">بازگشت به داشبورد</a></section>` }
-
 /* ── global search ── */
 const pal = $('#palette')
 const openPal = () => { back = document.activeElement; pal.hidden = false; $('#pq').value = ''; find(); $('#pq').focus() }
@@ -238,13 +239,14 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Tab' && box) { const f = $$('button,a,input,select', box); if (!f.length) return; const first = f[0], last = f[f.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() } }
 })
 
+Object.assign(SCREENS, { dashboard, orders, variants })
 function route(keep) {
-  const id = MOD[location.hash.slice(1)] ? location.hash.slice(1) : 'dashboard'
-  $('#tip').hidden = true; chrome(id); setNav(false)
-  ;({ dashboard, orders, variants })[id]?.() ?? (MOD[id][4] || stub(MOD[id]))
+  const [id0, ...rest] = location.hash.slice(1).split('/'), id = SCREENS[id0] ? id0 : 'dashboard'
+  $('#tip').hidden = true; chrome(id); setNav(false); document.title = `${MOD[id][1]} | پنل فسقلی (نمونه)`
+  SCREENS[id](rest.join('/')); if (['products', 'sizes'].includes(id)) watchForm()
   if (keep !== true) scrollTo(0, 0)
 }
-addEventListener('hashchange', route)
-let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; if ($('#chart')) dashboard() } })
- $('#state').onchange = () => { location.hash = 'dashboard'; route() }
-route()
+addEventListener('hashchange', () => { if (!$('#drawer').hidden) closeDrawer(); route() })
+let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; if ($('#chart')) route(true) } })
+$('#state').onchange = () => { location.hash = 'dashboard'; route() }
+addEventListener('DOMContentLoaded', () => route())
