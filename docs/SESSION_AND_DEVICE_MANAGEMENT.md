@@ -43,7 +43,7 @@ A second mark, `__Host-fkb` or `__Host-fka`, says only "this browser has signed 
 | Password or role changed, suspended | All sessions of that person end in the same transaction |
 | Expired token used | 401, cookie cleared |
 | Ended token used | 401 |
-| **Rotated token used**, however late | 401, all sessions of the person end, critical security event: the token was copied |
+| **Rotated token used**, however late | 401, all sessions of the person end, critical security event: the token was copied. Each token does this once; afterwards it is worthless, or its holder could sign the person out for ever |
 | Database down | 503. A session is never accepted without a check |
 | Two requests during rotation | The old token may still read for 10 seconds, so an open tab raises no false alarm. A write with it counts as theft |
 | A network loss swallows the new cookie | The next request looks like theft and ends everything. Safe and rare; the person signs in again |

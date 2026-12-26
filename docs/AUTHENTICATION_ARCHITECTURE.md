@@ -30,7 +30,7 @@ sequenceDiagram
 | Stored | Only an HMAC bound to the number and the challenge; no readable number in Redis |
 | Challenge | 256 random bits, returned to the browser that asked. A code works only with its own challenge, so a stranger's wrong codes or new requests do not spoil the owner's code |
 | New code | After 60 s; 5 per hour and 10 per day per number; 60 per hour per address (IPv6: /64), 240 per IPv6 /48 |
-| Known browser | After a sign-in the browser gets a signed mark for this number (`__Host-fkb`, 180 days). It opens nothing; it only gives the browser its own count, so strangers cannot use up the owner's |
+| Known browser | After a sign-in the browser gets a signed, dated mark for this number (`__Host-fkb`, 180 days, checked on the server). It opens nothing. The number's known browsers share a second set of counts, for number, address and network, so strangers cannot use up the owner's |
 | Whole shop | `SMS_DAILY_LIMIT` messages a day (2,000). Warning event at half. The last 20 % are kept for known browsers; above that 503 and a critical event |
 | Sent as a job | No: the code would have to be stored readable in the queue |
 
@@ -85,7 +85,7 @@ sequenceDiagram
 | Hash | Argon2id from Node itself: 64 MiB, 3 passes, 1 lane. An older setting is renewed at sign-in. At most 2 at once and 40 waiting, so a flood cannot use up the memory |
 | Second factor | TOTP (RFC 6238), mandatory. Each step is accepted once. Secret encrypted with AES-256-GCM, bound to the person |
 | Recovery | 10 codes, each once, stored as HMAC. Use is reported |
-| Failed sign-ins | From the 5th at one address: 1, 2, 4, 8, 15 minutes. From the 50th for one account from all unknown browsers: the same. A browser that signed in before (`__Host-fka`) has its own count and is not kept out. 10 per 15 minutes per address. Never a permanent lock |
+| Failed sign-ins | From the 5th at one address: 1, 2, 4, 8, 15 minutes. From the 50th for one account from all unknown browsers: the same. A browser that signed in before (`__Host-fka`) has its own count and is not kept out; its mark ends with the next password change. 10 sign-ins per 15 minutes per address, 200 per IPv6 /48. Never a permanent lock |
 | Codes | 5 per ticket, 10 per 15 minutes per person, counted apart for sign-in, sign-in from a known browser, and confirming inside a session. Reaching a limit is a critical event |
 | Same answer | Wrong password, unknown, invited and suspended accounts: same text, similar time |
 
@@ -96,7 +96,7 @@ sequenceDiagram
 | Created | By an owner's invitation, or by the server command for the first owner. Never by registration |
 | States | `INVITED` → `ACTIVE` → `SUSPENDED`; any → `INVITED` through "reset access" |
 | Forbidden | `ACTIVE` without password and second factor (CHECK in the database); changing yourself; a change by someone who is no longer an owner; deleting |
-| Invitation | Link with a 256-bit token, 48 hours, one use, shown once to the owner. Only its hash is stored. The first browser that opens it owns it (`__Host-fset`); another one gets "invalid link" and causes a critical event |
+| Invitation | Link with a 256-bit token, 48 hours, one use, shown once to the owner. Only its hash is stored. The first browser that opens it owns it (`__Host-fset`); another one gets "invalid link" and causes a critical event. A browser without the cookie first gets it with 409 `SETUP_RETRY`, and nothing is bound: a lost answer locks nobody out |
 | Return after suspension | Only through "reset access": everything secret is made new |
 | Parallel | All staff changes take one lock and check the actor again inside. Two owners who suspend each other: one stays |
 | Stale page | `version` differs: 409 |
@@ -128,6 +128,7 @@ No screen changed in Phase 2. The storefront joins in Phase 6, the admin panel i
 | Blocked | 403 `ACCOUNT_BLOCKED` | Contact support |
 | SMS or service out | 503 `SMS_UNAVAILABLE`, `UNAVAILABLE` | "Try again in a few minutes", keep what was typed |
 | Session ended | 401 `UNAUTHENTICATED` | Sign-in, then back to the same page. `next` accepts local paths only |
+| Setup page opens | 409 `SETUP_RETRY` from `setup/info` | Send the same request once more, not two at a time |
 | Staff ticket too old | 401 `LOGIN_EXPIRED` | Back to the password step |
 | Staff code wrong or used | 401 `MFA_INVALID` | Wait for the next code |
 | Sensitive action | 403 `REAUTH_REQUIRED` | Ask for a code, then repeat the action |
