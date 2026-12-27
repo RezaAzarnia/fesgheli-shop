@@ -42,6 +42,8 @@ Before a push: `D:\fesgheli-dev\tools\gitleaks\gitleaks.exe git .` and `node scr
 2. If it is red, stop. Repair with a `fix/` branch, or undo with `git revert -m 1 <merge>` in a pull request.
 3. Bring `master` into the open branches with a merge, never a rebase, and run their tests again.
 
+**Exception, 2026-12-27.** By order of the owner, Phases 1.1, 1 and 2 were merged on this PC, without pull requests because GitHub could not be signed in to, and pushed by the owner together. So `237f3ec` was tested here but never by CI on its own; the result `178ac20` was, in run 15. An independent reviewer read the merges afterwards. This is not a precedent.
+
 ## Protecting master
 
 [master-ruleset.json](github/master-ruleset.json) can be imported in GitHub: Settings, Rules, Rulesets, New ruleset, Import a ruleset.

@@ -79,7 +79,7 @@ All under `/api/v1/admin`, admin cookie, MFA-verified session, one permission pe
 | Dashboard | `/dashboard/summary`, `/sales`, `/queues`, `/alerts` | `dashboard.read` |
 | Products | CRUD, `/publish`, `/archive`, `/variants:bulk`, `/import` | `catalog.read`, `.write`, `.publish` |
 | Categories, collections, attributes | CRUD, `/reorder` | `catalog.*` |
-| Media | `POST /media`, `GET`, `PATCH`, `DELETE` | `media.write` |
+| Media | `POST /media`, `GET`, `PATCH`; unused files are removed by a job | `catalog.write` |
 | Inventory | levels, movements, `/adjustments`, `/receipts` | `inventory.read`, `.adjust` |
 | Orders | list, detail, `/transitions`, `/notes`, `/export` | `orders.read`, `.fulfil`, `.cancel`, `.export` |
 | Customers | list, detail, `/block`, `/sessions:revoke`, `/reveal-contact` | `customers.read`, `.manage`, `.pii` |

@@ -30,11 +30,12 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 - **Accepted when:** one command starts everything from a clean clone; migrations run on an empty database; malformed requests do not crash the API; storefront tests are no worse than the baseline; `npm audit` shows no critical or high issue.
 
 ### Phase 2: sign-in, permissions, security
-- **State: verified in CI, Docker and on real Redis, independently reviewed; merge into `master` ordered by the owner on 2026-12-27.** The merge accepts none of the open risks: see the release gates in section 3. Result: [PHASE_2_REPORT_FA.md](PHASE_2_REPORT_FA.md).
+- **State: verified in CI, Docker and on real Redis, independently reviewed; merged into `master` with `178ac20` by order of the owner on 2026-12-27, and proven there by [run 15](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/52061791703).** The merge accepts none of the open risks: see the release gates in section 3. Result: [PHASE_2_REPORT_FA.md](PHASE_2_REPORT_FA.md).
 - **Work:** OTP with sandbox SMS, sessions, staff password and MFA, roles, audit log, rate limits, CSRF.
 - **Accepted when:** every route has a declared rule; the wrong-identity matrix passes; OTP limits, expiry and revocation tests pass; production start is refused with sandbox adapters.
 
 ### Phase 3: catalogue and stock
+- **State: planned, waiting for the owner; no code.** Plan: [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md).
 - **Work:** products, variants, categories, media pipeline, search and filters, stock and ledger, import of current products as drafts.
 - **Accepted when:** 35 products imported with correct rial prices and unchanged slugs; unsafe uploads refused; ledger equals stock after a random-operation test; list queries meet the speed target on synthetic data.
 
@@ -70,7 +71,7 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 | D-23 | Legal retention of orders, payments and customer data | Ask your accountant and lawyer; nothing is deleted until then | Launch |
 | D-24 | Protection of the SMS budget | **Done:** own puzzle, hourly budget ([ADR 0008](adr/0008-sms-abuse.md)). **Open, not accepted:** many addresses together can still use up the shop's budget, [THREAT_MODEL.md](THREAT_MODEL.md), section 5 | Real SMS |
 | D-25 | Lockout of one chosen phone number for a day | **Open, not accepted:** [THREAT_MODEL.md](THREAT_MODEL.md), section 5 | Real SMS |
-| D-26 | Independent review of the last P3 corrections of Phase 2 (`89c81b2`, `353ea97`) | A reviewer who did not write them | Real SMS, launch |
+| D-26 | Independent review of the last P3 corrections of Phase 2 (`89c81b2`, `353ea97`) | **Reviewed on 2026-12-27:** no P0 or P1. Two P2 and several P3 repaired in `fix/post-merge-closure` ([report](PHASE_2_REPORT_FA.md), section 10). **Open** until the repairs are proven by CI, merged, and accepted by the owner | Real SMS, launch |
 | D-03 | Brand spelling | **Fesgheli, pending final confirmation.** Kept in one setting | Launch |
 | D-04 | Remove unused Parsimap code | **Done** after checking dependencies | |
 | D-05 | People and their roles, second owner | Two owners. Eight roles as in [PERMISSION_MATRIX.md](PERMISSION_MATRIX.md); check what each may do | Phase 5, launch |
@@ -88,6 +89,13 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 | D-17 | Evidence for organic and anti-allergy claims | Remove until proven | Launch |
 | D-18 | Remove invented reviews and ratings | Remove | Launch |
 | D-19 | Hosting, storage, CDN; production server, domain, TLS and `TRUSTED_PROXIES` | Decide after D-06 and D-07 | Launch |
+| D-27 | Suppliers, purchases and expenses in Phase 3 | Yes, as the last package | Phase 3, package 7 |
+| D-28 | One system of sizes; today ages and numbers are mixed | One list with a kind; age is the main one | Phase 3, package 2 |
+| D-29 | Who sees buying prices | Warehouse enters quantities only; manager gets `costs.read` | Phase 3, package 7 |
+| D-30 | Where photos stay until D-19 | `D:\fesgheli-dev`, included in the encrypted backup | Phase 3, package 3 |
+| D-31 | Form of the product code (SKU) | Made by the system, unless the goods already carry one | Phase 3, package 2 |
+| D-32 | "Newborn" and "sleepwear": category or collection | Collection, same address | Phase 3, package 2 |
+| D-33 | ADRs 0010 to 0013: ledger kept by the database, media, Excel, search without `pg_trgm` | Approve | Phase 3, package 1 |
 
 ### Release gates
 
