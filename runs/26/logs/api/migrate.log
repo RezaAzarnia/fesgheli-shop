@@ -1,0 +1,47 @@
+
+> fesgheli-api@0.1.0 migrate
+> prisma migrate deploy && node dist/jobs/install-cli.js
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "fesgheli_test", schema "public" at "127.0.0.1:5434"
+
+5 migrations found in prisma/migrations
+
+Applying migration `20261226000000_foundation`
+Applying migration `20261226150000_job_queue`
+Applying migration `20261226160000_identity`
+Applying migration `20261226170000_identity_review`
+Applying migration `20261227180000_catalogue_basics`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261226000000_foundation/
+    └─ migration.sql
+  └─ 20261226150000_job_queue/
+    └─ migration.sql
+  └─ 20261226160000_identity/
+    └─ migration.sql
+  └─ 20261226170000_identity_review/
+    └─ migration.sql
+  └─ 20261227180000_catalogue_basics/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+job queues ready: 1
+
+> fesgheli-api@0.1.0 migrate
+> prisma migrate deploy && node dist/jobs/install-cli.js
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "fesgheli_test", schema "public" at "127.0.0.1:5434"
+
+5 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+job queues ready: 1
