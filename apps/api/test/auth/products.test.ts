@@ -146,9 +146,11 @@ describe('prices', () => {
     expect((await me.post(`${A}/products/${p.id}/variants`, { colorIds: [red.id], sizeIds: [sizes[0]!.id], priceIrr: '1000' })).status).toBe(500); perms.mockRestore()
     expect((await me.get(`${A}/products/${p.id}`)).body.variants).toEqual([])
     // A role of its own with only catalog.write: both rights are needed, and the refusal is on record.
-    const role = `t-${uid()}`; await asMigrator(async (c) => { await c.query('INSERT INTO roles(code,name) VALUES ($1,$1)', [role]); await c.query(`INSERT INTO role_permissions(role_code,permission_code) VALUES ($1,'catalog.write')`, [role]) })
+    const role = `t_${randomBytes(5).toString('hex').replace(/[0-9]/g, (d) => 'ghijklmnop'[Number(d)]!)}`; await asMigrator(async (c) => { await c.query('INSERT INTO roles(code,name) VALUES ($1,$1)', [role]); await c.query(`INSERT INTO role_permissions(role_code,permission_code) VALUES ($1,'catalog.write')`, [role]) })
     const writer = await w.staff(role), r = await writer.client.post(`${A}/products/${p.id}/variants`, { colorIds: [red.id], sizeIds: [sizes[0]!.id], priceIrr: '1000' }); expect(r.status).toBe(403)
     expect(await asApp(async (c) => (await c.query(`SELECT entity_id FROM audit_logs WHERE staff_id=$1 AND action='access.denied'`, [writer.id])).rows)).toEqual([{ entity_id: 'prices.write' }])
+    // Exactly this role goes again (its rights with it): other tests compare the list of roles.
+    await asMigrator(async (c) => { await c.query(`UPDATE staff_users SET role_code='warehouse' WHERE id=$1`, [writer.id]); await c.query('DELETE FROM roles WHERE code=$1', [role]) })
   })
 })
 
