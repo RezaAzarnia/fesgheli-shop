@@ -1,4 +1,4 @@
--- Fesgheli schema, FIRST RELEASE 1.0 (revision 3: purchasing and expenses moved in). Design draft, NOT a production migration.
+-- Fesgheli schema, FIRST RELEASE 1.0 (revision 4: the Phase 3 decisions of 2026-12-27: brands, size systems, stocktaking, stock kept by the ledger). Design draft, NOT a production migration.
 -- Tables for later releases are in schema-future.sql and must load on top of this file unchanged.
 -- Phase 1 turns this into prisma/schema.prisma plus SQL migrations; CHECK constraints, partial
 -- indexes and triggers below are not expressible in the Prisma schema and stay as raw SQL.
@@ -68,7 +68,8 @@ CREATE TABLE media_assets (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), storage_key text NOT NULL UNIQUE,
   mime text NOT NULL CHECK (mime IN ('image/jpeg','image/png','image/webp','image/avif')),
   bytes integer NOT NULL CHECK (bytes > 0), width integer NOT NULL, height integer NOT NULL,
-  sha256 bytea NOT NULL, alt_text text, renditions jsonb NOT NULL DEFAULT '[]',
+  sha256 bytea NOT NULL, alt_text text, renditions jsonb NOT NULL DEFAULT '[]',   -- widths made by the worker; the key names no disk and no address (ADR 0011)
+  status text NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','READY','FAILED')), failure text,
   uploaded_by uuid REFERENCES staff_users, created_at timestamptz NOT NULL DEFAULT now()
 );
 
@@ -77,19 +78,36 @@ CREATE TABLE categories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), parent_id uuid REFERENCES categories ON DELETE RESTRICT,
   slug text NOT NULL UNIQUE, name text NOT NULL, image_id uuid REFERENCES media_assets,
   sort_order integer NOT NULL DEFAULT 0, is_visible boolean NOT NULL DEFAULT true,
-  seo_title text, seo_description text, CHECK (parent_id IS DISTINCT FROM id)
+  seo_title text, seo_description text, version integer NOT NULL DEFAULT 1, CHECK (parent_id IS DISTINCT FROM id)
 );
-CREATE TABLE size_guides (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL, columns jsonb NOT NULL, rows jsonb NOT NULL, note text);
+CREATE TABLE brands (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), slug text NOT NULL UNIQUE, name text NOT NULL UNIQUE, is_active boolean NOT NULL DEFAULT true, version integer NOT NULL DEFAULT 1);
+CREATE TABLE size_guides (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL, columns jsonb NOT NULL, rows jsonb NOT NULL, note text, version integer NOT NULL DEFAULT 1);
+-- One way of naming sizes: by age, number, text or height. With a brand: only for goods of that brand (D-28).
+CREATE TABLE size_systems (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL UNIQUE, kind text NOT NULL CHECK (kind IN ('AGE','NUMBER','TEXT','HEIGHT')),
+  brand_id uuid REFERENCES brands ON DELETE RESTRICT, size_guide_id uuid REFERENCES size_guides ON DELETE SET NULL,   -- the usual guide; a product may name its own
+  sort_order integer NOT NULL DEFAULT 0, is_active boolean NOT NULL DEFAULT true, version integer NOT NULL DEFAULT 1
+);
+CREATE TABLE sizes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), system_id uuid NOT NULL REFERENCES size_systems ON DELETE RESTRICT,
+  code text NOT NULL CHECK (code ~ '^[A-Z0-9]{1,8}$'), label text NOT NULL, sort_order integer NOT NULL, is_active boolean NOT NULL DEFAULT true,
+  min_age_months integer CHECK (min_age_months >= 0), max_age_months integer, min_height_cm integer CHECK (min_height_cm > 0), max_height_cm integer,   -- allowed in every kind: the age filter works for all
+  UNIQUE (system_id, code), UNIQUE (id, system_id),
+  CHECK ((min_age_months IS NULL) = (max_age_months IS NULL) AND max_age_months > min_age_months),
+  CHECK ((min_height_cm IS NULL) = (max_height_cm IS NULL) AND max_height_cm >= min_height_cm)
+);
 CREATE TABLE products (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), slug text NOT NULL UNIQUE, name text NOT NULL,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), number integer GENERATED ALWAYS AS IDENTITY UNIQUE, slug text NOT NULL UNIQUE, name text NOT NULL,
   subtitle text, short_note text, description jsonb,
   status text NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','PUBLISHED','ARCHIVED')),
-  published_at timestamptz, primary_category_id uuid REFERENCES categories, size_guide_id uuid REFERENCES size_guides,
-  search_text text NOT NULL DEFAULT '',             -- normalised (ی/ک, digits, ZWNJ) by the service; pg_trgm index
+  published_at timestamptz, primary_category_id uuid REFERENCES categories, brand_id uuid REFERENCES brands,
+  size_system_id uuid REFERENCES size_systems, size_guide_id uuid REFERENCES size_guides, specs jsonb NOT NULL DEFAULT '[]',   -- specs: label and value, shown but not filtered
+  search_text text NOT NULL DEFAULT '',             -- normalised (ی/ک, digits, ZWNJ) by the service; searched with LIKE (ADR 0013)
+  search_extra text NOT NULL DEFAULT '',            -- other words customers use for this product
   rating_avg numeric(3,2), rating_count integer NOT NULL DEFAULT 0,  -- maintained from approved reviews
   seo_title text, seo_description text, version integer NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (status <> 'PUBLISHED' OR published_at IS NOT NULL)
+  CHECK (status <> 'PUBLISHED' OR published_at IS NOT NULL), UNIQUE (id, size_system_id)
 );
 CREATE INDEX products_listing ON products (published_at DESC, id) WHERE status = 'PUBLISHED';
 CREATE TABLE url_redirects (from_path text PRIMARY KEY CHECK (from_path LIKE '/%'), to_path text NOT NULL CHECK (to_path LIKE '/%' AND to_path NOT LIKE '//%'), created_by uuid REFERENCES staff_users, created_at timestamptz NOT NULL DEFAULT now(), CHECK (from_path <> to_path));
@@ -97,23 +115,25 @@ CREATE TABLE product_categories (product_id uuid REFERENCES products ON DELETE C
 CREATE INDEX ON product_categories (category_id);
 CREATE TABLE collections (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), slug text NOT NULL UNIQUE, name text NOT NULL,
-  status text NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','PUBLISHED','ARCHIVED')), starts_at timestamptz, ends_at timestamptz, image_id uuid REFERENCES media_assets, seo_title text, seo_description text, CHECK (ends_at > starts_at)
+  status text NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','PUBLISHED','ARCHIVED')), starts_at timestamptz, ends_at timestamptz, image_id uuid REFERENCES media_assets, seo_title text, seo_description text, version integer NOT NULL DEFAULT 1, CHECK (ends_at > starts_at)
 );
 CREATE TABLE collection_products (collection_id uuid REFERENCES collections ON DELETE CASCADE, product_id uuid REFERENCES products ON DELETE CASCADE, sort_order integer NOT NULL DEFAULT 0, PRIMARY KEY (collection_id, product_id));
 CREATE TABLE filter_values (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), group_code text NOT NULL CHECK (group_code IN ('FABRIC','SEASON','GENDER','OCCASION')), code text NOT NULL, label text NOT NULL, sort_order integer NOT NULL DEFAULT 0, UNIQUE (group_code, code));
+ALTER TABLE collections ADD COLUMN filter_value_id uuid REFERENCES filter_values;   -- set: every product with this value belongs to it. Empty: chosen by hand
 CREATE TABLE product_filter_values (product_id uuid REFERENCES products ON DELETE CASCADE, filter_value_id uuid REFERENCES filter_values ON DELETE RESTRICT, PRIMARY KEY (product_id, filter_value_id));
-CREATE TABLE colors (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), code text NOT NULL UNIQUE, name text NOT NULL, hex char(7) NOT NULL CHECK (hex ~ '^#[0-9A-Fa-f]{6}$'));
-CREATE TABLE sizes (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), code text NOT NULL UNIQUE, label text NOT NULL, min_age_months integer, max_age_months integer, sort_order integer NOT NULL);
+CREATE TABLE colors (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), code text NOT NULL UNIQUE, name text NOT NULL, hex char(7) NOT NULL CHECK (hex ~ '^#[0-9A-Fa-f]{6}$'), family text NOT NULL, sort_order integer NOT NULL DEFAULT 0, is_active boolean NOT NULL DEFAULT true);   -- family: what the customer filters by
 CREATE TABLE product_variants (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), product_id uuid NOT NULL REFERENCES products ON DELETE RESTRICT,
-  sku text NOT NULL UNIQUE CHECK (sku ~ '^[A-Z0-9-]{4,40}$'), barcode text UNIQUE,
-  color_id uuid NOT NULL REFERENCES colors, size_id uuid NOT NULL REFERENCES sizes,
+  sku text NOT NULL UNIQUE CHECK (sku ~ '^[A-Z0-9][A-Z0-9._/-]{1,39}$'), barcode text UNIQUE CHECK (barcode ~ '^[0-9A-Z-]{4,32}$'),
+  color_id uuid NOT NULL REFERENCES colors, size_id uuid NOT NULL, size_system_id uuid NOT NULL,
   price_irr bigint NOT NULL CHECK (price_irr > 0 AND price_irr % 10 = 0),     -- whole tomans only
   compare_at_irr bigint CHECK (compare_at_irr > price_irr AND compare_at_irr % 10 = 0),
   cost_irr bigint CHECK (cost_irr >= 0),            -- current weighted-average cost; NULL = unknown, never treated as 0
   weight_g integer CHECK (weight_g > 0),
   is_active boolean NOT NULL DEFAULT true, version integer NOT NULL DEFAULT 1,
-  UNIQUE (product_id, color_id, size_id)
+  UNIQUE (product_id, color_id, size_id),
+  CONSTRAINT size_of_the_system FOREIGN KEY (size_id, size_system_id) REFERENCES sizes (id, system_id),
+  CONSTRAINT system_of_the_product FOREIGN KEY (product_id, size_system_id) REFERENCES products (id, size_system_id)
 );
 CREATE TABLE product_media (product_id uuid REFERENCES products ON DELETE CASCADE, media_id uuid REFERENCES media_assets ON DELETE RESTRICT, color_id uuid REFERENCES colors, sort_order integer NOT NULL DEFAULT 0, PRIMARY KEY (product_id, media_id));
 CREATE TABLE price_history (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, variant_id uuid NOT NULL REFERENCES product_variants, price_irr bigint NOT NULL, compare_at_irr bigint, cost_irr bigint, reason text NOT NULL DEFAULT 'MANUAL' CHECK (reason IN ('MANUAL','BULK','IMPORT','PURCHASE')), changed_by uuid REFERENCES staff_users, changed_at timestamptz NOT NULL DEFAULT now());
@@ -129,9 +149,35 @@ CREATE TABLE stock_levels (
 CREATE TABLE inventory_movements (                 -- append-only ledger; sum(delta) = on_hand
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, variant_id uuid NOT NULL REFERENCES product_variants,
   delta integer NOT NULL CHECK (delta <> 0),
-  reason text NOT NULL CHECK (reason IN ('RECEIPT','SALE','RETURN','ADJUSTMENT','DAMAGE','INITIAL')),
+  reason text NOT NULL CHECK (reason IN ('RECEIPT','SALE','RETURN','ADJUSTMENT','DAMAGE','INITIAL','COUNT')),
+  operation_id uuid NOT NULL, balance_after integer NOT NULL,   -- the first makes a repeat harmless, the second is written by the trigger
   unit_cost_irr bigint CHECK (unit_cost_irr >= 0), order_id uuid, note text, staff_id uuid REFERENCES staff_users, created_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (reason NOT IN ('ADJUSTMENT','DAMAGE') OR (note IS NOT NULL AND staff_id IS NOT NULL))
+  CHECK (reason NOT IN ('ADJUSTMENT','DAMAGE') OR (note IS NOT NULL AND staff_id IS NOT NULL)), CHECK (reason <> 'COUNT' OR staff_id IS NOT NULL),
+  CONSTRAINT once_per_operation UNIQUE (operation_id, variant_id)
+);
+-- The ledger is the only way to change on_hand. The runtime role gets no right to write on_hand itself (ADR 0010).
+CREATE FUNCTION apply_movement() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$ BEGIN
+  INSERT INTO stock_levels (variant_id) VALUES (NEW.variant_id) ON CONFLICT DO NOTHING;
+  UPDATE stock_levels SET on_hand = on_hand + NEW.delta, updated_at = now() WHERE variant_id = NEW.variant_id RETURNING on_hand INTO NEW.balance_after;
+  RETURN NEW; END $$;
+CREATE TRIGGER movements_apply BEFORE INSERT ON inventory_movements FOR EACH ROW EXECUTE FUNCTION apply_movement();
+CREATE FUNCTION remember_price() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$ BEGIN
+  IF TG_OP = 'INSERT' OR (NEW.price_irr, NEW.compare_at_irr, NEW.cost_irr) IS DISTINCT FROM (OLD.price_irr, OLD.compare_at_irr, OLD.cost_irr) THEN
+    INSERT INTO price_history (variant_id, price_irr, compare_at_irr, cost_irr, reason, changed_by) VALUES (NEW.id, NEW.price_irr, NEW.compare_at_irr, NEW.cost_irr,
+      coalesce(nullif(current_setting('fesgheli.reason', true), ''), 'MANUAL'), nullif(current_setting('fesgheli.staff_id', true), '')::uuid);
+  END IF; RETURN NULL; END $$;
+CREATE TRIGGER variants_remember_price AFTER INSERT OR UPDATE ON product_variants FOR EACH ROW EXECUTE FUNCTION remember_price();
+-- Stocktaking. The difference is counted against the stock at the moment of counting; a later movement asks for a new count.
+CREATE TABLE stocktakes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text NOT NULL, status text NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN','APPLIED','CANCELLED')),
+  created_by uuid NOT NULL REFERENCES staff_users, closed_by uuid REFERENCES staff_users, created_at timestamptz NOT NULL DEFAULT now(), closed_at timestamptz,
+  CHECK ((status = 'OPEN') = (closed_at IS NULL)), CHECK ((status = 'OPEN') = (closed_by IS NULL))
+);
+CREATE UNIQUE INDEX one_open_stocktake ON stocktakes ((true)) WHERE status = 'OPEN';
+CREATE TABLE stocktake_lines (
+  stocktake_id uuid REFERENCES stocktakes ON DELETE RESTRICT, variant_id uuid REFERENCES product_variants ON DELETE RESTRICT,
+  counted integer CHECK (counted >= 0), on_hand_then integer, last_movement_id bigint, counted_by uuid REFERENCES staff_users, counted_at timestamptz,
+  PRIMARY KEY (stocktake_id, variant_id), CHECK ((counted IS NULL) = (on_hand_then IS NULL) AND (counted IS NULL) = (counted_by IS NULL) AND (counted IS NULL) = (counted_at IS NULL))
 );
 CREATE INDEX ON inventory_movements (variant_id, id DESC);
 
@@ -281,6 +327,7 @@ CREATE INDEX ON expenses (spent_on) WHERE voided_at IS NULL;
 -- Append-only tables, and frozen money on orders: enforced by the database, not only by the app.
 CREATE FUNCTION forbid_change() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION '% is append-only', TG_TABLE_NAME; END $$;
 CREATE TRIGGER audit_append_only BEFORE UPDATE OR DELETE ON audit_logs FOR EACH ROW EXECUTE FUNCTION forbid_change();
+CREATE TRIGGER prices_append_only BEFORE UPDATE OR DELETE ON price_history FOR EACH ROW EXECUTE FUNCTION forbid_change();
 CREATE TRIGGER movements_append_only BEFORE UPDATE OR DELETE ON inventory_movements FOR EACH ROW EXECUTE FUNCTION forbid_change();
 CREATE TRIGGER history_append_only BEFORE UPDATE OR DELETE ON order_status_history FOR EACH ROW EXECUTE FUNCTION forbid_change();
 CREATE TRIGGER items_frozen BEFORE UPDATE OR DELETE ON order_items FOR EACH ROW EXECUTE FUNCTION forbid_change();
@@ -297,6 +344,8 @@ CREATE INDEX ON product_filter_values (filter_value_id);      CREATE INDEX ON pr
 CREATE INDEX ON products (primary_category_id);               CREATE INDEX ON price_history (variant_id, id DESC);
 CREATE INDEX ON promotions (collection_id);                   CREATE INDEX ON stock_reservations (variant_id);
 CREATE INDEX ON inventory_movements (order_id) WHERE order_id IS NOT NULL;
+CREATE INDEX ON products (brand_id) WHERE brand_id IS NOT NULL; CREATE INDEX ON products (size_system_id); CREATE INDEX ON size_systems (brand_id) WHERE brand_id IS NOT NULL;
+CREATE INDEX ON product_variants (size_id); CREATE INDEX ON stocktake_lines (variant_id);
 CREATE INDEX ON inventory_movements (purchase_id) WHERE purchase_id IS NOT NULL;
 CREATE INDEX ON purchase_items (variant_id);                  CREATE INDEX ON order_items (variant_id);
 CREATE INDEX ON order_status_history (order_id, id);          CREATE INDEX ON payment_events (attempt_id);

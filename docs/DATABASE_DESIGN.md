@@ -1,8 +1,8 @@
 # Database design
 
-PostgreSQL. The full draft is [database/schema-draft.sql](database/schema-draft.sql): 59 tables for release 1.0, with keys, checks and indexes. [database/schema-future.sql](database/schema-future.sql) adds 5 more for later releases without touching existing rows.
+PostgreSQL. The full draft is [database/schema-draft.sql](database/schema-draft.sql): 63 tables for release 1.0, with keys, checks and indexes. [database/schema-future.sql](database/schema-future.sql) adds 5 more for later releases without touching existing rows.
 Why each table exists, and what was merged from the earlier 60, is in [DATABASE_REVIEW_FA.md](DATABASE_REVIEW_FA.md).
-Both files were loaded into an embedded PostgreSQL and 28 checks passed ([check-schema.mjs](database/check-schema.mjs)).
+Both files were loaded into an embedded PostgreSQL and 42 checks passed ([check-schema.mjs](database/check-schema.mjs)).
 That check uses one connection, so **behaviour of the shop tables under concurrency is not yet proven**; it is a Phase 4 gate.
 
 Eleven tables exist as real migrations. Phase 1: `provinces`, `cities`, `store_settings`, `audit_logs`, `security_events`. Phase 2: `customers`, `customer_sessions`, `roles`, `role_permissions`, `staff_users`, `staff_sessions`. Jobs have their own schema `pgboss` ([migration](../apps/api/prisma/migrations/20261226000000_foundation/migration.sql)). The rest is a draft; each phase migrates its own part.
@@ -124,7 +124,7 @@ erDiagram
 
 ## 5. Search, indexes, growth
 
-- `search_text` stores normalised Persian text (ی/ک variants, digits, half-spaces). A `pg_trgm` GIN index is added by migration; it is not in the draft because the embedded check lacks the extension by default.
+- `search_text` stores normalised Persian text (ی/ک variants, digits, half-spaces) and is searched with `LIKE`, without `pg_trgm`: [ADR 0013](adr/0013-persian-search.md), proposed.
 - Lists use keyset pagination on `(published_at, id)` and similar pairs. Admin tables may use page numbers.
 - Every foreign key used in a list gets an index; Phase 1 verifies with `EXPLAIN` on 5,000 products and 100,000 orders of synthetic data.
 - `audit_logs` and `security_events` can be partitioned by month later. Not needed at launch.
