@@ -75,7 +75,7 @@ refused 'not a backup of pictures' into "$t/back" "$f" "$t/key.json"
 refused 'not a backup of a database' back "$g" "$t/key.json"
 cp "$g" "$g.json" "$t/bad/"; printf 'damaged!' | dd of="$t/bad/ci.media.age" bs=1 seek=5000 conv=notrunc status=none
 refused 'the checksum does not match' into "$t/back" "$t/bad/ci.media.age" "$t/key.json"
-[ ! -e "$t/back" ] || fail 'a refused backup left files behind'
+if [ -e "$t/back" ]; then fail 'a refused backup left files behind'; fi
 into "$t/back" "$g" "$t/key.json"; diff -r "$MEDIA_ROOT" "$t/back" || fail 'the restored pictures differ'
 MEDIA_ROOT="$t/none" tool create-media "$t/out/none.media.age"; into "$t/back-none" "$t/out/none.media.age" "$t/key.json"
 [ -d "$t/back-none" ] || fail 'no folder for no pictures'

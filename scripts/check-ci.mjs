@@ -31,7 +31,7 @@ const IN_SCRIPTS = [
 ]
 /** What each script must still do and say. Without this, one cut down to "echo PASS" would look fine. */
 const REQUIRED_IN_SCRIPTS = {
-  'infra/backup/check.sh': ['tool create "$f"; tool verify "$f"', "refused 'no identity matched'", "refused 'the description was changed'", "refused 'the checksum does not match'", "refused 'nothing to back up'", '\nback "$f" "$t/key.json"\n', "fail 'the restored database differs'", "fail 'a missing right is not noticed'"],
+  'infra/backup/check.sh': ['tool create "$f"; tool verify "$f"', 'tool create-media "$g"; tool verify "$g"', 'diff -r "$MEDIA_ROOT" "$t/back" || fail', "refused 'not a backup of pictures'", "refused 'the checksum does not match' into", "refused 'no identity matched'", "refused 'the description was changed'", "refused 'the checksum does not match'", "refused 'nothing to back up'", '\nback "$f" "$t/key.json"\n', "fail 'the restored database differs'", "fail 'a missing right is not noticed'"],
   'infra/semgrep/scan.sh': ['checkout -q FETCH_HEAD', '--error', 'grep -q detect-child-process', 'grep -q bypass-tls-verification', 'apps infra scripts front/src 2>&1 | tee', '-ge 120'],
   'infra/docker/check.sh': ['up --wait --wait-timeout 240 api worker', "fail 'the image has secrets", "fail 'the database can reach the internet'", "fail 'ready without Redis'", "fail 'data was lost with the containers'", 'fail "going around the proxy is not refused', "= '20 10' ]"],
 }
