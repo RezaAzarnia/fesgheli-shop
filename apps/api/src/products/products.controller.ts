@@ -31,7 +31,7 @@ export class ProductsController {
   status(@MeStaff() me: StaffActor, @Param('id', ParseUUIDPipe, SMALL) id: string, @Body() b: ProductStatusDto, @Info() info: RequestInfo): Promise<ProductDto> { return this.products.setStatus(me, id, b, info) }
 
   /** Also needs prices.write, because a variant cannot exist without a price. */
-  @Post('products/:id/variants') @Staff('catalog.write') @ApiCreatedResponse({ type: VariantDto, isArray: true })
+  @Post('products/:id/variants') @Staff('catalog.write', { also: 'prices.write' }) @ApiCreatedResponse({ type: VariantDto, isArray: true })
   createVariants(@MeStaff() me: StaffActor, @Param('id', ParseUUIDPipe, SMALL) id: string, @Body() b: VariantsCreateDto, @Info() info: RequestInfo): Promise<VariantDto[]> { return this.variants.create(me, id, b, info) }
   @Put('variants/prices') @Staff('prices.write') @ApiOkResponse({ type: VariantDto, isArray: true })
   prices(@MeStaff() me: StaffActor, @Body() b: PricesDto, @Info() info: RequestInfo): Promise<VariantDto[]> { return this.variants.setPrices(me, b, info) }

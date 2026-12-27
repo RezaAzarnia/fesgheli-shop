@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
 import { Transform, Type } from 'class-transformer'
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator'
+import { ValidateIf, ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator'
 import { Clean, CleanOrNull, SLUG, Small } from '../catalog/catalog.dto.js'
 import { latinDigits } from '../common/digits.js'
 import { cleanName } from '../common/persian.js'
@@ -14,6 +14,8 @@ const Code = () => Transform(({ value }: { value: unknown }) => (typeof value ==
 const Ids = (max: number, description: string) => (t: object, k: string) => {
   for (const d of [ApiProperty({ type: [String], format: 'uuid', description, maxItems: max }), Small(), IsArray(), ArrayMaxSize(max), ArrayUnique(), IsUUID(undefined, { each: true })]) (d as PropertyDecorator)(t, k)
 }
+/** A forgotten field must not erase a price. */
+const NullOnlyIfSaid = (field: string) => ValidateIf((o: Record<string, unknown>) => o[field] !== null)
 const MONEY = /^\d{1,12}$/, MONEY_API = { type: String, example: '3900000', description: 'Rials, as text. Whole tomans only' }
 
 export class SpecDto {
@@ -60,7 +62,7 @@ export class PageQueryDto {
 }
 export const PRODUCT_SORTS = ['newest', 'oldest', 'name', 'updated'] as const
 export class ProductQueryDto extends PageQueryDto {
-  @ApiPropertyOptional({ enum: PRODUCT_SORTS }) @IsOptional() @IsIn(PRODUCT_SORTS) sort?: (typeof PRODUCT_SORTS)[number]
+  @ApiPropertyOptional({ enum: PRODUCT_SORTS, description: '"updated": the product itself, not its prices' }) @IsOptional() @IsIn(PRODUCT_SORTS) sort?: (typeof PRODUCT_SORTS)[number]
   @ApiPropertyOptional({ enum: STATUSES }) @IsOptional() @IsIn(STATUSES) status?: (typeof STATUSES)[number]
   @ApiPropertyOptional({ enum: GENDERS }) @IsOptional() @IsIn(GENDERS) gender?: Gender
   @ApiPropertyOptional({ format: 'uuid', description: 'With its subcategories' }) @IsOptional() @Small() @IsUUID() categoryId?: string
@@ -87,10 +89,10 @@ class VariantRefDto {
 }
 export class PriceItemDto extends VariantRefDto {
   @ApiProperty(MONEY_API) @Matches(MONEY) priceIrr!: string
-  @ApiPropertyOptional({ ...MONEY_API, nullable: true, description: 'Former price, higher than the price' }) @IsOptional() @Matches(MONEY) compareAtIrr?: string | null
+  @ApiProperty({ ...MONEY_API, nullable: true, description: 'Former price, higher than the price. null takes it away; leaving it out is an error' }) @NullOnlyIfSaid('compareAtIrr') @Matches(MONEY) compareAtIrr!: string | null
 }
 export class PricesDto { @ApiProperty({ type: [PriceItemDto] }) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @ArrayUnique((i: PriceItemDto) => i?.id) @ValidateNested({ each: true }) @Type(() => PriceItemDto) items!: PriceItemDto[] }
-export class CostItemDto extends VariantRefDto { @ApiProperty({ ...MONEY_API, nullable: true, description: 'Rials, as text. Empty: unknown' }) @IsOptional() @Matches(MONEY) costIrr?: string | null }
+export class CostItemDto extends VariantRefDto { @ApiProperty({ ...MONEY_API, nullable: true, description: 'Rials, as text. null: unknown; leaving it out is an error' }) @NullOnlyIfSaid('costIrr') @Matches(MONEY) costIrr!: string | null }
 export class CostsDto { @ApiProperty({ type: [CostItemDto] }) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @ArrayUnique((i: CostItemDto) => i?.id) @ValidateNested({ each: true }) @Type(() => CostItemDto) items!: CostItemDto[] }
 
 // answers

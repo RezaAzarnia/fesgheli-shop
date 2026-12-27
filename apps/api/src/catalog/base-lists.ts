@@ -72,7 +72,7 @@ export class BaseLists {
 
   private async write<T>(list: ListName, work: (tx: Tx) => Promise<T>): Promise<T> {
     try {
-      return await this.db.$transaction(async (tx) => { await lockList(tx, list); return work(tx) })
+      return await this.db.change(async (tx) => { await lockList(tx, list); return work(tx) })
     } catch (e) {
       throw orDuplicate(e)
     }

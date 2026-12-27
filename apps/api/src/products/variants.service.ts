@@ -21,7 +21,6 @@ export class VariantsService {
 
   /** Makes every missing pair of the colours and sizes; answers with the new ones only. */
   create(me: StaffActor, productId: string, b: VariantsCreateDto, info: RequestInfo): Promise<VariantDto[]> {
-    if (!me.permissions.has('prices.write')) throw new AppError(403, 'FORBIDDEN', 'Not allowed')
     const price = prices(b, 'priceIrr')
     return this.write(async (tx) => {
       const p = await lockProduct(tx, productId)
@@ -34,6 +33,9 @@ export class VariantsService {
       const has = new Set(existing.map((v) => v.colorId + v.sizeId)), missing = colors.flatMap((c) => sizes.filter((s) => !has.has(c.id + s.id)).map((s) => ({ c, s })))
       if (existing.length + missing.length > MAX_VARIANTS) throw new AppError(409, 'LIST_FULL', `A product has at most ${MAX_VARIANTS} variants`)
       if (!missing.length) return []
+      const [usedColors, usedSizes] = [new Set(existing.map((v) => v.colorId)), new Set(existing.map((v) => v.sizeId))]
+      if (colors.some((c) => !c.isActive && !usedColors.has(c.id))) throw invalid('colorIds', 'HIDDEN')
+      if (sizes.some((s) => !s.isActive && !usedSizes.has(s.id))) throw invalid('sizeIds', 'HIDDEN')
       const base = `FES-${p.number}-`, taken = new Set((await tx.productVariant.findMany({ where: { sku: { startsWith: base } }, select: { sku: true } })).map((v) => v.sku))
       const free = (sku: string) => { let s = sku; for (let i = 2; taken.has(s); i++) s = `${sku}-${i}`; taken.add(s); return s }
       await nameForHistory(tx, me, 'MANUAL')
@@ -65,7 +67,7 @@ export class VariantsService {
     return this.changeAll(me, items, async (tx, before) => {
       await tx.$executeRaw`UPDATE product_variants v SET price_irr = n.price, compare_at_irr = n.compare_at, version = v.version + 1
         FROM unnest(${items.map((i) => i.id)}::uuid[], ${wanted.map((i) => i.priceIrr)}::bigint[], ${wanted.map((i) => i.compareAtIrr)}::bigint[]) n(id, price, compare_at) WHERE v.id = n.id`
-      await this.audit.staff(tx, me, info, { action: 'variant.prices', entityType: 'variant', entityId: one(items), before: { items: before.map((v) => ({ sku: v.sku, priceIrr: String(v.priceIrr), compareAtIrr: text(v.compareAtIrr) })) }, after: { items: items.map((i) => ({ id: i.id, priceIrr: i.priceIrr, compareAtIrr: i.compareAtIrr ?? null })) } })
+      await this.audit.staff(tx, me, info, { action: 'variant.prices', entityType: 'variant', entityId: one(items), before: { items: before.map((v) => ({ id: v.id, sku: v.sku, priceIrr: String(v.priceIrr), compareAtIrr: text(v.compareAtIrr) })) }, after: { items: items.map((i, n) => ({ id: i.id, sku: before[n]!.sku, priceIrr: i.priceIrr, compareAtIrr: i.compareAtIrr ?? null })) } })
     })
   }
 
@@ -73,7 +75,7 @@ export class VariantsService {
     const costs = items.map((i, n) => { const c = i.costIrr ? BigInt(i.costIrr) : null; if (c !== null && c > MAX_PRICE) throw invalid(`items.${n}.costIrr`, 'MAX'); return c })
     return this.changeAll(me, items, async (tx, before) => {
       await tx.$executeRaw`UPDATE product_variants v SET cost_irr = n.cost, version = v.version + 1 FROM unnest(${items.map((i) => i.id)}::uuid[], ${costs}::bigint[]) n(id, cost) WHERE v.id = n.id`
-      await this.audit.staff(tx, me, info, { action: 'variant.costs', entityType: 'variant', entityId: one(items), after: { skus: before.map((v) => v.sku) } }) // never the figure: more people read the audit trail
+      await this.audit.staff(tx, me, info, { action: 'variant.costs', entityType: 'variant', entityId: one(items), after: { items: before.map((v) => ({ id: v.id, sku: v.sku })) } }) // never the figure: more people read the audit trail
     })
   }
 
@@ -89,9 +91,12 @@ export class VariantsService {
   }
 
   /** All or nothing, and nothing when one of them has changed meanwhile. */
-  private changeAll(me: StaffActor, items: { id: string; version: number }[], change: (tx: Tx, before: { sku: string; priceIrr: bigint; compareAtIrr: bigint | null }[]) => Promise<void>): Promise<VariantDto[]> {
+  private changeAll(me: StaffActor, items: { id: string; version: number }[], change: (tx: Tx, before: { id: string; sku: string; priceIrr: bigint; compareAtIrr: bigint | null }[]) => Promise<void>): Promise<VariantDto[]> {
     const ids = items.map((i) => i.id)
     return this.write(async (tx) => {
+      // The products first, as everywhere. FOR SHARE: two people may change prices of one product, but nobody can archive it meanwhile.
+      const products = await tx.$queryRaw<{ status: string }[]>`SELECT status FROM products WHERE id IN (SELECT product_id FROM product_variants WHERE id = ANY(${ids}::uuid[])) ORDER BY id FOR SHARE`
+      if (products.some((p) => p.status === 'ARCHIVED')) throw wrongState('Bring the product back first')
       await lockVariants(tx, ids)
       const now = await tx.productVariant.findMany({ where: { id: { in: ids } }, select: { id: true, sku: true, priceIrr: true, compareAtIrr: true, version: true } }), byId = new Map(now.map((v) => [v.id, v]))
       if (now.length !== ids.length) throw notFound()
@@ -103,7 +108,7 @@ export class VariantsService {
     })
   }
 
-  private async write<T>(work: (tx: Tx) => Promise<T>): Promise<T> { try { return await this.db.$transaction(work) } catch (e) { throw orDuplicate(e) } }
+  private async write<T>(work: (tx: Tx) => Promise<T>): Promise<T> { try { return await this.db.change(work) } catch (e) { throw orDuplicate(e) } }
 }
 
 const one = (items: { id: string }[]) => (items.length === 1 ? items[0]!.id : 'several')

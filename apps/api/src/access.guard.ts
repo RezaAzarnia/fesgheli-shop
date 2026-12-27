@@ -46,11 +46,12 @@ export class AccessGuard implements CanActivate {
 
     req.staff = actor
     if (rule.kind !== 'staff') throw new AppError(403, 'FORBIDDEN', 'Not allowed')
-    if (rule.permission && !actor.permissions.has(rule.permission)) {
-      await this.audit.staff(this.db, actor, info, { action: 'access.denied', entityType: 'permission', entityId: rule.permission, result: 'DENIED', reason: `${req.method} ${ctx.getClass().name}.${ctx.getHandler().name}` })
+    const needs = [rule.permission, rule.also].filter((p) => p !== undefined), lacks = needs.find((p) => !actor.permissions.has(p))
+    if (lacks) {
+      await this.audit.staff(this.db, actor, info, { action: 'access.denied', entityType: 'permission', entityId: lacks, result: 'DENIED', reason: `${req.method} ${ctx.getClass().name}.${ctx.getHandler().name}` })
       throw new AppError(403, 'FORBIDDEN', 'Not allowed')
     }
-    if ((rule.recentMfa || (rule.permission && isSensitive(rule.permission) && (changes || !rule.plainRead))) && Date.now() - actor.mfaVerifiedAt.getTime() > RECENT_MFA_MS) throw new AppError(403, 'REAUTH_REQUIRED', 'Confirm with your second factor')
+    if ((rule.recentMfa || (needs.some(isSensitive) && (changes || !rule.plainRead))) && Date.now() - actor.mfaVerifiedAt.getTime() > RECENT_MFA_MS) throw new AppError(403, 'REAUTH_REQUIRED', 'Confirm with your second factor')
     return true
   }
 }

@@ -131,17 +131,22 @@ export class ProductsService {
   }
 
   private async checkReferences(tx: Tx, now: Product, b: ProductUpdateDto) {
+    // Hidden entries stay where they are, but are not given to anything new.
+    const had = { categories: (await tx.productCategory.findMany({ where: { productId: now.id } })).map((c) => c.categoryId), attributes: (await tx.productFilterValue.findMany({ where: { productId: now.id } })).map((f) => f.filterValueId) }
+    if (await tx.category.count({ where: { id: { in: b.categoryIds, notIn: had.categories }, isVisible: false } })) throw invalid('categoryIds', 'HIDDEN')
+    if (await tx.filterValue.count({ where: { id: { in: b.attributeIds, notIn: had.attributes }, isActive: false } })) throw invalid('attributeIds', 'HIDDEN')
+    const usable = (row: { isActive: boolean } | null, id: string, old: string | null, field: string) => { if (!row) throw invalid(field, 'UNKNOWN'); if (!row.isActive && id !== old) throw invalid(field, 'HIDDEN') }
     if (b.primaryCategoryId && !b.categoryIds.includes(b.primaryCategoryId)) throw invalid('primaryCategoryId', 'NOT_IN_LIST')
     if ((await tx.category.count({ where: { id: { in: b.categoryIds } } })) !== b.categoryIds.length) throw invalid('categoryIds', 'UNKNOWN')
     if ((await tx.filterValue.count({ where: { id: { in: b.attributeIds } } })) !== b.attributeIds.length) throw invalid('attributeIds', 'UNKNOWN')
-    if (b.brandId && !(await tx.brand.count({ where: { id: b.brandId } }))) throw invalid('brandId', 'UNKNOWN')
-    if (b.sizeGuideId && !(await tx.sizeGuide.count({ where: { id: b.sizeGuideId } }))) throw invalid('sizeGuideId', 'UNKNOWN')
+    if (b.brandId) usable(await tx.brand.findUnique({ where: { id: b.brandId } }), b.brandId, now.brandId, 'brandId')
+    if (b.sizeGuideId) usable(await tx.sizeGuide.findUnique({ where: { id: b.sizeGuideId } }), b.sizeGuideId, now.sizeGuideId, 'sizeGuideId')
     if ((b.sizeSystemId ?? null) !== now.sizeSystemId && (await tx.productVariant.count({ where: { productId: now.id } }))) throw new AppError(409, 'SIZE_SYSTEM_FIXED', 'The product already has sizes', [{ field: 'sizeSystemId', code: 'FIXED' }])
     if (!b.sizeSystemId) return
     const system = await tx.sizeSystem.findUnique({ where: { id: b.sizeSystemId } })
-    if (!system) throw invalid('sizeSystemId', 'UNKNOWN')
-    if (system.brandId && system.brandId !== (b.brandId ?? null)) throw invalid('sizeSystemId', 'OTHER_BRAND')
+    usable(system, b.sizeSystemId, now.sizeSystemId, 'sizeSystemId')
+    if (system?.brandId && system.brandId !== (b.brandId ?? null)) throw invalid('sizeSystemId', 'OTHER_BRAND')
   }
 
-  private async write<T>(work: (tx: Tx) => Promise<T>): Promise<T> { try { return await this.db.$transaction(work) } catch (e) { throw orDuplicate(e) } }
+  private async write<T>(work: (tx: Tx) => Promise<T>): Promise<T> { try { return await this.db.change(work) } catch (e) { throw orDuplicate(e) } }
 }

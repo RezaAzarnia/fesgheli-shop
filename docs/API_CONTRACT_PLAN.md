@@ -78,8 +78,9 @@ All under `/api/v1/admin`, admin cookie, MFA-verified session, one permission pe
 | Own account | `/me`, `/me/sessions`, `/auth/reauth`, `/auth/password`, `/auth/recovery-codes`, `/auth/logout`, `/auth/logout-all` | any staff |
 | Dashboard | `/dashboard/summary`, `/sales`, `/queues`, `/alerts` | `dashboard.read` |
 | Products (**built**, [sheet](modules/products.md)): `/products`, `/products/{id}`, `/products/{id}/variants`, `/variants/{id}` | `GET` (`page`, `pageSize`, `sort`, filters), `POST`, `PUT` with `version`; no `DELETE` | `catalog.read`, `catalog.write` |
-| `/products/{id}/status`, `/collections/{id}/status` (**built**) | `PUT`; publishing a product comes with the pictures | `catalog.publish` |
-| Prices of up to 200 variants, all or nothing (**built**) | `PUT /variants/prices`, `PUT /variants/costs`, `GET /variants/{id}/price-history` | `prices.write`, `costs.write`, `catalog.read` (buying prices only with `costs.read`) |
+| `/products/{id}/status`, `/collections/{id}/status` (**built**) | `PUT`; a product must be complete ([sheet](modules/media.md)) | `catalog.publish` |
+| Pictures (**built**, [sheet](modules/media.md)): `POST /media` with the file as body, `GET /media/{id}`, `PUT /products/{id}/media` | One upload per request; the list of a product is sent whole | `catalog.read`, `catalog.write` |
+| Prices of up to 500 variants, all or nothing (**built**) | `PUT /variants/prices`, `PUT /variants/costs`, `GET /variants/{id}/price-history` | `prices.write`, `costs.write`, `catalog.read` (buying prices only with `costs.read`) |
 | Import from Excel | `/import` | Package 6 |
 | Base lists (**built**, [sheet](modules/catalog-basics.md)): `/brands`, `/colors`, `/size-guides`, `/size-systems`, `/size-systems/{id}/sizes`, `/sizes/{id}`, `/attributes`, `/categories` | `GET`, `POST`, `PUT /{id}` with `version`, `PUT …/order`; no `DELETE` | `catalog.read`, `catalog.write` |
 | Collections (**built**) | `GET`, `POST`, `PUT /{id}`, `POST /preview` of rules, `GET` and `PUT /{id}/products` | `catalog.read`, `catalog.write` |

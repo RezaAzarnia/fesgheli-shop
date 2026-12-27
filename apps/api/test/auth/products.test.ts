@@ -119,7 +119,7 @@ describe('variants', () => {
 })
 
 describe('prices', () => {
-  const refsOf = (vs: V[], priceIrr: string, o: object = {}) => ({ items: vs.map((v) => ({ id: v.id, version: v.version, priceIrr, ...o })) })
+  const refsOf = (vs: V[], priceIrr: string, o: object = {}) => ({ items: vs.map((v) => ({ id: v.id, version: v.version, priceIrr, compareAtIrr: null, ...o })) })
   it('many at once, all or nothing, with history: who, why, how much', async () => {
     const vs = await variants(await product(), [red.id, blue.id], sizes.map((s) => s.id)), put = (b: object) => me.put(`${A}/variants/prices`, b)
     const r = await put(refsOf(vs, '4200000', { compareAtIrr: '5000000' })); expect(r.body.map((v: V) => [v.priceIrr, v['compareAtIrr'], v.version])).toEqual(vs.map(() => ['4200000', '5000000', 2]))
@@ -130,9 +130,9 @@ describe('prices', () => {
   it('refuses impossible prices with their place in the list', async () => {
     const [v] = await variants(await product())
     for (const [o, field] of [[{ priceIrr: '0' }, 'items.0.priceIrr'], [{ priceIrr: '1005' }, 'items.0.priceIrr'], [{ priceIrr: '-10' }, 'items.0.priceIrr'], [{ priceIrr: 1000 }, 'items.0.priceIrr'], [{ priceIrr: '999999999990' }, 'items.0.priceIrr'], [{ priceIrr: '1000', compareAtIrr: '1000' }, 'items.0.compareAtIrr'], [{ priceIrr: '1000', compareAtIrr: '1001' }, 'items.0.compareAtIrr']] as const) {
-      const r = await me.put(`${A}/variants/prices`, { items: [{ id: v!.id, version: 1, ...o }] }); expect([r.status, r.body.errors?.[0]?.field], JSON.stringify(o)).toEqual([422, field])
+      const r = await me.put(`${A}/variants/prices`, { items: [{ id: v!.id, version: 1, compareAtIrr: null, ...o }] }); expect([r.status, r.body.errors?.[0]?.field], JSON.stringify(o)).toEqual([422, field])
     }
-    const twice = { id: v!.id, version: 1, priceIrr: '1000' }; expect((await me.put(`${A}/variants/prices`, { items: [twice, twice] })).status).toBe(422)
+    const twice = { id: v!.id, version: 1, priceIrr: '1000', compareAtIrr: null }; expect((await me.put(`${A}/variants/prices`, { items: [twice, twice] })).status).toBe(422)
   })
   it('two people who change the same goods in opposite order never block each other', async () => {
     const vs = await variants(await product(), [red.id, blue.id], sizes.map((s) => s.id)); let now = vs
@@ -145,8 +145,10 @@ describe('prices', () => {
     const p = await product(), perms = vi.spyOn(w.app.get(AuditService), 'staff').mockRejectedValueOnce(new Error('audit failed'))
     expect((await me.post(`${A}/products/${p.id}/variants`, { colorIds: [red.id], sizeIds: [sizes[0]!.id], priceIrr: '1000' })).status).toBe(500); perms.mockRestore()
     expect((await me.get(`${A}/products/${p.id}`)).body.variants).toEqual([])
-    const { VariantsService } = await import('../../src/products/variants.service.js')
-    expect(() => w.app.get(VariantsService).create({ permissions: new Set(['catalog.write']) } as never, p.id, { colorIds: [], sizeIds: [], priceIrr: '1000' }, {} as never)).toThrow('Not allowed')
+    // A role of its own with only catalog.write: both rights are needed, and the refusal is on record.
+    const role = `t-${uid()}`; await asMigrator(async (c) => { await c.query('INSERT INTO roles(code,name) VALUES ($1,$1)', [role]); await c.query(`INSERT INTO role_permissions(role_code,permission_code) VALUES ($1,'catalog.write')`, [role]) })
+    const writer = await w.staff(role), r = await writer.client.post(`${A}/products/${p.id}/variants`, { colorIds: [red.id], sizeIds: [sizes[0]!.id], priceIrr: '1000' }); expect(r.status).toBe(403)
+    expect(await asApp(async (c) => (await c.query(`SELECT entity_id FROM audit_logs WHERE staff_id=$1 AND action='access.denied'`, [writer.id])).rows)).toEqual([{ entity_id: 'prices.write' }])
   })
 })
 
@@ -156,7 +158,7 @@ describe('buying prices (A-12)', () => {
     for (const c of [me, warehouse.client]) expect((await c.put(url, { items: [{ id: v!.id, version: 1, costIrr: COST }] })).status).toBe(403)
     const set = await finance.client.put(url, { items: [{ id: v!.id, version: 1, costIrr: COST }] }); expect(set.status, set.text).toBe(200); expect(set.body[0].costIrr).toBe(COST)
     for (const c of [owner.client, finance.client]) { expect((await c.get(`${A}/products/${p.id}`)).body.variants[0].costIrr).toBe(COST); expect((await c.get(`${A}/variants/${v!.id}/price-history`)).body.map((h: { costIrr: string | null }) => h.costIrr)).toEqual([COST, null]) }
-    const seen = [await me.get(`${A}/products/${p.id}`), await warehouse.client.get(`${A}/products/${p.id}`), await me.get(`${A}/variants/${v!.id}/price-history`), await me.put(`${A}/variants/${v!.id}`, { sku: v!.sku, isActive: true, version: 2 }), await me.put(`${A}/variants/prices`, { items: [{ id: v!.id, version: 3, priceIrr: '1000' }] }), await me.get(`${A}/products`)]
+    const seen = [await me.get(`${A}/products/${p.id}`), await warehouse.client.get(`${A}/products/${p.id}`), await me.get(`${A}/variants/${v!.id}/price-history`), await me.put(`${A}/variants/${v!.id}`, { sku: v!.sku, isActive: true, version: 2 }), await me.put(`${A}/variants/prices`, { items: [{ id: v!.id, version: 3, priceIrr: '1000', compareAtIrr: null }] }), await me.get(`${A}/products`)]
     for (const r of seen) { expect(r.status, r.text).toBe(200); expect(r.text).not.toContain(COST); expect(r.text).not.toContain('costIrr') }
     expect(seen[2]!.body).toHaveLength(1) // not even that something was changed
     expect(JSON.stringify(await auditOf(v!.id))).not.toContain(COST); expect((await auditOf(v!.id)).map((l) => l.action)).toContain('variant.costs')
@@ -168,6 +170,40 @@ describe('buying prices (A-12)', () => {
   it('unknown stays unknown: never zero', async () => {
     const [v] = await variants(await product()), set = async (version: number, costIrr: string | null) => (await finance.client.put(`${A}/variants/costs`, { items: [{ id: v!.id, version, costIrr }] })).body[0].costIrr
     expect([await set(1, '0'), await set(2, null)]).toEqual(['0', null])
+  })
+})
+
+describe('found by the independent review', () => {
+  const hide = async (path: string, row: Record<string, unknown>, flag = 'isActive') => { const r = await me.put(`${A}${path}/${row['id']}`, { ...Object.fromEntries(['name', 'hex', 'family', 'label', 'parentId', 'columns', 'rows'].filter((k) => k in row).map((k) => [k, row[k]])), [flag]: false, version: row['version'] }); expect(r.status, r.text).toBe(200) }
+  it('hidden entries are not given to anything new, and stay where they are', async () => {
+    const c = await color(), other = await color(), cat = await category(), brand = await make('/brands', { slug: `b-${uid()}`, name: `برند ${uid()}` }), wool = await make('/attributes', { group: 'FABRIC', code: `f-${uid()}`, label: `پارچه ${uid()}` }), guide = await make('/size-guides', { name: `راهنما ${uid()}`, columns: ['سایز'], rows: [['۳۰']], note: '' })
+    const all = { categoryIds: [cat.id], brandId: brand.id, attributeIds: [wool.id], sizeGuideId: guide.id }, has = await product(all), empty = await product(); await variants(has, [c.id])
+    await hide('/colors', c); await hide('/colors', other); await hide('/categories', cat, 'isVisible'); await hide('/brands', brand); await hide('/attributes', wool); await hide('/size-guides', guide)
+    expect((await me.put(`${A}/products/${has.id}`, body(has, { name: 'هنوز هست' }))).status).toBe(200); for (const [k, v] of Object.entries(all)) { const r = await me.put(`${A}/products/${empty.id}`, body(empty, { [k]: v })); expect([r.status, r.body.errors], k).toEqual([422, [{ field: k, code: 'HIDDEN' }]]) }
+    const add = (p: P, id: string) => me.post(`${A}/products/${p.id}/variants`, { colorIds: [id], sizeIds: [sizes[1]!.id], priceIrr: '1000' }); expect((await add(has, c.id)).status).toBe(201); expect((await add(has, other.id)).body.errors).toEqual([{ field: 'colorIds', code: 'HIDDEN' }])
+  })
+  it('prices and buying prices of an archived product stay as they are, also when it is archived at that moment', async () => {
+    const p = await product(), [v] = await variants(p), a = await me.put(`${A}/products/${p.id}/status`, { status: 'ARCHIVED', version: p.version }); expect(a.status).toBe(200)
+    expect((await me.put(`${A}/variants/prices`, { items: [{ id: v!.id, version: 1, priceIrr: '1000', compareAtIrr: null }] })).body.code).toBe('INVALID_STATE'); expect((await finance.client.put(`${A}/variants/costs`, { items: [{ id: v!.id, version: 1, costIrr: '1' }] })).body.code).toBe('INVALID_STATE')
+    for (let i = 0; i < 5; i++) { const q = await product(), [x] = await variants(q); const [s, r] = await Promise.all([me.put(`${A}/products/${q.id}/status`, { status: 'ARCHIVED', version: q.version }), me.put(`${A}/variants/prices`, { items: [{ id: x!.id, version: 1, priceIrr: '1000', compareAtIrr: null }] })]); expect(s.status).toBe(200); expect([200, 409]).toContain(r.status) }
+  })
+  it('a forgotten field erases nothing', async () => {
+    const [v] = await variants(await product()); expect(code(await me.put(`${A}/variants/prices`, { items: [{ id: v!.id, version: 1, priceIrr: '1000' }] }))).toEqual(['VALIDATION_FAILED', 'items.0.compareAtIrr']); expect(code(await finance.client.put(`${A}/variants/costs`, { items: [{ id: v!.id, version: 1 }] }))).toEqual(['VALIDATION_FAILED', 'items.0.costIrr'])
+  })
+  it('two variants that swap their SKUs at the same moment never give an error of the server', async () => {
+    let [a, b] = await variants(await product(), [red.id, blue.id])
+    for (let i = 0; i < 12; i++) { const put = (v: V, sku: string) => me.put(`${A}/variants/${v.id}`, { sku, isActive: true, version: v.version }), r = await Promise.all([put(a!, b!.sku), put(b!, a!.sku)]); for (const x of r) expect([200, 409], x.text).toContain(x.status); const now = await Promise.all([a!, b!].map(async (v) => (await w.db.productVariant.findUniqueOrThrow({ where: { id: v.id }, select: { id: true, sku: true, version: true } })))); a = { ...a!, ...now[0]! }; b = { ...b!, ...now[1]! } }
+  })
+  it('a transaction that PostgreSQL ended for another one is done again, three times at most', async () => {
+    const [one, two] = [(await variants(await product()))[0]!, (await variants(await product()))[0]!]; let runs = 0
+    const step = (first: string, second: string) => w.db.change(async (tx) => { runs++; for (const id of [first, second]) { await tx.$executeRaw`SELECT 1 FROM product_variants WHERE id=${id}::uuid FOR UPDATE`; await new Promise((r) => setTimeout(r, 200)) } return 'done' })
+    expect(await Promise.all([step(one.id, two.id), step(two.id, one.id)])).toEqual(['done', 'done']); expect(runs).toBe(3) // one of them needed a second turn
+    runs = 0; await expect(w.db.change(async () => { runs++; throw Object.assign(new Error('again'), { code: 'P2034' }) })).rejects.toThrow('again'); expect(runs).toBe(3); runs = 0; await expect(w.db.change(async () => { runs++; throw new Error('other') })).rejects.toThrow('other'); expect(runs).toBe(1)
+  })
+  it('an archived product keeps its place in a hand-made collection while others are ordered', async () => {
+    const c = await make('/collections', { slug: `k-${uid()}`, name: `کالکشن ${uid()}`, isAutomatic: false }), [x, y, z] = [await product(), await product(), await product()], url = `${A}/collections/${c.id}/products`, ids = async () => (await me.get(url)).body.items.map((p: Id) => p.id)
+    await me.put(url, { productIds: [x.id, y.id, z.id], version: 1 }); await me.put(`${A}/products/${x.id}/status`, { status: 'ARCHIVED', version: x.version }); expect(await ids()).toEqual([y.id, z.id])
+    expect((await me.put(url, { productIds: [z.id, y.id], version: 2 })).status).toBe(200); await me.put(`${A}/products/${x.id}/status`, { status: 'DRAFT', version: x.version + 1 }); expect(await ids()).toEqual([z.id, y.id, x.id])
   })
 })
 

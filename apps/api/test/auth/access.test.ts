@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { Controller, Get, Module } from '@nestjs/common'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { CustomerOnly, RouteRules, Staff } from '../../src/access/access.js'
@@ -14,7 +16,7 @@ const ROLES = [...Object.keys(DEFAULT_ROLES), 'owner']
 @Controller({ path: 'admin/lab-export', version: '1' }) class LabExport { @Get() @Staff('customers.export') get() { return { ok: true } } }
 @Module({ controllers: [LabExport] }) class LabExportModule {}
 beforeAll(async () => {
-  w = await World.start({}, { imports: [LabExportModule] }); customer = (await w.customer()).client
+  w = await World.start({ MEDIA_ROOT: join(tmpdir(), 'nothing-is-written-here') }, { imports: [LabExportModule] }); customer = (await w.customer()).client
   for (const r of ROLES) people[r] = await w.staff(r)
 }, 60_000)
 afterAll(() => w.app.close())
@@ -52,12 +54,12 @@ describe('every route, with the wrong identity', () => {
     for (const r of routes().filter((x) => !x.path.startsWith('/admin') && !isPublic(x))) { const c = w.shop(); c.cookie = people['owner']!.client.cookie.replace('fadm', 'fsid'); expect((await c.send(r.method, r.path)).status, `${r.method} ${r.path}`).toBe(401) }
   })
   it('every role × every route with a permission', async () => {
-    const guarded = routes().filter((r) => r.path.startsWith('/admin') && !isPublic(r) && !r.path.startsWith('/admin/me') && !r.path.startsWith('/admin/auth'))
+    const guarded = routes().filter((r) => r.path.startsWith('/admin') && !isPublic(r) && !/^\/admin\/me(\/|$)/.test(r.path) && !r.path.startsWith('/admin/auth'))
     expect(guarded.map((r) => `${r.method} ${r.path}`).sort()).toEqual(Object.keys(NEEDS).sort())
     for (const role of ROLES) for (const r of guarded) {
       const need = NEEDS[`${r.method} ${r.path}`]!, may = role === 'owner' || DEFAULT_ROLES[role]!.includes(need), res = await people[role]!.client.send(r.method, r.path)
       expect(res.status === 403, `${role} ${r.method} ${r.path} gave ${res.status}`).toBe(!may)
-      if (may) expect([200, 404, 409, 422]).toContain(res.status)
+      if (may) expect([200, 404, 409, 422]).toContain(res.status === 415 ? 422 : res.status) // 415: the picture route wants a file
     }
   })
   it('reading an export needs a second factor from the last ten minutes', async () => {

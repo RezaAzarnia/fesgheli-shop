@@ -63,6 +63,7 @@ Requirements P3-01 to P3-18 and their acceptance tests: [PHASE_3_PLAN_FA.md](PHA
 | Categories, brands, colours, sizes of five kinds, size guides, attributes: database and API (D-28, D-38) | `src/catalog`, [sheet](modules/catalog-basics.md) | `auth/catalog.test.ts`, `auth/access.test.ts` | Tested. No panel page before D-12 |
 | Categories not fixed in the code (D-38) | Starter data written once by `starter-data` | `auth/catalog.test.ts`, "starter data" | API: tested. The storefront still shows its own list until package 4 |
 | Buying price out of logs, right `costs.write` (D-39) | `common/redact.ts`, `access/permissions.ts` | `unit/redact.test.ts`, `auth/database.test.ts` | Tested; the column came with the products |
-| Products, variants, SKU and barcode (A-14) | `src/products`, [sheet](modules/products.md) | `auth/products.test.ts`, "product", "variants" | API: tested. No panel page before D-12, no publishing before the pictures |
+| Products, variants, SKU and barcode (A-14) | `src/products`, [sheet](modules/products.md) | `auth/products.test.ts`, "product", "variants" | API: tested. No panel page before D-12 |
+| Pictures without hidden data, publishing only when complete, old addresses (A-03, A-10, A-17, A-18) | `src/media`, `products/publishing.ts`, [sheet](modules/media.md) | `auth/media.test.ts` | API: tested. The place on a server is open (D-19) |
 | Selling and buying prices with history (A-12, D-39) | `variants.service.ts`, trigger `variants_remember_price` | `auth/products.test.ts`, "prices", "buying prices", "price history" | API: tested |
 | Collections by hand and automatic (D-31) | `collections.service.ts`, `collection-rules.ts` | `auth/products.test.ts`, "collections" | API: tested. The shop shows them with the public API |

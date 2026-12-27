@@ -54,9 +54,12 @@ export class CollectionsService {
     return this.change(me, id, b.version, info, 'collection.products', async (tx, now, note) => {
       if (now.isAutomatic) throw wrongState('An automatic collection fills itself')
       if ((await tx.product.count({ where: { id: { in: b.productIds }, status: { not: 'ARCHIVED' } } })) !== b.productIds.length) throw invalid('productIds', 'UNKNOWN')
-      note.before = { productIds: (await tx.collectionProduct.findMany({ where: { collectionId: id }, orderBy: { sortOrder: 'asc' } })).map((p) => p.productId) }; note.after = { productIds: b.productIds }
+      const before = await tx.collectionProduct.findMany({ where: { collectionId: id }, include: { product: { select: { status: true } } }, orderBy: { sortOrder: 'asc' } })
+      // Archived goods are not in the list the person sees. They keep their link, at the end, and are there again when they come back.
+      const ids = [...b.productIds, ...before.filter((p) => p.product.status === 'ARCHIVED').map((p) => p.productId)]
+      note.before = { productIds: before.map((p) => p.productId) }; note.after = { productIds: ids }
       await tx.collectionProduct.deleteMany({ where: { collectionId: id } })
-      await tx.collectionProduct.createMany({ data: b.productIds.map((productId, sortOrder) => ({ collectionId: id, productId, sortOrder })) })
+      await tx.collectionProduct.createMany({ data: ids.map((productId, sortOrder) => ({ collectionId: id, productId, sortOrder })) })
       return {}
     })
   }
@@ -87,7 +90,7 @@ export class CollectionsService {
       return after
     })
   }
-  private async write<T>(work: (tx: Tx) => Promise<T>): Promise<T> { try { return await this.db.$transaction(work) } catch (e) { throw orDuplicate(e) } }
+  private async write<T>(work: (tx: Tx) => Promise<T>): Promise<T> { try { return await this.db.change(work) } catch (e) { throw orDuplicate(e) } }
 }
 
 async function read(tx: Pick<Tx, 'collection'>, id: string): Promise<CollectionDto> {

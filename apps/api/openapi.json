@@ -2549,6 +2549,7 @@
             "name": "sort",
             "required": false,
             "in": "query",
+            "description": "\"updated\": the product itself, not its prices",
             "schema": {
               "type": "string",
               "enum": [
@@ -6147,14 +6148,15 @@
           "compareAtIrr": {
             "type": "string",
             "example": "3900000",
-            "description": "Former price, higher than the price",
+            "description": "Former price, higher than the price. null takes it away; leaving it out is an error",
             "nullable": true
           }
         },
         "required": [
           "id",
           "version",
-          "priceIrr"
+          "priceIrr",
+          "compareAtIrr"
         ]
       },
       "PricesDto": {
@@ -6184,7 +6186,7 @@
           "costIrr": {
             "type": "string",
             "example": "3900000",
-            "description": "Rials, as text. Empty: unknown",
+            "description": "Rials, as text. null: unknown; leaving it out is an error",
             "nullable": true
           }
         },

@@ -1,7 +1,10 @@
 import { Inject, Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { ENV, type Env } from '../config/env.js'
-import { PrismaClient } from '../generated/prisma/client.js'
+import { type Prisma, PrismaClient } from '../generated/prisma/client.js'
+
+/** PostgreSQL ended the transaction so that another one could go on: 40P01 and 40001. Prisma has a code of its own for them. */
+export const isCollision = (e: unknown) => { const x = e as { code?: string; meta?: unknown }; return x?.code === 'P2034' || (x?.code === 'P2010' && /\b(40P01|40001)\b/.test(JSON.stringify(x.meta ?? ''))) }
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnApplicationShutdown {
@@ -35,6 +38,11 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnAppli
       FROM pg_roles WHERE rolname = current_user`
     if (r?.unsafe !== false) throw new UnsafeRoleError()
     this.roleChecked = true
+  }
+
+  /** For work that changes only this database: after a collision it is done again, three times in all. */
+  async change<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    for (let n = 1; ; n++) try { return await this.$transaction(work) } catch (e) { if (n === 3 || !isCollision(e)) throw e }
   }
 
   async onApplicationShutdown() {
