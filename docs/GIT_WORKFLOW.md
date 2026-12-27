@@ -42,7 +42,7 @@ Before a push: `D:\fesgheli-dev\tools\gitleaks\gitleaks.exe git .` and `node scr
 2. If it is red, stop. Repair with a `fix/` branch, or undo with `git revert -m 1 <merge>` in a pull request.
 3. Bring `master` into the open branches with a merge, never a rebase, and run their tests again.
 
-**Exception, 2026-12-27.** By order of the owner, Phases 1.1, 1 and 2 were merged on this PC, without pull requests because GitHub could not be signed in to, and pushed by the owner together. So `237f3ec` was tested here but never by CI on its own; the result `178ac20` was, in run 15. An independent reviewer read the merges afterwards. This is not a precedent.
+**Exception, 2026-12-27.** By order of the owner, Phases 1.1, 1 and 2 were merged on this PC, without pull requests because GitHub could not be signed in to, and pushed by the owner together. So `237f3ec` was tested here but never by CI on its own; the result `178ac20` was, in run 15. An independent reviewer read the merges afterwards. This is not a precedent. On the same day `fix/post-merge-closure` was merged here with `d540b89`, again by written order of the owner and for the same reason, after CI run 18 on `42591fc`; both have the same files.
 
 **A misplaced tag, 2026-12-27.** `checkpoint/pre-cleanup-20261227` was meant for the state before the cleanup, but stands on `178ac20`, then the head of `master`. The right point is `checkpoint/pre-cleanup-closure-20261227` on `10570c3`. Rule 4 holds: neither is moved.
 

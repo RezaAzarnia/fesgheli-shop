@@ -18,7 +18,7 @@ flowchart LR
 
 Within that order, storefront catalogue pages could be connected once Phase 3 is approved. This plan keeps your sequence unless you say otherwise.
 
-**Proposed on 2026-12-27, not decided (D-34):** each phase builds one complete path of the shop, from the database to the screen, instead of all of the backend first. Reason and new order: [ECOMMERCE_AUDIT_FA.md](ECOMMERCE_AUDIT_FA.md), section 7. The phases below stay as approved until you decide.
+**Decided by the owner on 2026-12-27 (D-34):** each phase builds one complete path of the shop, from the database to the admin and the storefront. New order: 3 goods and stock, 4 a full purchase in the sandbox, 5 daily running (purchases, expenses, profit, returns, coupons, content, reports), 6 customer-ready storefront, 7 launch. Reason: [ECOMMERCE_AUDIT_FA.md](ECOMMERCE_AUDIT_FA.md), section 7. Where the older texts of phases 3 to 6 below differ, this order holds.
 
 ## 2. Phases
 
@@ -37,7 +37,7 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 - **Accepted when:** every route has a declared rule; the wrong-identity matrix passes; OTP limits, expiry and revocation tests pass; production start is refused with sandbox adapters.
 
 ### Phase 3: catalogue and stock
-- **State: planned, waiting for the owner; no code.** Plan: [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md), written for the order of D-34.
+- **State: final plan, waiting for the owner; no code.** [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md).
 - **Work:** products, variants, categories, media pipeline, search and filters, stock and ledger, import of current products as drafts.
 - **Accepted when:** 35 products imported with correct rial prices and unchanged slugs; unsafe uploads refused; ledger equals stock after a random-operation test; list queries meet the speed target on synthetic data.
 
@@ -83,7 +83,7 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 | D-09 | Refunds with one manager | Second approval above a set amount | Phase 4 |
 | D-10 | Shipping methods, prices, slots, free limit (now 800,000 toman) | Needs your carrier data | Phase 4 |
 | D-11 | Return rules (site now says 7 days) | Confirm with a lawyer | Phase 4, 6 |
-| D-12 | Approve the admin prototype | Approve or comment | Phase 5 |
+| D-12 | Approve the admin pages of Phase 3 | Prototype completed on 2026-12-27; review it in section 2 of the [plan](PHASE_3_PLAN_FA.md) | Phase 3, package 1 |
 | D-13 | Approve the homepage and shopping path prototypes | Approve or comment | Phase 6 |
 | D-14 | Search metadata approach | Server-provided metadata first | Phase 6 |
 | D-15 | Real product photos; replace 15 damaged ones | Start now, usually slow | Launch |
@@ -91,17 +91,19 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 | D-17 | Evidence for organic and anti-allergy claims | Remove until proven | Launch |
 | D-18 | Remove invented reviews and ratings | Remove | Launch |
 | D-19 | Hosting, storage, CDN; production server, domain, TLS and `TRUSTED_PROXIES` | Decide after D-06 and D-07 | Launch |
-| D-27 | Suppliers, purchases and expenses in Phase 3 | Move to Phase 5, still in release 1. Until then buying prices are entered by hand | Phase 3, package 1 |
-| D-28 | One system of sizes; today ages and numbers are mixed | One list with a kind; age is the main one | Phase 3, package 2 |
-| D-29 | Who sees buying prices | Warehouse enters quantities only; manager gets `costs.read` | Phase 3, package 2 |
-| D-30 | Where photos stay until D-19 | `D:\fesgheli-dev`, included in the encrypted backup | Phase 3, package 3 |
-| D-31 | Form of the product code (SKU) | Made by the system, unless the goods already carry one | Phase 3, package 2 |
-| D-32 | "Newborn" and "sleepwear": category or collection | Collection, same address | Phase 3, package 2 |
-| D-33 | ADRs 0010 to 0013: ledger kept by the database, media, Excel, search without `pg_trgm` | Approve | Phase 3, package 1 |
-| D-34 | Complete paths instead of layers | Yes | Phase 3, package 1 |
-| D-35 | Brands: not in the design today | One small, optional table; not needed if you only sell your own brand | Phase 3, package 2 |
-| D-36 | Stocktaking: not in the design today | Count with Excel, reason `COUNT` in the ledger | Phase 3, package 5 |
+| D-27 | Suppliers, purchases and expenses | **Decided:** Phase 5. Until then buying prices are entered by hand, behind their own right | |
+| D-28 | Sizes | **Decided:** flexible systems: age, number, text, height, own sizes of a brand, guides, order. **Open:** drop the numbers 30 to 50 of today's demo data | Phase 3, package 4 |
+| D-29 | Who sees buying prices | **Decided:** only holders of the financial right; not the warehouse | |
+| D-30 | Where photos stay until D-19 | **Decided:** drive D, behind an interface that allows an object store later | |
+| D-31 | Product code (SKU) | **Decided:** made by the system; own codes and barcodes allowed; never twice | |
+| D-32 | Category and collection | **Decided:** two separate things. A product may be in several collections | |
+| D-33 | ADRs [0010](adr/0010-stock-kept-by-the-ledger.md) to [0013](adr/0013-persian-search.md) | Written, waiting for the final review | Phase 3, package 1 |
+| D-34 | Complete paths instead of layers | **Decided:** yes | |
+| D-35 | Brands | **Decided:** optional | |
+| D-36 | Stocktaking | **Decided:** in the panel and with Excel; every change traceable | |
 | D-37 | BullMQ: a library that the app does not use | **Done on 2026-12-27:** library and its probe removed. The probe of plain Redis commands stays and now fails CI on real Redis ([ADR 0003](adr/0003-garnet-in-development.md)) | |
+| D-38 | Tree of categories | Section 3 of the [plan](PHASE_3_PLAN_FA.md) | Phase 3, package 2 |
+| D-39 | A new right `costs.write` to enter buying prices | Owner and finance | Phase 3, package 3 |
 
 ### Release gates
 

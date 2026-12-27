@@ -11,3 +11,7 @@
 | [0007](0007-standalone-packages.md) | Standalone packages, no npm workspaces yet | Accepted |
 | [0008](0008-sms-abuse.md) | SMS budget: unconfirmed messages, puzzle, no outside CAPTCHA | Accepted |
 | [0009](0009-encrypted-backups.md) | Backups encrypted with age, private key kept elsewhere | Accepted |
+| [0010](0010-stock-kept-by-the-ledger.md) | Stock and price history kept by the database | Proposed |
+| [0011](0011-product-images.md) | Product images made anew, stored behind an interface | Proposed |
+| [0012](0012-excel.md) | Excel in and out, in two steps | Proposed |
+| [0013](0013-persian-search.md) | Persian search with PostgreSQL, without pg_trgm | Proposed |
