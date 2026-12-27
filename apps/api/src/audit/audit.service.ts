@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common'
 import type { RequestInfo } from '../access/access.js'
+import { latinDigits } from '../common/digits.js'
 import { redactText } from '../common/redact.js'
 import type { Prisma } from '../generated/prisma/client.js'
 
+/** redactText also turns Persian digits into Latin ones to find numbers; a text without anything to hide stays exactly as it was. */
+const cleanText = (v: string) => { const r = redactText(v); return r === latinDigits(v) ? v : r }
 /** Values only: names such as "sessionId" are chosen by us and must stay readable. */
-const clean = <T extends Prisma.InputJsonObject>(o: T): T => JSON.parse(JSON.stringify(o), (_k, v: unknown) => (typeof v === 'string' ? redactText(v) : v)) as T
+const clean = <T extends Prisma.InputJsonObject>(o: T): T => JSON.parse(JSON.stringify(o), (_k, v: unknown) => (typeof v === 'string' ? cleanText(v) : v)) as T
 
 type Db = Pick<Prisma.TransactionClient, 'auditLog' | 'securityEvent'>
 export interface AuditEntry {

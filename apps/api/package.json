@@ -15,6 +15,7 @@
     "start:worker": "node dist/worker.js",
     "migrate": "prisma migrate deploy && node dist/jobs/install-cli.js",
     "create-owner": "node dist/staff/create-owner-cli.js",
+    "starter-data": "node dist/catalog/starter-cli.js",
     "openapi": "node dist/openapi.js",
     "check:schema": "node test/schema-drift.mjs",
     "test": "npm run check:schema && vitest run",

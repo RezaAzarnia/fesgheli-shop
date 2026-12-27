@@ -36,15 +36,6 @@ export class DeviceDto {
   @ApiProperty() createdAt!: Date
   @ApiProperty() lastSeenAt!: Date
 }
-export class ProblemDto {
-  @ApiProperty({ example: 401 }) status!: number
-  @ApiProperty({ example: 'UNAUTHENTICATED', description: 'Stable; the frontend maps it to Persian text' }) code!: string
-  @ApiProperty() title!: string
-  @ApiProperty() requestId!: string
-  @ApiProperty({ required: false, description: 'With PUZZLE_REQUIRED' }) puzzle?: string
-  @ApiProperty({ required: false, description: 'With PUZZLE_REQUIRED' }) bits?: number
-}
-
 export const toDevice = (current: string) => (s: { id: string; userAgent: string | null; ip: string | null; createdAt: Date; lastSeenAt: Date }): DeviceDto =>
   ({ id: s.id, current: s.id === current, userAgent: s.userAgent, ip: s.ip && shortIp(s.ip), createdAt: s.createdAt, lastSeenAt: s.lastSeenAt })
 const shortIp = (ip: string) => { const v = ip.replace(/^::ffff:/i, '').replace(/\/\d+$/, ''); return v.includes('.') ? v.replace(/\.\d+\.\d+$/, '.x.x') : `${v.split(':').slice(0, 2).join(':')}:…` }

@@ -4,7 +4,7 @@ Made from `apps/api/src/access/permissions.ts`; a test fails if this file differ
 These are the starting rights. The owner can change them in the panel, except the ones marked "owner only".
 
 🔒 also needs a second factor from the last 10 minutes when something is changed. Everything not marked is refused.
-A right in this table is only a name until its module exists: today only `staff.manage`, `roles.manage`, `customers.manage` and `audit.read` have routes.
+A right in this table is only a name until its module exists: today only `staff.manage`, `roles.manage`, `customers.manage`, `audit.read`, `catalog.read` and `catalog.write` have routes.
 
 | Permission | Kind | Allows | owner | manager | catalog | warehouse | support | finance | content | auditor |
 |---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -15,6 +15,7 @@ A right in this table is only a name until its module exists: today only `staff.
 | `catalog.import` | Import | Products from Excel | ✔ | ✔ | ✔ |  |  |  |  |  |
 | `prices.write` | Update | Selling prices | ✔ | ✔ | ✔ |  |  |  |  |  |
 | `costs.read` | View | Buying price and profit | ✔ |  |  |  |  | ✔ |  |  |
+| `costs.write` | Update | Buying prices | ✔ |  |  |  |  | ✔ |  |  |
 | `inventory.read` | View | Stock and its history | ✔ | ✔ | ✔ | ✔ | ✔ |  |  | ✔ |
 | `inventory.adjust` | Update | Correct stock with a reason | ✔ | ✔ |  | ✔ |  |  |  |  |
 | `purchases.manage` | Manage | Suppliers, purchases, goods receipt | ✔ | ✔ |  | ✔ |  | ✔ |  |  |

@@ -29,6 +29,8 @@ const NEEDS: Record<string, Permission> = {
   'get /admin/staff': 'staff.manage', 'post /admin/staff': 'staff.manage', [`put /admin/staff/${ID}/role`]: 'staff.manage', [`post /admin/staff/${ID}/suspend`]: 'staff.manage', [`post /admin/staff/${ID}/reset-access`]: 'staff.manage',
   'get /admin/roles': 'roles.manage', 'put /admin/roles/nobody/permissions': 'roles.manage', [`post /admin/customers/${ID}/block`]: 'customers.manage', [`post /admin/customers/${ID}/unblock`]: 'customers.manage',
   'get /admin/audit': 'audit.read', 'get /admin/security-events': 'audit.read',
+  ...Object.fromEntries(['brands', 'colors', 'size-guides', 'size-systems', 'attributes', 'categories'].flatMap((l) => [[`get /admin/${l}`, 'catalog.read'], [`post /admin/${l}`, 'catalog.write'], [`put /admin/${l}/${ID}`, 'catalog.write']] as [string, Permission][])),
+  ...Object.fromEntries(['colors/order', 'size-systems/order', 'attributes/order', 'categories/order', `size-systems/${ID}/sizes/order`, `sizes/${ID}`].map((p) => [`put /admin/${p}`, 'catalog.write' as Permission])), [`post /admin/size-systems/${ID}/sizes`]: 'catalog.write',
 }
 const isPublic = (r: { method: string; path: string }) => PUBLIC.includes(`${r.method} ${r.path}`)
 
