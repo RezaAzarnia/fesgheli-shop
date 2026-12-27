@@ -10,6 +10,10 @@ x-app: &app
     REDIS_URL: redis://:${REDIS_PASSWORD:?set it}@redis:6379/0
     REDIS_KEY_PREFIX: "fes:dev:"
     CORS_ORIGINS: http://localhost:3102
+    ADMIN_ORIGINS: http://localhost:3101
+    AUTH_SECRET: ${AUTH_SECRET:?set it}
+    DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?set it}
+    SMS_PROVIDER: none
   init: true
   read_only: true
   cap_drop: [ALL]

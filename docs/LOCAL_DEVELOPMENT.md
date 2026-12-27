@@ -8,12 +8,13 @@
 | Stop, restart | `stop.cmd`, `restart.cmd` in the same folder |
 | What runs, is it healthy | `status.cmd`, `health.cmd` |
 | All tests | `test.cmd`; with the storefront: `test.cmd -Frontend` |
-| Backup, restore | `backup.cmd`; `restore.cmd` restores the newest one into a **separate** database. Nothing is deleted; `backup.cmd -Prune` removes automatic copies beyond the newest 14 |
+| Backup, restore | `backup.cmd` (encrypted); `restore.cmd` restores the newest one into a **separate** database. Copies elsewhere, the key, cleaning up: [BACKUP_AND_DISASTER_RECOVERY.md](BACKUP_AND_DISASTER_RECOVERY.md) |
+| Copy of the backup key | `backup-key.cmd -File <path on a USB disk>`. **Do this once**, or a lost PC means lost backups |
 | Self-test of all commands | `powershell -ExecutionPolicy Bypass -File infra\windows\test-environment.ps1`, in an environment of its own under `D:\fesgheli-dev\selftest`. With `-ApiTests`: the test suites there. Several can run at once |
 | Runs left behind | The same script with `-List`, then `-Remove <run id>`. A failed run is kept as evidence |
 | One service only | add `-Only postgres`, `redis`, `api`, `worker`, `storefront` or `infra` |
 
-`restore.cmd -File <dump> -IntoDev` replaces the development database. Stop the API first. It takes a backup and keeps the old database under another name.
+`restore.cmd -File <backup> -IntoDev` replaces the development database. Stop the API first. It takes a backup and keeps the old database under another name.
 First setup, or after a clean clone: `powershell -ExecutionPolicy Bypass -File infra\windows\fesgheli.ps1 setup`. It is safe to repeat.
 
 | Service | Address (this PC only) |
@@ -38,6 +39,8 @@ Passwords are random and only in `config`, readable by your Windows user. Never 
 |---|---|---|
 | PostgreSQL | 18.7 | EDB zip, linked from postgresql.org; valid EDB signature |
 | Microsoft Garnet | 2.2.15 | github.com/microsoft/garnet release; digest matches; valid Microsoft signature |
+| age, in `tools\age` | 1.4.0 | github.com/FiloSottile/age release; published digest matches |
+| gitleaks, in `tools\gitleaks` | 8.30.1 | github.com/gitleaks/gitleaks release; checksum file matches |
 | .NET runtime (portable, needed by Garnet) | 10.0.16 | Microsoft feed; published SHA-512 matches |
 
 Fingerprints: `D:\fesgheli-dev\downloads\SHA256SUMS`. PostgreSQL and Garnet limits: [ADR 0003](adr/0003-garnet-in-development.md).
@@ -47,6 +50,9 @@ Fingerprints: `D:\fesgheli-dev\downloads\SHA256SUMS`. PostgreSQL and Garnet limi
 In `apps/api`: `npm run lint`, `typecheck`, `build`, `test`, `openapi` (rewrites `openapi.json`), `probe:redis` (which Redis commands the running server supports).
 Tests use only `fesgheli_test`, with a role that cannot open the development database.
 
+**Signing in locally.** `SMS_PROVIDER=sandbox` sends nothing: codes are written to `D:\fesgheli-dev\config\sms-sandbox.log`. First owner: `node --env-file=D:\fesgheli-dev\config\api.dev.env dist/staff/create-owner-cli.js --email you@example.com --name "Your Name"` in `apps/api`. The configuration refuses the sandbox in production.
+After an update that needs new settings, run `setup`: it adds the missing ones and keeps the others.
+
 A schema change: edit `prisma/schema.prisma`, write the SQL migration **with its grants**, run `setup`, run the tests. The drift test compares both.
 
 ## Docker
@@ -55,4 +61,4 @@ Docker is not installed on this PC. `infra/docker/check.sh` builds and checks th
 
 ## Remove everything
 
-Take a backup elsewhere if needed, run `stop.cmd`, delete `D:\fesgheli-dev`. Nothing else remains.
+Take a backup elsewhere if needed, run `stop.cmd`, delete `D:\fesgheli-dev` and, once no backup is needed any more, the key in `%LOCALAPPDATA%\Fesgheli`. Nothing else remains.

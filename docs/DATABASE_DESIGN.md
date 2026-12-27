@@ -5,7 +5,7 @@ Why each table exists, and what was merged from the earlier 60, is in [DATABASE_
 Both files were loaded into an embedded PostgreSQL and 28 checks passed ([check-schema.mjs](database/check-schema.mjs)).
 That check uses one connection, so **behaviour of the shop tables under concurrency is not yet proven**; it is a Phase 4 gate.
 
-Five Phase 1 tables exist as real migrations: `provinces`, `cities`, `store_settings`, `audit_logs`, `security_events`. Jobs have their own schema `pgboss` ([migration](../apps/api/prisma/migrations/20261226000000_foundation/migration.sql)). The rest is a draft; each phase migrates its own part.
+Eleven tables exist as real migrations. Phase 1: `provinces`, `cities`, `store_settings`, `audit_logs`, `security_events`. Phase 2: `customers`, `customer_sessions`, `roles`, `role_permissions`, `staff_users`, `staff_sessions`. Jobs have their own schema `pgboss` ([migration](../apps/api/prisma/migrations/20261226000000_foundation/migration.sql)). The rest is a draft; each phase migrates its own part.
 Life of each kind of data and column rules: [DATA_LIFECYCLE_POLICY.md](DATA_LIFECYCLE_POLICY.md). Parallel requests: [CONCURRENCY_AND_IDEMPOTENCY.md](CONCURRENCY_AND_IDEMPOTENCY.md).
 
 ## 1. Conventions

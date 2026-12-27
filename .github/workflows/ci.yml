@@ -30,7 +30,8 @@ jobs:
           node scripts/check-secrets.mjs 2>&1 | tee -a out/secrets.log
       - name: Files that must not be in Git
         run: |
-          bad=$(git ls-files | grep -iE '(^|/)(node_modules|dist)/|\.(dump|pid|exe|dll|log|pem|key|p12|sqlite)$|(^|/)\.env(\.|$)' | grep -v '\.env\.example$' || true)
+          git ls-files > /tmp/files; test -s /tmp/files
+          bad=$(grep -iE '(^|/)(node_modules|dist)/|\.(dump|age|dpapi|pid|exe|dll|log|pem|key|p12|sqlite)$|\.dump\.|(^|/)[^/]*\.env(\.|$)' /tmp/files | grep -v '\.env\.example$' || true)
           echo "${bad:-no forbidden files}" | tee -a out/secrets.log; [ -z "$bad" ]
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -47,10 +48,10 @@ jobs:
         run: node -e "process.exit(3)" 2>&1 | tee /dev/null
       - name: A failure behind "| tee" stops this job
         run: test "${{ steps.canary.outcome }}" = failure
-      - name: Security rules for the code
+      - name: Security rules for the code, fixed by commit
         run: |
           mkdir out
-          docker run --rm -v "$PWD:/src:ro" -w /src semgrep/semgrep:1.190.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 semgrep scan --config p/typescript --config p/nodejs --config p/secrets --metrics off --error --exclude prototypes --exclude back apps infra front/src 2>&1 | tee out/semgrep.log
+          bash infra/semgrep/scan.sh 2>&1 | tee out/semgrep.log
       - name: No step may hide a failure
         run: (node scripts/check-ci.mjs --self-test && node scripts/check-ci.mjs) 2>&1 | tee out/check-ci.log
       - name: Mistakes in the workflow files
@@ -103,6 +104,7 @@ jobs:
             echo "REDIS_URL=redis://:$red@127.0.0.1:6381/0"
             echo REDIS_KEY_PREFIX=fes:ci:
             echo SWAGGER_ENABLED=true
+            for k in AUTH_SECRET DATA_ENCRYPTION_KEY; do v=$(openssl rand -hex 32); echo "::add-mask::$v" >&2; echo "$k=$v"; done
           } >> "$GITHUB_ENV"
       - name: Build, lint, types
         run: (npm run build && npm run lint && npm run typecheck) 2>&1 | tee "$GITHUB_WORKSPACE/out/build.log"
@@ -110,20 +112,17 @@ jobs:
         run: (npm run migrate && npm run migrate) 2>&1 | tee "$GITHUB_WORKSPACE/out/migrate.log"
       - name: The database matches schema.prisma
         run: npm run check:schema 2>&1 | tee "$GITHUB_WORKSPACE/out/schema.log"
-      - name: Unit, integration, security, Redis and job tests
+      - name: Unit, integration, security, sign-in, Redis and job tests
         run: npx vitest run --reporter=verbose 2>&1 | tee "$GITHUB_WORKSPACE/out/tests.log"
       - name: No test was skipped
         run: if grep -E '^ *Tests .*(skipped|todo)' <(sed 's/\x1b\[[0-9;]*m//g' "$GITHUB_WORKSPACE/out/tests.log"); then exit 1; fi
       - name: Proof on request, a failing test turns the pipeline red
         if: github.ref != 'refs/heads/master' && contains(github.event.head_commit.message, '[gate-proof]')
         run: npx vitest run --config test/gate/vitest.config.ts 2>&1 | tee "$GITHUB_WORKSPACE/out/gate-proof.log"
-      - name: Backup and restore into another database
-        env: { PG: "${{ job.services.postgres.id }}" }
-        run: |
-          shape="SELECT md5(string_agg(x, '|' ORDER BY x COLLATE \"C\")) FROM (SELECT conrelid::regclass || pg_get_constraintdef(oid) x FROM pg_constraint WHERE connamespace IN ('public'::regnamespace,'pgboss'::regnamespace) UNION ALL SELECT indexdef FROM pg_indexes WHERE schemaname IN ('public','pgboss') UNION ALL SELECT tgrelid::regclass || pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal) t"
-          count="SELECT count(*) FROM audit_logs"
-          docker exec "$PG" sh -c "pg_dump -U postgres -Fc fesgheli_test -f /tmp/b.dump && createdb -U postgres -T template0 --locale-provider=builtin --builtin-locale=C.UTF-8 --locale=C restored && pg_restore -U postgres -d restored --exit-on-error --single-transaction /tmp/b.dump"
-          for q in "$shape" "$count"; do a=$(docker exec "$PG" psql -U postgres -At -d fesgheli_test -c "$q"); b=$(docker exec "$PG" psql -U postgres -At -d restored -c "$q"); echo "original $a, restored $b"; [ -n "$a" ] && [ "$a" = "$b" ] || exit 1; done 2>&1 | tee "$GITHUB_WORKSPACE/out/restore.log"
+      - name: Encrypted backup, damage, wrong key, restore into another database
+        run: bash infra/backup/check.sh 2>&1 | tee "$GITHUB_WORKSPACE/out/restore.log"
+        working-directory: .
+        env: { PGPORT: 5434, PGPASSWORD: ci-only-admin-password }
       - name: What the real Redis supports (information only, the tests above are the gate)
         run: npm run probe:redis 2>&1 | tee "$GITHUB_WORKSPACE/out/redis-probe.log"
       - name: The committed OpenAPI file matches the code

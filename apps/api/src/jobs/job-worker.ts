@@ -2,13 +2,13 @@ import { Logger } from '@nestjs/common'
 import { type Job, PgBoss } from 'pg-boss'
 import { redactText } from '../common/redact.js'
 import type { Env } from '../config/env.js'
-import { DEAD_LETTER, type Envelope, type JobDefinition, JOBS_SCHEMA } from './job.js'
+import { DEAD_LETTER, type Envelope, type JobDefinition, JOBS_SCHEMA, NOT_CLOSED } from './job.js'
 
 export interface JobContext { jobId: string; requestId: string; attempt: number; signal: AbortSignal }
 export interface JobHandler<T extends object = object> { job: JobDefinition<T>; run(data: T, ctx: JobContext): Promise<void> }
 export const handler = <T extends object>(job: JobDefinition<T>, run: JobHandler<T>['run']): JobHandler => ({ job, run }) as unknown as JobHandler
 
-export interface WorkerOptions { pollSeconds?: number; superviseSeconds?: number; concurrency?: number }
+export interface WorkerOptions { pollSeconds?: number; superviseSeconds?: number; lateSeconds?: number; concurrency?: number }
 
 export class JobWorker {
   private readonly log = new Logger('Worker')
@@ -39,7 +39,7 @@ export class JobWorker {
     }
     const known = new Set(this.handlers.filter((h) => h.job.schedule).map((h) => h.job.name))
     for (const s of await this.boss.getSchedules()) if (!known.has(s.name)) await this.boss.unschedule(s.name, s.key)
-    this.watch = setInterval(() => void this.reportDeadLetters(), 60_000).unref()
+    this.watch = setInterval(() => void this.report(), 60_000).unref()
     this.log.log({ jobs: this.handlers.map((h) => h.job.name) }, 'worker started')
   }
 
@@ -60,11 +60,18 @@ export class JobWorker {
     }
   }
 
-  private async reportDeadLetters() {
+  /** Two things that nobody would notice otherwise. Every worker looks at all queues, also those of another one that is down. */
+  async report() {
     try {
-      const [q] = await this.boss.getQueues([DEAD_LETTER])
-      if (q && q.readyCount > 0) this.log.error({ waiting: q.readyCount }, 'jobs have failed for good and wait for a person')
-    } catch { /* the error listener has reported it */ }
+      const { rows } = await this.boss.getDb().executeSql(`SELECT name, count(*)::int AS waiting, extract(epoch FROM now() - min(start_after))::int AS seconds FROM ${JOBS_SCHEMA}.job WHERE state < 'active' AND start_after < now() - CASE WHEN name = $1 THEN 0 ELSE $2::int END * interval '1 second' GROUP BY name`, [DEAD_LETTER, this.options.lateSeconds ?? 3_600]) as { rows: { name: string; waiting: number; seconds: number }[] }
+      for (const { name, waiting, seconds } of rows) {
+        if (name === DEAD_LETTER) this.log.error({ waiting }, 'jobs have failed for good and wait for a person')
+        else this.log.error({ job: name, waiting, seconds }, 'jobs are due but nobody runs them')
+      }
+      const sensitive = this.handlers.filter((h) => h.job.afterFailure === 'person').map((h) => h.job.name)
+      const { rows: [c] } = await this.boss.getDb().executeSql(`SELECT count(*)::int AS waiting FROM ${JOBS_SCHEMA}.job j WHERE state = 'cancelled' AND name = ANY($1::text[]) AND ${NOT_CLOSED}`, [sensitive]) as { rows: { waiting: number }[] }
+      if (c?.waiting) this.log.error({ waiting: c.waiting }, 'sensitive jobs were cancelled and wait for a person')
+    } catch (err) { this.log.error({ err }, 'the queue could not be looked at') }
   }
 
   /** Takes no new jobs and waits for running ones. What does not finish in time is retried by another worker. */

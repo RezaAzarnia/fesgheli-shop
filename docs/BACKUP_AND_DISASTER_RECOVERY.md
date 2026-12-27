@@ -1,12 +1,33 @@
 # Backup and disaster recovery
 
-Two different things: the **development** backup exists and is tested. The **production** plan below is a proposal; nothing of it is built, because there is no server yet (Phase 7).
+The **development** backup exists and is tested. The **production** plan uses the same tool; its server does not exist yet (Phase 7).
 
 ## 1. Development, today
 
-`backup.cmd` writes a dump with a read-only role and a SHA-256 beside it; nothing is deleted unless `-Prune` is given, which keeps the newest 14. Before `restore -IntoDev` a `safety-*` copy is written, which is never pruned. The self-test works in an environment of its own and cannot reach these files. `restore.cmd` restores into a separate database.
-Measured on 2026-12-26 with an almost empty database: backup and restore take a few seconds each. Restored tables, constraints, indexes, triggers and rights were identical; a damaged file was refused.
-It lies **on the same disk and is not encrypted**. It protects against mistakes, not against loss of the PC. It holds no real customer data.
+| Topic | How | Tested |
+|---|---|---|
+| Encryption | `backup.cmd` lets `pg_dump` write straight into age ([ADR 0009](adr/0009-encrypted-backups.md)). No readable dump touches the disk | Yes |
+| Key | Private half: Windows profile (`%LOCALAPPDATA%\Fesgheli`), encrypted for this Windows user. Backups: `D:\fesgheli-dev\backups`, on the same physical disk. Never in Git, settings or logs | Yes |
+| Integrity | A signed description beside each file: checksum, size, time, rows of every table. Read back after writing | Damaged, changed and foreign files are refused |
+| Restore check | `restore.cmd` restores into a separate database and compares the rows of every table | Yes, also in CI: constraints, triggers, owners, rights |
+| Access | Folders of key and backups: this Windows user and the system | Yes |
+| Retention | Nothing is deleted by itself. `backup.cmd -Prune` keeps the newest 14; `safety-*` copies stay | Yes |
+| Another place | `backup.cmd -CopyTo X:\backups` copies and reads back. No service outside is used | Yes, with a folder |
+
+### The key: do this once
+
+`X:` stands for a USB disk. **On this PC C:, D: and E: are parts of one physical disk**: a copy on E: is lost together with everything else.
+
+1. `backup-key.cmd -File X:\fesgheli-backup-key.txt` writes a copy to a USB disk. It is readable: keep it in a safe place, best twice. It also holds `DATA_ENCRYPTION_KEY`, without which staff could not use their second factor after a recovery.
+2. `restore.cmd -KeyFile X:\fesgheli-backup-key.txt` proves that the copy works.
+3. Backups go to **another** disk. Both commands refuse a place where they find the other one, in the folder or the first levels of the disk.
+
+Every backup and `health.cmd` check that the key on this PC still fits. If it is missing, `-Prune` removes nothing. `setup.cmd -KeyFile X:\fesgheli-backup-key.txt` brings it back.
+
+**If this PC or Windows profile is lost and no copy exists, no backup can ever be opened.** On a new PC: install as in [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md), but run `setup.cmd -KeyFile <copy>`; then `restore.cmd -File <file> -KeyFile <copy> -IntoDev`.
+`-IntoDev` then also puts the right `DATA_ENCRYPTION_KEY` into the settings.
+Changing the key: move **both** `key.dpapi` and `config\backup.env` away, run `setup`, and copy the new key. Keep the old copy as long as old backups are kept.
+Files from before the encryption (`dev-*.dump` with `.sha256`) can still be restored with `-Unsigned`: nothing proves who made them. They hold no real customer data.
 
 ## 2. Production targets (proposal, needs the owner's approval)
 
@@ -31,7 +52,14 @@ It lies **on the same disk and is not encrypted**. It protects against mistakes,
 | Not in it | Provider keys and passwords. They are kept separately in the owner's password manager |
 | Redis | Not backed up. Losing it signs nobody out; running codes and limits start again |
 
-**No data goes to a cloud or outside service without the owner's approval.** Tool, second provider and place of the key are decision D-22.
+**No data goes to a cloud or outside service without the owner's approval.**
+
+### Required before production (D-22)
+
+- [ ] The owner chose the second place, and it cannot delete or change what was written
+- [ ] The private key is **not** on the server, and two offline copies were tested with a restore
+- [ ] Backup runs by schedule, and a missing one raises an alarm
+- [ ] A full recovery was rehearsed and timed
 
 ## 4. Recovery steps
 

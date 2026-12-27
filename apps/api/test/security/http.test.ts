@@ -13,7 +13,7 @@ let app: NestExpressApplication
 let url: string
 beforeAll(async () => { ({ app, url } = await startApp({ CORS_ORIGINS: ORIGIN, REQUEST_TIMEOUT_MS: '700' }, { imports: [LabModule], logStream: log.stream })) })
 afterAll(() => app.close())
-const post = (body: string | object, type = 'application/json') => request(url).post('/api/v1/lab/order').set('Content-Type', type).send(body)
+const post = (body: string | object, type = 'application/json') => request(url).post('/api/v1/lab/order').set({ 'Content-Type': type, Origin: ORIGIN }).send(body)
 
 /** Sends exact bytes, which HTTP clients would normalise. */
 const raw = (bytes: string, keepOpenMs = 1500) => new Promise<{ text: string; ms: number }>((resolve) => {

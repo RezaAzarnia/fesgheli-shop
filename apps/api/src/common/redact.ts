@@ -1,5 +1,7 @@
+import { latinDigits } from '../auth/phone.js'
+
 /** Last line of defence for logs: callers should not log secrets, but a mistake must not leak them. */
-const SECRET_KEY = /pass(word|wd)?|secret|token|cookie|authori[sz]ation|api[-_]?key|otp|^pin$|csrf|session|card|\bpan\b|iban|sheba/i
+const SECRET_KEY = /pass(word|wd)?|secret|token|cookie|authori[sz]ation|api[-_]?key|otp|^pin$|ticket|csrf|session|card|\bpan\b|iban|sheba/i
 const PERSONAL_KEY = /phone|mobile|address|postal|email|national/i
 /** Names that only look like the ones above. */
 const PLAIN_KEY = /^(discard(ed|s)?|passed|(ip|remote|local)_?address)$/i
@@ -8,7 +10,7 @@ const ERROR_CODE = /^(?:E[A-Z]{4,20}|P\d{4}|[A-Z][A-Z\d]*_[A-Z\d_]{1,60})$/
 const isOneTimeCode = (key: string, v: unknown) => /code$/i.test(key) && !/^(?:status|error|exit|reason|bar|country|currency)_?code$/i.test(key) && !(typeof v === 'string' && ERROR_CODE.test(v))
 const isAmount = (key: string, v: unknown) => /(?:rial|toman|amount|price)s?$/i.test(key) && (typeof v === 'number' || typeof v === 'bigint')
 /** What people and providers put between the digits, including invisible direction marks. */
-const GAP = '[\\s()._/\\-\\u2010-\\u2015\\u2212\\u200b-\\u200f\\u202a-\\u202e\\u2060\\u2066-\\u2069]{0,6}'
+const GAP = '[\\s()._/*\\-\\u2010-\\u2015\\u2212\\u200b-\\u200f\\u202a-\\u202e\\u2060\\u2066-\\u2069]{0,6}'
 /** Ids and hashes stay whole: digits inside them can look like a card or a phone number, and a damaged id cannot be traced. */
 const ID = /(?<![\da-f])([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|[\da-f]{64}|[\da-f]{40}|[\da-f]{32})(?![\da-f])/i
 /** Iranian mobile numbers: 09, 98, +98, 0098, "+98 (0)", with or without separators. Without a prefix only as a word of its own that is not an amount. */
@@ -25,18 +27,18 @@ const SECRETS: [RegExp, string][] = [
   [new RegExp(String.raw`\b((?:[\w-]{0,40}(?:password|passwd|secret|token|otp|csrf|api[-_]?key|session[-_]?id)[\w-]{0,40}|(?:[\w-]{0,40}[_-])?(?:pass|passphrase|pwd|pin|sid|ticket|session|private[-_]?key))\\{0,3}["']?\s{0,3}[:=]\s{0,3})(?:${VALUE})`, 'gi'), '$1[redacted]'],
   [/(?<![\w-])eyJ[\w-]+\.[\w-]+\.[\w-]*/g, '[token]'],
   [/(?<![\w-])[\w-]{43}(?![\w-])/g, '[token]'], // our own tokens: 32 random bytes in base64url
-  [/[\w.+-]{1,64}@(?:[a-z0-9-]{1,63}\.){1,4}[a-z]{2,24}\b/gi, '[email]'],
+  [/[\p{L}\p{N}_.+-]{1,64}@(?:[\p{L}\p{N}-]{1,63}\.){1,8}\p{L}[\p{L}\p{N}-]{1,62}/giu, '[email]'],
 ]
 /** Groups of digits, looked for between the ids only. */
 const DIGITS: [RegExp, string][] = [
-  [/((?:(?<!\b(?:status|error|exit)\s)\b(?:(?!(?:status|error|exit|reason|bar)_?code)\w{0,30}code|otp|pin)\b|کد|رمز)[^\d\r\n]{0,20})(?<!\w)\d{4,8}(?![\d\w])/gi, '$1[code]'],
+  [/((?:(?<!\b(?:status|error|exit)\s)\b(?:(?!(?:status|error|exit|reason|bar)_?code)\w{0,30}code|otp|pin)\b|کد|رمز)[^\d\r\n]{0,20})(?<!\w)\d{4,10}(?![\d\w])/gi, '$1[code]'],
   [/(?<![\w-])\d{4,8}(?=\s{1,3}(?:is\s{1,3}(?:your|the\s{1,3}code)\b|کد|رمز))/gi, '[code]'],
   [/(?<!\d)[2-9](?:[ -]?\d){15}(?!\d)/g, '[card]'], // no card starts with 1, but times in microseconds do
   [PHONE, '[phone]'],
+  [/(?<!\d-?)(?:(?:\+|00)98[ -]?(?:\(0\)[ -]?)?\(?|0)[1-8]\d(?:[ ./()-]{0,3}\d){8}(?!\d)/g, '[phone]'], // landlines: 021 8877 6655
 ]
 const MAX_DEPTH = 6
 
-const latinDigits = (s: string) => s.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
 
 export function redactText(text: string): string {
   const all = (rules: [RegExp, string][], from: string) => rules.reduce((t, [re, to]) => t.replace(re, to), from)

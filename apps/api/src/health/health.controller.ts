@@ -1,6 +1,7 @@
 import { Controller, Get, Res, VERSION_NEUTRAL } from '@nestjs/common'
 import { ApiOkResponse, ApiProperty, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger'
 import type { Response } from 'express'
+import { Public } from '../access/access.js'
 import { PrismaService } from '../infra/prisma.service.js'
 import { RedisService } from '../infra/redis.service.js'
 
@@ -14,6 +15,7 @@ class ReadyDto {
 }
 
 @ApiTags('health')
+@Public()
 @Controller({ path: 'health', version: VERSION_NEUTRAL })
 export class HealthController {
   constructor(private readonly db: PrismaService, private readonly redis: RedisService) {}

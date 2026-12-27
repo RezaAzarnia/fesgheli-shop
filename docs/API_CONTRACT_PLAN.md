@@ -1,6 +1,6 @@
 # API contract plan
 
-REST, JSON, `/api/v1`. The OpenAPI file is generated from the code; CI fails if the committed client is out of date or a change breaks the contract.
+REST, JSON, `/api/v1`. Built so far: sign-in, sessions, staff, roles, audit; the exact form is `apps/api/openapi.json`. The rest is a plan. The OpenAPI file is generated from the code; CI fails if the committed client is out of date or a change breaks the contract.
 Swagger UI is off in production.
 
 ## 1. Conventions
@@ -41,7 +41,8 @@ Error shape (RFC 9457 `application/problem+json`):
 | `GET /geo/reverse`, `/geo/search` | Neshan, with validated coordinates, cache and quota | session or guest cart |
 | `POST /auth/otp/request` | Always the same answer, whether or not the number exists | none |
 | `POST /auth/otp/verify` | Sets the session cookie, merges the guest cart | none |
-| `GET /auth/session`, `POST /auth/logout`, `/auth/logout-all` | | customer |
+| `GET /auth/session` | Who is signed in, CSRF token | anyone |
+| `POST /auth/logout`, `/auth/logout-all`; `GET /me/sessions`, `DELETE /me/sessions/{id}` | Sign out, devices | customer |
 | `GET`, `PATCH /me` | Profile. Changing the phone needs a new OTP | customer |
 | `GET`, `POST /me/addresses`; `PATCH`, `DELETE /me/addresses/{id}` | | customer |
 | `GET /me/wishlist`; `PUT`, `DELETE /me/wishlist/{productId}` | | customer |
@@ -73,7 +74,8 @@ All under `/api/v1/admin`, admin cookie, MFA-verified session, one permission pe
 
 | Area | Endpoints | Permission |
 |---|---|---|
-| Auth | `/auth/login`, `/auth/mfa`, `/auth/logout`, `/auth/reauth`, `/me` | n/a |
+| Auth | `/auth/login`, `/auth/mfa`, `/auth/setup/info`, `/auth/setup/finish` | none, rate limited |
+| Own account | `/me`, `/me/sessions`, `/auth/reauth`, `/auth/password`, `/auth/recovery-codes`, `/auth/logout`, `/auth/logout-all` | any staff |
 | Dashboard | `/dashboard/summary`, `/sales`, `/queues`, `/alerts` | `dashboard.read` |
 | Products | CRUD, `/publish`, `/archive`, `/variants:bulk`, `/import` | `catalog.read`, `.write`, `.publish` |
 | Categories, collections, attributes | CRUD, `/reorder` | `catalog.*` |
@@ -87,8 +89,9 @@ All under `/api/v1/admin`, admin cookie, MFA-verified session, one permission pe
 | Content | entries, versions, `/preview`, `/publish`, `/schedule`, `/archive` | `content.write`, `.publish` |
 | Notifications | templates, log, campaigns | `notifications.*` |
 | Reports | `/reports/{name}`, CSV as a background job | `reports.read`, `.export` |
-| Staff and roles | invite, suspend, roles | `staff.manage` |
-| Audit, security | read only | `audit.read`, `security.read` |
+| Staff | list, invite, `/{id}/role`, `/{id}/suspend`, `/{id}/reset-access` | `staff.manage` |
+| Roles | list, `/{code}/permissions` | `roles.manage` |
+| Audit, security events | read only | `audit.read` |
 | Settings | grouped keys, versioned | `settings.write` |
 
 Status changes go through `POST /orders/{id}/transitions { "to": "PACKED", "version": 4 }`, never by editing a status field.

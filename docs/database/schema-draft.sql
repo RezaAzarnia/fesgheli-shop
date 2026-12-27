@@ -6,6 +6,8 @@
 -- Checked by docs/database/check-schema.mjs.
 
 -- ───────────── identity: customers ─────────────
+-- Customers, staff, roles and sessions are BUILT: migration 20261226160000_identity is the truth. It differs in details
+-- (roles are keyed by code, invitation and recovery columns). This part stays only so that the draft loads as a whole.
 CREATE TABLE customers (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   phone text NOT NULL UNIQUE CHECK (phone ~ '^\+989[0-9]{9}$'),   -- canonical E.164

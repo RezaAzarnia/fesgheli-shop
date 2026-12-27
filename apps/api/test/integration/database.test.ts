@@ -8,7 +8,7 @@ const audit = `INSERT INTO audit_logs(action,entity_type,entity_id,request_id) V
 describe('migration on an empty database', () => {
   it('created exactly the expected tables', () => asMigrator(async (c) => {
     const { rows } = await c.query(`SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY 1`)
-    expect(rows.map((r) => r.table_name)).toEqual(['_prisma_migrations', 'audit_logs', 'cities', 'provinces', 'security_events', 'store_settings'])
+    expect(rows.map((r) => r.table_name)).toEqual(['_prisma_migrations', 'audit_logs', 'cities', 'customer_sessions', 'customers', 'provinces', 'role_permissions', 'roles', 'security_events', 'staff_sessions', 'staff_users', 'store_settings'])
   }))
   // That it matches schema.prisma is checked by test/schema-drift.mjs, a step of its own in "npm test" and in CI.
   it('uses UTF-8 and UTC', () => asApp(async (c) => {
@@ -28,6 +28,10 @@ describe('least privilege of the runtime role', () => {
     ['delete the audit log', 'DELETE FROM audit_logs'],
     ['delete security events', 'DELETE FROM security_events'],
     ['change reference data', `INSERT INTO provinces VALUES (99,'x')`],
+    ['delete a staff account', 'DELETE FROM staff_users'],
+    ['delete a customer', 'DELETE FROM customers'],
+    ['invent a role', `INSERT INTO roles VALUES ('god','x')`],
+    ['rename the owner role', `UPDATE roles SET name='x'`],
     ['delete settings', 'DELETE FROM store_settings'],
     ['read migration history', 'SELECT * FROM _prisma_migrations'],
     ['create a role', 'CREATE ROLE x'],
