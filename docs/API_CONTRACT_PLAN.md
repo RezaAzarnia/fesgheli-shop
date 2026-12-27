@@ -81,6 +81,8 @@ All under `/api/v1/admin`, admin cookie, MFA-verified session, one permission pe
 | Categories, collections, attributes | CRUD, `/reorder` | `catalog.*` |
 | Media | `POST /media`, `GET`, `PATCH`; unused files are removed by a job | `catalog.write` |
 | Inventory | levels, movements, `/adjustments`, `/receipts` | `inventory.read`, `.adjust` |
+| Purchasing, expenses | `/suppliers`, `/purchases`, `/purchases/{id}/receipts`, `/expenses`, `/expenses/{id}/void` | `purchases.manage`, `expenses.manage` |
+| Import, export | `/data-jobs`, `/data-jobs/exports` | `catalog.import`, plus `prices.write` or `inventory.adjust` by column |
 | Orders | list, detail, `/transitions`, `/notes`, `/export` | `orders.read`, `.fulfil`, `.cancel`, `.export` |
 | Customers | list, detail, `/block`, `/sessions:revoke`, `/reveal-contact` | `customers.read`, `.manage`, `.pii` |
 | Payments | attempts, `/recheck`, reconciliation | `payments.read`, `.recheck` |
