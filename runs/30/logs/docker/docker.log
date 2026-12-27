@@ -1,0 +1,1024 @@
+#1 [internal] load local bake definitions
+#1 reading from stdin 802B done
+#1 DONE 0.0s
+
+#2 [migrate internal] load build definition from Dockerfile
+#2 transferring dockerfile: 2.30kB done
+#2 DONE 0.0s
+
+#3 [migrate internal] load metadata for docker.io/library/node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+#3 ...
+
+#4 [auth] library/node:pull token for registry-1.docker.io
+#4 DONE 0.0s
+
+#3 [migrate internal] load metadata for docker.io/library/node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+#3 DONE 0.9s
+
+#5 [api internal] load .dockerignore
+#5 transferring context: 83B done
+#5 DONE 0.0s
+
+#6 [migrate base 1/3] FROM docker.io/library/node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+#6 resolve docker.io/library/node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 done
+#6 ...
+
+#7 [migrate internal] load build context
+#7 transferring context: 555.36kB 0.0s done
+#7 DONE 0.1s
+
+#6 [migrate base 1/3] FROM docker.io/library/node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+#6 sha256:98f9bb5782a822b7a796239bc6f7d3d649566e92eaa07bdd0ba0abbd7539b634 6.71kB / 6.71kB done
+#6 sha256:4f533ded413922a274cb1da49863b31e97ccade8007d1238b7644a7534bc3200 28.25MB / 28.25MB 0.1s done
+#6 sha256:21ff4e041fa993ea35ea558c0d0783fb437633975d687cb2d714d11efeb38169 0B / 3.31kB 0.2s
+#6 sha256:cc47635974ae4b586f273eb7cc56676c81b742cc6d2bec0e1e69496749c9847b 15.73MB / 51.31MB 0.2s
+#6 sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 3.93kB / 3.93kB done
+#6 sha256:1e2a191da7ef812346099744c3eabe9206ad21fdde53e9c2f5d2eaa76aeb60e0 1.93kB / 1.93kB done
+#6 sha256:6f708f0e62c1c673baa71af0a1dca281e4132ffe0a54caf100c31fd5b2f92389 0B / 1.71MB 0.2s
+#6 sha256:4f533ded413922a274cb1da49863b31e97ccade8007d1238b7644a7534bc3200 28.25MB / 28.25MB 0.1s done
+#6 sha256:21ff4e041fa993ea35ea558c0d0783fb437633975d687cb2d714d11efeb38169 3.31kB / 3.31kB 0.3s done
+#6 sha256:cc47635974ae4b586f273eb7cc56676c81b742cc6d2bec0e1e69496749c9847b 36.70MB / 51.31MB 0.3s
+#6 sha256:6f708f0e62c1c673baa71af0a1dca281e4132ffe0a54caf100c31fd5b2f92389 1.71MB / 1.71MB 0.3s
+#6 extracting sha256:4f533ded413922a274cb1da49863b31e97ccade8007d1238b7644a7534bc3200 0.1s
+#6 sha256:a2d57af1fc400d862562c5903536c9449853363937c899bd13d7e7730fb61a0c 0B / 447B 0.3s
+#6 sha256:cc47635974ae4b586f273eb7cc56676c81b742cc6d2bec0e1e69496749c9847b 51.31MB / 51.31MB 0.3s done
+#6 sha256:6f708f0e62c1c673baa71af0a1dca281e4132ffe0a54caf100c31fd5b2f92389 1.71MB / 1.71MB 0.3s done
+#6 sha256:a2d57af1fc400d862562c5903536c9449853363937c899bd13d7e7730fb61a0c 447B / 447B 0.4s done
+#6 extracting sha256:4f533ded413922a274cb1da49863b31e97ccade8007d1238b7644a7534bc3200 1.3s done
+#6 extracting sha256:4f533ded413922a274cb1da49863b31e97ccade8007d1238b7644a7534bc3200 1.3s done
+#6 extracting sha256:21ff4e041fa993ea35ea558c0d0783fb437633975d687cb2d714d11efeb38169 done
+#6 extracting sha256:cc47635974ae4b586f273eb7cc56676c81b742cc6d2bec0e1e69496749c9847b
+#6 extracting sha256:cc47635974ae4b586f273eb7cc56676c81b742cc6d2bec0e1e69496749c9847b 1.6s done
+#6 extracting sha256:6f708f0e62c1c673baa71af0a1dca281e4132ffe0a54caf100c31fd5b2f92389
+#6 extracting sha256:6f708f0e62c1c673baa71af0a1dca281e4132ffe0a54caf100c31fd5b2f92389 0.0s done
+#6 extracting sha256:a2d57af1fc400d862562c5903536c9449853363937c899bd13d7e7730fb61a0c done
+#6 DONE 4.5s
+
+#8 [api base 2/3] WORKDIR /app
+#8 DONE 0.0s
+
+#9 [migrate base 3/3] COPY package.json package-lock.json ./
+#9 DONE 0.0s
+
+#10 [migrate build 1/6] RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+#10 0.468 Get:1 http://deb.debian.org/debian bookworm InRelease [151 kB]
+#10 0.498 Get:2 http://deb.debian.org/debian bookworm-updates InRelease [55.4 kB]
+#10 0.498 Get:3 http://deb.debian.org/debian-security bookworm-security InRelease [34.8 kB]
+#10 ...
+
+#11 [api runtime 3/8] RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn* /usr/local/bin/yarn*
+#11 DONE 0.7s
+
+#12 [api runtime 4/8] COPY package.json ./
+#12 DONE 0.1s
+
+#10 [migrate build 1/6] RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+#10 0.628 Get:4 http://deb.debian.org/debian bookworm/main amd64 Packages [8790 kB]
+#10 0.904 Get:5 http://deb.debian.org/debian bookworm-updates/main amd64 Packages [6924 B]
+#10 1.054 Get:6 http://deb.debian.org/debian-security bookworm-security/main amd64 Packages [391 kB]
+#10 1.997 Fetched 9429 kB in 2s (6099 kB/s)
+#10 1.997 Reading package lists...
+#10 2.905 Reading package lists...
+#10 3.734 Building dependency tree...
+#10 3.939 Reading state information...
+#10 4.125 The following additional packages will be installed:
+#10 4.125   libssl3
+#10 4.126 Suggested packages:
+#10 4.126   ca-certificates
+#10 4.155 The following NEW packages will be installed:
+#10 4.157   libssl3 openssl
+#10 4.194 0 upgraded, 2 newly installed, 0 to remove and 0 not upgraded.
+#10 4.194 Need to get 3482 kB of archives.
+#10 4.194 After this operation, 8558 kB of additional disk space will be used.
+#10 4.194 Get:1 http://deb.debian.org/debian-security bookworm-security/main amd64 libssl3 amd64 3.0.22-1~deb12u2 [2040 kB]
+#10 4.207 Get:2 http://deb.debian.org/debian-security bookworm-security/main amd64 openssl amd64 3.0.22-1~deb12u2 [1442 kB]
+#10 4.394 debconf: delaying package configuration, since apt-utils is not installed
+#10 4.431 Fetched 3482 kB in 0s (73.2 MB/s)
+#10 4.463 Selecting previously unselected package libssl3:amd64.
+#10 4.463 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6096 files and directories currently installed.)
+#10 4.471 Preparing to unpack .../libssl3_3.0.22-1~deb12u2_amd64.deb ...
+#10 4.475 Unpacking libssl3:amd64 (3.0.22-1~deb12u2) ...
+#10 4.712 Selecting previously unselected package openssl.
+#10 4.718 Preparing to unpack .../openssl_3.0.22-1~deb12u2_amd64.deb ...
+#10 4.723 Unpacking openssl (3.0.22-1~deb12u2) ...
+#10 4.998 Setting up libssl3:amd64 (3.0.22-1~deb12u2) ...
+#10 5.005 Setting up openssl (3.0.22-1~deb12u2) ...
+#10 5.016 Processing triggers for libc-bin (2.36-9+deb12u15) ...
+#10 DONE 5.3s
+
+#13 [migrate build 2/6] RUN npm ci --no-fund
+#13 ...
+
+#14 [api packages 1/1] RUN npm ci --omit=dev --omit=optional --ignore-scripts --no-fund
+#14 17.78 
+#14 17.78 added 166 packages, and audited 167 packages in 17s
+#14 17.78 
+#14 17.78 found 0 vulnerabilities
+#14 17.79 npm notice
+#14 17.79 npm notice New major version of npm available! 11.21.3 -> 12.2.3
+#14 17.79 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#14 17.79 npm notice To update run: npm install -g npm@12.2.3
+#14 17.79 npm notice
+#14 DONE 20.6s
+
+#13 [migrate build 2/6] RUN npm ci --no-fund
+#13 ...
+
+#15 [api runtime 5/8] COPY --from=packages /app/node_modules ./node_modules
+#15 DONE 5.8s
+
+#13 [migrate build 2/6] RUN npm ci --no-fund
+#13 26.77 
+#13 26.77 added 367 packages, and audited 368 packages in 26s
+#13 26.78 
+#13 26.78 found 0 vulnerabilities
+#13 26.78 npm warn install-scripts 3 packages have install scripts not yet covered by allowScripts:
+#13 26.78 npm warn install-scripts   @prisma/engines@7.10.1 (postinstall: node scripts/postinstall.js)
+#13 26.78 npm warn install-scripts   @scarf/scarf@1.4.0 (postinstall: node ./report.js)
+#13 26.78 npm warn install-scripts   prisma@7.10.1 (preinstall: node scripts/preinstall-entry.js)
+#13 26.78 npm warn install-scripts
+#13 26.78 npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+#13 26.78 npm notice
+#13 26.78 npm notice New major version of npm available! 11.21.3 -> 12.2.3
+#13 26.78 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#13 26.78 npm notice To update run: npm install -g npm@12.2.3
+#13 26.78 npm notice
+#13 DONE 27.2s
+
+#16 [api build 3/6] COPY prisma ./prisma
+#16 DONE 0.0s
+
+#17 [migrate build 4/6] COPY prisma.config.ts tsconfig.json tsconfig.build.json ./
+#17 DONE 0.0s
+
+#18 [migrate build 5/6] COPY src ./src
+#18 DONE 0.0s
+
+#19 [migrate build 6/6] RUN npm run build
+#19 0.250 
+#19 0.250 > fesgheli-api@0.1.0 build
+#19 0.250 > prisma generate && tsc -p tsconfig.build.json
+#19 0.250 
+#19 1.294 Loaded Prisma config from prisma.config.ts.
+#19 1.294 
+#19 1.448 Prisma schema loaded from prisma/schema.prisma.
+#19 2.055 
+#19 2.055 ✔ Generated Prisma Client (7.10.1) to ./src/generated/prisma in 427ms
+#19 2.055 
+#19 DONE 9.3s
+
+#20 [migrate] exporting to image
+#20 exporting layers
+#20 ...
+
+#21 [api runtime 6/8] COPY --from=build /app/node_modules/@img ./node_modules/@img
+#21 DONE 0.5s
+
+#22 [api runtime 7/8] RUN ["node", "-e", "require('sharp')({create:{width:9,height:9,channels:3,background:'#fff'}}).webp().toBuffer().then(b=>{if(!b.length)process.exit(1)})"]
+#22 DONE 0.6s
+
+#20 [migrate] exporting to image
+#20 ...
+
+#23 [api runtime 8/8] COPY --from=build /app/dist ./dist
+#23 DONE 0.2s
+
+#24 [api] exporting to image
+#24 exporting layers 5.6s done
+#24 writing image sha256:7c2baa4892b593cfe6858a08ab1b4126e98904a80175f2dfd2bfcacf9012c973 done
+#24 naming to docker.io/library/fesgheli-api:local done
+#24 DONE 5.6s
+
+#20 [migrate] exporting to image
+#20 ...
+
+#25 [api] resolving provenance for metadata file
+#25 DONE 0.0s
+
+#20 [migrate] exporting to image
+#20 exporting layers 12.7s done
+#20 writing image sha256:409407a5eb92ce774e28e2d3bc20a9e400ab7dae68e53a6d34f879bd7141c73e done
+#20 naming to docker.io/library/fesgheli-check-2144-migrate done
+#20 DONE 12.7s
+
+#26 [migrate] resolving provenance for metadata file
+#26 DONE 0.0s
+ api  Built
+ migrate  Built
+ redis Pulling 
+ postgres Pulling 
+ 4f533ded4139 Already exists 
+ b5ca8a349b39 Pulling fs layer 
+ 1f86ac145184 Pulling fs layer 
+ 8eb49a02cbe3 Pulling fs layer 
+ 9d8670315b69 Pulling fs layer 
+ dacb360d567f Pulling fs layer 
+ 95c5cf0fec37 Pulling fs layer 
+ 523a4a741981 Pulling fs layer 
+ 17a25107009a Pulling fs layer 
+ 2413dc088e5c Pulling fs layer 
+ ac36b8154919 Pulling fs layer 
+ 2189c7097eed Pulling fs layer 
+ 9d8670315b69 Waiting 
+ 17a25107009a Waiting 
+ dacb360d567f Waiting 
+ 95c5cf0fec37 Waiting 
+ 2413dc088e5c Waiting 
+ 523a4a741981 Waiting 
+ ac36b8154919 Waiting 
+ 2189c7097eed Waiting 
+ 4f533ded4139 Already exists 
+ 84c4b9d8558b Pulling fs layer 
+ df2b17a893da Pulling fs layer 
+ d930b0259701 Pulling fs layer 
+ f164efa5e3b6 Pulling fs layer 
+ 4f4fb700ef54 Pulling fs layer 
+ 319c56735db7 Pulling fs layer 
+ 84c4b9d8558b Waiting 
+ df2b17a893da Waiting 
+ d930b0259701 Waiting 
+ f164efa5e3b6 Waiting 
+ 4f4fb700ef54 Waiting 
+ 319c56735db7 Waiting 
+ 1f86ac145184 Downloading [>                                                  ]  48.55kB/4.534MB
+ 8eb49a02cbe3 Downloading [>                                                  ]  15.79kB/1.251MB
+ b5ca8a349b39 Downloading [==================================================>]  1.326kB/1.326kB
+ b5ca8a349b39 Verifying Checksum 
+ b5ca8a349b39 Download complete 
+ b5ca8a349b39 Extracting [==================================================>]  1.326kB/1.326kB
+ b5ca8a349b39 Extracting [==================================================>]  1.326kB/1.326kB
+ 8eb49a02cbe3 Verifying Checksum 
+ 8eb49a02cbe3 Download complete 
+ 1f86ac145184 Verifying Checksum 
+ 1f86ac145184 Download complete 
+ b5ca8a349b39 Pull complete 
+ 1f86ac145184 Extracting [>                                                  ]  65.54kB/4.534MB
+ 1f86ac145184 Extracting [================================================>  ]  4.391MB/4.534MB
+ 1f86ac145184 Extracting [==================================================>]  4.534MB/4.534MB
+ 9d8670315b69 Downloading [>                                                  ]  81.32kB/8.067MB
+ 1f86ac145184 Pull complete 
+ 8eb49a02cbe3 Extracting [=>                                                 ]  32.77kB/1.251MB
+ dacb360d567f Downloading [>                                                  ]  15.79kB/1.197MB
+ 95c5cf0fec37 Downloading [==================================================>]     116B/116B
+ 95c5cf0fec37 Verifying Checksum 
+ 95c5cf0fec37 Download complete 
+ dacb360d567f Verifying Checksum 
+ dacb360d567f Download complete 
+ 9d8670315b69 Verifying Checksum 
+ 9d8670315b69 Download complete 
+ 8eb49a02cbe3 Extracting [==================================================>]  1.251MB/1.251MB
+ 8eb49a02cbe3 Pull complete 
+ 9d8670315b69 Extracting [>                                                  ]   98.3kB/8.067MB
+ 9d8670315b69 Extracting [=======================>                           ]  3.834MB/8.067MB
+ 523a4a741981 Downloading [==================================================>]   3.14kB/3.14kB
+ 523a4a741981 Verifying Checksum 
+ 523a4a741981 Download complete 
+ 17a25107009a Downloading [>                                                  ]  537.8kB/120.3MB
+ 2413dc088e5c Downloading [=========>                                         ]  3.501kB/19.32kB
+ 2413dc088e5c Downloading [==================================================>]  19.32kB/19.32kB
+ 2413dc088e5c Verifying Checksum 
+ 2413dc088e5c Download complete 
+ 9d8670315b69 Extracting [================================>                  ]  5.308MB/8.067MB
+ 17a25107009a Downloading [==========>                                        ]  24.59MB/120.3MB
+ 9d8670315b69 Extracting [======================================>            ]  6.193MB/8.067MB
+ 17a25107009a Downloading [==================>                                ]  44.36MB/120.3MB
+ 9d8670315b69 Extracting [===============================================>   ]  7.668MB/8.067MB
+ ac36b8154919 Downloading [============================>                      ]  3.502kB/6.173kB
+ ac36b8154919 Downloading [==================================================>]  6.173kB/6.173kB
+ ac36b8154919 Download complete 
+ 2189c7097eed Downloading [==================================================>]     186B/186B
+ 2189c7097eed Verifying Checksum 
+ 2189c7097eed Download complete 
+ 9d8670315b69 Extracting [==================================================>]  8.067MB/8.067MB
+ 9d8670315b69 Pull complete 
+ dacb360d567f Extracting [=>                                                 ]  32.77kB/1.197MB
+ 17a25107009a Downloading [===========================>                       ]  65.21MB/120.3MB
+ dacb360d567f Extracting [==========>                                        ]  262.1kB/1.197MB
+ 17a25107009a Downloading [===================================>               ]  85.56MB/120.3MB
+ dacb360d567f Extracting [==================================================>]  1.197MB/1.197MB
+ dacb360d567f Extracting [==================================================>]  1.197MB/1.197MB
+ 84c4b9d8558b Downloading [==================================================>]  1.102kB/1.102kB
+ 84c4b9d8558b Verifying Checksum 
+ 84c4b9d8558b Download complete 
+ 84c4b9d8558b Extracting [==================================================>]  1.102kB/1.102kB
+ 84c4b9d8558b Extracting [==================================================>]  1.102kB/1.102kB
+ df2b17a893da Downloading [==================================================>]     873B/873B
+ df2b17a893da Verifying Checksum 
+ df2b17a893da Download complete 
+ 17a25107009a Downloading [=============================================>     ]  108.5MB/120.3MB
+ 17a25107009a Verifying Checksum 
+ 17a25107009a Download complete 
+ f164efa5e3b6 Downloading [==================================================>]      97B/97B
+ f164efa5e3b6 Verifying Checksum 
+ f164efa5e3b6 Download complete 
+ dacb360d567f Pull complete 
+ d930b0259701 Downloading [>                                                  ]  261.5kB/24.6MB
+ 95c5cf0fec37 Extracting [==================================================>]     116B/116B
+ 95c5cf0fec37 Extracting [==================================================>]     116B/116B
+ 84c4b9d8558b Pull complete 
+ df2b17a893da Extracting [==================================================>]     873B/873B
+ df2b17a893da Extracting [==================================================>]     873B/873B
+ 95c5cf0fec37 Pull complete 
+ 523a4a741981 Extracting [==================================================>]   3.14kB/3.14kB
+ 523a4a741981 Extracting [==================================================>]   3.14kB/3.14kB
+ 4f4fb700ef54 Downloading [==================================================>]      32B/32B
+ 4f4fb700ef54 Verifying Checksum 
+ 4f4fb700ef54 Download complete 
+ 523a4a741981 Pull complete 
+ df2b17a893da Pull complete 
+ d930b0259701 Downloading [=======================================>           ]  19.66MB/24.6MB
+ d930b0259701 Verifying Checksum 
+ d930b0259701 Download complete 
+ d930b0259701 Extracting [>                                                  ]  262.1kB/24.6MB
+ 17a25107009a Extracting [>                                                  ]  557.1kB/120.3MB
+ 319c56735db7 Downloading [==================================================>]  2.191kB/2.191kB
+ 319c56735db7 Verifying Checksum 
+ 319c56735db7 Download complete 
+ d930b0259701 Extracting [==========>                                        ]  5.243MB/24.6MB
+ 17a25107009a Extracting [=>                                                 ]  2.785MB/120.3MB
+ d930b0259701 Extracting [====================>                              ]  9.961MB/24.6MB
+ 17a25107009a Extracting [==>                                                ]  6.685MB/120.3MB
+ d930b0259701 Extracting [=============================>                     ]  14.42MB/24.6MB
+ 17a25107009a Extracting [===>                                               ]   9.47MB/120.3MB
+ d930b0259701 Extracting [===================================>               ]  17.56MB/24.6MB
+ 17a25107009a Extracting [====>                                              ]  10.58MB/120.3MB
+ d930b0259701 Extracting [============================================>      ]  21.76MB/24.6MB
+ d930b0259701 Extracting [==================================================>]   24.6MB/24.6MB
+ 17a25107009a Extracting [=====>                                             ]  12.81MB/120.3MB
+ 17a25107009a Extracting [=====>                                             ]  13.93MB/120.3MB
+ d930b0259701 Pull complete 
+ f164efa5e3b6 Extracting [==================================================>]      97B/97B
+ f164efa5e3b6 Extracting [==================================================>]      97B/97B
+ f164efa5e3b6 Pull complete 
+ 17a25107009a Extracting [=======>                                           ]  17.27MB/120.3MB
+ 4f4fb700ef54 Extracting [==================================================>]      32B/32B
+ 4f4fb700ef54 Extracting [==================================================>]      32B/32B
+ 4f4fb700ef54 Pull complete 
+ 319c56735db7 Extracting [==================================================>]  2.191kB/2.191kB
+ 319c56735db7 Extracting [==================================================>]  2.191kB/2.191kB
+ 319c56735db7 Pull complete 
+ redis Pulled 
+ 17a25107009a Extracting [=======>                                           ]  18.38MB/120.3MB
+ 17a25107009a Extracting [=========>                                         ]   23.4MB/120.3MB
+ 17a25107009a Extracting [==========>                                        ]  25.07MB/120.3MB
+ 17a25107009a Extracting [============>                                      ]  28.97MB/120.3MB
+ 17a25107009a Extracting [===============>                                   ]  36.77MB/120.3MB
+ 17a25107009a Extracting [==================>                                ]  44.56MB/120.3MB
+ 17a25107009a Extracting [=====================>                             ]  51.81MB/120.3MB
+ 17a25107009a Extracting [========================>                          ]  57.93MB/120.3MB
+ 17a25107009a Extracting [=========================>                         ]  62.39MB/120.3MB
+ 17a25107009a Extracting [============================>                      ]  67.96MB/120.3MB
+ 17a25107009a Extracting [===============================>                   ]   75.2MB/120.3MB
+ 17a25107009a Extracting [==================================>                ]  82.44MB/120.3MB
+ 17a25107009a Extracting [=====================================>             ]  89.13MB/120.3MB
+ 17a25107009a Extracting [========================================>          ]  96.93MB/120.3MB
+ 17a25107009a Extracting [=========================================>         ]  100.8MB/120.3MB
+ 17a25107009a Extracting [===========================================>       ]  104.2MB/120.3MB
+ 17a25107009a Extracting [============================================>      ]  107.5MB/120.3MB
+ 17a25107009a Extracting [==============================================>    ]  110.9MB/120.3MB
+ 17a25107009a Extracting [===============================================>   ]  114.2MB/120.3MB
+ 17a25107009a Extracting [===============================================>   ]  115.3MB/120.3MB
+ 17a25107009a Extracting [================================================>  ]    117MB/120.3MB
+ 17a25107009a Extracting [=================================================> ]  118.7MB/120.3MB
+ 17a25107009a Extracting [=================================================> ]  119.8MB/120.3MB
+ 17a25107009a Extracting [==================================================>]  120.3MB/120.3MB
+ 17a25107009a Pull complete 
+ 2413dc088e5c Extracting [==================================================>]  19.32kB/19.32kB
+ 2413dc088e5c Extracting [==================================================>]  19.32kB/19.32kB
+ 2413dc088e5c Pull complete 
+ ac36b8154919 Extracting [==================================================>]  6.173kB/6.173kB
+ ac36b8154919 Extracting [==================================================>]  6.173kB/6.173kB
+ ac36b8154919 Pull complete 
+ 2189c7097eed Extracting [==================================================>]     186B/186B
+ 2189c7097eed Extracting [==================================================>]     186B/186B
+ 2189c7097eed Pull complete 
+ postgres Pulled 
+ Network fesgheli-check-2144_data  Creating
+ Network fesgheli-check-2144_data  Created
+ Network fesgheli-check-2144_edge  Creating
+ Network fesgheli-check-2144_edge  Created
+ Volume "fesgheli-check-2144_redis"  Creating
+ Volume "fesgheli-check-2144_redis"  Created
+ Volume "fesgheli-check-2144_postgres"  Creating
+ Volume "fesgheli-check-2144_postgres"  Created
+ Container fesgheli-check-2144-redis-1  Creating
+ Container fesgheli-check-2144-postgres-1  Creating
+ Container fesgheli-check-2144-redis-1  Created
+ Container fesgheli-check-2144-postgres-1  Created
+ Container fesgheli-check-2144-migrate-1  Creating
+ Container fesgheli-check-2144-migrate-1  Created
+ Container fesgheli-check-2144-api-1  Creating
+ Container fesgheli-check-2144-worker-1  Creating
+ Container fesgheli-check-2144-api-1  Created
+ Container fesgheli-check-2144-worker-1  Created
+ Container fesgheli-check-2144-redis-1  Starting
+ Container fesgheli-check-2144-postgres-1  Starting
+ Container fesgheli-check-2144-postgres-1  Started
+ Container fesgheli-check-2144-postgres-1  Waiting
+ Container fesgheli-check-2144-redis-1  Started
+ Container fesgheli-check-2144-postgres-1  Healthy
+ Container fesgheli-check-2144-migrate-1  Starting
+ Container fesgheli-check-2144-migrate-1  Started
+ Container fesgheli-check-2144-redis-1  Waiting
+ Container fesgheli-check-2144-migrate-1  Waiting
+ Container fesgheli-check-2144-redis-1  Waiting
+ Container fesgheli-check-2144-migrate-1  Waiting
+ Container fesgheli-check-2144-redis-1  Healthy
+ Container fesgheli-check-2144-redis-1  Healthy
+ Container fesgheli-check-2144-migrate-1  Exited
+ Container fesgheli-check-2144-api-1  Starting
+ Container fesgheli-check-2144-migrate-1  Exited
+ Container fesgheli-check-2144-worker-1  Starting
+ Container fesgheli-check-2144-worker-1  Started
+ Container fesgheli-check-2144-api-1  Started
+ Container fesgheli-check-2144-migrate-1  Waiting
+ Container fesgheli-check-2144-api-1  Waiting
+ Container fesgheli-check-2144-worker-1  Waiting
+ Container fesgheli-check-2144-postgres-1  Waiting
+ Container fesgheli-check-2144-redis-1  Waiting
+ Container fesgheli-check-2144-redis-1  Healthy
+ Container fesgheli-check-2144-migrate-1  Exited
+ Container fesgheli-check-2144-postgres-1  Healthy
+ Container fesgheli-check-2144-worker-1  Healthy
+ Container fesgheli-check-2144-api-1  Healthy
+PASS image builds, migrations run, API and worker are healthy
+PASS not root, read-only file system
+PASS no development files or secrets in the image
+PASS only the API has a port, on localhost
+PASS the database network is closed
+ Container fesgheli-check-2144-redis-1  Stopping
+ Container fesgheli-check-2144-redis-1  Stopped
+ Container fesgheli-check-2144-redis-1  Starting
+ Container fesgheli-check-2144-redis-1  Started
+PASS recovers after Redis was down
+ Container fesgheli-check-2144-worker-1  Stopping
+ Container fesgheli-check-2144-api-1  Stopping
+ Container fesgheli-check-2144-worker-1  Stopped
+ Container fesgheli-check-2144-api-1  Stopped
+PASS graceful stop (0s)
+ Container fesgheli-check-2144-worker-1  Stopping
+ Container fesgheli-check-2144-api-1  Stopping
+ Container fesgheli-check-2144-api-1  Stopped
+ Container fesgheli-check-2144-api-1  Removing
+ Container fesgheli-check-2144-worker-1  Stopped
+ Container fesgheli-check-2144-worker-1  Removing
+ Container fesgheli-check-2144-worker-1  Removed
+ Container fesgheli-check-2144-api-1  Removed
+ Container fesgheli-check-2144-migrate-1  Stopping
+ Container fesgheli-check-2144-redis-1  Stopping
+ Container fesgheli-check-2144-migrate-1  Stopped
+ Container fesgheli-check-2144-migrate-1  Removing
+ Container fesgheli-check-2144-migrate-1  Removed
+ Container fesgheli-check-2144-postgres-1  Stopping
+ Container fesgheli-check-2144-postgres-1  Stopped
+ Container fesgheli-check-2144-postgres-1  Removing
+ Container fesgheli-check-2144-postgres-1  Removed
+ Container fesgheli-check-2144-redis-1  Stopped
+ Container fesgheli-check-2144-redis-1  Removing
+ Container fesgheli-check-2144-redis-1  Removed
+ Network fesgheli-check-2144_edge  Removing
+ Network fesgheli-check-2144_data  Removing
+ Network fesgheli-check-2144_edge  Removed
+ Network fesgheli-check-2144_data  Removed
+ Network fesgheli-check-2144_data  Creating
+ Network fesgheli-check-2144_data  Created
+ Network fesgheli-check-2144_edge  Creating
+ Network fesgheli-check-2144_edge  Created
+ Container fesgheli-check-2144-redis-1  Creating
+ Container fesgheli-check-2144-postgres-1  Creating
+ Container fesgheli-check-2144-postgres-1  Created
+ Container fesgheli-check-2144-redis-1  Created
+ Container fesgheli-check-2144-migrate-1  Creating
+ Container fesgheli-check-2144-migrate-1  Created
+ Container fesgheli-check-2144-worker-1  Creating
+ Container fesgheli-check-2144-api-1  Creating
+ Container fesgheli-check-2144-api-1  Created
+ Container fesgheli-check-2144-worker-1  Created
+ Container fesgheli-check-2144-redis-1  Starting
+ Container fesgheli-check-2144-postgres-1  Starting
+ Container fesgheli-check-2144-postgres-1  Started
+ Container fesgheli-check-2144-postgres-1  Waiting
+ Container fesgheli-check-2144-redis-1  Started
+ Container fesgheli-check-2144-postgres-1  Healthy
+ Container fesgheli-check-2144-migrate-1  Starting
+ Container fesgheli-check-2144-migrate-1  Started
+ Container fesgheli-check-2144-redis-1  Waiting
+ Container fesgheli-check-2144-migrate-1  Waiting
+ Container fesgheli-check-2144-migrate-1  Waiting
+ Container fesgheli-check-2144-redis-1  Waiting
+ Container fesgheli-check-2144-redis-1  Healthy
+ Container fesgheli-check-2144-redis-1  Healthy
+ Container fesgheli-check-2144-migrate-1  Exited
+ Container fesgheli-check-2144-api-1  Starting
+ Container fesgheli-check-2144-migrate-1  Exited
+ Container fesgheli-check-2144-worker-1  Starting
+ Container fesgheli-check-2144-worker-1  Started
+ Container fesgheli-check-2144-api-1  Started
+ Container fesgheli-check-2144-worker-1  Waiting
+ Container fesgheli-check-2144-postgres-1  Waiting
+ Container fesgheli-check-2144-redis-1  Waiting
+ Container fesgheli-check-2144-migrate-1  Waiting
+ Container fesgheli-check-2144-api-1  Waiting
+ Container fesgheli-check-2144-postgres-1  Healthy
+ Container fesgheli-check-2144-redis-1  Healthy
+ Container fesgheli-check-2144-migrate-1  Exited
+ Container fesgheli-check-2144-worker-1  Healthy
+ Container fesgheli-check-2144-api-1  Healthy
+PASS data survives new containers
+ Container fesgheli-check-2144-worker-1  Stopping
+ Container fesgheli-check-2144-api-1  Stopping
+ Container fesgheli-check-2144-worker-1  Stopped
+ Container fesgheli-check-2144-worker-1  Removing
+ Container fesgheli-check-2144-api-1  Stopped
+ Container fesgheli-check-2144-api-1  Removing
+ Container fesgheli-check-2144-worker-1  Removed
+ Container fesgheli-check-2144-api-1  Removed
+ Container fesgheli-check-2144-redis-1  Stopping
+ Container fesgheli-check-2144-migrate-1  Stopping
+ Container fesgheli-check-2144-migrate-1  Stopped
+ Container fesgheli-check-2144-migrate-1  Removing
+ Container fesgheli-check-2144-migrate-1  Removed
+ Container fesgheli-check-2144-postgres-1  Stopping
+ Container fesgheli-check-2144-postgres-1  Stopped
+ Container fesgheli-check-2144-postgres-1  Removing
+ Container fesgheli-check-2144-postgres-1  Removed
+ Container fesgheli-check-2144-redis-1  Stopped
+ Container fesgheli-check-2144-redis-1  Removing
+ Container fesgheli-check-2144-redis-1  Removed
+ Network fesgheli-check-2144_data  Removing
+ Network fesgheli-check-2144_edge  Removing
+ Network fesgheli-check-2144_data  Removed
+ Network fesgheli-check-2144_edge  Removed
+ proxy Pulling 
+ 881fc932939e Pulling fs layer 
+ 4f92eff53a2d Pulling fs layer 
+ ef7bd89cd7e7 Pulling fs layer 
+ bc6d69485e49 Pulling fs layer 
+ 5f0600ea5adb Pulling fs layer 
+ c189d51be3ff Pulling fs layer 
+ e38ccb9e5447 Pulling fs layer 
+ 39a3c6f8fe82 Pulling fs layer 
+ 5f0600ea5adb Waiting 
+ c189d51be3ff Waiting 
+ e38ccb9e5447 Waiting 
+ 39a3c6f8fe82 Waiting 
+ bc6d69485e49 Waiting 
+ 881fc932939e Downloading [>                                                  ]  48.51kB/3.854MB
+ 4f92eff53a2d Downloading [>                                                  ]  48.55kB/4.363MB
+ ef7bd89cd7e7 Downloading [==================================================>]     628B/628B
+ ef7bd89cd7e7 Verifying Checksum 
+ ef7bd89cd7e7 Download complete 
+ 881fc932939e Verifying Checksum 
+ 881fc932939e Download complete 
+ 4f92eff53a2d Verifying Checksum 
+ 4f92eff53a2d Download complete 
+ 881fc932939e Extracting [>                                                  ]  65.54kB/3.854MB
+ 881fc932939e Extracting [==================================================>]  3.854MB/3.854MB
+ 881fc932939e Extracting [==================================================>]  3.854MB/3.854MB
+ 881fc932939e Pull complete 
+ 4f92eff53a2d Extracting [>                                                  ]  65.54kB/4.363MB
+ bc6d69485e49 Downloading [==================================================>]     963B/963B
+ bc6d69485e49 Verifying Checksum 
+ bc6d69485e49 Download complete 
+ 5f0600ea5adb Downloading [==================================================>]     404B/404B
+ 5f0600ea5adb Verifying Checksum 
+ 5f0600ea5adb Download complete 
+ c189d51be3ff Downloading [==================================================>]  1.209kB/1.209kB
+ c189d51be3ff Verifying Checksum 
+ c189d51be3ff Download complete 
+ 4f92eff53a2d Extracting [==================================================>]  4.363MB/4.363MB
+ 4f92eff53a2d Pull complete 
+ ef7bd89cd7e7 Extracting [==================================================>]     628B/628B
+ ef7bd89cd7e7 Extracting [==================================================>]     628B/628B
+ ef7bd89cd7e7 Pull complete 
+ bc6d69485e49 Extracting [==================================================>]     963B/963B
+ bc6d69485e49 Extracting [==================================================>]     963B/963B
+ bc6d69485e49 Pull complete 
+ 5f0600ea5adb Extracting [==================================================>]     404B/404B
+ 5f0600ea5adb Extracting [==================================================>]     404B/404B
+ 5f0600ea5adb Pull complete 
+ c189d51be3ff Extracting [==================================================>]  1.209kB/1.209kB
+ c189d51be3ff Extracting [==================================================>]  1.209kB/1.209kB
+ c189d51be3ff Pull complete 
+ e38ccb9e5447 Downloading [==================================================>]  1.397kB/1.397kB
+ e38ccb9e5447 Download complete 
+ e38ccb9e5447 Extracting [==================================================>]  1.397kB/1.397kB
+ e38ccb9e5447 Extracting [==================================================>]  1.397kB/1.397kB
+ e38ccb9e5447 Pull complete 
+ 39a3c6f8fe82 Downloading [>                                                  ]  212.4kB/20.28MB
+ 39a3c6f8fe82 Verifying Checksum 
+ 39a3c6f8fe82 Download complete 
+ 39a3c6f8fe82 Extracting [>                                                  ]  229.4kB/20.28MB
+ 39a3c6f8fe82 Extracting [===========>                                       ]  4.588MB/20.28MB
+ 39a3c6f8fe82 Extracting [============================>                      ]  11.47MB/20.28MB
+ 39a3c6f8fe82 Extracting [==========================================>        ]  17.43MB/20.28MB
+ 39a3c6f8fe82 Extracting [==================================================>]  20.28MB/20.28MB
+ 39a3c6f8fe82 Pull complete 
+ proxy Pulled 
+ Network fesgheli-check-2144_edge  Creating
+ Network fesgheli-check-2144_edge  Created
+ Network fesgheli-check-2144_data  Creating
+ Network fesgheli-check-2144_data  Created
+ Container fesgheli-check-2144-redis-1  Creating
+ Container fesgheli-check-2144-postgres-1  Creating
+ Container fesgheli-check-2144-postgres-1  Created
+ Container fesgheli-check-2144-migrate-1  Creating
+ Container fesgheli-check-2144-redis-1  Created
+ Container fesgheli-check-2144-migrate-1  Created
+ Container fesgheli-check-2144-api-1  Creating
+ Container fesgheli-check-2144-worker-1  Creating
+ Container fesgheli-check-2144-api-1  Created
+ Container fesgheli-check-2144-proxy-1  Creating
+ Container fesgheli-check-2144-worker-1  Created
+ Container fesgheli-check-2144-proxy-1  Created
+ Container fesgheli-check-2144-redis-1  Starting
+ Container fesgheli-check-2144-postgres-1  Starting
+ Container fesgheli-check-2144-redis-1  Started
+ Container fesgheli-check-2144-postgres-1  Started
+ Container fesgheli-check-2144-postgres-1  Waiting
+ Container fesgheli-check-2144-postgres-1  Healthy
+ Container fesgheli-check-2144-migrate-1  Starting
+ Container fesgheli-check-2144-migrate-1  Started
+ Container fesgheli-check-2144-migrate-1  Waiting
+ Container fesgheli-check-2144-redis-1  Waiting
+ Container fesgheli-check-2144-redis-1  Waiting
+ Container fesgheli-check-2144-migrate-1  Waiting
+ Container fesgheli-check-2144-redis-1  Healthy
+ Container fesgheli-check-2144-redis-1  Healthy
+ Container fesgheli-check-2144-migrate-1  Exited
+ Container fesgheli-check-2144-worker-1  Starting
+ Container fesgheli-check-2144-migrate-1  Exited
+ Container fesgheli-check-2144-api-1  Starting
+ Container fesgheli-check-2144-worker-1  Started
+ Container fesgheli-check-2144-api-1  Started
+ Container fesgheli-check-2144-api-1  Waiting
+ Container fesgheli-check-2144-api-1  Healthy
+ Container fesgheli-check-2144-proxy-1  Starting
+ Container fesgheli-check-2144-proxy-1  Started
+ Container fesgheli-check-2144-migrate-1  Waiting
+ Container fesgheli-check-2144-api-1  Waiting
+ Container fesgheli-check-2144-worker-1  Waiting
+ Container fesgheli-check-2144-postgres-1  Waiting
+ Container fesgheli-check-2144-proxy-1  Waiting
+ Container fesgheli-check-2144-redis-1  Waiting
+ Container fesgheli-check-2144-migrate-1  Exited
+ Container fesgheli-check-2144-worker-1  Healthy
+ Container fesgheli-check-2144-redis-1  Healthy
+ Container fesgheli-check-2144-postgres-1  Healthy
+ Container fesgheli-check-2144-api-1  Healthy
+ Container fesgheli-check-2144-proxy-1  Healthy
+PASS the API and the worker start with production settings
+PASS behind Nginx each visitor has a limit of its own, and invented addresses do not help
+image size: 397525092 bytes
+
+Report Summary
+
+┌────────────────────────────────────────────────────────────────────┬──────────┬─────────────────┬─────────┐
+│                               Target                               │   Type   │ Vulnerabilities │ Secrets │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ /w/image.tar (debian 12.15)                                        │  debian  │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@borewit/text-codec/package.json                  │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@img/colour/package.json                          │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@img/sharp-libvips-linux-x64/package.json         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@img/sharp-linux-x64/package.json                 │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@ioredis/commands/package.json                    │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@lukeed/csprng/package.json                       │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@microsoft/tsdoc/package.json                     │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@nestjs/common/package.json                       │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@nestjs/core/package.json                         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@nestjs/mapped-types/package.json                 │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@nestjs/platform-express/package.json             │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@nestjs/swagger/package.json                      │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@opentelemetry/api/package.json                   │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@pinojs/redact/package.json                       │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@prisma/adapter-pg/package.json                   │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@prisma/client-runtime-utils/package.json         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@prisma/client/package.json                       │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@prisma/debug/package.json                        │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@prisma/driver-adapter-utils/package.json         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@scarf/scarf/package.json                         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@standard-schema/spec/package.json                │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@tokenizer/inflate/package.json                   │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@tokenizer/token/package.json                     │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@types/node/package.json                          │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@types/pg/package.json                            │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/@types/validator/package.json                     │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/accepts/package.json                              │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/append-field/package.json                         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/argparse/package.json                             │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/atomic-sleep/package.json                         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/body-parser/package.json                          │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/busboy/package.json                               │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/bytes/package.json                                │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/call-bind-apply-helpers/package.json              │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/call-bound/package.json                           │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/class-transformer/package.json                    │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/class-validator/package.json                      │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/content-disposition/package.json                  │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/content-type/package.json                         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/cookie-signature/package.json                     │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/cookie/package.json                               │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/cors/package.json                                 │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/cron-parser/package.json                          │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/debug/package.json                                │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/denque/package.json                               │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/depd/package.json                                 │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/detect-libc/package.json                          │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/dunder-proto/package.json                         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/ee-first/package.json                             │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/encodeurl/package.json                            │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/es-define-property/package.json                   │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/es-errors/package.json                            │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/es-object-atoms/package.json                      │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/es-toolkit/package.json                           │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/escape-html/package.json                          │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/etag/package.json                                 │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/express/package.json                              │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/fast-safe-stringify/package.json                  │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/file-type/package.json                            │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/finalhandler/package.json                         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/forwarded/package.json                            │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/fresh/package.json                                │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/function-bind/package.json                        │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/get-caller-file/package.json                      │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/get-intrinsic/package.json                        │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/get-proto/package.json                            │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/gopd/package.json                                 │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/has-symbols/package.json                          │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/hasown/package.json                               │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/helmet/package.json                               │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/http-errors/package.json                          │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/iconv-lite/package.json                           │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/ieee754/package.json                              │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/inherits/package.json                             │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/ioredis/package.json                              │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/ipaddr.js/package.json                            │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/is-promise/package.json                           │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/iterare/package.json                              │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/js-yaml/package.json                              │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/libphonenumber-js/package.json                    │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/load-esm/package.json                             │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/luxon/package.json                                │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/math-intrinsics/package.json                      │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/media-typer/package.json                          │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/merge-descriptors/package.json                    │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/mime-db/package.json                              │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/mime-types/package.json                           │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/ms/package.json                                   │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/multer/node_modules/media-typer/package.json      │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/multer/node_modules/mime-db/package.json          │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/multer/node_modules/mime-types/package.json       │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/multer/node_modules/type-is/package.json          │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/multer/package.json                               │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/negotiator/package.json                           │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/nestjs-pino/package.json                          │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/non-error/package.json                            │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/object-assign/package.json                        │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/object-inspect/package.json                       │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/on-exit-leak-free/package.json                    │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/on-finished/package.json                          │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/once/package.json                                 │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/parseurl/package.json                             │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/path-to-regexp/package.json                       │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/pg-boss/package.json                              │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/pg-connection-string/package.json                 │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/pg-int8/package.json                              │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/pg-pool/package.json                              │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/pg-protocol/package.json                          │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/pg-types/node_modules/postgres-array/package.json │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/pg-types/package.json                             │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/pg/package.json                                   │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/pgpass/package.json                               │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/pino-abstract-transport/package.json              │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/pino-http/package.json                            │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/pino-std-serializers/package.json                 │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/pino/package.json                                 │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/pino/test/fixtures/transport/package.json         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/postgres-array/package.json                       │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/postgres-bytea/package.json                       │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/postgres-date/package.json                        │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/postgres-interval/package.json                    │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/process-warning/package.json                      │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/proxy-addr/package.json                           │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/qs/package.json                                   │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/quick-format-unescaped/package.json               │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/range-parser/package.json                         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/raw-body/package.json                             │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/real-require/package.json                         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/redis-errors/package.json                         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/reflect-metadata/package.json                     │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/router/package.json                               │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/rrule-temporal/package.json                       │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/rxjs/package.json                                 │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/safe-stable-stringify/package.json                │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/safer-buffer/package.json                         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/semver/package.json                               │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/send/package.json                                 │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/serialize-error/package.json                      │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/serve-static/package.json                         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/setprototypeof/package.json                       │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/sharp/package.json                                │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/side-channel-list/package.json                    │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/side-channel-map/package.json                     │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/side-channel-weakmap/package.json                 │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/side-channel/package.json                         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/sonic-boom/package.json                           │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/split2/package.json                               │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/standard-as-callback/package.json                 │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/statuses/package.json                             │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/streamsearch/package.json                         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/strtok3/package.json                              │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/swagger-ui-dist/package.json                      │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/tagged-tag/package.json                           │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/temporal-spec/package.json                        │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/thread-stream/package.json                        │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/toidentifier/package.json                         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/token-types/package.json                          │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/tslib/package.json                                │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/type-fest/package.json                            │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/type-is/package.json                              │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/uid/package.json                                  │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/uint8array-extras/package.json                    │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/undici-types/package.json                         │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/unpipe/package.json                               │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/validator/package.json                            │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/vary/package.json                                 │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/wrappy/package.json                               │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/xtend/package.json                                │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/node_modules/zod/package.json                                  │ node-pkg │        0        │    -    │
+├────────────────────────────────────────────────────────────────────┼──────────┼─────────────────┼─────────┤
+│ app/package.json                                                   │ node-pkg │        0        │    -    │
+└────────────────────────────────────────────────────────────────────┴──────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
