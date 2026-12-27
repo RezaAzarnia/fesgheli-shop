@@ -9,6 +9,8 @@ $ErrorActionPreference = 'Stop'
 $Script = Join-Path $PSScriptRoot 'fesgheli.ps1'
 $Dev = if ($env:FESGHELI_DEV_ROOT) { $env:FESGHELI_DEV_ROOT } else { 'D:\fesgheli-dev' }
 $Base = Join-Path $Dev 'selftest'
+function Complete-Turn { if ($script:turn) { $script:turn.ReleaseMutex(); $script:turn.Dispose(); $script:turn = $null } }   # an open window would keep it after "exit"
+trap { Complete-Turn; break }
 if ($List) {
   if (Test-Path $Base) { Get-ChildItem -LiteralPath $Base -Directory | ForEach-Object { try { $s = Resolve-RunScope $Base $_.Name; '{0}  {1}' -f $s.Id, $(if (Test-RunAlive $s) { 'running' } else { 'left behind' }) } catch { "$($_.Exception.Message)" } } }
   exit 0
@@ -19,11 +21,25 @@ if ($PSBoundParameters.ContainsKey('Remove')) {   # also when it is empty: a mis
   Remove-RunScope $Base $Remove; Write-Host "removed $Remove"; exit 0
 }
 if (-not (Test-Path $Base)) { New-Item -ItemType Directory $Base | Out-Null }
+# One run at a time on this PC. They do not touch each other's data, but share the processor: measured at 100 % load, the API needed 19.6 s
+# to start instead of 2 and the limit of 25 s was sometimes passed. A longer limit would only hide it. Released at the end, or by Windows if this window is closed.
+$turn = New-Object Threading.Mutex($false, 'Global\fesgheli-test-environment')
+try { if (-not $turn.WaitOne(0)) { Write-Host 'another run is going on: waiting for its end'; $turn.WaitOne() | Out-Null } } catch [Threading.AbandonedMutexException] { }
 $Scope = New-RunScope $Base; $Root = $Scope.Path
 Write-Host "run $($Scope.Id)"
 $bad = 0
-function Check($name, $good) { if (-not $good) { $script:bad++ }; Write-Host ('{0} {1}' -f $(if ($good) { 'PASS' } else { 'FAIL' }), $name) }
-function Run { $ErrorActionPreference = 'Continue'; $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Script @args 2>&1 | Out-String; $script:code = $LASTEXITCODE; $o }
+function Check($name, $good) { Write-Host ('{0} {1}' -f $(if ($good) { 'PASS' } else { 'FAIL' }), $name); if (-not $good) { $script:bad++; Write-Host "     last command: $script:last (all of them: commands.log)" } }
+# Every command leaves its time, exit code and answer in the evidence of the run: a failed check without its reason cannot be explained later.
+function Run {
+  $ErrorActionPreference = 'Continue'; $w = [Diagnostics.Stopwatch]::StartNew(); $at = Get-Date
+  $o = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Script @args 2>&1 | Out-String; $script:code = $LASTEXITCODE
+  Write-Command $at $w "$args" $o
+  $o
+}
+function Write-Command($at, $w, $what, $answer) {
+  $script:last = '{0:HH:mm:ss} {1:n1}s exit {2}: {3}' -f $at, $w.Elapsed.TotalSeconds, $script:code, $what
+  [IO.File]::AppendAllText((Join-Path $Root 'commands.log'), "$script:last`r`n$answer`r`n")
+}
 function Http($path) { try { [int](Invoke-WebRequest "http://127.0.0.1:$($Ports.api)$path" -UseBasicParsing -TimeoutSec 6).StatusCode } catch { if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 } } }
 function Until([scriptblock]$t, $sec) { $w = [Diagnostics.Stopwatch]::StartNew(); while ($w.Elapsed.TotalSeconds -lt $sec) { if (& $t) { return $true }; Start-Sleep -Milliseconds 300 }; $false }
 function Sql($db, $sql) {
@@ -48,8 +64,11 @@ try {
 foreach ($d in 'postgres\bin','postgres\lib','postgres\share','redis\bin','redis\dotnet','tools\age') {
   & robocopy.exe (Join-Path $Dev $d) (Join-Path $Root $d) /E /MT:8 /NFL /NDL /NJH /NJS /NP | Out-Null; if ($LASTEXITCODE -ge 8) { throw "cannot copy $d" }
 }
-# Five free ports, held together so that they differ. If another program takes one in between, setup refuses and names it.
-$l = 1..5 | ForEach-Object { $t = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0); $t.Start(); $t }
+# Five free ports, held together so that they differ. If another program listens on one in between, setup refuses and names it.
+# Not port 0: Windows would choose from 49152 up, where every outgoing connection of any program gets its port too. Such a connection makes
+# Windows refuse the port (AccessDenied) to a server that starts, or starts again, later.
+$dice = New-Object Random
+$l = 1..5 | ForEach-Object { for ($i = 0; ; $i++) { $t = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $dice.Next(20000, 32000)); $t.ExclusiveAddressUse = $true; try { $t.Start(); break } catch { if ($i -ge 50) { throw 'no free port between 20000 and 32000' } } }; $t }
 $n = @($l | ForEach-Object { $_.LocalEndpoint.Port }); $l | ForEach-Object { $_.Stop() }
 $Ports = [pscustomobject]@{ postgres = $n[0]; redis = $n[1]; api = $n[2]; admin = $n[3]; storefront = $n[4] }
 New-Item -ItemType Directory (Join-Path $Root 'config') | Out-Null
@@ -58,7 +77,8 @@ $env:FESGHELI_DEV_ROOT = $Root; $env:FESGHELI_KEY_DIR = Join-Path $Root 'keys'  
 $o = Run setup; Check 'setup of a new environment' ($code -eq 0); if ($code) { throw $o }
 if ($ApiTests) {
   $a = @('test'); if ($Frontend) { $a += '-Frontend' }
-  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Script @a; Check 'test suites' ($LASTEXITCODE -eq 0)
+  $w = [Diagnostics.Stopwatch]::StartNew(); $at = Get-Date
+  & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Script @a; $code = $LASTEXITCODE; Write-Command $at $w "$a" '(its answer went to the window)'; Check 'test suites' ($code -eq 0)
 } else {
 
 Run start -Only infra | Out-Null; Run start -Only api | Out-Null; Run start -Only worker | Out-Null
@@ -174,8 +194,18 @@ try {
   [IO.File]::WriteAllText((Join-Path $Root 'keys\key.dpapi'), 'damaged')
   Check 'a damaged key stops the backup' ((Run backup) -match 'does not fit' -and $code -ne 0)
   Run setup -KeyFile "$k.other" | Out-Null; Check 'a key that does not belong here is not taken' ($code -ne 0 -and [IO.File]::ReadAllText((Join-Path $Root 'keys\key.dpapi')) -eq 'damaged')
+  # A copy that was cut off or changed: refused, nothing changed, and the private key is not in the message.
+  $whole = [IO.File]::ReadAllText($k); $cut = Join-Path $safe 'cut.txt'; [IO.File]::WriteAllText($cut, $whole.Substring(0, $whole.Length - 10))
+  $mac = Join-Path $safe 'mac.txt'; [IO.File]::WriteAllText($mac, ($whole -replace '("macKey":"[0-9a-f]{63})[0-9a-f]', '$1'))
+  $silent = { param($o) $code -ne 0 -and $o -match 'damaged or not complete' -and $o -notmatch 'AGE-SECRET-KEY' }
+  Check 'a damaged copy is refused without showing the key' ((& $silent (Run setup -KeyFile $cut)) -and (& $silent (Run setup -KeyFile $mac)) -and (& $silent (Run backup-key -File (Join-Path $safe 'n.txt') -KeyFile $cut -SameDisk)) -and -not (Test-Path (Join-Path $safe 'n.txt')))
   Run setup -KeyFile $k | Out-Null; $a = $code; Run backup | Out-Null; $b = $code; Run restore | Out-Null; Check 'a copy brings the key back' ($a -eq 0 -and $b -eq 0 -and $code -eq 0)
+  $mix = [IO.File]::ReadAllText($k) | ConvertFrom-Json; $o2 = [IO.File]::ReadAllText("$k.other") | ConvertFrom-Json; $mix.identity = $o2.identity; [IO.File]::WriteAllText("$k.mixed", ($mix | ConvertTo-Json -Compress))
+  $o = Run setup -KeyFile "$k.mixed"; Check 'a copy with the right name but another key inside is refused' ($code -ne 0 -and $o -match 'does not open its backups' -and $o -notmatch 'AGE-SECRET-KEY')
+  Check 'another key is refused aloud while the right one is here' ((Run setup -KeyFile "$k.other") -match 'for another key' -and $code -ne 0 -and (Run health -Only infra) -and $code -eq 0)
   Remove-Item (Join-Path $Root 'keys\key.dpapi'); Rename-Item (Join-Path $Root 'config\backup.env') 'gone.env'
+  Check 'nor does a new PC take a damaged copy' ((& $silent (Run setup -KeyFile $cut)) -and (& $silent (Run setup -KeyFile $mac)) -and -not (Test-Path $keyFile) -and -not (Test-Path (Join-Path $Root 'config\backup.env')))
+  [IO.File]::WriteAllText($keyFile, 'of another Windows user')   # a copied profile: Windows cannot open it here
   $o = Run setup -KeyFile $k; $a = $code; $same = [IO.File]::ReadAllText((Join-Path $Root 'config\backup.env')) -ceq [IO.File]::ReadAllText((Join-Path $Root 'config\gone.env')); Remove-Item (Join-Path $Root 'config\gone.env')
   Run restore -File $away.FullName | Out-Null; Check 'a new PC goes on with the key from the copy' ($a -eq 0 -and $same -and $o -notmatch 'generated the key' -and $code -eq 0)
   Run start -Only api | Out-Null; Run start -Only worker | Out-Null
@@ -226,5 +256,6 @@ finally {
   $env:FESGHELI_DEV_ROOT = $Dev
   if ($finished -and -not $bad) { Remove-RunScope $Base $Scope.Id; Write-Host 'environment removed' }
   else { Write-Host "evidence kept in $Root. When done: test-environment.ps1 -Remove $($Scope.Id)" }
+  Complete-Turn
 }
 Write-Host "$bad failed"; if ($bad) { exit 1 }; exit 0
