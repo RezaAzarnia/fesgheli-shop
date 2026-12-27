@@ -29,6 +29,7 @@ x-app: &app
 services:
   postgres:
     image: postgres:18.7-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0
+    command: ["postgres", "-c", "log_error_verbosity=terse"]   # otherwise a refused row is written to the log with its values
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set it}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set it}

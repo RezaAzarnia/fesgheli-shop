@@ -6,7 +6,7 @@ import { exitCleanly } from './common/fatal.js'
 import { redactText } from './common/redact.js'
 import { startupLogger } from './common/startup-logger.js'
 import { parseEnv } from './config/env.js'
-import { buildHandlers } from './jobs/handlers.js'
+import { buildHandlers } from './job-handlers.js'
 import { JobWorker } from './jobs/job-worker.js'
 
 // Second process of the same code: runs background jobs, serves no HTTP.

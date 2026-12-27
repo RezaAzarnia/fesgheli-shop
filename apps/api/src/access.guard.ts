@@ -1,18 +1,17 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import type { Response } from 'express'
-import { AuditService } from '../audit/audit.service.js'
-import { CustomerSessions } from '../auth/customer-sessions.js'
-import { safeEqual } from '../auth/tokens.js'
-import { AppError } from '../common/problem.js'
-import { ENV, type Env } from '../config/env.js'
-import { PrismaService } from '../infra/prisma.service.js'
-import { StaffSessions } from '../staff/staff-sessions.js'
-import { ACCESS, type AccessRule, type AppRequest, infoOf, isAdminPath } from './access.js'
-import { type Area, clearSessionCookie, csrfToken, readSessionCookie } from './cookies.js'
-import { isSensitive } from './permissions.js'
+import { AuditService } from './audit/audit.service.js'
+import { CustomerSessions } from './auth/customer-sessions.js'
+import { safeEqual } from './common/tokens.js'
+import { AppError } from './common/problem.js'
+import { ENV, type Env } from './config/env.js'
+import { PrismaService } from './infra/prisma.service.js'
+import { StaffSessions } from './staff/staff-sessions.js'
+import { ACCESS, RECENT_MFA_MS, type AccessRule, type AppRequest, infoOf, isAdminPath } from './access/access.js'
+import { type Area, clearSessionCookie, csrfToken, readSessionCookie } from './access/cookies.js'
+import { isSensitive } from './access/permissions.js'
 
-export const RECENT_MFA_MS = 10 * 60_000
 const SAFE = new Set(['GET', 'HEAD'])
 
 /** One guard for every route, in a fixed order: origin, session, account status, CSRF token, permission, recent second factor. */

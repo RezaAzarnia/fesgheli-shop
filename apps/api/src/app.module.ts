@@ -2,13 +2,16 @@ import { type DynamicModule, Module } from '@nestjs/common'
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, DiscoveryModule } from '@nestjs/core'
 import { LoggerModule } from 'nestjs-pino'
 import type { DestinationStream } from 'pino'
-import { AccessGuard } from './access/access.guard.js'
+import { AccessGuard } from './access.guard.js'
 import { RouteRules } from './access/access.js'
 import { AuditService } from './audit/audit.service.js'
 import { AuthController, MeController } from './auth/auth.controller.js'
 import { CustomerAuth } from './auth/customer-auth.js'
 import { CustomerSessions } from './auth/customer-sessions.js'
 import { OtpService } from './auth/otp.service.js'
+import { BaseLists } from './catalog/base-lists.js'
+import { CatalogController } from './catalog/catalog.controller.js'
+import { CatalogService } from './catalog/catalog.service.js'
 import { loggerOptions } from './common/logger.js'
 import { ProblemFilter } from './common/problem.js'
 import { TimeoutInterceptor } from './common/timeout.interceptor.js'
@@ -38,14 +41,14 @@ export class AppModule {
       module: AppModule,
       global: true,
       imports: [LoggerModule.forRoot(loggerOptions(env, options.logStream)), DiscoveryModule, ...(options.imports ?? [])],
-      controllers: [HealthController, MetaController, AuthController, MeController, StaffAuthController, StaffController],
+      controllers: [HealthController, MetaController, AuthController, MeController, StaffAuthController, StaffController, CatalogController],
       providers: [
         { provide: ENV, useValue: env },
         PrismaService,
         RedisService,
         RateLimiter,
         JobQueue,
-        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules,
+        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules, BaseLists, CatalogService,
         { provide: SMS_PROVIDER, useFactory: () => createSmsProvider(env) },
         { provide: APP_FILTER, useClass: ProblemFilter },
         { provide: APP_GUARD, useClass: RateLimitGuard }, // before the access guard: floods must not reach the database

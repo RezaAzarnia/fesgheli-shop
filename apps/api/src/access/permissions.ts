@@ -10,6 +10,7 @@ export const PERMISSIONS = {
   'catalog.import': { action: 'Import', text: 'Products from Excel' },
   'prices.write': { action: 'Update', text: 'Selling prices' },
   'costs.read': { action: 'View', text: 'Buying price and profit' },
+  'costs.write': { action: 'Update', text: 'Buying prices' },
   'inventory.read': { action: 'View', text: 'Stock and its history' },
   'inventory.adjust': { action: 'Update', text: 'Correct stock with a reason' },
   'purchases.manage': { action: 'Manage', text: 'Suppliers, purchases, goods receipt' },
@@ -50,11 +51,11 @@ export const OWNER_ONLY: ReadonlySet<Permission> = new Set(['staff.manage', 'rol
 
 /** Starting rights, written once by the migration. After that the owner's changes in the database count. */
 export const DEFAULT_ROLES: Record<string, Permission[]> = {
-  manager: ALL_PERMISSIONS.filter((p) => !OWNER_ONLY.has(p) && !['settings.write', 'refunds.approve', 'costs.read', 'customers.export', 'expenses.manage'].includes(p)),
+  manager: ALL_PERMISSIONS.filter((p) => !OWNER_ONLY.has(p) && !['settings.write', 'refunds.approve', 'costs.read', 'costs.write', 'customers.export', 'expenses.manage'].includes(p)),
   catalog: ['dashboard.read', 'catalog.read', 'catalog.write', 'catalog.publish', 'catalog.import', 'prices.write', 'inventory.read'],
   warehouse: ['dashboard.read', 'catalog.read', 'inventory.read', 'inventory.adjust', 'purchases.manage', 'orders.read', 'orders.create', 'orders.fulfil', 'customers.pii'],
   support: ['dashboard.read', 'catalog.read', 'inventory.read', 'orders.read', 'orders.create', 'orders.cancel', 'customers.read', 'customers.pii', 'returns.manage', 'payments.read', 'refunds.request', 'reviews.moderate'],
-  finance: ['dashboard.read', 'catalog.read', 'costs.read', 'orders.read', 'payments.read', 'refunds.request', 'refunds.approve', 'expenses.manage', 'purchases.manage', 'reports.read', 'reports.export', 'orders.export'],
+  finance: ['dashboard.read', 'catalog.read', 'costs.read', 'costs.write', 'orders.read', 'payments.read', 'refunds.request', 'refunds.approve', 'expenses.manage', 'purchases.manage', 'reports.read', 'reports.export', 'orders.export'],
   content: ['dashboard.read', 'catalog.read', 'content.write', 'content.publish', 'reviews.moderate', 'coupons.manage', 'messages.manage'],
   auditor: ['dashboard.read', 'catalog.read', 'inventory.read', 'orders.read', 'customers.read', 'payments.read', 'reports.read', 'audit.read'],
 }

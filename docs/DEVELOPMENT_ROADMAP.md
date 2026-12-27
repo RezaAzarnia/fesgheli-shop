@@ -37,7 +37,7 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 - **Accepted when:** every route has a declared rule; the wrong-identity matrix passes; OTP limits, expiry and revocation tests pass; production start is refused with sandbox adapters.
 
 ### Phase 3: catalogue and stock
-- **State: approved by the owner on 2026-12-27, implementation by packages.** [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md).
+- **State: approved by the owner on 2026-12-27, implementation by packages.** [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md). Package 1 holds the database and API of the base lists; panel pages wait for D-12.
 - **Work:** products, variants, categories, media pipeline, search and filters, stock and ledger, import of current products as drafts.
 - **Accepted when:** 35 products imported with correct rial prices and unchanged slugs; unsafe uploads refused; ledger equals stock after a random-operation test; list queries meet the speed target on synthetic data.
 
@@ -97,7 +97,7 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 | D-30 | Where photos stay until D-19 | **Decided:** drive D, behind an interface that allows an object store later | |
 | D-31 | Product code (SKU) | **Decided:** made by the system; own codes and barcodes allowed; never twice | |
 | D-32 | Category and collection | **Decided:** two separate things. A product may be in several collections | |
-| D-33 | ADRs [0010](adr/0010-stock-kept-by-the-ledger.md) to [0013](adr/0013-persian-search.md) | **Approved on condition** of an independent review before any implementation | Phase 3, package 1 |
+| D-33 | ADRs [0010](adr/0010-stock-kept-by-the-ledger.md) to [0013](adr/0013-persian-search.md) | **Accepted:** approved on condition of an independent review; reviewed on 2026-12-27: no P0, two P1 and 23 P2, worked into the ADRs and the schema draft | |
 | D-34 | Complete paths instead of layers | **Decided:** yes | |
 | D-35 | Brands | **Decided:** optional | |
 | D-36 | Stocktaking | **Decided:** in the panel and with Excel; every change traceable | |

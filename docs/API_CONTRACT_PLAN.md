@@ -78,7 +78,8 @@ All under `/api/v1/admin`, admin cookie, MFA-verified session, one permission pe
 | Own account | `/me`, `/me/sessions`, `/auth/reauth`, `/auth/password`, `/auth/recovery-codes`, `/auth/logout`, `/auth/logout-all` | any staff |
 | Dashboard | `/dashboard/summary`, `/sales`, `/queues`, `/alerts` | `dashboard.read` |
 | Products | CRUD, `/publish`, `/archive`, `/variants:bulk`, `/import` | `catalog.read`, `.write`, `.publish` |
-| Categories, collections, attributes | CRUD, `/reorder` | `catalog.*` |
+| Base lists (**built**, [sheet](modules/catalog-basics.md)): `/brands`, `/colors`, `/size-guides`, `/size-systems`, `/size-systems/{id}/sizes`, `/sizes/{id}`, `/attributes`, `/categories` | `GET`, `POST`, `PUT /{id}` with `version`, `PUT …/order`; no `DELETE` | `catalog.read`, `catalog.write` |
+| Collections | The same, with the products package | `catalog.*` |
 | Media | `POST /media`, `GET`, `PATCH`; unused files are removed by a job | `catalog.write` |
 | Inventory | levels, movements, `/adjustments`, `/receipts` | `inventory.read`, `.adjust` |
 | Purchasing, expenses | `/suppliers`, `/purchases`, `/purchases/{id}/receipts`, `/expenses`, `/expenses/{id}/void` | `purchases.manage`, `expenses.manage` |

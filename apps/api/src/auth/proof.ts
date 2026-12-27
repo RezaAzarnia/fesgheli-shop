@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { isToken, mac, newToken, safeEqual } from './tokens.js'
+import { isToken, mac, newToken, safeEqual } from '../common/tokens.js'
 
 export const PUZZLE_MS = 300_000
 

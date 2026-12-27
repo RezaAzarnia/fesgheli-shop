@@ -1,6 +1,6 @@
 import { redactText } from '../common/redact.js'
 import { installJobs } from './install.js'
-import { JOBS } from './registry.js'
+import { JOBS } from '../job-list.js'
 
 try {
   const url = process.env['MIGRATE_DATABASE_URL']

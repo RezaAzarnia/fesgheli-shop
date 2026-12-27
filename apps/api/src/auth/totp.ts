@@ -1,5 +1,5 @@
 import { createHmac, randomBytes } from 'node:crypto'
-import { safeEqual } from './tokens.js'
+import { safeEqual } from '../common/tokens.js'
 
 // RFC 6238 with the values every authenticator app uses: SHA-1, 30 s, 6 digits. Checked with the vectors of the RFC.
 export const STEP_SECONDS = 30

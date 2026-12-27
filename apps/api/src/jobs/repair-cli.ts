@@ -6,7 +6,7 @@ import { AuditService } from '../audit/audit.service.js'
 import { redactText } from '../common/redact.js'
 import { parseEnv } from '../config/env.js'
 import { PrismaService } from '../infra/prisma.service.js'
-import { JOBS } from './registry.js'
+import { JOBS } from '../job-list.js'
 import { JobRepair } from './repair.js'
 
 // node dist/jobs/repair-cli.js list

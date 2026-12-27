@@ -108,7 +108,7 @@ Coverage is reported but is not a goal by itself; pricing, stock, payment and pe
 | Admin prototype | Built: all 22 modules, 53 screens; 445 automatic checks passed |
 | Homepage prototype | Built |
 | Shopping path prototype | Built; 50 automatic checks passed |
-| Database review | At that time 56 + 8 tables, 25 checks. Now 63 + 5 and 42 checks |
+| Database review | At that time 56 + 8 tables, 25 checks. Now 64 + 5 and 48 checks |
 | Development PC check and install plan | [DEV_ENVIRONMENT_FA.md](archive/DEV_ENVIRONMENT_FA.md) |
 | Persian report | [PHASE_0_REPORT_FA.md](archive/PHASE_0_REPORT_FA.md) |
 | Baseline tag and separate branch | `baseline/pre-phase-0`, `phase-0/audit-and-architecture` |

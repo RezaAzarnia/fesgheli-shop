@@ -1,7 +1,13 @@
-import { latinDigits } from '../auth/phone.js'
+import { latinDigits } from './digits.js'
 
 /** Last line of defence for logs: callers should not log secrets, but a mistake must not leak them. */
 const SECRET_KEY = /pass(word|wd)?|secret|token|cookie|authori[sz]ation|api[-_]?key|otp|^pin$|ticket|csrf|session|card|\bpan\b|iban|sheba/i
+/** Buying prices are for holders of the financial right only (D-39). */
+const COST_KEY = /cost/i
+/** The same in a text: name=value, JSON, and the "Key (…)=(…)" of PostgreSQL. */
+const COSTS: [RegExp, string][] = [[/(cost\w{0,30}["'\\]{0,4}\s{0,3}[=:]\s{0,3}["'\\]{0,4})\d[\d.,٬]*/gi, '$1[redacted]'], [/(\([^()]{0,200}cost[^()]{0,200}\)=)\([^)]*\)?/gi, '$1[redacted]']]
+/** PostgreSQL repeats the whole refused row. Its values may hold line breaks and brackets, so nothing after it is kept. */
+const ROW = /(Failing row contains )[\s\S]*/
 const PERSONAL_KEY = /phone|mobile|address|postal|email|national/i
 /** Names that only look like the ones above. */
 const PLAIN_KEY = /^(discard(ed|s)?|passed|(ip|remote|local)_?address)$/i
@@ -44,7 +50,7 @@ const MAX_DEPTH = 6
 
 export function redactText(text: string): string {
   const all = (rules: [RegExp, string][], from: string) => rules.reduce((t, [re, to]) => t.replace(re, to), from)
-  return all(SECRETS, latinDigits(text)).split(ID).map((part, i) => (i % 2 ? part : all(DIGITS, part))).join('')
+  return all(SECRETS, all(COSTS, latinDigits(text).replace(ROW, '$1[redacted]'))).split(ID).map((part, i) => (i % 2 ? part : all(DIGITS, part))).join('')
 }
 
 export function redact(value: unknown, depth = 0): unknown {
@@ -65,5 +71,5 @@ export function redact(value: unknown, depth = 0): unknown {
   }
   if (Buffer.isBuffer(value)) return '[binary]'
   if (Array.isArray(value)) return value.slice(0, 100).map((v) => redact(v, depth + 1))
-  return Object.fromEntries(Object.entries(value).map(([k, v]) => [redactText(k), isOneTimeCode(k, v) || (!PLAIN_KEY.test(k) && (SECRET_KEY.test(k) || PERSONAL_KEY.test(k))) ? '[redacted]' : isAmount(k, v) ? (typeof v === 'bigint' ? String(v) : v) : redact(v, depth + 1)]))
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [redactText(k), COST_KEY.test(k) || isOneTimeCode(k, v) || (!PLAIN_KEY.test(k) && (SECRET_KEY.test(k) || PERSONAL_KEY.test(k))) ? '[redacted]' : isAmount(k, v) ? (typeof v === 'bigint' ? String(v) : v) : redact(v, depth + 1)]))
 }

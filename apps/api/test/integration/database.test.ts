@@ -8,7 +8,7 @@ const audit = `INSERT INTO audit_logs(action,entity_type,entity_id,request_id) V
 describe('migration on an empty database', () => {
   it('created exactly the expected tables', () => asMigrator(async (c) => {
     const { rows } = await c.query(`SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY 1`)
-    expect(rows.map((r) => r.table_name)).toEqual(['_prisma_migrations', 'audit_logs', 'cities', 'customer_sessions', 'customers', 'provinces', 'role_permissions', 'roles', 'security_events', 'staff_sessions', 'staff_users', 'store_settings'])
+    expect(rows.map((r) => r.table_name)).toEqual(['_prisma_migrations', 'audit_logs', 'brands', 'categories', 'cities', 'colors', 'customer_sessions', 'customers', 'filter_values', 'provinces', 'role_permissions', 'roles', 'security_events', 'size_guides', 'size_systems', 'sizes', 'staff_sessions', 'staff_users', 'store_settings'])
   }))
   // That it matches schema.prisma is checked by test/schema-drift.mjs, a step of its own in "npm test" and in CI.
   it('uses UTF-8 and UTC', () => asApp(async (c) => {

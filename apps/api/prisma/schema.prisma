@@ -169,3 +169,109 @@ model StaffSession {
   @@index([expiresAt])
   @@map("staff_sessions")
 }
+
+// ── Base lists of the catalogue: docs/modules/catalog-basics.md ──
+
+model Brand {
+  id       String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug     String       @unique
+  name     String       @unique
+  isActive Boolean      @default(true) @map("is_active")
+  version  Int          @default(1)
+  systems  SizeSystem[]
+
+  @@map("brands")
+}
+
+model Color {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code      String  @unique
+  name      String  @unique
+  hex       String
+  family    String
+  sortOrder Int     @map("sort_order")
+  isActive  Boolean @default(true) @map("is_active")
+  version   Int     @default(1)
+
+  @@map("colors")
+}
+
+model SizeGuide {
+  id       String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name     String       @unique
+  columns  Json
+  rows     Json
+  note     String?
+  isActive Boolean      @default(true) @map("is_active")
+  version  Int          @default(1)
+  systems  SizeSystem[]
+
+  @@map("size_guides")
+}
+
+model SizeSystem {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String     @unique
+  kind        String
+  brandId     String?    @map("brand_id") @db.Uuid
+  sizeGuideId String?    @map("size_guide_id") @db.Uuid
+  sortOrder   Int        @map("sort_order")
+  isActive    Boolean    @default(true) @map("is_active")
+  version     Int        @default(1)
+  brand       Brand?     @relation(fields: [brandId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  sizeGuide   SizeGuide? @relation(fields: [sizeGuideId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  sizes       Size[]
+
+  @@map("size_systems")
+}
+
+model Size {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  systemId     String     @map("system_id") @db.Uuid
+  code         String
+  label        String
+  minAgeMonths Int?       @map("min_age_months")
+  maxAgeMonths Int?       @map("max_age_months")
+  minHeightCm  Int?       @map("min_height_cm")
+  maxHeightCm  Int?       @map("max_height_cm")
+  sortOrder    Int        @map("sort_order")
+  isActive     Boolean    @default(true) @map("is_active")
+  version      Int        @default(1)
+  system       SizeSystem @relation(fields: [systemId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([systemId, code])
+  @@unique([systemId, label])
+  @@unique([id, systemId])
+  @@map("sizes")
+}
+
+model FilterValue {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  groupCode String  @map("group_code")
+  code      String
+  label     String
+  sortOrder Int     @map("sort_order")
+  isActive  Boolean @default(true) @map("is_active")
+  version   Int     @default(1)
+
+  @@unique([groupCode, code])
+  @@unique([groupCode, label])
+  @@map("filter_values")
+}
+
+model Category {
+  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  parentId       String?    @map("parent_id") @db.Uuid
+  slug           String     @unique
+  name           String
+  seoTitle       String?    @map("seo_title")
+  seoDescription String?    @map("seo_description")
+  sortOrder      Int        @map("sort_order")
+  isVisible      Boolean    @default(true) @map("is_visible")
+  version        Int        @default(1)
+  parent         Category?  @relation("tree", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  children       Category[] @relation("tree")
+
+  @@unique([parentId, name])
+  @@map("categories")
+}

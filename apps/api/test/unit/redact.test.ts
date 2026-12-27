@@ -44,7 +44,7 @@ describe('redaction', () => {
   ])('hides the secret in %s', (text) => expect(redactText(text)).not.toContain('SECRETVALUE'))
   it.each(['verificationCode: 123456', 'smsCode=123456', '123456 is your code', '123456 کد ورود شماست', 'code 123456', 'your code is: 123456', 'OTP=123456', 'otp 123456 was wrong', 'کد ورود شما: ۱۲۳۴۵۶', 'کد ۱۲۳۴۵۶', 'رمز یک‌بارمصرف ١٢٣٤٥٦'])('hides the one-time code in %s', (text) => expect(redactText(text)).not.toContain('123456'))
   it('stays fast on hostile text', () => {
-    for (const s of ['a-', 'a.', '9 ', '0(', 'token', 'a@', '09-', '+98', 'eyJ-', 'eyJ.', 'code ', 'http://a:', 'x://', 'Bearer ', 'cookie', 'کد ', 'password="', 'password="\\', 'password=\\"', 'password=\\', '\\', 'ab12-', 'code', '1234 ', '12345678 is ', 'password=&', 'pass-', 'x://a:1/', '0,', 'abcdef01-']) { const t = Date.now(); redactText(s.repeat(20_000)); expect(Date.now() - t).toBeLessThan(1_000) }
+    for (const s of ['a-', 'a.', '9 ', '0(', 'token', 'a@', '09-', '+98', 'eyJ-', 'eyJ.', 'code ', 'http://a:', 'x://', 'Bearer ', 'cookie', 'کد ', 'password="', 'password="\\', 'password=\\"', 'password=\\', '\\', 'ab12-', 'code', '1234 ', '12345678 is ', 'password=&', 'pass-', 'x://a:1/', '0,', 'abcdef01-', 'cost', 'cost ', '(cost', '(', 'cost_a', '(cost)=(']) { const t = Date.now(); redactText(s.repeat(20_000)); expect(Date.now() - t).toBeLessThan(1_000) }
   })
   it('hides secrets and personal data by key, at any depth', () => {
     const out = JSON.stringify(redact({ user: { password: 'a', otpCode: 'b', phone: 'c', deep: [{ refreshToken: 'd', apiKey: 'e', cardNumber: 'f', postal_code: 'g' }] }, code: 'h', sku: 'keep' }))
@@ -70,5 +70,14 @@ describe('redaction', () => {
     expect(redact(Object.assign(new Error('x'), { message: { a: 1 } }))).toMatchObject({ message: '[object Object]' })
     expect(redact(new AggregateError([new Error('first 09123456789'), new Error('second')], 'all'))).toMatchObject({ errors: [{ message: 'first [phone]' }, { message: 'second' }] })
   })
+  it('hides buying prices: by key, and in the row PostgreSQL repeats', () => {
+    const out = JSON.stringify(redact({ costIrr: 7654321, cost_irr: 7654321n, change: { unitCost: '7654321' }, detail: 'Failing row contains (a, 7654321)', price: 9900000 }))
+    expect(out).not.toContain('7654321'); expect(out).toContain('9900000')
+    const e = Object.assign(new Error('new row violates check constraint'), { detail: 'Failing row contains (1, سرهمی, 7654321, (x), 5).', code: '23514' })
+    expect(JSON.stringify(redact(new Error('failed', { cause: e })))).not.toContain('7654321')
+    expect(redactText('DETAIL:  Failing row contains (1, a) b\nsecond line, 7654321).')).toBe('DETAIL:  Failing row contains [redacted]')
+    expect(redact({ detail: 'Key (slug)=(x) already exists' })).toEqual({ detail: 'Key (slug)=(x) already exists' })
+  })
+  it.each(['{"costIrr":7654321}', '{\\"costIrr\\":\\"7654321\\"}', 'cost_irr=7654321', "unitCost: '7,654,321'", 'costIrr = ۷۶۵۴۳۲۱', 'Key (variant_id, cost_irr)=(a, 7654321) already exists'])('hides the buying price in %s', (t) => expect(redactText(t)).not.toMatch(/7,?654|321/))
   it('survives circular objects', () => { const a: Record<string, unknown> = {}; a['a'] = a; expect(() => JSON.stringify(redact(a))).not.toThrow() })
 })
