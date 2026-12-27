@@ -1,4 +1,4 @@
-import { latinDigits } from '../auth/phone.js'
+import { latinDigits } from './digits.js'
 
 /** Last line of defence for logs: callers should not log secrets, but a mistake must not leak them. */
 const SECRET_KEY = /pass(word|wd)?|secret|token|cookie|authori[sz]ation|api[-_]?key|otp|^pin$|ticket|csrf|session|card|\bpan\b|iban|sheba/i

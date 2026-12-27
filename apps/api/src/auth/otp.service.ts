@@ -9,7 +9,7 @@ import { RedisService } from '../infra/redis.service.js'
 import { ipNetwork, ipSubject } from '../rate-limit/rate-limiter.js'
 import { SmsService } from '../sms/sms.js'
 import { checkWork, newPuzzle, PUZZLE_MS } from './proof.js'
-import { mac, newToken } from './tokens.js'
+import { mac, newToken } from '../common/tokens.js'
 
 const HOUR = 3_600_000, DAY = 24 * HOUR
 export const OTP = { ttlMs: 120_000, gapMs: 60_000, perHour: 5, perDay: 10, perPairHour: 4, perPairDay: 7, perIpHour: 60, perNetworkHour: 240, attempts: 5 }

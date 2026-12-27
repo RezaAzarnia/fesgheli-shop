@@ -4,7 +4,7 @@ import { AuditService } from '../audit/audit.service.js'
 import type { Prisma } from '../generated/prisma/client.js'
 import { PrismaService } from '../infra/prisma.service.js'
 import { CUSTOMER_LIMITS as LIMITS, sessionState, TOUCH_EVERY_MS } from './session-rules.js'
-import { isToken, newToken, sha256 } from './tokens.js'
+import { isToken, newToken, sha256 } from '../common/tokens.js'
 
 type Reason = 'LOGOUT' | 'LOGOUT_ALL' | 'LIMIT' | 'REUSE' | 'BLOCKED'
 

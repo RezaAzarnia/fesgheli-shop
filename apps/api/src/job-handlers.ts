@@ -1,8 +1,8 @@
 import type { INestApplicationContext } from '@nestjs/common'
-import { authCleanup, runAuthCleanup } from '../auth/cleanup.js'
-import { PrismaService } from '../infra/prisma.service.js'
-import { handler, type JobHandler } from './job-worker.js'
-import { JOBS } from './registry.js'
+import { authCleanup, runAuthCleanup } from './auth/cleanup.js'
+import { PrismaService } from './infra/prisma.service.js'
+import { handler, type JobHandler } from './jobs/job-worker.js'
+import { JOBS } from './job-list.js'
 
 export function buildHandlers(app: INestApplicationContext): JobHandler[] {
   const handlers: JobHandler[] = [

@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express'
-import { isToken, mac, newToken, safeEqual } from '../auth/tokens.js'
+import { isToken, mac, newToken, safeEqual } from '../common/tokens.js'
 
 export type Area = 'shop' | 'admin'
 /** "__Host-" makes the browser refuse the cookie unless it is Secure, has no Domain and covers "/": no other subdomain can plant one. */

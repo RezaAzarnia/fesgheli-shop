@@ -10,7 +10,8 @@ import { CustomerDto, CustomerSessionDto, DeviceDto, OtpRequestDto, OtpSentDto, 
 import { CustomerAuth } from './customer-auth.js'
 import { CustomerSessions } from './customer-sessions.js'
 import { OTP, OtpService } from './otp.service.js'
-import { latinDigits, normalisePhone } from './phone.js'
+import { latinDigits } from '../common/digits.js'
+import { normalisePhone } from './phone.js'
 
 const view = ({ id, phone, firstName, lastName }: CustomerDto): CustomerDto => ({ id, phone, firstName, lastName })
 function phoneOf(input: string): string {

@@ -5,7 +5,7 @@ import { ALL_PERMISSIONS, DEFAULT_ROLES, isPermission, OWNER_ONLY } from '../../
 import { hashPassword, PasswordBusyError, passwordProblem, verifyPassword } from '../../src/auth/password.js'
 import { maskPhone, normalisePhone } from '../../src/auth/phone.js'
 import { CUSTOMER_LIMITS, sessionState, STAFF_LIMITS } from '../../src/auth/session-rules.js'
-import { decrypt, encrypt, mac, newToken, safeEqual } from '../../src/auth/tokens.js'
+import { decrypt, encrypt, mac, newToken, safeEqual } from '../../src/common/tokens.js'
 import { base32, matchTotp, newRecoveryCodes, totpAt } from '../../src/auth/totp.js'
 
 describe('mobile numbers', () => {

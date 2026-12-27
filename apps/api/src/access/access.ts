@@ -9,6 +9,8 @@ export type AccessRule =
   | { kind: 'customer'; optional?: boolean }
   | { kind: 'staff'; permission?: Permission; recentMfa?: boolean; plainRead?: boolean }
 export const ACCESS = 'access-rule'
+/** How long a second factor counts as recent. */
+export const RECENT_MFA_MS = 10 * 60_000
 
 export const Public = () => SetMetadata(ACCESS, { kind: 'public' } satisfies AccessRule)
 export const CustomerOnly = () => SetMetadata(ACCESS, { kind: 'customer' } satisfies AccessRule)

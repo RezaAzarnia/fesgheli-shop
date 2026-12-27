@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common'
 import type { RequestInfo } from '../access/access.js'
 import { tooMany, unavailable } from '../auth/otp.service.js'
-import { mac } from '../auth/tokens.js'
+import { mac } from '../common/tokens.js'
 import { ENV, type Env } from '../config/env.js'
 import { RedisService } from '../infra/redis.service.js'
 import { ipSubject } from '../rate-limit/rate-limiter.js'

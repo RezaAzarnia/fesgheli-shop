@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { matchTotp, newRecoveryCodes, newTotpSecret, normaliseRecoveryCode } from '../auth/totp.js'
-import { latinDigits } from '../auth/phone.js'
-import { decrypt, encrypt, mac } from '../auth/tokens.js'
+import { latinDigits } from '../common/digits.js'
+import { decrypt, encrypt, mac } from '../common/tokens.js'
 import { ENV, type Env } from '../config/env.js'
 import type { Prisma, StaffUser } from '../generated/prisma/client.js'
 
