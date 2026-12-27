@@ -126,29 +126,30 @@ model RolePermission {
 }
 
 model StaffUser {
-  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email              String         @unique
-  fullName           String         @map("full_name")
-  roleCode           String         @map("role_code")
-  status             String         @default("INVITED")
-  passwordHash       String?        @map("password_hash")
-  passwordChangedAt  DateTime?      @map("password_changed_at") @db.Timestamptz(6)
-  totpSecretEnc      Bytes?         @map("totp_secret_enc")
-  totpLastStep       BigInt         @default(0) @map("totp_last_step")
-  mfaEnrolledAt      DateTime?      @map("mfa_enrolled_at") @db.Timestamptz(6)
-  recoveryCodeHashes Bytes[]        @default([]) @map("recovery_code_hashes")
-  setupTokenHash     Bytes?         @unique @map("setup_token_hash")
-  setupExpiresAt     DateTime?      @map("setup_expires_at") @db.Timestamptz(6)
-  setupBrowserHash   Bytes?         @map("setup_browser_hash")
-  version            Int            @default(1)
-  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  role               Role           @relation(fields: [roleCode], references: [code], onDelete: Restrict)
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email              String              @unique
+  fullName           String              @map("full_name")
+  roleCode           String              @map("role_code")
+  status             String              @default("INVITED")
+  passwordHash       String?             @map("password_hash")
+  passwordChangedAt  DateTime?           @map("password_changed_at") @db.Timestamptz(6)
+  totpSecretEnc      Bytes?              @map("totp_secret_enc")
+  totpLastStep       BigInt              @default(0) @map("totp_last_step")
+  mfaEnrolledAt      DateTime?           @map("mfa_enrolled_at") @db.Timestamptz(6)
+  recoveryCodeHashes Bytes[]             @default([]) @map("recovery_code_hashes")
+  setupTokenHash     Bytes?              @unique @map("setup_token_hash")
+  setupExpiresAt     DateTime?           @map("setup_expires_at") @db.Timestamptz(6)
+  setupBrowserHash   Bytes?              @map("setup_browser_hash")
+  version            Int                 @default(1)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  role               Role                @relation(fields: [roleCode], references: [code], onDelete: Restrict)
   sessions           StaffSession[]
   auditLogs          AuditLog[]
   settings           StoreSetting[]
   priceChanges       PriceHistory[]
   media              MediaAsset[]
+  movements          InventoryMovement[]
 
   @@index([roleCode])
   @@map("staff_users")
@@ -366,10 +367,12 @@ model ProductVariant {
   isActive     Boolean @default(true) @map("is_active")
   version      Int     @default(1)
 
-  product Product        @relation(fields: [productId, sizeSystemId], references: [id, sizeSystemId], onDelete: Restrict, onUpdate: NoAction, map: "system_of_the_product")
-  color   Color          @relation(fields: [colorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  size    Size           @relation(fields: [sizeId, sizeSystemId], references: [id, systemId], onDelete: Restrict, onUpdate: NoAction, map: "size_of_the_system")
-  history PriceHistory[]
+  product   Product             @relation(fields: [productId, sizeSystemId], references: [id, sizeSystemId], onDelete: Restrict, onUpdate: NoAction, map: "system_of_the_product")
+  color     Color               @relation(fields: [colorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  size      Size                @relation(fields: [sizeId, sizeSystemId], references: [id, systemId], onDelete: Restrict, onUpdate: NoAction, map: "size_of_the_system")
+  history   PriceHistory[]
+  stock     StockLevel?
+  movements InventoryMovement[]
 
   @@unique([productId, colorId, sizeId])
   @@index([sizeId])
@@ -485,4 +488,37 @@ model UrlRedirect {
 
   @@index([toPath])
   @@map("url_redirects")
+}
+
+/// on_hand is changed only by the trigger movements_apply (ADR 0010).
+model StockLevel {
+  variantId         String   @id @map("variant_id") @db.Uuid
+  onHand            Int      @default(0) @map("on_hand")
+  reserved          Int      @default(0)
+  lowStockThreshold Int      @default(3) @map("low_stock_threshold")
+  updatedAt         DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@map("stock_levels")
+}
+
+/// Append-only. id, balance_after and created_at are given by the trigger.
+model InventoryMovement {
+  id           BigInt   @id @default(autoincrement())
+  variantId    String   @map("variant_id") @db.Uuid
+  delta        Int
+  reason       String
+  operationId  String   @map("operation_id") @db.Uuid
+  balanceAfter Int      @map("balance_after")
+  note         String?
+  staffId      String?  @map("staff_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  staff   StaffUser?     @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([operationId, variantId], map: "once_per_operation")
+  @@index([variantId, id(sort: Desc)])
+  @@map("inventory_movements")
 }

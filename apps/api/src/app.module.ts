@@ -16,6 +16,8 @@ import { loggerOptions } from './common/logger.js'
 import { ProblemFilter } from './common/problem.js'
 import { TimeoutInterceptor } from './common/timeout.interceptor.js'
 import { ENV, type Env } from './config/env.js'
+import { InventoryController } from './inventory/inventory.controller.js'
+import { InventoryService } from './inventory/inventory.service.js'
 import { JobQueue } from './jobs/job-queue.js'
 import { HealthController } from './health/health.controller.js'
 import { PrismaService } from './infra/prisma.service.js'
@@ -48,14 +50,14 @@ export class AppModule {
       module: AppModule,
       global: true,
       imports: [LoggerModule.forRoot(loggerOptions(env, options.logStream)), DiscoveryModule, ...(options.imports ?? [])],
-      controllers: [HealthController, MetaController, AuthController, MeController, StaffAuthController, StaffController, CatalogController, ProductsController, CollectionsController, MediaController, MediaFilesController],
+      controllers: [HealthController, MetaController, AuthController, MeController, StaffAuthController, StaffController, CatalogController, ProductsController, CollectionsController, MediaController, MediaFilesController, InventoryController],
       providers: [
         { provide: ENV, useValue: env },
         PrismaService,
         RedisService,
         RateLimiter,
         JobQueue,
-        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules, BaseLists, CatalogService, ProductsService, VariantsService, CollectionsService, MediaService,
+        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules, BaseLists, CatalogService, ProductsService, VariantsService, CollectionsService, MediaService, InventoryService,
         { provide: MEDIA_STORAGE, useFactory: () => (env.MEDIA_ROOT ? new FolderStorage(env.MEDIA_ROOT) : null) },
         { provide: SMS_PROVIDER, useFactory: () => createSmsProvider(env) },
         { provide: APP_FILTER, useClass: ProblemFilter },

@@ -1,6 +1,7 @@
 import type { INestApplicationContext } from '@nestjs/common'
 import { authCleanup, runAuthCleanup } from './auth/cleanup.js'
 import { PrismaService } from './infra/prisma.service.js'
+import { inventoryCheck, runInventoryCheck } from './inventory/inventory-jobs.js'
 import { handler, type JobHandler } from './jobs/job-worker.js'
 import { JOBS } from './job-list.js'
 import { cleanMedia, mediaCleanup, mediaProcess, processMedia } from './media/media-jobs.js'
@@ -14,6 +15,7 @@ export function buildHandlers(app: INestApplicationContext): JobHandler[] {
     handler(mediaProcess, (d) => processMedia(app.get(PrismaService), place(), d.mediaId)),
     // Without a place for pictures there can be none to clean.
     handler(mediaCleanup, async (_data, ctx) => { const s = storage(); if (s) await cleanMedia(app.get(PrismaService), s, ctx) }),
+    handler(inventoryCheck, () => runInventoryCheck(app.get(PrismaService))),
   ]
   const missing = JOBS.filter((j) => !handlers.some((h) => h.job === j))
   if (missing.length) throw new Error(`jobs without a handler: ${missing.map((j) => j.name).join(', ')}`)

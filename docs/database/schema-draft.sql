@@ -148,6 +148,7 @@ CREATE TABLE product_media (product_id uuid REFERENCES products ON DELETE CASCAD
 CREATE TABLE price_history (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, variant_id uuid NOT NULL REFERENCES product_variants, price_irr bigint NOT NULL, compare_at_irr bigint, cost_irr bigint, reason text NOT NULL DEFAULT 'MANUAL' CHECK (reason IN ('MANUAL','BULK','IMPORT','PURCHASE')), changed_by uuid REFERENCES staff_users, changed_at timestamptz NOT NULL DEFAULT now());
 
 -- ───────────── inventory ─────────────
+-- BUILT: migration 20261228000000_stock is the truth. It leaves out unit_cost_irr and order_id until purchases and orders need them.
 CREATE TABLE stock_levels (
   variant_id uuid PRIMARY KEY REFERENCES product_variants ON DELETE RESTRICT,
   on_hand integer NOT NULL DEFAULT 0 CHECK (on_hand >= 0),

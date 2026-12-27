@@ -13,7 +13,7 @@ Swagger UI is off in production.
 | Unknown fields | Rejected with `422` |
 | Lists | Public: `?cursor=&limit=` (max 48). Admin: `?page=&pageSize=&sort=` with allow-listed sort fields (max 100) |
 | Conflicts | `version` in the body; stale gives `409 VERSION_CONFLICT` |
-| Duplicate safety | `Idempotency-Key` (UUID) required on checkout, payment, refund and return creation |
+| Duplicate safety | `Idempotency-Key` (UUID) required on checkout, payment, refund, return creation and stock corrections |
 | Not yours | `404`, not `403`, for another customer's resource |
 | Caching | Public catalogue: ETag and short cache. Anything personal: `no-store` |
 
@@ -84,6 +84,9 @@ All under `/api/v1/admin`, admin cookie, MFA-verified session, one permission pe
 | Prices of up to 500 variants, all or nothing (**built**) | `PUT /variants/prices`, `PUT /variants/costs`, `GET /variants/{id}/price-history` | `prices.write`, `costs.write`, `catalog.read` (buying prices only with `costs.read`) |
 | Import from Excel | `/import` | Package 6 |
 | Base lists (**built**, [sheet](modules/catalog-basics.md)): `/brands`, `/colors`, `/size-guides`, `/size-systems`, `/size-systems/{id}/sizes`, `/sizes/{id}`, `/attributes`, `/categories` | `GET`, `POST`, `PUT /{id}` with `version`, `PUT …/order`; no `DELETE` | `catalog.read`, `catalog.write` |
+| Stock (**built**, [sheet](modules/inventory.md)): `GET /inventory` with `state`, `productId`, `categoryId`, `code`; `GET /inventory/movements` | Low and out of stock are the filter `state`, not routes of their own | `inventory.read` |
+| `POST /inventory/adjustments` (**built**) | Differences with a reason, all lines or none; `Idempotency-Key` required | `inventory.adjust` |
+| `PUT /inventory/thresholds` (**built**) | From which number goods count as low | `inventory.adjust` |
 | Collections (**built**) | `GET`, `POST`, `PUT /{id}`, `POST /preview` of rules, `GET` and `PUT /{id}/products` | `catalog.read`, `catalog.write` |
 | Media | `POST /media`, `GET`, `PATCH`; unused files are removed by a job | `catalog.write` |
 | Inventory | levels, movements, `/adjustments`, `/receipts` | `inventory.read`, `.adjust` |
