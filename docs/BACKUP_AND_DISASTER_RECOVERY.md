@@ -24,7 +24,7 @@ The **development** backup exists and is tested. The **production** plan uses th
 
 Every backup and `health.cmd` check that the key on this PC still fits. If it is missing, `-Prune` removes nothing. `setup.cmd -KeyFile X:\fesgheli-backup-key.txt` brings it back.
 
-**If this PC or Windows profile is lost and no copy exists, no backup can ever be opened.** On a new PC: install as in [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md), then `restore.cmd -File <file> -KeyFile <copy>`.
+**If this PC or Windows profile is lost and no copy exists, no backup can ever be opened.** On a new PC: install as in [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md), but run `setup.cmd -KeyFile <copy>`; then `restore.cmd -File <file> -KeyFile <copy> -IntoDev`.
 `-IntoDev` then also puts the right `DATA_ENCRYPTION_KEY` into the settings.
 Changing the key: move **both** `key.dpapi` and `config\backup.env` away, run `setup`, and copy the new key. Keep the old copy as long as old backups are kept.
 Files from before the encryption (`dev-*.dump` with `.sha256`) can still be restored with `-Unsigned`: nothing proves who made them. They hold no real customer data.

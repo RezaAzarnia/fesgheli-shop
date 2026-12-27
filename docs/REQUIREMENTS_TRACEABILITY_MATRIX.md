@@ -1,6 +1,7 @@
 # Requirements traceability
 
 Each requirement of the owner's phase message, where it is built and what proves it. Status words: [ENGINEERING_COMPLIANCE_MATRIX.md](ENGINEERING_COMPLIANCE_MATRIX.md).
+Phase 2 rows with "CI" also passed in [run 13](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51998374484) on `4d7d698`.
 "External" means it needs GitHub, Docker or a provider that this PC does not have.
 
 ## Phase 1.1
@@ -15,7 +16,7 @@ Each requirement of the owner's phase message, where it is built and what proves
 | P1.1-06b | Same tests on real Redis | `ci.yml` | Passed in CI run 8 on `fa739f9` | Independently Verified |
 | P1.1-07 | Private repository, secret and history scan, real CI run | `ci.yml`, `check-secrets.mjs` | Repository is private; scans clean; gate proven red and green in CI | Independently Verified |
 | P1.1-08 | Docker build and compose start tested | `Dockerfile`, `infra/docker` | Passed in CI run 8 on `fa739f9` | Independently Verified |
-| P1.1-09 | Backup and disaster recovery policy | [Document](BACKUP_AND_DISASTER_RECOVERY.md) | Local restore tested | Partially Implemented, decision D-22 |
+| P1.1-09 | Backup and disaster recovery policy | [Document](BACKUP_AND_DISASTER_RECOVERY.md) | See P2-21 | Partially Implemented, decision D-22 |
 | P1.1-10 | Old map server assessed and isolated | `back/server.mjs` | Crash reproduced, then fixed; nothing uses it | Tested, decision D-21 |
 | P1.1-11 | Permanent rules for agents | `CLAUDE.md`, `AGENTS.md` | Files | Implemented |
 | P1.1-13 | Quality gate, independent review | [Report](PHASE_1_1_REPORT_FA.md) | Review by a second agent without the author's notes | Tested |
@@ -26,24 +27,28 @@ Paths are inside `apps/api`; tests inside `apps/api/test`.
 
 | ID | Requirement | Where | Proof | Status |
 |---|---|---|---|---|
-| P2-01 | Customer sign-in: number form, random code, HMAC, expiry, attempts, resend, single use, replay | `src/auth/otp.service.ts`, `phone.ts`, `customer-auth.ts` | `auth/customer.test.ts`, `unit/auth.test.ts` | Tested |
-| P2-02 | SMS adapter: errors, timeout, retry, cost limit, no double sending, impossible test provider in production | `src/sms`, `config/env.ts` | `unit/sms.test.ts`, `unit/env.test.ts` | Tested; real provider: external, D-06 |
+| P2-01 | Customer sign-in: number form, random code, HMAC, expiry, attempts, resend, single use, replay | `src/auth/otp.service.ts`, `phone.ts`, `customer-auth.ts` | `auth/customer.test.ts`, `unit/auth.test.ts` | Independently Verified (CI) |
+| P2-02 | SMS adapter: errors, timeout, retry, cost limit, no double sending, impossible test provider in production | `src/sms`, `config/env.ts` | `unit/sms.test.ts`, `unit/env.test.ts` | Independently Verified (CI); real provider: external, D-06 |
 | P2-02b | SMS delivery status | Message log | None | Planned for Phase 4, needs the provider's reports |
-| P2-03 | Staff sign-in: Argon2id, password rules, MFA, delay, recovery, controlled creation | `src/staff`, `src/auth/password.ts`, `totp.ts` | `auth/staff.test.ts`, RFC 6238 vectors | Tested |
-| P2-04 | First owner without a default password | `src/staff/create-owner-cli.ts` | `auth/staff.test.ts`, "first owner" | Tested |
-| P2-05 | Sessions: devices, expiry, revocation, rotation, fixation, limits, cleanup | `session-rules.ts`, `customer-sessions.ts`, `staff-sessions.ts`, `cleanup.ts` | `auth/customer.test.ts`, `auth/staff.test.ts` | Tested |
+| P2-03 | Staff sign-in: Argon2id, password rules, MFA, delay, recovery, controlled creation | `src/staff`, `src/auth/password.ts`, `totp.ts` | `auth/staff.test.ts`, RFC 6238 vectors | Independently Verified (CI) |
+| P2-04 | First owner without a default password | `src/staff/create-owner-cli.ts` | `auth/staff.test.ts`, "first owner" | Independently Verified (CI) |
+| P2-05 | Sessions: devices, expiry, revocation, rotation, fixation, limits, cleanup | `session-rules.ts`, `customer-sessions.ts`, `staff-sessions.ts`, `cleanup.ts` | `auth/customer.test.ts`, `auth/staff.test.ts` | Independently Verified (CI) |
 | P2-06 | Refresh tokens and their reuse | Not used: [ADR 0006](adr/0006-opaque-sessions.md) | Reuse of a rotated session token is tested instead | Not Applicable |
-| P2-07 | Permissions: deny by default, server side, no escalation | `src/access` | `auth/access.test.ts`: every route from the running app × every role | Tested |
-| P2-08 | Permission matrix | [PERMISSION_MATRIX.md](PERMISSION_MATRIX.md) | `unit/permission-matrix.test.ts` | Tested; the owner still has to confirm the rights, D-05 |
-| P2-09 | IDOR, BOLA | Owner in the query | Two customers, two staff members | Tested for sessions; repeated for each new resource |
-| P2-10 | Mass assignment, input, output, errors | DTOs, `ProblemFilter` | `auth/access.test.ts`, `security/http.test.ts` | Tested |
-| P2-11 | CSRF, CORS | `access.guard.ts`, `app.ts` | `auth/customer.test.ts`, `auth/access.test.ts` | Tested |
-| P2-12 | SQL injection, XSS, SSRF | Prisma parameters; JSON only; no address from users is fetched | `security/http.test.ts`; hostile numbers and tokens | Tested for today's routes; XSS again with the interfaces |
-| P2-13 | Audit trail | `src/audit`, tables and triggers | `auth/staff.test.ts`, `integration/database.test.ts` | Tested |
+| P2-07 | Permissions: deny by default, server side, no escalation | `src/access` | `auth/access.test.ts`: every route from the running app × every role | Independently Verified (CI) |
+| P2-08 | Permission matrix | [PERMISSION_MATRIX.md](PERMISSION_MATRIX.md) | `unit/permission-matrix.test.ts` | Independently Verified (CI); the owner still has to confirm the rights, D-05 |
+| P2-09 | IDOR, BOLA | Owner in the query | Two customers, two staff members | Independently Verified (CI) for sessions; repeated for each new resource |
+| P2-10 | Mass assignment, input, output, errors | DTOs, `ProblemFilter` | `auth/access.test.ts`, `security/http.test.ts` | Independently Verified (CI) |
+| P2-11 | CSRF, CORS | `access.guard.ts`, `app.ts` | `auth/customer.test.ts`, `auth/access.test.ts` | Independently Verified (CI) |
+| P2-12 | SQL injection, XSS, SSRF | Prisma parameters; JSON only; no address from users is fetched | `security/http.test.ts`; hostile numbers and tokens | Independently Verified (CI) for today's routes; XSS again with the interfaces |
+| P2-13 | Audit trail | `src/audit`, tables and triggers | `auth/staff.test.ts`, `integration/database.test.ts` | Independently Verified (CI) |
 | P2-14 | Tamper protection | Trigger, grants | Refused even for the owner of the table | Partially Implemented: copy outside the server in Phase 7 |
-| P2-15 | Failure tests: PostgreSQL, Redis, SMS down, restart, lost network, parallel use | Section "when a service is down", "interruptions" | `auth/customer.test.ts` | Tested |
+| P2-15 | Failure tests: PostgreSQL, Redis, SMS down, restart, lost network, parallel use | Section "when a service is down", "interruptions" | `auth/customer.test.ts` | Independently Verified (CI) |
 | P2-16 | Contracts and states for the interfaces | [AUTHENTICATION_ARCHITECTURE.md](AUTHENTICATION_ARCHITECTURE.md), section 4; `openapi.json` | The file is compared with the code | Implemented; screens in Phases 5 and 6 |
 | P2-17 | Privacy and retention | [DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md) | Session cleanup | Partially Implemented, D-23 |
 | P2-18 | End-to-end test in a browser | None: no screen uses the API yet | HTTP journeys with cookies, Origin and CSRF token | Planned for Phases 5 and 6 |
-| P2-20 | Strangers cannot keep customers or staff out | Challenge, known browser, budget reserve | `auth/customer.test.ts`, `auth/staff.test.ts` | Tested; bot check open, D-24 |
-| P2-19 | Same tests on real Redis, in CI and in Docker | `ci.yml`, `infra/docker` | Not run | Implemented, external |
+| P2-20 | Strangers cannot keep customers or staff out | Unconfirmed budget, puzzle, known browsers, reserve ([ADR 0008](adr/0008-sms-abuse.md)) | `auth/sms-abuse.test.ts`, `auth/customer.test.ts`, `auth/staff.test.ts` | Independently Verified (CI); the risk that remains needs the owner, D-24 |
+| P2-21 | Backups encrypted, key kept elsewhere | `infra/backup`, `fesgheli.ps1`, [ADR 0009](adr/0009-encrypted-backups.md) | `infra/backup/check.sh`, `test-environment.ps1` | Independently Verified (CI); second place open, D-22 |
+| P2-22 | Only listed proxies are believed; no unsafe start in production | `common/proxy.ts`, `config/env.ts` | `security/proxy.test.ts`, `unit/env.test.ts`, real Nginx in `infra/docker/check.sh` | Independently Verified (CI) |
+| P2-23 | A sensitive job never runs again by itself, and is never lost | `jobs/job-queue.ts`, `jobs/repair.ts` | `jobs/failure.test.ts` | Independently Verified (CI); first use in Phase 4 |
+| P2-24 | Security rules of the same version every time | `infra/semgrep` | Planted faults are found; 121 rules, 156 files | Independently Verified (CI) |
+| P2-19 | Same tests on real Redis, in CI and in Docker | `ci.yml`, `infra/docker` | 649 API tests on Redis 8.2 and PostgreSQL 18.7; 10 Docker checks | Independently Verified |

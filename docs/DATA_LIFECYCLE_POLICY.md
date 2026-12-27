@@ -36,7 +36,7 @@ Foreign keys without an index are listed by the same command. They are "who did 
 | Audit log | System | Nobody (trigger and grants) | By a maintenance role only |
 | Security event | System | Nobody | Same |
 | Excel import and export files | Staff | System | Deleted |
-| Backups | Script | Nobody | Oldest removed |
+| Backups | Script, encrypted | Nobody | Oldest removed, only with `-Prune` |
 
 Cleanup is a scheduled job per row above, built with its module, run in small batches, and logged with counts.
 

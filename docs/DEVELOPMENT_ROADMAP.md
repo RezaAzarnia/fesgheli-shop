@@ -24,13 +24,13 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 
 ### Phase 1: backend base and database
 - **Branch:** `phase-1/backend-foundation`.
-- **State: Locally Verified, External Verification Pending.** CI, Docker and real Redis have not run. Results: [Phase 1](PHASE_1_REPORT_FA.md), [Phase 1.1](PHASE_1_1_REPORT_FA.md). Daily use: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
+- **State: Phases 1 and 1.1 verified in CI, Docker and on real Redis; not merged yet.** Results: [Phase 1](PHASE_1_REPORT_FA.md), [Phase 1.1](PHASE_1_1_REPORT_FA.md). Daily use: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
 - **Not in it, by the approved Phase 1 scope:** the Neshan module. It moves to Phase 4, where addresses are built; `back/` stays until then.
 - **Work:** update vulnerable packages; version compatibility spike; NestJS API; native Windows environment; compose files with PostgreSQL and Redis; configuration validation; logging, errors, health; first migration with the six Phase 1 tables only (provinces, cities, store_settings, audit_logs, security_events and an outbox that Phase 1.1 replaced); backup and restore check; CI definition.
 - **Accepted when:** one command starts everything from a clean clone; migrations run on an empty database; malformed requests do not crash the API; storefront tests are no worse than the baseline; `npm audit` shows no critical or high issue.
 
 ### Phase 2: sign-in, permissions, security
-- **State: Locally Verified, External Verification Pending.** Result: [PHASE_2_REPORT_FA.md](PHASE_2_REPORT_FA.md).
+- **State: verified in CI, Docker and on real Redis, independently reviewed; waiting for the owner and the merge.** Before real SMS and before production: D-06, D-22, D-24. Result: [PHASE_2_REPORT_FA.md](PHASE_2_REPORT_FA.md).
 - **Work:** OTP with sandbox SMS, sessions, staff password and MFA, roles, audit log, rate limits, CSRF.
 - **Accepted when:** every route has a declared rule; the wrong-identity matrix passes; OTP limits, expiry and revocation tests pass; production start is refused with sandbox adapters.
 

@@ -7,7 +7,7 @@ Accepted as the design for D-24, 2026-12-26. The risk that remains needs the own
 1. Messages whose code comes back were wanted. Only **unconfirmed** ones count as possible abuse, with a budget of an eighth of the day per hour. The day then ends for new customers only after eight full budgets.
 2. Under pressure the browser must solve a SHA-256 puzzle before a message is sent. Normally nobody sees it.
 3. Browsers that signed in before have a reserve, limits of their own, and no puzzle.
-4. At the hardest step an address with fifteen unconfirmed messages waits, so the rest of the budget goes to others. One address alone cannot bring the shop to that step, because many customers share one. A number keeps three codes a day for addresses that have not asked yet.
+4. At the hardest step an address with fifteen unconfirmed messages waits, so the rest of the budget goes to others. Many customers share one address, so one IPv4 address alone cannot bring the shop to that step (with a daily limit above 1,200). A number keeps three codes a day for addresses that have not asked yet.
 5. Everything is checked and counted in one Redis script.
 
 | Alternative | Why not |
