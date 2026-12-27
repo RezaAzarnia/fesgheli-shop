@@ -109,6 +109,19 @@ Run restart | Out-Null
 Check 'restart of everything' ($code -eq 0 -and (Http '/health/ready') -eq 200)
 Check 'database row survives a restart' ((Sql 'fesgheli_dev' "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '1')
 Check 'redis key survives a restart, with its expiry' ((& $redis "async r=>(await r.get('fes:selftest'))+','+((await r.ttl('fes:selftest'))>0)") -eq 'kept,true')
+# a new password for Garnet, and settings that are looked at without their values
+$cfg = Join-Path $Root 'config'; $secret = { ([IO.File]::ReadAllText((Join-Path $cfg 'redis.env')) -replace '^REDIS_PASSWORD=', '').Trim() }
+$before = & $secret; $o = Run rotate-redis; $after = & $secret
+Check 'the password of Garnet is changed' ($code -eq 0 -and $after -cmatch '^[0-9a-f]{64}$' -and $after -cne $before)
+Check 'neither the old nor the new one is shown' (-not $o.Contains($before) -and -not $o.Contains($after))
+$all = @('redis.env','garnet.conf','api.dev.env','api.test.env' | ForEach-Object { [IO.File]::ReadAllText((Join-Path $cfg $_)) })
+Check 'every file has the new one, none the old one' (-not ($all | Where-Object { -not $_.Contains($after) -or $_.Contains($before) }) -and -not (Test-Path (Join-Path $cfg '*.new')))
+$env:FESGHELI_SELFTEST_OLD = $before
+Check 'Garnet refuses the old one' ((& $redis "async r=>{const u=new URL(process.env.REDIS_URL);const o=new Redis({host:u.hostname,port:+u.port,password:process.env.FESGHELI_SELFTEST_OLD,lazyConnect:true,retryStrategy:null});o.on('error',()=>{});try{await o.connect();await o.ping();return 'open'}catch(e){return 'refused'}finally{o.disconnect()}}") -eq 'refused')
+Remove-Item Env:FESGHELI_SELFTEST_OLD
+Check 'the data is still there, and the API works' ((& $redis "r=>r.get('fes:selftest')") -eq 'kept' -and (Http '/health/ready') -eq 200)
+$o = Run settings
+Check 'settings are listed by name, without any value' ($code -eq 0 -and $o -match 'REDIS_PASSWORD +set' -and $o -match 'Password +set' -and $o -match 'NESHAN_SERVICE_API_KEY +empty' -and $o -notmatch '[0-9a-f]{32}' -and $o -notmatch '://')
 $pgpid = [int]([IO.File]::ReadAllLines((Join-Path $Root 'postgres\data\postmaster.pid'))[0])
 if (((Get-Process -Id $pgpid).Path -replace '/', '\').StartsWith($Root, 'OrdinalIgnoreCase')) {
   Stop-Process -Id $pgpid -Force; Until { -not (Get-Process -Id $pgpid -ErrorAction SilentlyContinue) } 10 | Out-Null; Start-Sleep 2

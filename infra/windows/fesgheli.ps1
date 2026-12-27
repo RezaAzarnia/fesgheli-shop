@@ -1,11 +1,11 @@
 # Fesgheli local development environment for Windows. No admin rights, no services, no PATH changes.
-# Usage: fesgheli.ps1 <setup|start|stop|restart|status|health|backup|restore|backup-key|test|reset-test-db> [options]
+# Usage: fesgheli.ps1 <setup|start|stop|restart|status|health|backup|restore|backup-key|settings|rotate-redis|test|reset-test-db> [options]
 # Runtime lives in D:\fesgheli-dev (override: FESGHELI_DEV_ROOT). This file is ASCII only: Windows PowerShell 5.1.
 #
 # Safety rule: a process is touched only if its executable AND command line prove that it belongs to Fesgheli.
 # Nothing here ever stops processes by name.
 param(
-  [Parameter(Position = 0)][ValidateSet('setup','start','stop','restart','status','health','backup','restore','backup-key','test','reset-test-db')][string]$Command = 'status',
+  [Parameter(Position = 0)][ValidateSet('setup','start','stop','restart','status','health','backup','restore','backup-key','settings','rotate-redis','test','reset-test-db')][string]$Command = 'status',
   [ValidateSet('all','infra','postgres','redis','api','worker','storefront')][string]$Only = 'all',
   [string]$File,          # restore: backup to use (default: newest). backup-key: where to write the copy of the key
   [string]$KeyFile,       # restore: use this copy of the key, for example on a new PC
@@ -47,6 +47,11 @@ function Read-EnvFile($name) {
 function Write-NewFile($path, $text) {   # never replaces a file, whatever its name looks like
   if (Test-Path -LiteralPath $path) { return $false }
   $b = $Utf8.GetBytes($text); $s = New-Object IO.FileStream($path, [IO.FileMode]::CreateNew); try { $s.Write($b, 0, $b.Length); $s.Flush($true) } finally { $s.Dispose() }; $true
+}
+
+function Write-Swapped($path, $text) {   # the file is swapped, never half written; it keeps its access rights
+  $b = $Utf8.GetBytes($text); $s = New-Object IO.FileStream("$path.new", [IO.FileMode]::Create); try { $s.Write($b, 0, $b.Length); $s.Flush($true) } finally { $s.Dispose() }
+  if (Test-Path -LiteralPath $path) { [IO.File]::Replace("$path.new", $path, [NullString]::Value) } else { [IO.File]::Move("$path.new", $path) }
 }
 
 # Runs a native program, waits for it (not for its children) and returns its exit code. Output goes to a log.
@@ -121,8 +126,7 @@ function Start-Detached([string]$exe, [string]$argv, [string]$cwd, [hashtable]$v
   Die "$exe ended at once. See $log.err.log"
 }
 # ---- Redis protocol, just enough for PING/SHUTDOWN without a client program ----
-function Invoke-Redis([string[]]$cmd, [string]$db = '0') {
-  $pw = (Read-EnvFile 'redis.env').REDIS_PASSWORD
+function Invoke-Redis([string[]]$cmd, [string]$db = '0', [string]$pw = (Read-EnvFile 'redis.env').REDIS_PASSWORD) {
   $c = New-Object Net.Sockets.TcpClient
   try {
     $c.Connect('127.0.0.1', $Ports.redis); $s = $c.GetStream(); $s.ReadTimeout = 5000
@@ -134,6 +138,45 @@ function Invoke-Redis([string[]]$cmd, [string]$db = '0') {
 }
 
 # ---- setup ----
+# redis.env holds the password; every other file that needs it is written from there.
+function Sync-RedisPassword {
+  $r = (Read-EnvFile 'redis.env').REDIS_PASSWORD
+  $data = (Join-Path $Root 'redis\data'); $j = @{ Address = '127.0.0.1'; Port = [int]$Ports.redis; AuthenticationMode = 'Password'; Password = $r
+    LogMemorySize = '128m'; PageSize = '4m'; IndexMemorySize = '16m'; LuaScriptTimeoutMs = 2000; AofMemorySize = '64m'; AofPageSize = '8m'; BufferPoolMemoryBudget = '64m'; NetworkBufferMemoryBudget = '64m'
+    EnableAOF = $true; CommitFrequencyMs = 0; Recover = $true; AofSizeLimit = '256m'; CheckpointDir = "$data\checkpoints"
+    EnableLua = $true; LuaTransactionMode = $true; FileLogger = (Join-Path $Root 'redis\logs\garnet.log'); DisableConsoleLogger = $true }
+  Write-Swapped (Join-Path $Cfg 'garnet.conf') ($j | ConvertTo-Json)
+  foreach ($w in 'dev','test') {
+    $p = Join-Path $Cfg "api.$w.env"; if (-not (Test-Path $p)) { continue }
+    $t = [IO.File]::ReadAllText($p); $n = $t -replace '(?m)^(REDIS_URL=redis://:)[^@\r\n]*@', "`${1}$r@"
+    if ($n -cne $t) { Write-Swapped $p $n }
+  }
+}
+# A new password for Garnet. Its data stays; customers and staff stay signed in. If this is interrupted, run it again.
+function Do-RotateRedis {
+  Assert-NoTestRun
+  $was = @('api','worker' | Where-Object { Get-Svc $_ })
+  if (-not (Get-Svc 'redis')) { Sync-RedisPassword; Start-Svc 'redis' }
+  $old = (Read-EnvFile 'redis.env').REDIS_PASSWORD; $mark = "fes:rotation:$([guid]::NewGuid().ToString('N'))"
+  foreach ($db in '0','1') { if ((Invoke-Redis @('SET', $mark, '1', 'EX', '900') $db) -ne '+OK') { Die 'Garnet does not accept the present password. Nothing was changed.' } }
+  foreach ($n in 'worker','api','redis') { Stop-Svc $n }
+  Write-Swapped (Join-Path $Cfg 'redis.env') "REDIS_PASSWORD=$(New-Secret)`n"
+  Sync-RedisPassword
+  Start-Svc 'redis'
+  foreach ($n in $was) { Start-Svc $n }
+  if ((Invoke-Redis @('PING') '0' $old) -notmatch '^-(WRONGPASS|NOAUTH|ERR.*(password|auth))') { Die 'the old password was not refused' }
+  foreach ($db in '0','1') { if ((Invoke-Redis @('EXISTS', $mark) $db) -ne ':1') { Die "data of Garnet database $db did not survive" }; Invoke-Redis @('DEL', $mark) $db | Out-Null }
+  Say 'the password of Garnet was changed: the old one is refused, the data is still there'
+}
+# The only way to look at the settings: names, never values. A value may be secret in a file of any format.
+function Do-Settings {
+  foreach ($f in Get-ChildItem -LiteralPath $Cfg -File | Where-Object { $_.Extension -in '.env', '.conf' }) {
+    Say $f.Name
+    if ($f.Extension -eq '.env') { $h = Read-EnvFile $f.Name } else { $h = @{}; ([IO.File]::ReadAllText($f.FullName) | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $h[$_.Name] = "$($_.Value)" } }
+    foreach ($k in $h.Keys | Sort-Object) { Say ('  {0,-28}{1}' -f $k, $(if ($h[$k]) { 'set' } else { 'empty' })) }
+  }
+}
+
 function Set-PrivateAcl($dir) {   # the folder keeps two entries, and everything inside inherits them
   $a = New-Object Security.AccessControl.DirectorySecurity; $a.SetAccessRuleProtection($true, $false)
   foreach ($who in [Security.Principal.WindowsIdentity]::GetCurrent().User, (New-Object Security.Principal.SecurityIdentifier 'S-1-5-18')) { $a.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($who, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))) }
@@ -252,11 +295,7 @@ host fesgheli_test    fesgheli_test_app,fesgheli_test_migrator         127.0.0.1
 host all              all                                              0.0.0.0/0    reject
 host all              all                                              ::/0         reject
 '@, $Utf8)
-  $data = (Join-Path $Root 'redis\data'); $j = @{ Address = '127.0.0.1'; Port = [int]$Ports.redis; AuthenticationMode = 'Password'; Password = $r
-    LogMemorySize = '128m'; PageSize = '4m'; IndexMemorySize = '16m'; LuaScriptTimeoutMs = 2000; AofMemorySize = '64m'; AofPageSize = '8m'; BufferPoolMemoryBudget = '64m'; NetworkBufferMemoryBudget = '64m'
-    EnableAOF = $true; CommitFrequencyMs = 0; Recover = $true; AofSizeLimit = '256m'; CheckpointDir = "$data\checkpoints"
-    EnableLua = $true; LuaTransactionMode = $true; FileLogger = (Join-Path $Root 'redis\logs\garnet.log'); DisableConsoleLogger = $true }
-  [IO.File]::WriteAllText((Join-Path $Cfg 'garnet.conf'), ($j | ConvertTo-Json), $Utf8)
+  Sync-RedisPassword
 
   if (Get-Svc 'postgres') { Stop-Svc 'postgres' }
   Start-Svc 'postgres'
@@ -275,7 +314,7 @@ host all              all                                              ::/0     
   $dbs = (Invoke-Sql 'postgres' 'SELECT datname FROM pg_database') -split "`r?`n"
   foreach ($w in 'dev','test') { if ($dbs -notcontains "fesgheli_$w") { New-Db "fesgheli_$w" "fesgheli_$w"; Say "created database fesgheli_$w" } else { Grant-Db "fesgheli_$w" "fesgheli_$w"; Add-JobSchema "fesgheli_$w" "fesgheli_$w" } }
 
-  foreach ($n in 'setup','start','stop','restart','status','health','backup','restore','backup-key','test') {
+  foreach ($n in 'setup','start','stop','restart','status','health','backup','restore','backup-key','settings','rotate-redis','test') {
     [IO.File]::WriteAllText((Join-Path $Root "scripts\$n.cmd"), "@echo off`r`nrem generated by fesgheli.ps1 setup`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\fesgheli.ps1`" $n %*`r`n", $Utf8)
   }
   Start-Svc 'redis'
@@ -520,10 +559,8 @@ function Do-Backup([string]$kind = 'dev') {   # 'safety' copies are made before 
 function Test-Backup($path) { $r = Invoke-BackupTool 'verify' $path @{}; if ($r.Code) { Die "$($r.Err)".Trim() } }
 # The old one stays in the file as a comment: the replaced database still needs it. The file is swapped, never half written.
 function Set-DataKey([string]$k, [string]$old) {
-  $p = Join-Path $Cfg 'api.dev.env'; $n = "$p.new"
-  $b = $Utf8.GetBytes((@([IO.File]::ReadAllLines($p) | ForEach-Object { if ($_ -like 'DATA_ENCRYPTION_KEY=*') { "# for ${old}: $_"; "DATA_ENCRYPTION_KEY=$k" } else { $_ } }) -join "`n") + "`n")
-  $s = New-Object IO.FileStream($n, [IO.FileMode]::Create); try { $s.Write($b, 0, $b.Length); $s.Flush($true) } finally { $s.Dispose() }
-  [IO.File]::Replace($n, $p, [NullString]::Value)
+  $p = Join-Path $Cfg 'api.dev.env'
+  Write-Swapped $p ((@([IO.File]::ReadAllLines($p) | ForEach-Object { if ($_ -like 'DATA_ENCRYPTION_KEY=*') { "# for ${old}: $_"; "DATA_ENCRYPTION_KEY=$k" } else { $_ } }) -join "`n") + "`n")
   Say 'DATA_ENCRYPTION_KEY was taken from the copy of the key'
 }
 function Do-Restore {
@@ -589,7 +626,7 @@ function Do-Test {
   if ($fail) { Die "$fail step(s) failed" }; Say 'all tests passed'
 }
 
-if ($Command -notin 'status','health') { Enter-Lock }
+if ($Command -notin 'status','health','settings') { Enter-Lock }
 switch ($Command) {
   'setup'         { Do-Setup }
   'start'         { Get-Names | ForEach-Object { Start-Svc $_ } }
@@ -600,6 +637,8 @@ switch ($Command) {
   'backup'        { Do-Backup | Out-Null }
   'restore'       { Do-Restore }
   'backup-key'    { Do-BackupKey }
+  'settings'      { Do-Settings }
+  'rotate-redis'  { Do-RotateRedis }
   'test'          { Do-Test }
   'reset-test-db' { Assert-NoTestRun; Build-Api; Reset-TestDb }
 }

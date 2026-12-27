@@ -26,6 +26,7 @@
 **Limits**
 - Work in phases; stop at the end of a phase and wait for the owner. Merging into master and pushing need approval. Never force-push. No secrets or real customer data in Git, logs or output.
 - RADIN, another project, runs PostgreSQL on port 5433 of this PC. Never touch its files, processes, roles or databases. Never stop processes by name.
+- Files in D:\fesgheli-dev\config are never printed, not even filtered: `fesgheli.ps1 settings` lists the names. A value that was shown is changed at once.
 - Source: D:\FESGHELI\fesgheli-shop. Runtime: D:\fesgheli-dev. Commands: docs/LOCAL_DEVELOPMENT.md. Drive C is nearly full: caches and temporary files go to D.
 - prototypes/ stays separate from front/; approved designs are not overwritten.
 - Reports to the owner are in Persian and separate done, tested, independently verified and untested.
