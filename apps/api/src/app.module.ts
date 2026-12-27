@@ -20,6 +20,9 @@ import { JobQueue } from './jobs/job-queue.js'
 import { HealthController } from './health/health.controller.js'
 import { PrismaService } from './infra/prisma.service.js'
 import { RedisService } from './infra/redis.service.js'
+import { MediaController, MediaFilesController } from './media/media.controller.js'
+import { MediaService } from './media/media.service.js'
+import { FolderStorage, MEDIA_STORAGE } from './media/storage.js'
 import { MetaController } from './meta/meta.controller.js'
 import { CollectionsService } from './products/collections.service.js'
 import { CollectionsController, ProductsController } from './products/products.controller.js'
@@ -45,14 +48,15 @@ export class AppModule {
       module: AppModule,
       global: true,
       imports: [LoggerModule.forRoot(loggerOptions(env, options.logStream)), DiscoveryModule, ...(options.imports ?? [])],
-      controllers: [HealthController, MetaController, AuthController, MeController, StaffAuthController, StaffController, CatalogController, ProductsController, CollectionsController],
+      controllers: [HealthController, MetaController, AuthController, MeController, StaffAuthController, StaffController, CatalogController, ProductsController, CollectionsController, MediaController, MediaFilesController],
       providers: [
         { provide: ENV, useValue: env },
         PrismaService,
         RedisService,
         RateLimiter,
         JobQueue,
-        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules, BaseLists, CatalogService, ProductsService, VariantsService, CollectionsService,
+        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules, BaseLists, CatalogService, ProductsService, VariantsService, CollectionsService, MediaService,
+        { provide: MEDIA_STORAGE, useFactory: () => (env.MEDIA_ROOT ? new FolderStorage(env.MEDIA_ROOT) : null) },
         { provide: SMS_PROVIDER, useFactory: () => createSmsProvider(env) },
         { provide: APP_FILTER, useClass: ProblemFilter },
         { provide: APP_GUARD, useClass: RateLimitGuard }, // before the access guard: floods must not reach the database

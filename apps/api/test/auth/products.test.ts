@@ -174,7 +174,7 @@ describe('buying prices (A-12)', () => {
 describe('price history in the database', () => {
   it('the application can read it, and nobody can write or change it', async () => {
     const [v] = await variants(await product())
-    await asApp(async (c) => { for (const q of ['UPDATE price_history SET price_irr=1', 'DELETE FROM price_history', 'TRUNCATE price_history', `INSERT INTO price_history(variant_id,price_irr,reason) VALUES ('${v!.id}',1,'MANUAL')`, 'DELETE FROM products', 'DELETE FROM product_variants', 'UPDATE products SET number=number', 'UPDATE products SET published_at=now()']) await expect(c.query(q), q).rejects.toThrow(/permission denied|can only be updated to DEFAULT/) })
+    await asApp(async (c) => { for (const q of ['UPDATE price_history SET price_irr=1', 'DELETE FROM price_history', 'TRUNCATE price_history', `INSERT INTO price_history(variant_id,price_irr,reason) VALUES ('${v!.id}',1,'MANUAL')`, 'DELETE FROM products', 'DELETE FROM product_variants', 'UPDATE products SET number=number', 'UPDATE products SET created_at=now()']) await expect(c.query(q), q).rejects.toThrow(/permission denied|can only be updated to DEFAULT/) })
     await asMigrator(async (c) => { for (const q of ['UPDATE price_history SET price_irr=1', 'DELETE FROM price_history', 'TRUNCATE price_history']) await expect(c.query(q), q).rejects.toThrow(/append-only/) })
   })
   it('a change past the API is written too, without a name', async () => {

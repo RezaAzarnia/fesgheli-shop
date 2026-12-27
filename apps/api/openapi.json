@@ -2779,6 +2779,61 @@
         ]
       }
     },
+    "/api/v1/admin/products/{id}/media": {
+      "put": {
+        "operationId": "ProductsController_pictures_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductMediaUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "products"
+        ]
+      }
+    },
     "/api/v1/admin/products/{id}/status": {
       "put": {
         "operationId": "ProductsController_status_v1",
@@ -3468,6 +3523,159 @@
         ],
         "tags": [
           "collections"
+        ]
+      }
+    },
+    "/api/v1/admin/media": {
+      "post": {
+        "operationId": "MediaController_upload_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "media"
+        ]
+      }
+    },
+    "/api/v1/admin/media/{id}": {
+      "get": {
+        "operationId": "MediaController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "media"
+        ]
+      }
+    },
+    "/api/v1/media/products/{id}/{file}": {
+      "get": {
+        "operationId": "MediaFilesController_file_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "media"
         ]
       }
     }
@@ -5328,6 +5536,11 @@
             "type": "string",
             "nullable": true
           },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The main picture, small"
+          },
           "variantCount": {
             "type": "number",
             "description": "Active ones"
@@ -5361,6 +5574,7 @@
           "gender",
           "brandId",
           "primaryCategoryId",
+          "imageUrl",
           "variantCount",
           "minPriceIrr",
           "maxPriceIrr",
@@ -5395,7 +5609,7 @@
           "slug": {
             "type": "string",
             "example": "caramel-waffle-romper",
-            "description": "Can be changed until the first publication"
+            "description": "After the first publication the old address leads to the new one"
           }
         },
         "required": [
@@ -5491,6 +5705,79 @@
           "weightG",
           "isActive",
           "version"
+        ]
+      },
+      "MediaSourceDto": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "number"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "width",
+          "url"
+        ]
+      },
+      "ProductMediaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "READY",
+              "FAILED"
+            ]
+          },
+          "failure": {
+            "type": "string",
+            "enum": [
+              "NOT_AN_IMAGE",
+              "TOO_LARGE",
+              "NOT_PROCESSED"
+            ],
+            "nullable": true
+          },
+          "width": {
+            "type": "number",
+            "nullable": true
+          },
+          "height": {
+            "type": "number",
+            "nullable": true
+          },
+          "sources": {
+            "description": "From small to large; empty until it is ready",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaSourceDto"
+            }
+          },
+          "colorId": {
+            "type": "string",
+            "nullable": true
+          },
+          "altText": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "failure",
+          "width",
+          "height",
+          "sources",
+          "colorId",
+          "altText"
         ]
       },
       "ProductDto": {
@@ -5596,6 +5883,22 @@
             "items": {
               "$ref": "#/components/schemas/VariantDto"
             }
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductMediaDto"
+            }
+          },
+          "sizeChecked": {
+            "type": "boolean"
+          },
+          "missing": {
+            "description": "What it still needs before it can be published",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -5620,7 +5923,10 @@
           "createdAt",
           "updatedAt",
           "version",
-          "variants"
+          "variants",
+          "media",
+          "sizeChecked",
+          "missing"
         ]
       },
       "ProductUpdateDto": {
@@ -5632,7 +5938,7 @@
           "slug": {
             "type": "string",
             "example": "caramel-waffle-romper",
-            "description": "Can be changed until the first publication"
+            "description": "After the first publication the old address leads to the new one"
           },
           "subtitle": {
             "type": "string",
@@ -5706,6 +6012,10 @@
             "type": "string",
             "nullable": true
           },
+          "sizeChecked": {
+            "type": "boolean",
+            "description": "Someone has compared the sizes with the garment. Left out: stays as it is"
+          },
           "version": {
             "type": "number"
           }
@@ -5719,6 +6029,47 @@
           "version"
         ]
       },
+      "ProductPictureDto": {
+        "type": "object",
+        "properties": {
+          "mediaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "colorId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The colour it shows"
+          },
+          "altText": {
+            "type": "string",
+            "nullable": true,
+            "description": "For people who cannot see it"
+          }
+        },
+        "required": [
+          "mediaId"
+        ]
+      },
+      "ProductMediaUpdateDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductPictureDto"
+            }
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "version"
+        ]
+      },
       "ProductStatusDto": {
         "type": "object",
         "properties": {
@@ -5726,6 +6077,7 @@
             "type": "string",
             "enum": [
               "DRAFT",
+              "PUBLISHED",
               "ARCHIVED"
             ]
           },
@@ -6174,6 +6526,54 @@
         "required": [
           "productIds",
           "version"
+        ]
+      },
+      "MediaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "READY",
+              "FAILED"
+            ]
+          },
+          "failure": {
+            "type": "string",
+            "enum": [
+              "NOT_AN_IMAGE",
+              "TOO_LARGE",
+              "NOT_PROCESSED"
+            ],
+            "nullable": true
+          },
+          "width": {
+            "type": "number",
+            "nullable": true
+          },
+          "height": {
+            "type": "number",
+            "nullable": true
+          },
+          "sources": {
+            "description": "From small to large; empty until it is ready",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaSourceDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "failure",
+          "width",
+          "height",
+          "sources"
         ]
       }
     }

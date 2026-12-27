@@ -5,7 +5,7 @@ import { SMALL } from '../catalog/catalog.controller.js'
 import { ProblemDto } from '../common/problem.dto.js'
 import { CollectionCreateDto, CollectionDto, CollectionProductsDto, CollectionStatusDto, CollectionUpdateDto, RulesDto } from './collections.dto.js'
 import { CollectionsService } from './collections.service.js'
-import { CostsDto, PageQueryDto, PriceChangeDto, PricesDto, ProductCreateDto, ProductDto, ProductPageDto, ProductQueryDto, ProductStatusDto, ProductUpdateDto, VariantDto, VariantsCreateDto, VariantUpdateDto } from './products.dto.js'
+import { CostsDto, PageQueryDto, PriceChangeDto, PricesDto, ProductCreateDto, ProductDto, ProductMediaUpdateDto, ProductPageDto, ProductQueryDto, ProductStatusDto, ProductUpdateDto, VariantDto, VariantsCreateDto, VariantUpdateDto } from './products.dto.js'
 import { ProductsService } from './products.service.js'
 import { VariantsService } from './variants.service.js'
 
@@ -25,6 +25,8 @@ export class ProductsController {
   get(@MeStaff() me: StaffActor, @Param('id', ParseUUIDPipe, SMALL) id: string): Promise<ProductDto> { return this.products.get(me, id) }
   @Put('products/:id') @Staff('catalog.write') @ApiOkResponse({ type: ProductDto })
   update(@MeStaff() me: StaffActor, @Param('id', ParseUUIDPipe, SMALL) id: string, @Body() b: ProductUpdateDto, @Info() info: RequestInfo): Promise<ProductDto> { return this.products.update(me, id, b, info) }
+  @Put('products/:id/media') @Staff('catalog.write') @ApiOkResponse({ type: ProductDto })
+  pictures(@MeStaff() me: StaffActor, @Param('id', ParseUUIDPipe, SMALL) id: string, @Body() b: ProductMediaUpdateDto, @Info() info: RequestInfo): Promise<ProductDto> { return this.products.setMedia(me, id, b, info) }
   @Put('products/:id/status') @Staff('catalog.publish') @ApiOkResponse({ type: ProductDto })
   status(@MeStaff() me: StaffActor, @Param('id', ParseUUIDPipe, SMALL) id: string, @Body() b: ProductStatusDto, @Info() info: RequestInfo): Promise<ProductDto> { return this.products.setStatus(me, id, b, info) }
 

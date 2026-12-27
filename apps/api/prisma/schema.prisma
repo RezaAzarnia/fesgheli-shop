@@ -148,6 +148,7 @@ model StaffUser {
   auditLogs          AuditLog[]
   settings           StoreSetting[]
   priceChanges       PriceHistory[]
+  media              MediaAsset[]
 
   @@index([roleCode])
   @@map("staff_users")
@@ -196,6 +197,7 @@ model Color {
   isActive  Boolean          @default(true) @map("is_active")
   version   Int              @default(1)
   variants  ProductVariant[]
+  media     ProductMedia[]
 
   @@map("colors")
 }
@@ -307,6 +309,7 @@ model Product {
   seoTitle          String?   @map("seo_title")
   seoDescription    String?   @map("seo_description")
   version           Int       @default(1)
+  sizeChecked       Boolean   @default(true) @map("size_checked")
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -318,6 +321,7 @@ model Product {
   filterValues    ProductFilterValue[]
   variants        ProductVariant[]
   collections     CollectionProduct[]
+  media           ProductMedia[]
 
   @@unique([id, sizeSystemId])
   @@index([brandId])
@@ -437,4 +441,48 @@ model CollectionFilterValue {
 
   @@id([collectionId, filterValueId])
   @@map("collection_filter_values")
+}
+
+// ── Pictures, old addresses: docs/modules/media.md ──
+
+model MediaAsset {
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  status     String         @default("PENDING")
+  failure    String?
+  mime       String
+  bytes      Int
+  width      Int?
+  height     Int?
+  widths     Int[]          @default([])
+  uploadedBy String?        @map("uploaded_by") @db.Uuid
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  staff      StaffUser?     @relation(fields: [uploadedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  products   ProductMedia[]
+
+  @@index([createdAt])
+  @@map("media_assets")
+}
+
+model ProductMedia {
+  productId String     @map("product_id") @db.Uuid
+  mediaId   String     @map("media_id") @db.Uuid
+  colorId   String?    @map("color_id") @db.Uuid
+  altText   String?    @map("alt_text")
+  sortOrder Int        @map("sort_order")
+  product   Product    @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  asset     MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  color     Color?     @relation(fields: [colorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([productId, mediaId])
+  @@index([mediaId])
+  @@map("product_media")
+}
+
+model UrlRedirect {
+  fromPath  String   @id @map("from_path")
+  toPath    String   @map("to_path")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([toPath])
+  @@map("url_redirects")
 }

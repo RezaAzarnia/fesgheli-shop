@@ -6,6 +6,7 @@ import { AppError } from '../common/problem.js'
 import { Prisma } from '../generated/prisma/client.js'
 import { PrismaService } from '../infra/prisma.service.js'
 import type { CostsDto, PriceChangeDto, PricesDto, VariantDto, VariantsCreateDto, VariantUpdateDto } from './products.dto.js'
+import { stayComplete } from './publishing.js'
 import { lockProduct, type Tx, wrongState } from './products.service.js'
 import { seesCosts, text, toVariant, variantSelect } from './variant-view.js'
 
@@ -46,12 +47,14 @@ export class VariantsService {
     return this.write(async (tx) => {
       const place = await tx.productVariant.findUnique({ where: { id }, select: { productId: true } })
       if (!place) throw notFound()
-      if ((await lockProduct(tx, place.productId)).status === 'ARCHIVED') throw wrongState('Bring the product back first')
+      const product = await lockProduct(tx, place.productId)
+      if (product.status === 'ARCHIVED') throw wrongState('Bring the product back first')
       await lockVariants(tx, [id]) // prices are changed without the lock of the product
       const now = await tx.productVariant.findUniqueOrThrow({ where: { id }, select: { sku: true, barcode: true, weightG: true, isActive: true, version: true } })
       if (now.version !== b.version) throw stale()
       const { version: _v, ...before } = now, data = { sku: b.sku, barcode: b.barcode ?? null, weightG: b.weightG ?? null, isActive: b.isActive }
       const row = await tx.productVariant.update({ where: { id }, data: { ...data, version: { increment: 1 } }, select: variantSelect(me) })
+      await stayComplete(tx, product)
       await this.audit.staff(tx, me, info, { action: 'variant.update', entityType: 'variant', entityId: id, before, after: data })
       return toVariant(row)
     })

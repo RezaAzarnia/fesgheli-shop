@@ -4,6 +4,7 @@ import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsIn
 import { Clean, CleanOrNull, SLUG, Small } from '../catalog/catalog.dto.js'
 import { latinDigits } from '../common/digits.js'
 import { cleanName } from '../common/persian.js'
+import { MediaDto } from '../media/media.dto.js'
 
 export const GENDERS = ['GIRLS', 'BOYS', 'UNISEX'] as const
 export type Gender = (typeof GENDERS)[number]
@@ -21,7 +22,7 @@ export class SpecDto {
 }
 export class ProductCreateDto {
   @ApiProperty() @Clean() @IsString() @Length(1, 120) name!: string
-  @ApiProperty({ example: 'caramel-waffle-romper', description: 'Can be changed until the first publication' }) @IsString() @MaxLength(100) @Matches(SLUG) slug!: string
+  @ApiProperty({ example: 'caramel-waffle-romper', description: 'After the first publication the old address leads to the new one' }) @IsString() @MaxLength(100) @Matches(SLUG) slug!: string
 }
 export class ProductUpdateDto extends ProductCreateDto {
   @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @CleanOrNull() @IsString() @MaxLength(160) subtitle?: string | null
@@ -36,10 +37,20 @@ export class ProductUpdateDto extends ProductCreateDto {
   @ApiProperty({ type: [SpecDto] }) @IsArray() @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => SpecDto) specs!: SpecDto[]
   @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @CleanOrNull() @IsString() @MaxLength(120) seoTitle?: string | null
   @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @CleanOrNull() @IsString() @MaxLength(300) seoDescription?: string | null
+  @ApiPropertyOptional({ description: 'Someone has compared the sizes with the garment. Left out: stays as it is' }) @IsOptional() @IsBoolean() sizeChecked?: boolean
+  @ApiProperty() @IsInt() @Min(1) version!: number
+}
+export class ProductPictureDto {
+  @ApiProperty({ format: 'uuid' }) @Small() @IsUUID() mediaId!: string
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true, description: 'The colour it shows' }) @IsOptional() @Small() @IsUUID() colorId?: string | null
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'For people who cannot see it' }) @IsOptional() @CleanOrNull() @IsString() @MaxLength(160) altText?: string | null
+}
+export class ProductMediaUpdateDto {
+  @ApiProperty({ type: [ProductPictureDto] }) @IsArray() @ArrayMaxSize(20) @ArrayUnique((i: ProductPictureDto) => i?.mediaId) @ValidateNested({ each: true }) @Type(() => ProductPictureDto) items!: ProductPictureDto[]
   @ApiProperty() @IsInt() @Min(1) version!: number
 }
 export class ProductStatusDto {
-  @ApiProperty({ enum: ['DRAFT', 'ARCHIVED'] }) @IsIn(['DRAFT', 'ARCHIVED']) status!: 'DRAFT' | 'ARCHIVED'
+  @ApiProperty({ enum: STATUSES }) @IsIn(STATUSES) status!: (typeof STATUSES)[number]
   @ApiProperty() @IsInt() @Min(1) version!: number
 }
 const Page = (max: number) => (t: object, k: string) => { for (const d of [ApiPropertyOptional({ minimum: 1, maximum: max }), IsOptional(), Type(() => Number), IsInt(), Min(1), Max(max)]) (d as PropertyDecorator)(t, k) }
@@ -108,6 +119,7 @@ export class ProductSummaryDto {
   @ApiProperty({ enum: GENDERS, nullable: true }) gender!: string | null
   @ApiProperty({ type: String, nullable: true }) brandId!: string | null
   @ApiProperty({ type: String, nullable: true }) primaryCategoryId!: string | null
+  @ApiProperty({ type: String, nullable: true, description: 'The main picture, small' }) imageUrl!: string | null
   @ApiProperty({ description: 'Active ones' }) variantCount!: number
   @ApiProperty({ ...MONEY_API, nullable: true }) minPriceIrr!: string | null
   @ApiProperty({ ...MONEY_API, nullable: true }) maxPriceIrr!: string | null
@@ -117,6 +129,10 @@ export class ProductSummaryDto {
 export class ProductPageDto {
   @ApiProperty({ type: [ProductSummaryDto] }) items!: ProductSummaryDto[]
   @ApiProperty() total!: number
+}
+export class ProductMediaDto extends MediaDto {
+  @ApiProperty({ type: String, nullable: true }) colorId!: string | null
+  @ApiProperty({ type: String, nullable: true }) altText!: string | null
 }
 export class ProductDto {
   @ApiProperty() id!: string
@@ -141,6 +157,9 @@ export class ProductDto {
   @ApiProperty() updatedAt!: Date
   @ApiProperty() version!: number
   @ApiProperty({ type: [VariantDto] }) variants!: VariantDto[]
+  @ApiProperty({ type: [ProductMediaDto] }) media!: ProductMediaDto[]
+  @ApiProperty() sizeChecked!: boolean
+  @ApiProperty({ type: [String], description: 'What it still needs before it can be published' }) missing!: string[]
 }
 export class PriceChangeDto {
   @ApiProperty() at!: Date

@@ -5,13 +5,17 @@ import { invalid, notFound, orDuplicate, stale } from '../catalog/base-lists.js'
 import { AppError } from '../common/problem.js'
 import { Prisma, type Product } from '../generated/prisma/client.js'
 import { PrismaService } from '../infra/prisma.service.js'
-import type { ProductCreateDto, ProductDto, ProductPageDto, ProductQueryDto, ProductStatusDto, ProductSummaryDto, ProductUpdateDto, SpecDto } from './products.dto.js'
+import { MediaService, mediaSelect } from '../media/media.service.js'
+import type { ProductCreateDto, ProductDto, ProductMediaUpdateDto, ProductPageDto, ProductQueryDto, ProductStatusDto, ProductSummaryDto, ProductUpdateDto, SpecDto } from './products.dto.js'
+import { missingOf, moveAddress, refuse, slugIsFree, stayComplete } from './publishing.js'
 import { toVariant, variantSelect } from './variant-view.js'
 
 export type Tx = Prisma.TransactionClient
 export const wrongState = (title: string) => new AppError(409, 'INVALID_STATE', title)
 const SORTS = { newest: { number: 'desc' }, oldest: { number: 'asc' }, name: { name: 'asc' }, updated: { updatedAt: 'desc' } } as const
 const LINKS = { categories: { select: { categoryId: true } }, filterValues: { select: { filterValueId: true } } } as const
+
+const slugTaken = () => new AppError(409, 'DUPLICATE', 'This name or code is in use', [{ field: 'slug', code: 'DUPLICATE' }])
 
 /** One change of a product at a time: also its variants wait here, so that nobody adds a size while the size system changes. */
 export async function lockProduct(tx: Tx, id: string): Promise<Product> {
@@ -23,7 +27,7 @@ export async function lockProduct(tx: Tx, id: string): Promise<Product> {
 
 @Injectable()
 export class ProductsService {
-  constructor(private readonly db: PrismaService, private readonly audit: AuditService) {}
+  constructor(private readonly db: PrismaService, private readonly audit: AuditService, private readonly media: MediaService) {}
 
   async list(q: ProductQueryDto): Promise<ProductPageDto> {
     const size = q.pageSize ?? 25, where: Prisma.ProductWhereInput = {
@@ -36,23 +40,25 @@ export class ProductsService {
 
   /** In the order of the ids. */
   async summaries(ids: string[]): Promise<ProductSummaryDto[]> {
-    const [rows, prices] = await Promise.all([
+    const [rows, prices, pictures] = await Promise.all([
       this.db.product.findMany({ where: { id: { in: ids } }, select: { id: true, number: true, slug: true, name: true, status: true, gender: true, brandId: true, primaryCategoryId: true, updatedAt: true, version: true } }),
       this.db.productVariant.groupBy({ by: ['productId'], where: { productId: { in: ids }, isActive: true }, _count: true, _min: { priceIrr: true }, _max: { priceIrr: true } }),
+      this.db.productMedia.findMany({ where: { productId: { in: ids }, asset: { status: 'READY' } }, select: { productId: true, asset: { select: mediaSelect } }, distinct: ['productId'], orderBy: [{ productId: 'asc' }, { sortOrder: 'asc' }] }),
     ])
-    const byId = new Map(rows.map((r) => [r.id, r])), price = new Map(prices.map((p) => [p.productId, p]))
-    return ids.flatMap((id) => { const r = byId.get(id), p = price.get(id); return r ? [{ ...r, variantCount: p?._count ?? 0, minPriceIrr: p?._min.priceIrr?.toString() ?? null, maxPriceIrr: p?._max.priceIrr?.toString() ?? null }] : [] })
+    const byId = new Map(rows.map((r) => [r.id, r])), price = new Map(prices.map((p) => [p.productId, p])), picture = new Map(pictures.map((m) => [m.productId, this.media.view(m.asset).sources[0]!.url]))
+    return ids.flatMap((id) => { const r = byId.get(id), p = price.get(id); return r ? [{ ...r, imageUrl: picture.get(id) ?? null, variantCount: p?._count ?? 0, minPriceIrr: p?._min.priceIrr?.toString() ?? null, maxPriceIrr: p?._max.priceIrr?.toString() ?? null }] : [] })
   }
 
   async get(me: StaffActor, id: string): Promise<ProductDto> {
-    const p = await this.db.product.findUnique({ where: { id }, include: { ...LINKS, variants: { select: variantSelect(me), orderBy: [{ color: { sortOrder: 'asc' } }, { size: { sortOrder: 'asc' } }, { id: 'asc' }] } } })
+    const p = await this.db.product.findUnique({ where: { id }, include: { ...LINKS, media: { select: { colorId: true, altText: true, asset: { select: mediaSelect } }, orderBy: { sortOrder: 'asc' } }, variants: { select: variantSelect(me), orderBy: [{ color: { sortOrder: 'asc' } }, { size: { sortOrder: 'asc' } }, { id: 'asc' }] } } })
     if (!p) throw notFound()
-    const { categories, filterValues, variants, specs, ...rest } = p
-    return { ...rest, specs: specs as unknown as SpecDto[], categoryIds: categories.map((c) => c.categoryId), attributeIds: filterValues.map((f) => f.filterValueId), variants: variants.map(toVariant) }
+    const { categories, filterValues, variants, specs, media, ...rest } = p
+    return { ...rest, specs: specs as unknown as SpecDto[], categoryIds: categories.map((c) => c.categoryId), attributeIds: filterValues.map((f) => f.filterValueId), variants: variants.map(toVariant), media: media.map((m) => ({ ...this.media.view(m.asset), colorId: m.colorId, altText: m.altText })), missing: await missingOf(this.db, id) }
   }
 
   async create(me: StaffActor, b: ProductCreateDto, info: RequestInfo): Promise<ProductDto> {
     const id = await this.write(async (tx) => {
+      if (!(await slugIsFree(tx, b.slug))) throw slugTaken()
       const p = await tx.product.create({ data: { name: b.name, slug: b.slug }, select: { id: true, number: true } })
       await this.audit.staff(tx, me, info, { action: 'product.create', entityType: 'product', entityId: p.id, after: { ...b, number: p.number } })
       return p.id
@@ -65,11 +71,12 @@ export class ProductsService {
       const now = await lockProduct(tx, id)
       if (now.version !== b.version) throw stale()
       if (now.status === 'ARCHIVED') throw wrongState('Bring the product back first')
-      if (now.publishedAt && now.slug !== b.slug) throw new AppError(409, 'SLUG_FIXED', 'The address of a published product is in use', [{ field: 'slug', code: 'FIXED' }])
+      if (now.slug !== b.slug && !(await slugIsFree(tx, b.slug, now.slug))) throw slugTaken()
       const data = {
         name: b.name, slug: b.slug, subtitle: b.subtitle ?? null, description: b.description ?? null, gender: b.gender ?? null, brandId: b.brandId ?? null, sizeSystemId: b.sizeSystemId ?? null,
-        sizeGuideId: b.sizeGuideId ?? null, primaryCategoryId: b.primaryCategoryId ?? null, specs: b.specs.map(({ label, value }) => ({ label, value })), seoTitle: b.seoTitle ?? null, seoDescription: b.seoDescription ?? null,
+        sizeGuideId: b.sizeGuideId ?? null, primaryCategoryId: b.primaryCategoryId ?? null, specs: b.specs.map(({ label, value }) => ({ label, value })), seoTitle: b.seoTitle ?? null, seoDescription: b.seoDescription ?? null, sizeChecked: b.sizeChecked ?? now.sizeChecked,
       }
+      if (now.status === 'PUBLISHED') refuse([!data.primaryCategoryId && 'primaryCategoryId', !data.sizeChecked && 'sizeChecked'].filter((x): x is string => !!x))
       await this.checkReferences(tx, now, b)
       const links = { categoryIds: (await tx.productCategory.findMany({ where: { productId: id } })).map((c) => c.categoryId).sort(), attributeIds: (await tx.productFilterValue.findMany({ where: { productId: id } })).map((f) => f.filterValueId).sort() }
       // New links first, old ones last: the main category must be among them at every moment.
@@ -78,6 +85,8 @@ export class ProductsService {
       await tx.productCategory.deleteMany({ where: { productId: id, categoryId: { notIn: b.categoryIds } } })
       await tx.productFilterValue.createMany({ data: b.attributeIds.map((filterValueId) => ({ productId: id, filterValueId })), skipDuplicates: true })
       await tx.productFilterValue.deleteMany({ where: { productId: id, filterValueId: { notIn: b.attributeIds } } })
+      if (now.publishedAt && now.slug !== b.slug) await moveAddress(tx, now.slug, b.slug)
+      await stayComplete(tx, now)
       const before: Record<string, unknown> = { ...now, ...links }, after: Record<string, unknown> = { ...data, categoryIds: [...b.categoryIds].sort(), attributeIds: [...b.attributeIds].sort() }
       const changed = Object.keys(after).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k])), only = (o: Record<string, unknown>) => Object.fromEntries(changed.map((k) => [k, o[k]])) as Prisma.InputJsonObject
       await this.audit.staff(tx, me, info, { action: 'product.update', entityType: 'product', entityId: id, before: only(before), after: only(after) })
@@ -85,14 +94,38 @@ export class ProductsService {
     return this.get(me, id)
   }
 
-  /** Publishing has a route of its own when pictures exist. */
+  /** The whole list in its new order. The first ready picture is the main one. */
+  async setMedia(me: StaffActor, id: string, b: ProductMediaUpdateDto, info: RequestInfo): Promise<ProductDto> {
+    await this.write(async (tx) => {
+      const now = await lockProduct(tx, id)
+      if (now.version !== b.version) throw stale()
+      if (now.status === 'ARCHIVED') throw wrongState('Bring the product back first')
+      const ids = b.items.map((m) => m.mediaId), colors = [...new Set(b.items.flatMap((m) => m.colorId ?? []))]
+      // The daily cleaning may be deleting an unused one at this moment.
+      const there = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM media_assets WHERE id = ANY(${ids}::uuid[]) ORDER BY id FOR KEY SHARE`
+      if (there.length !== ids.length) throw invalid('items', 'UNKNOWN')
+      if ((await tx.color.count({ where: { id: { in: colors } } })) !== colors.length) throw invalid('items', 'UNKNOWN_COLOR')
+      const before = (await tx.productMedia.findMany({ where: { productId: id }, orderBy: { sortOrder: 'asc' } })).map((m) => m.mediaId)
+      await tx.productMedia.deleteMany({ where: { productId: id } })
+      await tx.productMedia.createMany({ data: b.items.map((m, sortOrder) => ({ productId: id, mediaId: m.mediaId, colorId: m.colorId ?? null, altText: m.altText ?? null, sortOrder })) })
+      await tx.product.update({ where: { id }, data: { version: { increment: 1 } } })
+      await stayComplete(tx, now)
+      await this.audit.staff(tx, me, info, { action: 'product.media', entityType: 'product', entityId: id, before: { ids: before }, after: { ids } })
+    })
+    return this.get(me, id)
+  }
+
   async setStatus(me: StaffActor, id: string, b: ProductStatusDto, info: RequestInfo): Promise<ProductDto> {
     await this.write(async (tx) => {
       const now = await lockProduct(tx, id)
       if (now.version !== b.version) throw stale()
-      if (now.status === b.status || (now.status === 'PUBLISHED' && b.status === 'DRAFT')) throw wrongState('This step is not possible from the present state')
-      await tx.product.update({ where: { id }, data: { status: b.status, version: { increment: 1 } } })
-      await this.audit.staff(tx, me, info, { action: b.status === 'ARCHIVED' ? 'product.archive' : 'product.restore', entityType: 'product', entityId: id, before: { status: now.status }, after: { status: b.status } })
+      if (now.status === b.status || (now.status === 'ARCHIVED' && b.status === 'PUBLISHED')) throw wrongState('This step is not possible from the present state')
+      if (b.status === 'PUBLISHED') {
+        const missing = await missingOf(tx, id)
+        if (missing.length) throw new AppError(422, 'INCOMPLETE', 'The product is not complete', missing.map((field) => ({ field, code: 'MISSING' })))
+      }
+      await tx.product.update({ where: { id }, data: { status: b.status, version: { increment: 1 }, ...(b.status === 'PUBLISHED' && !now.publishedAt && { publishedAt: new Date() }) } })
+      await this.audit.staff(tx, me, info, { action: ({ ARCHIVED: 'product.archive', PUBLISHED: 'product.publish', DRAFT: now.status === 'ARCHIVED' ? 'product.restore' : 'product.unpublish' } as const)[b.status], entityType: 'product', entityId: id, before: { status: now.status }, after: { status: b.status } })
     })
     return this.get(me, id)
   }
