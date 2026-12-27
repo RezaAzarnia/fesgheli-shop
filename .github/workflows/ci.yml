@@ -1,0 +1,233 @@
+# Every action and tool image is fixed by commit or digest. Results are copied to the branch "ci-results".
+name: ci
+on:
+  push: { branches: [master, "phase-*/**", "fix/**"] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: "${{ github.ref != 'refs/heads/master' }}" } # every merge into master gets a full run
+# "shell: bash" turns on pipefail; without it "| tee" hides a failure. Defaults of a job replace these, so they repeat it.
+defaults: { run: { shell: bash } }
+env:
+  TRIVY: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+# Rules for this file, checked by scripts/check-ci.mjs: every job has pipefail, proves it with a canary, and hides no failure.
+jobs:
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: canary
+        continue-on-error: true
+        run: node -e "process.exit(3)" 2>&1 | tee /dev/null
+      - name: A failure behind "| tee" stops this job
+        run: test "${{ steps.canary.outcome }}" = failure
+      - name: Secrets in files and in the full history
+        run: |
+          mkdir out
+          docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --redact --no-banner 2>&1 | tee out/secrets.log
+          node scripts/check-secrets.mjs 2>&1 | tee -a out/secrets.log
+      - name: Files that must not be in Git
+        run: |
+          bad=$(git ls-files | grep -iE '(^|/)(node_modules|dist)/|\.(dump|pid|exe|dll|log|pem|key|p12|sqlite)$|(^|/)\.env(\.|$)' | grep -v '\.env\.example$' || true)
+          echo "${bad:-no forbidden files}" | tee -a out/secrets.log; [ -z "$bad" ]
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: secrets, path: out, retention-days: 30 }
+
+  static-analysis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: canary
+        continue-on-error: true
+        run: node -e "process.exit(3)" 2>&1 | tee /dev/null
+      - name: A failure behind "| tee" stops this job
+        run: test "${{ steps.canary.outcome }}" = failure
+      - name: Security rules for the code
+        run: |
+          mkdir out
+          docker run --rm -v "$PWD:/src:ro" -w /src semgrep/semgrep:1.190.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40 semgrep scan --config p/typescript --config p/nodejs --config p/secrets --metrics off --error --exclude prototypes --exclude back apps infra front/src 2>&1 | tee out/semgrep.log
+      - name: No step may hide a failure
+        run: (node scripts/check-ci.mjs --self-test && node scripts/check-ci.mjs) 2>&1 | tee out/check-ci.log
+      - name: Mistakes in the workflow files
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.7@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9 2>&1 | tee out/actionlint.log
+      - name: Mistakes in the Dockerfile
+        run: docker run --rm -v "$PWD:/src:ro" "$TRIVY" config --exit-code 1 --severity HIGH,CRITICAL /src/apps/api/Dockerfile 2>&1 | tee out/trivy-config.log
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: static-analysis, path: out, retention-days: 30 }
+
+  api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18.7-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0
+        env: { POSTGRES_PASSWORD: ci-only-admin-password }
+        ports: ["127.0.0.1:5434:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+      # The real Redis: this is where compatibility with production is proved. Development uses Garnet.
+      redis:
+        image: redis:8-bookworm@sha256:af882a19a8c1a631440473ac3442aa399d0c3440a8f2634e74f3e8926d8038a8
+        ports: ["127.0.0.1:6381:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
+    defaults: { run: { shell: bash, working-directory: apps/api } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: canary
+        continue-on-error: true
+        run: node -e "process.exit(3)" 2>&1 | tee /dev/null
+      - name: A failure behind "| tee" stops this job
+        run: test "${{ steps.canary.outcome }}" = failure
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: apps/api/package-lock.json }
+      - run: mkdir -p "$GITHUB_WORKSPACE/out" && npm ci --no-fund
+      - name: Create roles, database and one-off passwords
+        run: |
+          app=$(openssl rand -hex 32); mig=$(openssl rand -hex 32); red=$(openssl rand -hex 32)
+          for s in "$app" "$mig" "$red"; do echo "::add-mask::$s"; done
+          PGPASSWORD=ci-only-admin-password psql -h 127.0.0.1 -p 5434 -U postgres -d postgres -v db=fesgheli_test -v app_password="$app" -v migrator_password="$mig" -f ../../infra/postgres/init-roles.sql
+          # A second database, so the tests can prove that the test roles cannot open it.
+          PGPASSWORD=ci-only-admin-password psql -h 127.0.0.1 -p 5434 -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE fesgheli_dev" -c "REVOKE ALL ON DATABASE fesgheli_dev FROM PUBLIC"
+          docker exec "${{ job.services.redis.id }}" redis-cli CONFIG SET requirepass "$red"
+          {
+            echo NODE_ENV=test
+            echo "DATABASE_URL=postgresql://fesgheli_test_app:$app@127.0.0.1:5434/fesgheli_test"
+            echo "MIGRATE_DATABASE_URL=postgresql://fesgheli_test_migrator:$mig@127.0.0.1:5434/fesgheli_test"
+            echo "REDIS_URL=redis://:$red@127.0.0.1:6381/0"
+            echo REDIS_KEY_PREFIX=fes:ci:
+            echo SWAGGER_ENABLED=true
+          } >> "$GITHUB_ENV"
+      - name: Build, lint, types
+        run: (npm run build && npm run lint && npm run typecheck) 2>&1 | tee "$GITHUB_WORKSPACE/out/build.log"
+      - name: Migrations on an empty database, twice
+        run: (npm run migrate && npm run migrate) 2>&1 | tee "$GITHUB_WORKSPACE/out/migrate.log"
+      - name: The database matches schema.prisma
+        run: npm run check:schema 2>&1 | tee "$GITHUB_WORKSPACE/out/schema.log"
+      - name: Unit, integration, security, Redis and job tests
+        run: npx vitest run --reporter=verbose 2>&1 | tee "$GITHUB_WORKSPACE/out/tests.log"
+      - name: No test was skipped
+        run: if grep -E '^ *Tests .*(skipped|todo)' <(sed 's/\x1b\[[0-9;]*m//g' "$GITHUB_WORKSPACE/out/tests.log"); then exit 1; fi
+      - name: Proof on request, a failing test turns the pipeline red
+        if: github.ref != 'refs/heads/master' && contains(github.event.head_commit.message, '[gate-proof]')
+        run: npx vitest run --config test/gate/vitest.config.ts 2>&1 | tee "$GITHUB_WORKSPACE/out/gate-proof.log"
+      - name: Backup and restore into another database
+        env: { PG: "${{ job.services.postgres.id }}" }
+        run: |
+          shape="SELECT md5(string_agg(x, '|' ORDER BY x COLLATE \"C\")) FROM (SELECT conrelid::regclass || pg_get_constraintdef(oid) x FROM pg_constraint WHERE connamespace IN ('public'::regnamespace,'pgboss'::regnamespace) UNION ALL SELECT indexdef FROM pg_indexes WHERE schemaname IN ('public','pgboss') UNION ALL SELECT tgrelid::regclass || pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal) t"
+          count="SELECT count(*) FROM audit_logs"
+          docker exec "$PG" sh -c "pg_dump -U postgres -Fc fesgheli_test -f /tmp/b.dump && createdb -U postgres -T template0 --locale-provider=builtin --builtin-locale=C.UTF-8 --locale=C restored && pg_restore -U postgres -d restored --exit-on-error --single-transaction /tmp/b.dump"
+          for q in "$shape" "$count"; do a=$(docker exec "$PG" psql -U postgres -At -d fesgheli_test -c "$q"); b=$(docker exec "$PG" psql -U postgres -At -d restored -c "$q"); echo "original $a, restored $b"; [ -n "$a" ] && [ "$a" = "$b" ] || exit 1; done 2>&1 | tee "$GITHUB_WORKSPACE/out/restore.log"
+      - name: What the real Redis supports (information only, the tests above are the gate)
+        run: npm run probe:redis 2>&1 | tee "$GITHUB_WORKSPACE/out/redis-probe.log"
+      - name: The committed OpenAPI file matches the code
+        run: env -u MIGRATE_DATABASE_URL npm run openapi && git diff --exit-code openapi.json
+      - name: Known vulnerabilities and licences
+        run: |
+          npm audit --audit-level=high 2>&1 | tee "$GITHUB_WORKSPACE/out/audit.log"
+          npm sbom --sbom-format cyclonedx --omit dev > "$GITHUB_WORKSPACE/out/sbom-api.cdx.json"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: api, path: out, retention-days: 30 }
+
+  storefront:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults: { run: { shell: bash, working-directory: front } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: canary
+        continue-on-error: true
+        run: node -e "process.exit(3)" 2>&1 | tee /dev/null
+      - name: A failure behind "| tee" stops this job
+        run: test "${{ steps.canary.outcome }}" = failure
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: front/package-lock.json }
+      - run: mkdir -p "$GITHUB_WORKSPACE/out" && npm ci --no-fund
+      - run: (npm run lint && npm run build && npm audit --audit-level=high) 2>&1 | tee "$GITHUB_WORKSPACE/out/build.log"
+      - run: npm sbom --sbom-format cyclonedx --omit dev > "$GITHUB_WORKSPACE/out/sbom-storefront.cdx.json"
+      - name: Browser tests
+        env: { BASE: "http://127.0.0.1:3102", CHROME_PATH: /usr/bin/google-chrome }
+        run: |
+          npx vite --host 127.0.0.1 --port 3102 --strictPort > vite.log 2>&1 &
+          timeout 60 sh -c 'until curl -sf http://127.0.0.1:3102/ >/dev/null; do sleep 1; done'
+          (npm run test:smoke && npm run test:routes && npm run test:e2e) 2>&1 | tee "$GITHUB_WORKSPACE/out/browser.log"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: storefront, path: out, retention-days: 30 }
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: canary
+        continue-on-error: true
+        run: node -e "process.exit(3)" 2>&1 | tee /dev/null
+      - name: A failure behind "| tee" stops this job
+        run: test "${{ steps.canary.outcome }}" = failure
+      - name: Start everything and check it
+        run: bash infra/docker/check.sh 2>&1 | tee docker.log
+      - name: Known vulnerabilities in the image, and its parts list
+        run: |
+          docker save fesgheli-api:local -o image.tar
+          docker run --rm -v "$PWD:/w" "$TRIVY" image --input /w/image.tar --format cyclonedx --output /w/sbom-image.cdx.json --quiet
+          docker run --rm -v "$PWD:/w" "$TRIVY" image --input /w/image.tar --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --quiet 2>&1 | tee -a docker.log
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: docker, path: "docker.log\nsbom-image.cdx.json", retention-days: 30 }
+
+  # The rules that keep Windows scripts away from files they did not create.
+  windows-scripts:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: canary
+        continue-on-error: true
+        run: node -e "process.exit(3)" 2>&1 | tee /dev/null
+      - name: A failure behind "| tee" stops this job
+        run: test "${{ steps.canary.outcome }}" = failure
+      - name: Deletion rules of the self-test
+        run: |
+          mkdir out
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File infra/windows/test-run-scope.ps1 2>&1 | tee out/run-scope.log
+      - name: Every script can be read by Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem infra/windows -Filter *.ps1) { $e = $null; [void][Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$e); $e | ForEach-Object { "$($f.Name): $_" }; $bad += @($e).Count }
+          exit $bad
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: windows-scripts, path: out, retention-days: 30 }
+
+  # Keeps the logs of each run in the branch "ci-results", so evidence can be read with git alone.
+  # The only job that may write, and it runs no code from the packages.
+  report:
+    needs: [secrets, static-analysis, api, storefront, docker, windows-scripts]
+    if: always() && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: write }
+    concurrency: ci-results
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: /tmp/logs }
+      - env: { RESULTS: "${{ toJSON(needs) }}", RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" }
+        run: |
+          if git fetch -q --depth 1 origin ci-results; then git worktree add -q /tmp/r FETCH_HEAD; cd /tmp/r; git switch -qC ci-results
+          else git worktree add -q --detach /tmp/r; cd /tmp/r; git switch -q --orphan ci-results; fi
+          d="runs/$GITHUB_RUN_NUMBER"; mkdir -p "$d"; find /tmp/logs -name '*.log' -exec cp --parents {} "$d" \; ; mv "$d/tmp/logs" "$d/logs"; rmdir "$d/tmp"
+          { echo "$RUN_URL"; echo "$GITHUB_REF_NAME $GITHUB_SHA"; echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'; } | tee "$d/summary.txt"
+          git add -A; git -c user.name=ci -c user.email=ci@localhost commit -qm "run $GITHUB_RUN_NUMBER: $GITHUB_SHA"; git push -q origin HEAD:ci-results

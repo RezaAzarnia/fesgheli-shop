@@ -1,0 +1,66 @@
+{
+  "name": "fesgheli-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.11.0"
+  },
+  "scripts": {
+    "generate": "prisma generate",
+    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "typecheck": "prisma generate && tsc --noEmit",
+    "lint": "oxlint --deny-warnings src test",
+    "start": "node dist/main.js",
+    "start:worker": "node dist/worker.js",
+    "migrate": "prisma migrate deploy && node dist/jobs/install-cli.js",
+    "openapi": "node dist/openapi.js",
+    "check:schema": "node test/schema-drift.mjs",
+    "test": "npm run check:schema && vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:security": "vitest run --project security",
+    "test:jobs": "vitest run --project jobs",
+    "test:redis": "vitest run --project redis",
+    "probe:redis": "node test/redis/probe.mjs"
+  },
+  "dependencies": {
+    "@nestjs/common": "12.7.6",
+    "@nestjs/core": "12.7.6",
+    "@nestjs/platform-express": "12.7.6",
+    "@nestjs/swagger": "12.2.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
+    "helmet": "9.0.0",
+    "ioredis": "6.2.0",
+    "nestjs-pino": "5.3.2",
+    "pg": "8.23.1",
+    "pg-boss": "12.43.0",
+    "pino": "10.4.0",
+    "pino-http": "11.0.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "@types/supertest": "7.2.1",
+    "bullmq": "6.9.2",
+    "oxlint": "1.99.0",
+    "prisma": "7.10.1",
+    "supertest": "7.3.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "effect": "3.22.6",
+    "mysql2": "3.27.0"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.1": true
+  }
+}

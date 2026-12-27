@@ -1,0 +1,96 @@
+# Development roadmap
+
+Each phase has its own branch and ends with a written report, test output and **your approval**. The next phase does not start before that.
+No calendar dates are given: the biggest unknowns are provider contracts, legal texts and photography, which are outside the code.
+
+## 1. Order and dependencies
+
+```mermaid
+flowchart LR
+  P0[0 Audit and plan] --> P1[1 Backend base and database]
+  P1 --> P2[2 Sign-in, permissions, security]
+  P2 --> P3[3 Catalogue and stock]
+  P3 --> P4[4 Cart, orders, payment, shipping]
+  P4 --> P5[5 Admin]
+  P5 --> P6[6 Storefront UI and API]
+  P6 --> P7[7 Testing, hardening, deployment]
+```
+
+Within that order, storefront catalogue pages could be connected once Phase 3 is approved. This plan keeps your sequence unless you say otherwise.
+
+## 2. Phases
+
+Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes against [DEFINITION_OF_DONE.md](DEFINITION_OF_DONE.md) and ends with an update of [ENGINEERING_COMPLIANCE_MATRIX.md](ENGINEERING_COMPLIANCE_MATRIX.md).
+
+### Phase 1: backend base and database
+- **Branch:** `phase-1/backend-foundation`.
+- **State: Locally Verified, External Verification Pending.** CI, Docker and real Redis have not run. Results: [Phase 1](PHASE_1_REPORT_FA.md), [Phase 1.1](PHASE_1_1_REPORT_FA.md). Daily use: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
+- **Not in it, by the approved Phase 1 scope:** the Neshan module. It moves to Phase 4, where addresses are built; `back/` stays until then.
+- **Work:** update vulnerable packages; version compatibility spike; NestJS API; native Windows environment; compose files with PostgreSQL and Redis; configuration validation; logging, errors, health; first migration with the six Phase 1 tables only (provinces, cities, store_settings, audit_logs, security_events and an outbox that Phase 1.1 replaced); backup and restore check; CI definition.
+- **Accepted when:** one command starts everything from a clean clone; migrations run on an empty database; malformed requests do not crash the API; storefront tests are no worse than the baseline; `npm audit` shows no critical or high issue.
+
+### Phase 2: sign-in, permissions, security
+- **Work:** OTP with sandbox SMS, sessions, staff password and MFA, roles, audit log, rate limits, CSRF.
+- **Accepted when:** every route has a declared rule; the wrong-identity matrix passes; OTP limits, expiry and revocation tests pass; production start is refused with sandbox adapters.
+
+### Phase 3: catalogue and stock
+- **Work:** products, variants, categories, media pipeline, search and filters, stock and ledger, import of current products as drafts.
+- **Accepted when:** 35 products imported with correct rial prices and unchanged slugs; unsafe uploads refused; ledger equals stock after a random-operation test; list queries meet the speed target on synthetic data.
+
+### Phase 4: cart, orders, payment, shipping
+- **Work:** cart, coupons, quote, checkout, reservations, state machines, payment interface with sandbox, reconciliation, refunds, shipping, returns, notifications.
+- **Needs for the real adapter:** chosen gateway, merchant account and test access. Without them the phase can finish on the sandbox, and the real adapter becomes a separate gate before launch.
+- **Accepted when:** the concurrency, duplicate callback, late payment, idempotency and price manipulation tests pass on real PostgreSQL.
+
+### Phase 5: admin
+- **Needs:** approved admin prototype and roles.
+- **Work:** the release 1 modules of [ADMIN_MODULES.md](ADMIN_MODULES.md), in this order: orders, products and variants, stock, shipping, payments and refunds, returns, customers, content, coupons, reviews, reports, notifications, staff, audit, settings. The dashboard comes last, because it summarises the others.
+- **Accepted when:** each module has real data, all states, permissions tested in the API and the interface, and audited writes.
+
+### Phase 6: storefront UI and API
+- **Needs:** approved homepage prototype, policy texts (at least drafts).
+- **Work:** typed client, replace browser storage, UI plan, six new pages, metadata and sitemap.
+- **Accepted when:** no demo data or simulated payment remains in the production bundle; before and after screenshots are approved; end-to-end tests pass against the real API.
+
+### Phase 7: testing, hardening, deployment
+- **Needs:** hosting, domain, real providers, photos, legal texts.
+- **Work:** independent test pass, security review, load test, backup restore, monitoring, runbooks, staging rehearsal.
+- **Accepted when:** the launch checklist in [TESTING_AND_ACCEPTANCE_PLAN.md](TESTING_AND_ACCEPTANCE_PLAN.md) is signed. An outside penetration test is recommended.
+
+## 3. Decisions needed from you
+
+| # | Decision | Recommendation | Blocks |
+|---|---|---|---|
+| D-01 | Stack and architecture | **Approved.** Release 1.0 scope confirmed: purchases, costs, expenses, profit and manual in-store sales included | |
+| D-02 | Development install | **Done:** portable PostgreSQL and Garnet on drive D. Docker later | |
+| D-20 | Background jobs | **Decided in Phase 1.1:** pg-boss on PostgreSQL ([ADR 0004](adr/0004-background-jobs.md)) | |
+| D-21 | Remove `back/` (old map server, unused) | Remove in Phase 4, when the new map module works | |
+| D-22 | Backup outside this PC: provider, key holder, RPO 15 min, RTO 4 h | [BACKUP_AND_DISASTER_RECOVERY.md](BACKUP_AND_DISASTER_RECOVERY.md) | Launch |
+| D-23 | Legal retention of orders, payments and customer data | Ask your accountant and lawyer; nothing is deleted until then | Launch |
+| D-03 | Brand spelling | **Fesgheli, pending final confirmation.** Kept in one setting | Launch |
+| D-04 | Remove unused Parsimap code | **Done** after checking dependencies | |
+| D-05 | Staff list, roles, second owner | Two owners, seven roles as proposed | Phase 2 |
+| D-06 | SMS provider | Choose by delivery rate and template approval | Real SMS |
+| D-07 | Payment gateway(s) | One gateway at launch | Real payment |
+| D-08 | Stock hold time | 15 minutes, longer if the gateway session is longer | Phase 4 |
+| D-09 | Refunds with one manager | Second approval above a set amount | Phase 4 |
+| D-10 | Shipping methods, prices, slots, free limit (now 800,000 toman) | Needs your carrier data | Phase 4 |
+| D-11 | Return rules (site now says 7 days) | Confirm with a lawyer | Phase 4, 6 |
+| D-12 | Approve the admin prototype | Approve or comment | Phase 5 |
+| D-13 | Approve the homepage and shopping path prototypes | Approve or comment | Phase 6 |
+| D-14 | Search metadata approach | Server-provided metadata first | Phase 6 |
+| D-15 | Real product photos; replace 15 damaged ones | Start now, usually slow | Launch |
+| D-16 | Phone, address, guild number, eNAMAD, invoice and tax duties | Confirm with your accountant | Launch |
+| D-17 | Evidence for organic and anti-allergy claims | Remove until proven | Launch |
+| D-18 | Remove invented reviews and ratings | Remove | Launch |
+| D-19 | Hosting, storage, CDN | Decide after D-06 and D-07 | Launch |
+
+## 4. Main project risks
+
+| Risk | Response |
+|---|---|
+| Gateway or SMS contract is late | Adapters; sandbox work continues |
+| New major versions are not compatible with each other | Spike first, pin the previous major |
+| Photos and texts are late | Started now, tracked as launch blockers |
+| Scope growth in the admin | Release 1.0 is fixed. Later: full till, campaigns, delivery slots, loyalty, full accounting |
+| Prisma cannot express some rules | Raw SQL migrations, already in the draft |

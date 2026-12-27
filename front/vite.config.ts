@@ -28,14 +28,13 @@ function neshanDevProxyPlugin() {
     configureServer(server: any) {
       server.middlewares.use(async (req: any, res: any, next: any) => {
         const isNeshan = req.url?.startsWith('/api/neshan/geocode/')
-        const isLegacyParsimap = req.url?.startsWith('/api/parsimap/geocode/')
-        if (!isNeshan && !isLegacyParsimap) return next()
+        if (!isNeshan) return next()
 
         const neshanKey = getNeshanServiceKey()
         const reqUrl = new URL(req.url, 'http://127.0.0.1:5173')
 
         // 1. Neshan Reverse Geocoding (v5)
-        if (reqUrl.pathname === '/api/neshan/geocode/reverse' || reqUrl.pathname === '/api/parsimap/geocode/reverse') {
+        if (reqUrl.pathname === '/api/neshan/geocode/reverse') {
           const lat = reqUrl.searchParams.get('lat')
           const lng = reqUrl.searchParams.get('lng')
           if (!lat || !lng) {
@@ -99,8 +98,7 @@ function neshanDevProxyPlugin() {
         // 2. Neshan Search API (v3)
         if (
           reqUrl.pathname === '/api/neshan/geocode/search' ||
-          reqUrl.pathname === '/api/neshan/geocode/forward' ||
-          reqUrl.pathname === '/api/parsimap/geocode/forward'
+          reqUrl.pathname === '/api/neshan/geocode/forward'
         ) {
           const term = reqUrl.searchParams.get('term') || reqUrl.searchParams.get('q') || ''
           const lat = parseFloat(reqUrl.searchParams.get('lat') || '35.6892')
@@ -169,6 +167,8 @@ function neshanDevProxyPlugin() {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), neshanDevProxyPlugin()],
+  // Vite allows one server per cache folder. A test environment brings its own, so it can run beside the development server.
+  ...(process.env.VITE_CACHE_DIR ? { cacheDir: process.env.VITE_CACHE_DIR } : {}),
   server: { host: '127.0.0.1', port: 5173, strictPort: true },
   preview: { host: '127.0.0.1', port: 4173, strictPort: true },
 })

@@ -25,6 +25,13 @@ function loadEnv() {
 }
 loadEnv();
 
+// Isolated: nothing in the project starts this server (the storefront has its own development proxy).
+// It has open CORS, no sign-in and a limit that is lost at every restart. The API replaces it in Phase 4.
+if (process.env.NODE_ENV === 'production' || process.env.ALLOW_LEGACY_MAP_SERVER !== 'local-only') {
+  console.error('The legacy map server is switched off. For a local test only: ALLOW_LEGACY_MAP_SERVER=local-only (never in production).');
+  process.exit(1);
+}
+
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3001;
 const NESHAN_API_KEY = (process.env.NESHAN_SERVICE_API_KEY || '').trim();
 
@@ -67,7 +74,13 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const reqUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  // "GET //" is not a valid URL. Without this check one request stopped the whole process.
+  const reqUrl = URL.canParse(req.url, 'http://localhost') ? new URL(req.url, 'http://localhost') : null;
+  if (!reqUrl) {
+    res.writeHead(400, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ status: 'ERROR', message: 'Bad request' }));
+    return;
+  }
   const pathname = reqUrl.pathname;
 
   if (pathname === '/health' || pathname === '/api/health') {
@@ -82,7 +95,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   // 1. Neshan Reverse Geocoding Proxy (v5 API)
-  if (pathname === '/api/neshan/geocode/reverse' || pathname === '/api/parsimap/geocode/reverse') {
+  if (pathname === '/api/neshan/geocode/reverse') {
     const lat = reqUrl.searchParams.get('lat');
     const lng = reqUrl.searchParams.get('lng');
 
@@ -142,7 +155,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   // 2. Neshan Search API Proxy (v3 Search API)
-  if (pathname === '/api/neshan/geocode/search' || pathname === '/api/neshan/geocode/forward' || pathname === '/api/parsimap/geocode/forward') {
+  if (pathname === '/api/neshan/geocode/search' || pathname === '/api/neshan/geocode/forward') {
     const term = reqUrl.searchParams.get('term') || reqUrl.searchParams.get('q') || '';
     const lat = parseFloat(reqUrl.searchParams.get('lat') || '35.6892');
     const lng = parseFloat(reqUrl.searchParams.get('lng') || '51.389');
@@ -202,6 +215,6 @@ const server = http.createServer(async (req, res) => {
   res.end(JSON.stringify({ status: 'NOT_FOUND' }));
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, '127.0.0.1', () => {
   console.log(`[Fesgholi Backend] Neshan Maps proxy server running on port ${PORT}`);
 });

@@ -1,0 +1,105 @@
+# API contract plan
+
+REST, JSON, `/api/v1`. The OpenAPI file is generated from the code; CI fails if the committed client is out of date or a change breaks the contract.
+Swagger UI is off in production.
+
+## 1. Conventions
+
+| Topic | Rule |
+|---|---|
+| Names | camelCase JSON, plural nouns |
+| Money | `{ "amountIrr": "3400000" }`: a string, always rials. Frontends format tomans |
+| Time | ISO 8601 UTC |
+| Unknown fields | Rejected with `422` |
+| Lists | Public: `?cursor=&limit=` (max 48). Admin: `?page=&pageSize=&sort=` with allow-listed sort fields (max 100) |
+| Conflicts | `version` in the body; stale gives `409 VERSION_CONFLICT` |
+| Duplicate safety | `Idempotency-Key` (UUID) required on checkout, payment, refund and return creation |
+| Not yours | `404`, not `403`, for another customer's resource |
+| Caching | Public catalogue: ETag and short cache. Anything personal: `no-store` |
+
+Error shape (RFC 9457 `application/problem+json`):
+
+```json
+{ "type": "about:blank", "status": 409, "code": "OUT_OF_STOCK",
+  "title": "موجودی کافی نیست", "requestId": "req_7F2A91",
+  "errors": [{ "field": "items[0]", "code": "ONLY_LEFT", "meta": { "available": 2 } }] }
+```
+
+`code` is stable and the frontend maps it to Persian text. No stack trace, SQL or upstream body is ever returned.
+
+## 2. Public and customer endpoints
+
+| Method and path | Purpose | Auth |
+|---|---|---|
+| `GET /home` | Published homepage sections with products | none |
+| `GET /products` | Filters: category, collection, age, size, colour, fabric, price, stock, discount, `q`; includes facet counts | none |
+| `GET /products/{slug}` | Product, variants, media, availability | none |
+| `GET /products/{slug}/reviews`, `/related` | | none |
+| `GET /categories`, `/collections/{slug}` | | none |
+| `GET /content/pages/{slug}`, `/content/faq`, `/content/menus` | | none |
+| `GET /geo/provinces`, `/geo/provinces/{id}/cities` | | none |
+| `GET /geo/reverse`, `/geo/search` | Neshan, with validated coordinates, cache and quota | session or guest cart |
+| `POST /auth/otp/request` | Always the same answer, whether or not the number exists | none |
+| `POST /auth/otp/verify` | Sets the session cookie, merges the guest cart | none |
+| `GET /auth/session`, `POST /auth/logout`, `/auth/logout-all` | | customer |
+| `GET`, `PATCH /me` | Profile. Changing the phone needs a new OTP | customer |
+| `GET`, `POST /me/addresses`; `PATCH`, `DELETE /me/addresses/{id}` | | customer |
+| `GET /me/wishlist`; `PUT`, `DELETE /me/wishlist/{productId}` | | customer |
+| `GET /cart`; `PUT`, `DELETE /cart/items/{variantId}` | Client sends variant and quantity only | guest or customer |
+| `PUT`, `DELETE /cart/coupon` | | guest or customer |
+| `POST /checkout/quote` | Address and method in; prices, slots and total out | customer |
+| `POST /checkout/orders` | Creates the order (idempotent), returns the payment redirect | customer |
+| `POST /orders/{number}/payments` | New attempt for an unpaid order | customer |
+| `GET /me/orders`, `/me/orders/{number}`, `/me/orders/{number}/invoice` | | customer |
+| `POST /me/orders/{number}/cancel` | Only in allowed states | customer |
+| `GET`, `POST /me/returns`; `POST /me/reviews` | | customer |
+| `POST /contact`, `/newsletter` | Rate limited | none |
+| `GET`, `POST /payments/callback/{provider}` | Browser return from the gateway: verifies, then redirects to the result page | none, untrusted |
+
+Checkout request. No price, discount, status or customer id is accepted:
+
+```json
+{ "addressId": "uuid", "shippingMethodId": "uuid", "deliverySlotId": "uuid",
+  "paymentProvider": "sandbox", "termsVersion": "2027-01", "expectedTotalIrr": "10620000" }
+```
+
+`expectedTotalIrr` is only compared: if the server's total differs, the answer is `409 PRICE_CHANGED`.
+
+The result page calls `GET /me/orders/{number}` and shows that status. The URL alone proves nothing.
+
+## 3. Admin endpoints
+
+All under `/api/v1/admin`, admin cookie, MFA-verified session, one permission per route. A startup test fails if any admin route has none.
+
+| Area | Endpoints | Permission |
+|---|---|---|
+| Auth | `/auth/login`, `/auth/mfa`, `/auth/logout`, `/auth/reauth`, `/me` | n/a |
+| Dashboard | `/dashboard/summary`, `/sales`, `/queues`, `/alerts` | `dashboard.read` |
+| Products | CRUD, `/publish`, `/archive`, `/variants:bulk`, `/import` | `catalog.read`, `.write`, `.publish` |
+| Categories, collections, attributes | CRUD, `/reorder` | `catalog.*` |
+| Media | `POST /media`, `GET`, `PATCH`, `DELETE` | `media.write` |
+| Inventory | levels, movements, `/adjustments`, `/receipts` | `inventory.read`, `.adjust` |
+| Orders | list, detail, `/transitions`, `/notes`, `/export` | `orders.read`, `.fulfil`, `.cancel`, `.export` |
+| Customers | list, detail, `/block`, `/sessions:revoke`, `/reveal-contact` | `customers.read`, `.manage`, `.pii` |
+| Payments | attempts, `/recheck`, reconciliation | `payments.read`, `.recheck` |
+| Refunds | create, `/approve`, `/reject`, `/complete` | `refunds.request`, `.approve` |
+| Coupons, shipping, returns, reviews | CRUD plus transitions | `coupons.*`, `shipping.*`, `returns.*`, `reviews.moderate` |
+| Content | entries, versions, `/preview`, `/publish`, `/schedule`, `/archive` | `content.write`, `.publish` |
+| Notifications | templates, log, campaigns | `notifications.*` |
+| Reports | `/reports/{name}`, CSV as a background job | `reports.read`, `.export` |
+| Staff and roles | invite, suspend, roles | `staff.manage` |
+| Audit, security | read only | `audit.read`, `security.read` |
+| Settings | grouped keys, versioned | `settings.write` |
+
+Status changes go through `POST /orders/{id}/transitions { "to": "PACKED", "version": 4 }`, never by editing a status field.
+
+## 4. Replacing today's code
+
+| Today | Becomes |
+|---|---|
+| `data/products.ts`, `lib/catalog.ts` filters | `GET /products` |
+| `ShopProvider` cart, totals, coupon | `/cart` |
+| `lib/orders.ts` `buildOrder` | `POST /checkout/orders` |
+| `AccountProvider` | `/auth`, `/me` |
+| `/api/neshan/geocode/*` | `/geo/*`; old paths stay until the storefront switches |
+| `curatedTabs`, banners, `SIZE_GUIDE`, footer links | `/home`, `/content` |

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>پنل مدیریت فسقلی (نمونه)</title>
+<link rel="stylesheet" href="../assets/fonts.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<a class="skip" href="#view">رفتن به محتوا</a>
+<div class="proto" role="note">
+  <span><b>نمونه‌ی طراحی.</b> همه‌ی اعداد، نام‌ها و سفارش‌ها ساختگی‌اند و هیچ چیزی ذخیره نمی‌شود.</span>
+  <label>وضعیت داشبورد
+    <select id="state"><option value="ok">با داده</option><option value="loading">در حال بارگذاری</option><option value="empty">فروشگاه تازه و خالی</option><option value="error">خطای سرور</option></select>
+  </label>
+</div>
+<div class="shell">
+  <aside class="side" id="side" aria-label="منوی مدیریت"></aside>
+  <div class="scrim" id="scrim" hidden></div>
+  <div class="main">
+    <header class="top">
+      <button class="icon" id="burger" aria-label="باز و بسته کردن منو" aria-expanded="true"></button>
+      <button class="search" id="openSearch"><span data-i="search"></span><span>جستجوی سفارش، مشتری، کالا یا SKU</span><kbd dir="ltr">Ctrl K</kbd></button>
+      <div class="top-end">
+        <div class="pop-wrap"><button class="btn primary" id="quick" aria-haspopup="true" aria-expanded="false"><span data-i="plus"></span><span class="hide-s">ایجاد</span></button><div class="pop" id="quickPop" hidden></div></div>
+        <div class="pop-wrap"><button class="icon" id="bell" aria-label="اعلان‌ها، ۳ مورد تازه" aria-haspopup="true" aria-expanded="false"><span data-i="bell"></span><i class="dot"></i></button><div class="pop wide" id="bellPop" hidden></div></div>
+        <a class="who" href="#account"><span class="ava">م‌ر</span><span class="hide-s"><b>مدیر نمونه</b><small>مالک</small></span></a>
+      </div>
+    </header>
+    <main id="view" tabindex="-1"></main>
+  </div>
+</div>
+<div class="drawer-scrim" id="dScrim" hidden></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" hidden></aside>
+<div class="palette" id="palette" role="dialog" aria-modal="true" aria-label="جستجوی سراسری" hidden><div class="palette-box"><input id="pq" placeholder="شماره سفارش، نام مشتری یا کالا" aria-label="جستجو"><div id="pres"></div></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="tip" id="tip" hidden></div>
+<script src="../assets/products.js"></script>
+<script src="kit.js"></script>
+<script src="admin.js"></script>
+<script src="screens-sell.js"></script>
+<script src="screens-goods.js"></script>
+<script src="screens-content.js"></script>
+<script src="screens-manage.js"></script>
+</body>
+</html>

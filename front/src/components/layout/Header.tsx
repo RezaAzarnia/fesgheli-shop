@@ -75,12 +75,12 @@ export function Header() {
     return () => ro.disconnect()
   }, [])
 
-  // On navigation: close mobile menu and search, and mirror ?q=
+  // On navigation: close search and mirror ?q=. The mobile menu is not closed here: a lazy route can commit
+  // after the user has already reopened it. Its links and the search form close it themselves.
   const locationKey = pathname + '?' + params.toString()
   const [lastKey, setLastKey] = useState(locationKey)
   if (lastKey !== locationKey) {
     setLastKey(locationKey)
-    setMenuOpen(false)
     setSearchOpen(false)
     if (pathname === '/search') setQuery(params.get('q') ?? '')
   }
@@ -137,8 +137,9 @@ export function Header() {
     }
   }, [menuOpen])
 
-  // Close drawer/search on Escape key
+  // Close drawer/search on Escape key, and the drawer on browser back/forward
   useEffect(() => {
+    const onPopState = () => setMenuOpen(false)
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMenuOpen(false)
@@ -146,7 +147,11 @@ export function Header() {
       }
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    window.addEventListener('popstate', onPopState)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('popstate', onPopState)
+    }
   }, [])
 
   const onSearch = (e: FormEvent) => {

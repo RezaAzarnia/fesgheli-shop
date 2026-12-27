@@ -27,10 +27,8 @@ export function OtpPage() {
   const inputs = useRef<(HTMLInputElement | null)[]>([])
   const timers = useRef<number[]>([])
 
-  useEffect(() => {
-    const t = window.setTimeout(() => inputs.current[0]?.focus(), 150)
-    return () => window.clearTimeout(t)
-  }, [])
+  // At once, never after a delay: a late focus() pulls the cursor back while the code is being typed and loses digits.
+  useEffect(() => inputs.current[0]?.focus(), [])
 
   useEffect(() => {
     if (remaining <= 0) return

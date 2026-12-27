@@ -30,3 +30,8 @@ Thumbs.db
 desktop.ini
 .idea/
 *.swp
+
+# Runtime and tooling output
+*.dump
+*.pid
+*.part

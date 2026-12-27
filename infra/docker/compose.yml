@@ -1,0 +1,74 @@
+# Started and checked by the CI job "docker". Never run on the development PC. See docs/LOCAL_DEVELOPMENT.md.
+# Usage: docker compose --env-file <file outside the repository> -f infra/docker/compose.yml up --build
+# Passwords must be URL-safe (openssl rand -hex 32). There are no defaults on purpose.
+name: fesgheli
+x-app: &app
+  image: fesgheli-api:local
+  environment: &app-env
+    NODE_ENV: development
+    DATABASE_URL: postgresql://fesgheli_dev_app:${APP_DB_PASSWORD:?set it}@postgres:5432/fesgheli_dev
+    REDIS_URL: redis://:${REDIS_PASSWORD:?set it}@redis:6379/0
+    REDIS_KEY_PREFIX: "fes:dev:"
+    CORS_ORIGINS: http://localhost:3102
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 512m
+  cpus: 1
+  pids_limit: 200
+  restart: unless-stopped
+  stop_grace_period: 30s
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+services:
+  postgres:
+    image: postgres:18.7-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set it}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set it}
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?set it}
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - ../postgres:/setup:ro
+    networks: [data]
+    mem_limit: 1g
+    shm_size: 128m
+    stop_grace_period: 60s
+    restart: unless-stopped
+    healthcheck: { test: ["CMD-SHELL", "psql -h 127.0.0.1 -U postgres -d fesgheli_dev -c 'SELECT 1' >/dev/null"], interval: 5s, retries: 20 }
+  redis:
+    image: redis:8-bookworm@sha256:af882a19a8c1a631440473ac3442aa399d0c3440a8f2634e74f3e8926d8038a8
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set it}
+    # The password goes into a private file: as an argument, every process in the container could read it.
+    command: ["sh", "-c", "umask 077; printf 'requirepass %s\\nappendonly yes\\nmaxmemory 256mb\\nmaxmemory-policy noeviction\\ndir /data\\n' \"$$REDIS_PASSWORD\" > /tmp/redis.conf; exec redis-server /tmp/redis.conf"]
+    user: redis
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes: ["redis:/data"]
+    networks: [data]
+    mem_limit: 400m
+    restart: unless-stopped
+    healthcheck: { test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"], interval: 5s, retries: 20 }
+  migrate:
+    build: { context: ../../apps/api, target: migrate }
+    environment:
+      MIGRATE_DATABASE_URL: postgresql://fesgheli_dev_migrator:${MIGRATOR_DB_PASSWORD:?set it}@postgres:5432/fesgheli_dev
+    networks: [data]
+    depends_on: { postgres: { condition: service_healthy } }
+  api:
+    <<: *app
+    build: { context: ../../apps/api, target: runtime } # the worker uses the same image
+    networks: [data, edge]
+    ports: ["127.0.0.1:3100:3100"]
+  worker:
+    <<: *app
+    command: ["node", "dist/worker.js"]
+    networks: [data, edge]
+    healthcheck: { test: ["CMD", "node", "dist/jobs/worker-health.js"], interval: 15s, timeout: 8s, start_period: 20s, retries: 4 }
+# The database and Redis are reachable only by the other containers and have no way out.
+networks: { data: { internal: true }, edge: {} }
+volumes: { postgres: {}, redis: {} }

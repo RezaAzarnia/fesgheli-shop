@@ -1,0 +1,11 @@
+# Architecture decision records
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-modular-monolith.md) | Modular monolith on NestJS and PostgreSQL | Accepted |
+| [0002](0002-prisma-7.md) | Prisma 7, not 8 | Accepted |
+| [0003](0003-garnet-in-development.md) | Garnet in development, Redis in CI and production | Accepted |
+| [0004](0004-background-jobs.md) | Background jobs on PostgreSQL with pg-boss | Accepted |
+| [0005](0005-database-roles.md) | Separate database roles | Accepted |
+| [0006](0006-opaque-sessions.md) | Opaque sessions, no JWT or refresh tokens | Accepted for Phase 2 |
+| [0007](0007-standalone-packages.md) | Standalone packages, no npm workspaces yet | Accepted |

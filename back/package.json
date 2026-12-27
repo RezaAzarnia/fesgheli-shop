@@ -1,7 +1,7 @@
 {
   "name": "fesgholi-backend",
   "version": "1.0.0",
-  "description": "Fesgholi minimal secure backend proxy for Parsimap Geocoding services",
+  "description": "Fesgholi minimal secure backend proxy for Neshan geocoding services",
   "type": "module",
   "main": "server.mjs",
   "scripts": {
