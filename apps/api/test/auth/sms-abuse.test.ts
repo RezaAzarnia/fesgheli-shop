@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { asApp, capture } from '../helpers/app.js'
 import { Client, newPhone, solve, World } from '../helpers/auth.js'
 import { newPuzzle, zeroBits } from '../../src/auth/proof.js'
+import { mac } from '../../src/common/tokens.js'
 import { budget } from '../../src/auth/otp.service.js'
 import { normalisePhone } from '../../src/auth/phone.js'
 import { ENV, type Env } from '../../src/config/env.js'
@@ -89,13 +90,13 @@ describe('attack from many addresses', () => {
     expect((await w.customer(phone)).id).toBeTruthy()
   })
   it('three addresses cannot either: they need puzzles, and an address that has not asked yet still gets a code', async () => {
-    const w = await world(100_000), phone = newPhone(), thieves = [w.shop(), w.shop(), w.shop()], before = await events('otp_number_used_up'); let sent = 0
+    const w = await world(100_000), phone = newPhone(), thieves = [w.shop(), w.shop(), w.shop()], used = () => asApp(async (c) => (await c.query(`SELECT 1 FROM security_events WHERE kind='otp_number_used_up' AND details->>'phoneRef'=$1`, [mac(w.app.get<Env>(ENV).AUTH_SECRET, 'otp-phone', normalisePhone(phone)!).slice(0, 12)])).rowCount!); let sent = 0
     for (let hour = 0; hour < 4; hour++) {
       for (const t of thieves) for (let i = 0; i < 4; i++) { if ((await ask(t, phone)).status === 202) sent++; await forgetGap(w) }
       const keys = await redis(w).keys(`${redis(w).options.keyPrefix}otp:*hour:*`); if (keys.length) await redis(w).del(...keys.map((k) => k.slice(redis(w).options.keyPrefix!.length))) // the next hour
     }
     expect([sent, thieves.some((t) => t.solved > 0)]).toEqual([10, true])
-    expect(await events('otp_number_used_up') - before).toBe(1) // staff can see it, once
+    expect(await used()).toBe(1) // staff can see it, once; other test files report other numbers at the same time
     expect((await w.customer(phone)).id).toBeTruthy()
   })
   it('hour after hour: the day lasts for at least seven hours of a full attack, and staff knew in the first', async () => {
