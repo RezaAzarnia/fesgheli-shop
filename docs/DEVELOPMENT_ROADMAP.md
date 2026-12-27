@@ -26,8 +26,8 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 
 ### Phase 1: backend base and database
 - **Branch:** `phase-1/backend-foundation`.
-- **State: Phases 1 and 1.1 verified in CI, Docker and on real Redis; merged into `master` with `237f3ec`.** Results: [Phase 1](PHASE_1_REPORT_FA.md), [Phase 1.1](PHASE_1_1_REPORT_FA.md). Daily use: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
-- **Not in it, by the approved Phase 1 scope:** the Neshan module. It moves to Phase 4, where addresses are built; `back/` stays until then.
+- **State: Phases 1 and 1.1 verified in CI, Docker and on real Redis; merged into `master` with `237f3ec`.** Results: [Phase 1](archive/PHASE_1_REPORT_FA.md), [Phase 1.1](archive/PHASE_1_1_REPORT_FA.md). Daily use: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
+- **Not in it, by the approved Phase 1 scope:** the Neshan module. It moves to Phase 4, where addresses are built.
 - **Work:** update vulnerable packages; version compatibility spike; NestJS API; native Windows environment; compose files with PostgreSQL and Redis; configuration validation; logging, errors, health; first migration with the six Phase 1 tables only (provinces, cities, store_settings, audit_logs, security_events and an outbox that Phase 1.1 replaced); backup and restore check; CI definition.
 - **Accepted when:** one command starts everything from a clean clone; migrations run on an empty database; malformed requests do not crash the API; storefront tests are no worse than the baseline; `npm audit` shows no critical or high issue.
 
@@ -68,7 +68,7 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 | D-01 | Stack and architecture | **Approved.** Release 1.0 scope confirmed: purchases, costs, expenses, profit and manual in-store sales included | |
 | D-02 | Development install | **Done:** portable PostgreSQL and Garnet on drive D. Docker later | |
 | D-20 | Background jobs | **Decided in Phase 1.1:** pg-boss on PostgreSQL ([ADR 0004](adr/0004-background-jobs.md)) | |
-| D-21 | Remove `back/` (old map server, unused) | Remove in Phase 4, when the new map module works. Until then `front/vite.config.ts` reads the map key from `back/.env.local` | |
+| D-21 | Remove `back/` (old map server, unused) | **Done on 2026-12-27.** The map key comes from `config\map.env` outside the repository. The map module itself stays in Phase 4 | |
 | D-22 | Second place for backups outside this PC, who holds the key copies, RPO 15 min, RTO 4 h. Encryption is **done** ([ADR 0009](adr/0009-encrypted-backups.md)) | [Checklist](BACKUP_AND_DISASTER_RECOVERY.md), section 3 | Launch |
 | D-23 | Legal retention of orders, payments and customer data | Ask your accountant and lawyer; nothing is deleted until then | Launch |
 | D-24 | Protection of the SMS budget | **Done:** own puzzle, hourly budget ([ADR 0008](adr/0008-sms-abuse.md)). **Open, not accepted:** many addresses together can still use up the shop's budget, [THREAT_MODEL.md](THREAT_MODEL.md), section 5 | Real SMS |
@@ -101,7 +101,7 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 | D-34 | Complete paths instead of layers | Yes | Phase 3, package 1 |
 | D-35 | Brands: not in the design today | One small, optional table; not needed if you only sell your own brand | Phase 3, package 2 |
 | D-36 | Stocktaking: not in the design today | Count with Excel, reason `COUNT` in the ledger | Phase 3, package 5 |
-| D-37 | BullMQ probe in CI: a library that the app does not use. The probe only reports and cannot fail the job; 1 of its 12 BullMQ lines says NO in runs 8 and 13 to 16, cause not examined | Remove it; keep the Redis contract tests | None |
+| D-37 | BullMQ: a library that the app does not use | **Done on 2026-12-27:** library and its probe removed. The probe of plain Redis commands stays and now fails CI on real Redis ([ADR 0003](adr/0003-garnet-in-development.md)) | |
 
 ### Release gates
 

@@ -1,7 +1,7 @@
 # Storefront UI improvement plan
 
 Improve, do not redesign. Prototypes: `prototypes/storefront-home/index.html` and `prototypes/storefront-shop/index.html`. Current state: `docs/evidence/storefront-before/`.
-Work happens in Phase 6, after the prototype is approved. Finding IDs refer to [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
+Work happens in Phase 6, after the prototype is approved. Finding IDs refer to [PROJECT_AUDIT.md](archive/PROJECT_AUDIT.md).
 
 ## 1. Fixed: what will not change
 

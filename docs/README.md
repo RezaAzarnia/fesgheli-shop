@@ -19,7 +19,9 @@
 
 [ENGINEERING_STANDARDS](ENGINEERING_STANDARDS.md) · [DEFINITION_OF_DONE](DEFINITION_OF_DONE.md) · [SECURITY_CHECKLIST](SECURITY_ENGINEERING_CHECKLIST.md) · [GIT_WORKFLOW](GIT_WORKFLOW.md) · [TESTING](TESTING_AND_ACCEPTANCE_PLAN.md) · [REQUIREMENTS](REQUIREMENTS_TRACEABILITY_MATRIX.md) · [COMPLIANCE](ENGINEERING_COMPLIANCE_MATRIX.md) · [DATA_LIFECYCLE](DATA_LIFECYCLE_POLICY.md) · [DATA_RETENTION](DATA_RETENTION_POLICY.md) · [BACKUP](BACKUP_AND_DISASTER_RECOVERY.md)
 
-## History, not updated any more
+## History
 
-Reports: [Phase 0](PHASE_0_REPORT_FA.md) · [1](PHASE_1_REPORT_FA.md) · [1.1](PHASE_1_1_REPORT_FA.md) · [2](PHASE_2_REPORT_FA.md). Before Phase 0: [PROJECT_AUDIT](PROJECT_AUDIT.md) · [CURRENT_STATE_REPORT](CURRENT_STATE_REPORT.md) · [DEV_ENVIRONMENT_FA](DEV_ENVIRONMENT_FA.md).
-First version of the storefront: [ui-inventory](ui-inventory.md) · [routes-map](routes-map.md) · [visual-qa](visual-qa.md) · [responsive-qa](responsive-qa.md) · [missing-assets](missing-assets.md) · [screenshots](evidence/storefront-before).
+[Archive](archive/README.md): not updated any more.
+
+Reports: [Phase 0](archive/PHASE_0_REPORT_FA.md) · [1](archive/PHASE_1_REPORT_FA.md) · [1.1](archive/PHASE_1_1_REPORT_FA.md) · [2](PHASE_2_REPORT_FA.md). Before Phase 0: [PROJECT_AUDIT](archive/PROJECT_AUDIT.md) · [CURRENT_STATE_REPORT](archive/CURRENT_STATE_REPORT.md) · [DEV_ENVIRONMENT_FA](archive/DEV_ENVIRONMENT_FA.md).
+First version of the storefront: [ui-inventory](archive/ui-inventory.md) · [routes-map](archive/routes-map.md) · [visual-qa](archive/visual-qa.md) · [responsive-qa](archive/responsive-qa.md) · [missing-assets](archive/missing-assets.md) · [screenshots](evidence/storefront-before).

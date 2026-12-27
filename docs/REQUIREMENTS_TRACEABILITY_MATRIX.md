@@ -17,9 +17,9 @@ Phase 2 rows with "CI" also passed in [run 15](https://github.com/RezaAzarnia/fe
 | P1.1-07 | Private repository, secret and history scan, real CI run | `ci.yml`, `check-secrets.mjs` | Repository is private; scans clean; gate proven red and green in CI | Independently Verified |
 | P1.1-08 | Docker build and compose start tested | `Dockerfile`, `infra/docker` | CI run 8 on `fa739f9`, again in run 15 on `178ac20` | Independently Verified |
 | P1.1-09 | Backup and disaster recovery policy | [Document](BACKUP_AND_DISASTER_RECOVERY.md) | See P2-21 | Partially Implemented, decision D-22 |
-| P1.1-10 | Old map server assessed and isolated | `back/server.mjs` | Crash reproduced, then fixed; nothing uses it | Tested, decision D-21 |
+| P1.1-10 | Old map server assessed and isolated | Removed on 2026-12-27, D-21 | Crash reproduced and fixed before the removal; nothing used it | Closed |
 | P1.1-11 | Permanent rules for agents | `CLAUDE.md`, `AGENTS.md` | Files | Implemented |
-| P1.1-13 | Quality gate, independent review | [Report](PHASE_1_1_REPORT_FA.md) | Review by a second agent without the author's notes | Tested |
+| P1.1-13 | Quality gate, independent review | [Report](archive/PHASE_1_1_REPORT_FA.md) | Review by a second agent without the author's notes | Tested |
 
 ## Phase 2
 
