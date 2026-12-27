@@ -101,7 +101,7 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 | D-34 | Complete paths instead of layers | Yes | Phase 3, package 1 |
 | D-35 | Brands: not in the design today | One small, optional table; not needed if you only sell your own brand | Phase 3, package 2 |
 | D-36 | Stocktaking: not in the design today | Count with Excel, reason `COUNT` in the ledger | Phase 3, package 5 |
-| D-37 | BullMQ probe in CI: a library that the app does not use | Remove it; keep the Redis contract tests | None |
+| D-37 | BullMQ probe in CI: a library that the app does not use. The probe only reports and cannot fail the job; 1 of its 12 BullMQ lines says NO in runs 8 and 13 to 16, cause not examined | Remove it; keep the Redis contract tests | None |
 
 ### Release gates
 
