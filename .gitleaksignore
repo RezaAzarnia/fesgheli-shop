@@ -4,3 +4,7 @@ f8f103da2bec2cef2588a6c718d9fb0e13263518:apps/api/test/auth/staff.test.ts:generi
 f8f103da2bec2cef2588a6c718d9fb0e13263518:apps/api/test/unit/auth.test.ts:generic-api-key:51
 f8f103da2bec2cef2588a6c718d9fb0e13263518:apps/api/test/unit/env.test.ts:generic-api-key:5
 166380b12e6edde677ab0e28b4b0041a67e8ca53:apps/api/test/unit/otp-give-back.test.ts:generic-api-key:10
+# Not a key: a one-way mark (SHA-256, cut) of the throwaway data key of CI run 19, printed by the backup tool as "dataKey". It is called dataMark since.
+7b3695e5831d14ba9e7c29f973347f750646044a:runs/19/logs/api/restore.log:generic-api-key:4
+7b3695e5831d14ba9e7c29f973347f750646044a:runs/19/logs/api/restore.log:generic-api-key:5
+7b3695e5831d14ba9e7c29f973347f750646044a:runs/19/logs/api/restore.log:generic-api-key:12

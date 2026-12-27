@@ -145,7 +145,7 @@ try {
   const commands = { keygen, create, verify, restore, 'check-key': checkKey }
   if (!Object.hasOwn(commands, command ?? '') || (!['keygen', 'check-key'].includes(command) && !file)) throw new Error('usage: backup.mjs keygen | check-key | create <file> | verify <file> | restore <file>')
   const r = await commands[command](file)
-  console.log(JSON.stringify(command === 'keygen' ? r : { ok: command, file: r.file, created: r.created, bytes: r.bytes, dataKey: r.dataKey, tables: Object.keys(r.rows).length, rows: Object.values(r.rows).reduce((a, b) => a + b, 0) }))
+  console.log(JSON.stringify(command === 'keygen' ? r : { ok: command, file: r.file, created: r.created, bytes: r.bytes, dataMark: r.dataKey, tables: Object.keys(r.rows).length, rows: Object.values(r.rows).reduce((a, b) => a + b, 0) }))
 } catch (e) {
   console.error(e instanceof Error ? e.message : String(e)) // messages of PostgreSQL and age: neither prints a password or a key
   process.exitCode = 1

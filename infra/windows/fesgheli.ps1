@@ -580,7 +580,7 @@ function Do-Restore {
   if ($r.Code) { Die "restore failed: $($r.Err)" }
   Say "restored into $tmp$(if ($sealed) { '; the rows of every table are as many as in the backup' })"
   Say "rows: $(Invoke-Sql $tmp $CountSql)"
-  $mark = if ($sealed) { "$(($r.Out | ConvertFrom-Json).dataKey)" } else { '' }; $newKey = $null
+  $mark = if ($sealed) { "$(($r.Out | ConvertFrom-Json).dataMark)" } else { '' }; $newKey = $null
   if ($mark -and $mark -cne (Get-DataKeyMark (Get-DataKey))) {
     $k = "$((Read-KeyPack $key).dataEncryptionKey)"; if ((Get-DataKeyMark $k) -ceq $mark) { $newKey = $k }
     Say $(if ($newKey) { 'this backup needs the DATA_ENCRYPTION_KEY from the copy of the key. -IntoDev puts it into the settings' } else { 'WARNING: this backup was made with another DATA_ENCRYPTION_KEY. Staff cannot use their second factor until it is in config\api.dev.env' })
