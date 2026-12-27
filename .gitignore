@@ -31,8 +31,12 @@ backup.env
 /uploads/
 /media/
 /storage/
+/apps/*/uploads/
+/apps/*/media/
+/apps/*/storage/
 *.xlsx
 *.xls
+!apps/*/test/fixtures/*.xlsx
 
 # Tests: evidence of a run stays on the PC or in CI
 coverage/
@@ -47,9 +51,11 @@ test-results/
 *.tsbuildinfo
 
 # Logs and temporary files
-logs/
+/logs/
+/apps/*/logs/
+/front/logs/
 *.log
-*.log.*
+*.log.[0-9]*
 *.pid
 *.part
 *.tmp
