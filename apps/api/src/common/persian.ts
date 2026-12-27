@@ -1,9 +1,10 @@
 /**
- * A name as it is shown and stored: Persian letters instead of the Arabic ones some keyboards give, one space between words,
- * a half-space only between two letters, and nothing invisible. The database refuses names that are not like this.
+ * A name as it is shown and stored: Persian letters and digits instead of the Arabic ones some keyboards give, one space between words,
+ * a half-space only between letters or digits, and nothing invisible. Two names that look alike become the same text.
  * Invisible characters go first: what stands around them may then become one letter.
  */
 export const cleanName = (s: string) => s
-  .replace(/[\p{Cs}\u00ad\u061c\u0640\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]|\u200d|[\ufe00-\ufe0f]/gu, '').normalize('NFC')
-  .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک')
-  .replace(/\u200c+/g, '\u200c').replace(/[\s\p{Cc}\u200c]*[\s\p{Cc}][\s\p{Cc}\u200c]*/gu, ' ').replace(/^[ \u200c]+|[ \u200c]+$/g, '')
+  .replace(/(?!\u200c)[\p{Cs}\p{Default_Ignorable_Code_Point}\u0640\u2800]/gu, '')
+  .replace(/[\ufb50-\ufdff\ufe70-\ufefc]/g, (c) => c.normalize('NFKC')).normalize('NFC')
+  .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/ۀ/g, 'ه\u0654').replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) + 0x90))
+  .replace(/[\s\p{Cc}\u200c]*[\s\p{Cc}][\s\p{Cc}\u200c]*/gu, ' ').replace(/\u200c+/g, '\u200c').replace(/(?<![\p{L}\p{M}\p{N}])\u200c|\u200c(?![\p{L}\p{N}])/gu, '').replace(/^ | $/g, '').normalize('NFC')

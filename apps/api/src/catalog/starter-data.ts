@@ -38,3 +38,4 @@ export const ATTRIBUTES: [group: string, code: string, label: string][] = [
   ['FABRIC', 'cotton', 'پنبه'], ['FABRIC', 'waffle', 'وافل'], ['FABRIC', 'linen', 'کتان و لنین'], ['FABRIC', 'merino', 'پشم مرینوس'], ['FABRIC', 'muslin', 'موسلین'],
   ['SEASON', 'spring-summer', 'بهار و تابستان'], ['SEASON', 'autumn-winter', 'پاییز و زمستان'], ['SEASON', 'all-year', 'چهارفصل'],
 ]
+export const STARTER = { categories: CATEGORIES, colors: COLORS, sizeSystems: SIZE_SYSTEMS, attributes: ATTRIBUTES }

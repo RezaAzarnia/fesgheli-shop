@@ -46,11 +46,15 @@ describe('the starter command', () => {
     expect([r.status, r.stdout, r.stderr]).toEqual([0, 'starter data was written before; nothing changed\n', ''])
   })
   it('writes nothing when an entry made by hand is in the way', async () => {
-    const count = async () => [await w.db.category.count({ where: { slug: { in: CATEGORIES.map((c) => c[0]) } } }), await w.db.sizeSystem.count({ where: { name: { in: ['سنی', 'عددی', 'آزاد'] } } })]
+    const u = uid(), taken = await make('/attributes', { group: 'FABRIC', code: `t-${u}`, label: `پارچه ${u}` })
+    // Everything before the last entry fits, so it has been written when the last one fails.
+    const data = { categories: [[`p-${u}`, `والد ${u}`, [[`k-${u}`, `فرزند ${u}`]]]], colors: [[up(), `رنگ ${u}`, '#AABBCC', 'سبز']], sizeSystems: [{ name: `نظام ${u}`, kind: 'TEXT', sizes: [['S', 'کوچک']] }], attributes: [['FABRIC', taken.code, `دیگر ${u}`]] }
+    const left = async () => [await w.db.category.count({ where: { slug: { endsWith: u } } }), await w.db.color.count({ where: { name: { endsWith: u } } }), await w.db.sizeSystem.count({ where: { name: { endsWith: u } } })]
     // The mark of the first run cannot be removed, so this run is told that there is none.
     const forgetful = { $transaction: (f: (tx: object) => unknown, o: object) => w.db.$transaction((tx) => f(new Proxy(tx, { get: (t, k) => (k === 'auditLog' ? { count: async () => 0 } : t[k as never]) })) as Promise<unknown>, o) }
-    await expect(fillStarterData(forgetful as never, w.app.get(AuditService))).rejects.toMatchObject({ code: 'P2002' })
-    expect(await count()).toEqual([CATEGORIES.length, 3])
+    await expect(fillStarterData(forgetful as never, w.app.get(AuditService), data as never)).rejects.toMatchObject({ code: 'P2002' })
+    expect(await left()).toEqual([0, 0, 0])
+    data.attributes[0]![1] = `free-${u}`; expect(await fillStarterData(forgetful as never, w.app.get(AuditService), data as never)).toBe(true); expect(await left()).toEqual([2, 1, 1]) // only the last entry was in the way
   })
 })
 

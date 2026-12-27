@@ -29,7 +29,7 @@ Code: `apps/api/src/catalog/`. Decisions: D-28, D-38. Products, collections and 
 | Case | Answer |
 |---|---|
 | Wrong input | 422 with the field. Unknown fields are refused |
-| Arabic ي and ك, tatweel, doubled spaces | Made Persian and tidy before saving; the database refuses a name that is not |
+| Arabic ي and ك, tatweel, doubled spaces | Made Persian and tidy before saving, invisible characters removed. The database refuses the common cases too, for whoever writes past the API |
 | Name, slug or code in use | 409 `DUPLICATE` with the field. A repeated "create" therefore makes nothing twice |
 | Two people edit one entry | The second gets 409 `VERSION_CONFLICT`; nothing is overwritten |
 | Two moves that together would make three levels | One at a time by an advisory lock; the trigger checks again |
