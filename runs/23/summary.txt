@@ -1,0 +1,8 @@
+https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/52099903466
+phase-3/package-1-foundation b3af722c7b4973c898e7e318ad609ccbc5f7c35b
+secrets: success
+static-analysis: success
+api: success
+storefront: success
+docker: success
+windows-scripts: success

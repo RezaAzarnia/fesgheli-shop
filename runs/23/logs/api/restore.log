@@ -1,0 +1,18 @@
+/tmp/tmp.LZ9dk1mRey/age.tgz: OK
+{"ok":"check-key","file":"key","tables":0,"rows":0}
+PASS refused: does not open the backups
+{"ok":"create","file":"ci.dump.age","created":"2026-12-27T11:16:42.559Z","bytes":303904,"dataMark":"d68c4652df6a0111","tables":30,"rows":2912}
+{"ok":"verify","file":"ci.dump.age","created":"2026-12-27T11:16:42.559Z","bytes":303904,"dataMark":"d68c4652df6a0111","tables":30,"rows":2912}
+PASS encrypted, nothing readable left behind
+PASS refused: nothing to back up
+PASS refused: the key pack has no private key
+PASS refused: no identity matched
+PASS refused: the description was changed
+PASS refused: the checksum does not match
+{"ok":"restore","file":"ci.dump.age","created":"2026-12-27T11:16:42.559Z","bytes":303904,"dataMark":"d68c4652df6a0111","tables":30,"rows":2912}
+PASS refused: the target database is not empty
+original 73fb996630ec9f0d951b2d10768221a6, restored 73fb996630ec9f0d951b2d10768221a6
+original 1046 74ad13cab49be0cb68416a3350de93e9, restored 1046 74ad13cab49be0cb68416a3350de93e9
+original 539, restored 539
+original 145, restored 145
+PASS the restored database is the same: rows, constraints, indexes, triggers, owners, rights
