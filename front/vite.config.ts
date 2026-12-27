@@ -167,6 +167,8 @@ function neshanDevProxyPlugin() {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), neshanDevProxyPlugin()],
+  // Vite allows one server per cache folder. A test environment brings its own, so it can run beside the development server.
+  ...(process.env.VITE_CACHE_DIR ? { cacheDir: process.env.VITE_CACHE_DIR } : {}),
   server: { host: '127.0.0.1', port: 5173, strictPort: true },
   preview: { host: '127.0.0.1', port: 4173, strictPort: true },
 })

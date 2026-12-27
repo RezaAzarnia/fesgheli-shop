@@ -256,8 +256,7 @@ CREATE TABLE store_settings (key text PRIMARY KEY, value jsonb NOT NULL, version
 
 -- ───────────── reliability + audit ─────────────
 CREATE TABLE data_jobs (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), kind text NOT NULL CHECK (kind IN ('IMPORT_PRODUCTS','IMPORT_STOCK','EXPORT')), status text NOT NULL DEFAULT 'UPLOADED' CHECK (status IN ('UPLOADED','CHECKED','RUNNING','DONE','FAILED','CANCELLED')), params jsonb NOT NULL DEFAULT '{}', file_key text, file_sha256 bytea, rows_ok integer, rows_failed integer, row_errors jsonb NOT NULL DEFAULT '[]', created_by uuid NOT NULL REFERENCES staff_users, created_at timestamptz NOT NULL DEFAULT now(), finished_at timestamptz, expires_at timestamptz);
-CREATE TABLE outbox_events (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, topic text NOT NULL, aggregate_id uuid NOT NULL, payload jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), dispatched_at timestamptz);
-CREATE INDEX outbox_pending ON outbox_events (id) WHERE dispatched_at IS NULL;
+-- Background jobs live in the pgboss schema, made by its installer (ADR 0004). No outbox table is needed.
 CREATE TABLE audit_logs (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, staff_id uuid REFERENCES staff_users, action text NOT NULL, entity_type text NOT NULL, entity_id text NOT NULL, before jsonb, after jsonb, request_id text NOT NULL, ip inet, created_at timestamptz NOT NULL DEFAULT now());
 CREATE INDEX ON audit_logs (entity_type, entity_id, id DESC);
 CREATE TABLE security_events (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, kind text NOT NULL, severity text NOT NULL CHECK (severity IN ('INFO','WARNING','CRITICAL')), subject_type text, subject_id text, ip inet, details jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL DEFAULT now());

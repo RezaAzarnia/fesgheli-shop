@@ -1,24 +1,34 @@
-# NOT YET RUN: Docker is not installed on the development PC. The CI job "docker" is its first real test.
-FROM node:24-bookworm-slim AS build
+# Built and started by the CI job "docker". It has not run on the development PC, which has no Docker.
+# The base image is fixed by digest, so the same commit always gives the same system packages. Renew it monthly.
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS base
 WORKDIR /app
 COPY package.json package-lock.json ./
+
+FROM base AS build
+# Before npm ci: Prisma downloads the engine that fits the OpenSSL it finds, and the "migrate" job has no internet to fetch another.
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 RUN npm ci --no-fund
 COPY prisma ./prisma
 COPY prisma.config.ts tsconfig.json tsconfig.build.json ./
 COPY src ./src
 RUN npm run build
 
-# One-off job: applies migrations with the migration role, then exits.
+# One-off job: applies migrations and prepares the queues with the migration role, then exits.
 FROM build AS migrate
-RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 USER node
-CMD ["npx", "--no-install", "prisma", "migrate", "deploy"]
+CMD ["sh", "-c", "node node_modules/prisma/build/index.js migrate deploy && exec node dist/jobs/install-cli.js"]
 
-FROM node:24-bookworm-slim AS runtime
+FROM base AS packages
+# "optional" too: otherwise the Prisma command line and its tools come along as optional peers.
+RUN npm ci --omit=dev --omit=optional --ignore-scripts --no-fund
+
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS runtime
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3100
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts --no-fund && npm cache clean --force
+# Package managers are not needed at run time and only add things to patch.
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn* /usr/local/bin/yarn*
+COPY package.json ./
+COPY --from=packages /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 3100

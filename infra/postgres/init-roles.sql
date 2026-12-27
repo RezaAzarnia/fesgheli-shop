@@ -18,3 +18,5 @@ GRANT CONNECT ON DATABASE :"db" TO :"app", :"migrator";
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 ALTER SCHEMA public OWNER TO :"migrator";
 GRANT USAGE ON SCHEMA public TO fesgheli_runtime;
+-- Queue tables (pg-boss). Created here so that the migration role needs no right on the database.
+CREATE SCHEMA pgboss AUTHORIZATION :"migrator";

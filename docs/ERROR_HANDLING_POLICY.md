@@ -43,4 +43,4 @@ An outside call never happens inside a database transaction: write the intent, c
 
 ## 4. Correlation
 
-The API creates a request id for each request, returns it as `X-Request-Id` and in every error, and writes it to every log line and audit row. An id sent by a client is ignored. Background jobs keep the id of the request that caused them.
+The API creates a request id for each request, returns it as `X-Request-Id` and in every error, and writes it to every log line and audit row. This is the first step of all, so requests refused by CORS, the limiter, the body parser or validation have one too. Bytes that are not a readable request are answered and logged by `common/unreadable.ts`, without their content. An id sent by a client is ignored. Background jobs keep the id of the request that caused them.

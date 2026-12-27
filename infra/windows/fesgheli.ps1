@@ -6,10 +6,11 @@
 # Nothing here ever stops processes by name.
 param(
   [Parameter(Position = 0)][ValidateSet('setup','start','stop','restart','status','health','backup','restore','test','reset-test-db')][string]$Command = 'status',
-  [ValidateSet('all','infra','postgres','redis','api','storefront')][string]$Only = 'all',
+  [ValidateSet('all','infra','postgres','redis','api','worker','storefront')][string]$Only = 'all',
   [string]$File,          # restore: dump to use (default: newest)
   [switch]$IntoDev,       # restore: replace the development database (a safety backup is taken first)
-  [switch]$Frontend       # test: also run the storefront suites
+  [switch]$Frontend,      # test: also run the storefront suites
+  [switch]$Prune          # backup: afterwards remove automatic backups beyond the newest 14. Nothing is removed without it
 )
 $ErrorActionPreference = 'Stop'
 $Root = if ($env:FESGHELI_DEV_ROOT) { $env:FESGHELI_DEV_ROOT } else { 'D:\fesgheli-dev' }
@@ -24,6 +25,13 @@ $Utf8 = New-Object System.Text.UTF8Encoding($false)
 
 function Say($m) { Write-Host $m }
 function Die($m) { Write-Host "ERROR: $m" -ForegroundColor Red; exit 1 }
+# One command at a time changes one environment, in every Windows session. The lock disappears with the process, also after a crash.
+function Enter-Lock {
+  $h = [Security.Cryptography.SHA256]::Create(); $n = -join ($h.ComputeHash([Text.Encoding]::UTF8.GetBytes([IO.Path]::GetFullPath($Root).TrimEnd('\').ToLowerInvariant())) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') }); $h.Dispose()
+  $script:Lock = New-Object Threading.Mutex($false, "Global\fesgheli-$n")
+  try { $mine = $script:Lock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $mine = $true }
+  if (-not $mine) { Die "another command (setup, start, stop, backup, restore or test) is running on $Root. Nothing was changed." }
+}
 function New-Secret { $b = New-Object byte[] 32; $r = [Security.Cryptography.RandomNumberGenerator]::Create(); $r.GetBytes($b); $r.Dispose(); -join ($b | ForEach-Object { $_.ToString('x2') }) }
 function Read-EnvFile($name) {
   $p = Join-Path $Cfg $name; if (-not (Test-Path $p)) { Die "missing $p. Run setup first." }
@@ -64,14 +72,15 @@ function Get-Owned([int]$id, [string]$exeUnder, [string]$cmdContains) {
 }
 function Read-Pid($path) { if (Test-Path $path) { $n = 0; if ([int]::TryParse(([IO.File]::ReadAllLines($path) | Select-Object -First 1), [ref]$n)) { return $n } }; 0 }
 $NodeExe = (Get-Command node.exe).Source
-$PidOf = @{ redis = (Join-Path $Root 'redis\garnet.pid'); api = (Join-Path $Root 'logs\api.pid'); storefront = (Join-Path $Root 'logs\storefront.pid') }
-$ViteJs = Join-Path $Front 'node_modules\vite\bin\vite.js'; $ApiJs = Join-Path $Api 'dist\main.js'
+$PidOf = @{ redis = (Join-Path $Root 'redis\garnet.pid'); api = (Join-Path $Root 'logs\api.pid'); worker = (Join-Path $Root 'logs\worker.pid'); storefront = (Join-Path $Root 'logs\storefront.pid') }
+$ViteJs = Join-Path $Front 'node_modules\vite\bin\vite.js'; $ApiJs = Join-Path $Api 'dist\main.js'; $WorkerJs = Join-Path $Api 'dist\worker.js'
 function Get-Svc($n) {
   switch ($n) {
     'postgres'   { Get-Owned (Read-Pid (Join-Path $PgData 'postmaster.pid')) $PgBin $PgData }
     'redis'      { Get-Owned (Read-Pid $PidOf.redis) (Join-Path $Root 'redis\bin') (Join-Path $Cfg 'garnet.conf') }
-    'api'        { Get-Owned (Read-Pid $PidOf.api) $NodeExe $ApiJs }
-    'storefront' { Get-Owned (Read-Pid $PidOf.storefront) $NodeExe $ViteJs }
+    'api'        { Get-Owned (Read-Pid $PidOf.api) $NodeExe "$Cfg\api.dev.env`" `"$ApiJs" }   # the settings file tells two environments of one repository apart
+    'worker'     { Get-Owned (Read-Pid $PidOf.worker) $NodeExe "$Cfg\api.dev.env`" `"$WorkerJs" }
+    'storefront' { Get-Owned (Read-Pid $PidOf.storefront) $NodeExe "$ViteJs`" --host 127.0.0.1 --port $($Ports.storefront) " }
   }
 }
 # Get-NetTCPConnection takes about 3 s per call, so it is used only to name the owner of a taken port.
@@ -95,14 +104,14 @@ function Start-Detached([string]$exe, [string]$argv, [string]$cwd, [hashtable]$v
   Die "$exe ended at once. See $log.err.log"
 }
 # ---- Redis protocol, just enough for PING/SHUTDOWN without a client program ----
-function Invoke-Redis([string[]]$cmd) {
+function Invoke-Redis([string[]]$cmd, [string]$db = '0') {
   $pw = (Read-EnvFile 'redis.env').REDIS_PASSWORD
   $c = New-Object Net.Sockets.TcpClient
   try {
     $c.Connect('127.0.0.1', $Ports.redis); $s = $c.GetStream(); $s.ReadTimeout = 5000
     $enc = { param($a) "*$($a.Count)`r`n" + (($a | ForEach-Object { "`$$($_.Length)`r`n$_`r`n" }) -join '') }
     $rd = New-Object IO.StreamReader($s)
-    foreach ($x in @(@('AUTH', $pw), $cmd)) { $b = [Text.Encoding]::ASCII.GetBytes((& $enc $x)); $s.Write($b, 0, $b.Length); $line = $rd.ReadLine(); if ($line -like '-*') { return $line } }
+    foreach ($x in @(@('AUTH', $pw), @('SELECT', $db), $cmd)) { $b = [Text.Encoding]::ASCII.GetBytes((& $enc $x)); $s.Write($b, 0, $b.Length); $line = $rd.ReadLine(); if ($line -like '-*') { return $line } }
     $line
   } catch { "-ERR $($_.Exception.Message)" } finally { $c.Close() }
 }
@@ -120,14 +129,36 @@ function New-Db($db, $prefix) {
   Invoke-Sql 'postgres' "CREATE DATABASE $db TEMPLATE template0;" | Out-Null
   Grant-Db $db $prefix
   Invoke-Sql $db "REVOKE ALL ON SCHEMA public FROM PUBLIC; ALTER SCHEMA public OWNER TO ${prefix}_migrator; GRANT USAGE ON SCHEMA public TO fesgheli_runtime;" | Out-Null
+  Add-JobSchema $db $prefix
+}
+# Queue tables live in their own schema. Created here, so the migration role needs no right on the database.
+function Add-JobSchema($db, $prefix) { Invoke-Sql $db "SET client_min_messages=warning; CREATE SCHEMA IF NOT EXISTS pgboss AUTHORIZATION ${prefix}_migrator;" | Out-Null }
+# Environments share the build folder, so only one builds at a time, and an unchanged source is not built again under a running API.
+function Build-Api {
+  $m = New-Object Threading.Mutex($false, 'Global\fesgheli-build')
+  try { $m.WaitOne() | Out-Null } catch [Threading.AbandonedMutexException] { }
+  try {
+    $stamp = Join-Path $Api 'dist\.built-from'; $now = "$((@(Get-ChildItem (Join-Path $Api 'src'), (Join-Path $Api 'prisma') -Recurse -File | Where-Object FullName -notmatch '\\src\\generated\\') + @(Get-Item (Join-Path $Api 'package-lock.json'), (Join-Path $Api 'tsconfig*.json')) | Sort-Object FullName | ForEach-Object { "$($_.FullName)=$((Get-FileHash $_.FullName).Hash)" }) -join "`n")"
+    $built = { if (Test-Path $ApiJs) { "$now`n$((Get-Item $ApiJs).LastWriteTimeUtc.Ticks)" } }
+    if ((Test-Path $stamp) -and [IO.File]::ReadAllText($stamp) -eq (& $built)) { return }
+    & npm.cmd --prefix $Api run -s build | Out-Null; if ($LASTEXITCODE) { Die 'the API build failed. Run: npm --prefix apps/api ci, then npm --prefix apps/api run build' }
+    [IO.File]::WriteAllText($stamp, (& $built), $Utf8)
+  } finally { $m.ReleaseMutex(); $m.Dispose() }
 }
 function Invoke-Migrate($which) {
   $m = Read-EnvFile "migrate.$which.env"
   $r = Invoke-Native $NodeExe @((Join-Path $Api 'node_modules\prisma\build\index.js'),'migrate','deploy') @{ MIGRATE_DATABASE_URL = $m.MIGRATE_DATABASE_URL; CHECKPOINT_DISABLE = '1' } $Api -Capture
   if ($r.Code -ne 0) { Die "migration failed on ${which}:`n$($r.Out)`n$($r.Err)" }
+  $r = Invoke-Native $NodeExe @((Join-Path $Api 'dist\jobs\install-cli.js')) @{ MIGRATE_DATABASE_URL = $m.MIGRATE_DATABASE_URL } $Api -Capture
+  if ($r.Code -ne 0) { Die "queue setup failed on ${which}: $($r.Err)" }
   Say "migrations applied: $which"
 }
+# The lock of test/helpers/one-run.ts: tests started without this script are not cut off either. A server that is down or broken has none.
+function Assert-NoTestRun {
+  if ((Get-Svc 'postgres') -and [int]("0" + (Invoke-Sql 'postgres' "SELECT count(*) FROM pg_locks l JOIN pg_database d ON d.oid=l.database WHERE l.locktype='advisory' AND l.granted AND d.datname='fesgheli_test' AND l.objid::bigint=(hashtext('fesgheli-test-run')::bigint & 4294967295)" -AllowFail))) { Die 'another test run is using the test database. Nothing was changed.' }
+}
 function Do-Setup {
+  Assert-NoTestRun
   foreach ($d in 'postgres\data','postgres\logs','redis\data','redis\logs','backups','scripts','logs','downloads','config','tmp','cache\npm') { New-Item -ItemType Directory -Force (Join-Path $Root $d) | Out-Null }
   foreach ($f in (Join-Path $PgBin 'postgres.exe'), $RedisExe, (Join-Path $Root 'redis\dotnet\dotnet.exe')) { if (-not (Test-Path $f)) { Die "missing $f. See docs/LOCAL_DEVELOPMENT.md for the verified downloads." } }
   Set-PrivateAcl $Cfg; Set-PrivateAcl (Join-Path $Root 'backups')
@@ -205,20 +236,20 @@ host all              all                                              ::/0     
   $verb = if ($have -contains 'fesgheli_backup') { 'ALTER' } else { 'CREATE' }
   Invoke-Sql 'postgres' "$verb ROLE fesgheli_backup LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE CONNECTION LIMIT 2 PASSWORD '$($adm.PG_BACKUP_PASSWORD)'; GRANT pg_read_all_data TO fesgheli_backup; REVOKE CONNECT ON DATABASE postgres FROM PUBLIC;" | Out-Null
   $dbs = (Invoke-Sql 'postgres' 'SELECT datname FROM pg_database') -split "`r?`n"
-  foreach ($w in 'dev','test') { if ($dbs -notcontains "fesgheli_$w") { New-Db "fesgheli_$w" "fesgheli_$w"; Say "created database fesgheli_$w" } }
+  foreach ($w in 'dev','test') { if ($dbs -notcontains "fesgheli_$w") { New-Db "fesgheli_$w" "fesgheli_$w"; Say "created database fesgheli_$w" } else { Grant-Db "fesgheli_$w" "fesgheli_$w"; Add-JobSchema "fesgheli_$w" "fesgheli_$w" } }
 
   foreach ($n in 'setup','start','stop','restart','status','health','backup','restore','test') {
     [IO.File]::WriteAllText((Join-Path $Root "scripts\$n.cmd"), "@echo off`r`nrem generated by fesgheli.ps1 setup`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\fesgheli.ps1`" $n %*`r`n", $Utf8)
   }
   Start-Svc 'redis'
-  Invoke-Migrate 'dev'; Invoke-Migrate 'test'
+  Build-Api; Invoke-Migrate 'dev'; Reset-TestDb
   Say 'setup finished'
 }
 
 # ---- start / stop ----
 function Start-Svc($n) {
   if (Get-Svc $n) { Say "$n already running"; return }
-  Assert-PortFree $n
+  if ($Ports.$n) { Assert-PortFree $n }
   switch ($n) {
     'postgres' {
       $p = Start-Process -FilePath (Join-Path $PgBin 'pg_ctl.exe') -ArgumentList "start -w -t 40 -D `"$PgData`" -l `"$Root\postgres\logs\startup.log`"" -WindowStyle Hidden -PassThru
@@ -229,6 +260,9 @@ function Start-Svc($n) {
       $p = Start-Detached $RedisExe "--config-import-path `"$Cfg\garnet.conf`"" (Join-Path $Root 'redis\bin') @{ DOTNET_ROOT = (Join-Path $Root 'redis\dotnet'); DOTNET_CLI_TELEMETRY_OPTOUT = '1' } "$Root\redis\logs\stdio"
       [IO.File]::WriteAllText($PidOf.redis, "$($p.Id)", $Utf8)
       if (-not (Wait-Until { $p.HasExited -or (Invoke-Redis @('PING')) -eq '+PONG' } 25) -or $p.HasExited) { Die "Garnet did not answer. See $Root\redis\logs" }
+      # Garnet 2.2.15 splits a database other than 0 when several connections are the first to open it: each sees only its own keys (ADR 0003).
+      # Database 1 (tests) is therefore opened once, by one connection, before anyone else can.
+      if ((Invoke-Redis @('SET', 'fes:opened', '1', 'PX', '1000') '1') -ne '+OK') { Die "Garnet database 1 cannot be written. See $Root\redis\logs" }
     }
     'api' {
       if (-not (Test-Path $ApiJs)) { Die 'the API is not built. Run: npm --prefix apps/api run build' }
@@ -236,15 +270,22 @@ function Start-Svc($n) {
       [IO.File]::WriteAllText($PidOf.api, "$($p.Id)", $Utf8)
       if (-not (Wait-Until { $p.HasExited -or (Get-Http "http://127.0.0.1:$($Ports.api)/health/ready").Code -eq 200 } 25) -or $p.HasExited) { Die "the API is not ready. See $Root\logs\api.out.log" }
     }
+    'worker' {   # has no port: it is ready when it has registered itself in the database
+      if (-not (Test-Path $WorkerJs)) { Die 'the API is not built. Run: npm --prefix apps/api run build' }
+      $p = Start-Detached $NodeExe "--env-file=`"$Cfg\api.dev.env`" `"$WorkerJs`"" $Api @{} "$Root\logs\worker"
+      [IO.File]::WriteAllText($PidOf.worker, "$($p.Id)", $Utf8)
+      if (-not (Wait-Until { $p.HasExited -or (Test-Worker $p.Id) } 25) -or $p.HasExited) { Die "the worker is not ready. See $Root\logs\worker.out.log" }
+    }
     'storefront' {
       if (-not (Test-Path $ViteJs)) { Die 'storefront packages are missing. Run: npm --prefix front ci' }
-      $p = Start-Detached $NodeExe "`"$ViteJs`" --host 127.0.0.1 --port $($Ports.storefront) --strictPort" $Front @{} "$Root\logs\storefront"
+      $p = Start-Detached $NodeExe "`"$ViteJs`" --host 127.0.0.1 --port $($Ports.storefront) --strictPort" $Front @{ VITE_CACHE_DIR = (Join-Path $Root 'cache\vite') } "$Root\logs\storefront"
       [IO.File]::WriteAllText($PidOf.storefront, "$($p.Id)", $Utf8)
-      if (-not (Wait-Until { (Get-Http "http://127.0.0.1:$($Ports.storefront)/").Code -eq 200 } 30)) { Die "the storefront is not ready. See $Root\logs\storefront.err.log" }
+      if (-not (Wait-Until { $p.HasExited -or (Get-Http "http://127.0.0.1:$($Ports.storefront)/").Code -eq 200 } 30) -or $p.HasExited) { Die "the storefront is not ready. See $Root\logs\storefront.err.log" }
     }
   }
-  Say "$n started on 127.0.0.1:$($Ports.$n)"
+  Say "$n started$(if ($Ports.$n) { " on 127.0.0.1:$($Ports.$n)" })"
 }
+function Test-Worker([int]$id) { (Invoke-Sql 'fesgheli_dev' "SELECT count(*) FROM pgboss.instance WHERE pid=$id AND host='$(hostname)' AND stopped_on IS NULL AND heartbeat_on > now() - interval '3 minutes'") -eq '1' }
 function Stop-Svc($n) {
   $p = Get-Svc $n
   if (-not $p) { Say "$n is not running"; return }
@@ -260,7 +301,7 @@ function Stop-Svc($n) {
   }
   Say "$n stopped"
 }
-function Get-Names { switch ($Only) { 'all' { 'postgres','redis','api','storefront' } 'infra' { 'postgres','redis' } default { $Only } } }
+function Get-Names { switch ($Only) { 'all' { 'postgres','redis','api','worker','storefront' } 'infra' { 'postgres','redis' } default { $Only } } }
 
 # ---- status / health ----
 function Get-Http($url) {
@@ -268,9 +309,9 @@ function Get-Http($url) {
   catch { $c = 0; if ($_.Exception.Response) { $c = [int]$_.Exception.Response.StatusCode }; [pscustomobject]@{ Code = $c; Body = '' } }
 }
 function Do-Status {
-  foreach ($n in 'postgres','redis','api','storefront') {
-    $p = Get-Svc $n; $l = @(Get-Addresses $Ports.$n)
-    $state = if ($p) { "running  pid $($p.ProcessId)  $([math]::Round($p.WorkingSetSize/1MB)) MB  listens on $($l -join ',')" } elseif ($l) { "stopped  (port taken by process $(Get-PortOwner $Ports.$n), not ours)" } else { 'stopped' }
+  foreach ($n in 'postgres','redis','api','worker','storefront') {
+    $p = Get-Svc $n; $l = @(if ($Ports.$n) { Get-Addresses $Ports.$n })
+    $state = if ($p) { "running  pid $($p.ProcessId)  $([math]::Round($p.WorkingSetSize/1MB)) MB  $(if ($Ports.$n) { "listens on $($l -join ',')" })" } elseif ($l) { "stopped  (port taken by process $(Get-PortOwner $Ports.$n), not ours)" } else { 'stopped' }
     Say ('{0,-11}{1,-6}{2}' -f $n, $Ports.$n, $state)
   }
   Say ('{0,-11}{1,-6}{2}' -f 'admin', $Ports.admin, 'reserved for Phase 5')
@@ -286,6 +327,8 @@ function Do-Health {
   if ($Only -ne 'infra') {
     & $check 'api live' ((Get-Http "http://127.0.0.1:$($Ports.api)/health/live").Code -eq 200) ''
     & $check 'api ready' ((Get-Http "http://127.0.0.1:$($Ports.api)/health/ready").Code -eq 200) ''
+    $w = Get-Svc 'worker'; & $check 'worker reports itself alive' ($r.Code -eq 0 -and $w -and (Test-Worker $w.ProcessId)) ''
+    if ($r.Code -eq 0) { $d = Invoke-Sql 'fesgheli_dev' "SELECT count(*) FROM pgboss.job WHERE name='dead-letter' AND state < 'active'"; & $check 'no job has failed for good' ($d -eq '0') "waiting for a person: $d" }
     & $check 'storefront' ((Get-Http "http://127.0.0.1:$($Ports.storefront)/").Code -eq 200) ''
   }
   foreach ($n in 'postgres','redis','api','storefront') { $l = @(Get-Addresses $Ports.$n | Where-Object { $_ -notin '127.0.0.1','::1' }); if ($l) { & $check "$n is local only" $false "listens on $($l[0])" } }
@@ -294,16 +337,19 @@ function Do-Health {
 
 # ---- backup / restore ----
 $CountSql = "SELECT string_agg(t.relname || '=' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM public.%I', t.relname), false, true, '')))[1]::text, ',' ORDER BY t.relname) FROM pg_class t WHERE t.relnamespace='public'::regnamespace AND t.relkind='r'"
-function Do-Backup {
-  $a = Read-EnvFile 'admin.env'; $f = Join-Path $Root ("backups\dev-{0}.dump" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+function Do-Backup([string]$kind = 'dev') {   # 'safety' copies are made before development is replaced and are never pruned
+  $a = Read-EnvFile 'admin.env'; $f = Join-Path $Root ("backups\$kind-{0}.dump" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
   $r = Invoke-Native (Join-Path $PgBin 'pg_dump.exe') @('-h','127.0.0.1','-p',$Ports.postgres,'-U','fesgheli_backup','-d','fesgheli_dev','-Fc','--serializable-deferrable','-f',"$f.part") @{ PGPASSWORD = $a.PG_BACKUP_PASSWORD } $Root -Capture
   if ($r.Code) { Remove-Item "$f.part" -ErrorAction SilentlyContinue; Die "backup failed: $($r.Err)" }
   $r = Invoke-Native (Join-Path $PgBin 'pg_restore.exe') @('-l',"$f.part") @{} $Root -Capture
   if ($r.Code) { Die 'the new backup cannot be read' }
   Move-Item "$f.part" $f
   [IO.File]::WriteAllText("$f.sha256", (Get-FileHash $f -Algorithm SHA256).Hash, $Utf8)
-  # Keep the newest 14; only files with our own name pattern are considered.
-  Get-ChildItem (Join-Path $Root 'backups') -Filter 'dev-*.dump' | Where-Object Name -match '^dev-\d{8}-\d{6}-\d{3}\.dump$' | Sort-Object Name -Descending | Select-Object -Skip 14 | ForEach-Object { Remove-Item $_.FullName, "$($_.FullName).sha256" -ErrorAction SilentlyContinue }
+  if ($Prune -and $kind -eq 'dev') {   # asked for by a person: one exact file after the other, each one named
+    foreach ($old in @(Get-ChildItem -LiteralPath (Join-Path $Root 'backups') -File | Where-Object Name -cmatch '^dev-\d{8}-\d{6}-\d{3}\.dump$' | Sort-Object Name -Descending | Select-Object -Skip 14)) {
+      Remove-Item -LiteralPath $old.FullName; if (Test-Path -LiteralPath "$($old.FullName).sha256") { Remove-Item -LiteralPath "$($old.FullName).sha256" }; Say "removed old backup: $($old.Name)"
+    }
+  }
   Say "backup written: $f ($([math]::Round((Get-Item $f).Length/1KB,1)) KB)"
   $f
 }
@@ -321,28 +367,36 @@ function Do-Restore {
   Say "restored into $tmp"
   Say "rows: $(Invoke-Sql $tmp $CountSql)"
   if (-not $IntoDev) { Say 'the development database was not touched. Add -IntoDev to replace it.'; return }
-  if (Get-Svc 'api') { Die 'stop the API first' }
-  Do-Backup | Out-Null
+  if ((Get-Svc 'api') -or (Get-Svc 'worker')) { Die 'stop the API and the worker first' }
+  Do-Backup 'safety' | Out-Null
   $old = 'fesgheli_dev_before_{0}' -f (Get-Date -Format 'yyyyMMddHHmmss')
+  Say "replacing development. If this is interrupted: run 'fesgheli.ps1 setup', which gives the programs their access back"
+  $done = $false
+  try {
   Invoke-Sql 'postgres' "REVOKE CONNECT ON DATABASE fesgheli_dev FROM fesgheli_dev_app, fesgheli_dev_migrator, fesgheli_backup; SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='fesgheli_dev';" | Out-Null
-  Invoke-Sql 'postgres' "ALTER DATABASE fesgheli_dev RENAME TO $old;" | Out-Null
-  Invoke-Sql 'postgres' "ALTER DATABASE $tmp RENAME TO fesgheli_dev;" | Out-Null
-  Grant-Db 'fesgheli_dev' 'fesgheli_dev'
+  # Both names change together: a stop in between cannot leave the PC without a development database.
+  Invoke-Sql 'postgres' "BEGIN; ALTER DATABASE fesgheli_dev RENAME TO $old; ALTER DATABASE $tmp RENAME TO fesgheli_dev; COMMIT;" | Out-Null
+  $done = $true
+  } finally {   # also after a failure: otherwise development would stay locked for its own programs
+    if (-not $done) { Say 'the development database was NOT replaced; its programs get their access back' }
+    Grant-Db 'fesgheli_dev' 'fesgheli_dev'
+  }
   Say "development database replaced. The previous one is kept as $old"
 }
 
 # ---- tests ----
 function Reset-TestDb {   # the name is fixed here on purpose; no parameter can point this at another database
+  Assert-NoTestRun
   Invoke-Sql 'postgres' 'DROP DATABASE IF EXISTS fesgheli_test WITH (FORCE);' | Out-Null
   New-Db 'fesgheli_test' 'fesgheli_test'; Invoke-Migrate 'test'
 }
 function Do-Test {
   foreach ($n in 'postgres','redis') { Start-Svc $n }
   $before = Invoke-Sql 'fesgheli_dev' $CountSql
-  Reset-TestDb
+  Build-Api; Reset-TestDb
   $env:FESGHELI_TEST_ENV = Join-Path $Cfg 'api.test.env'; $env:FESGHELI_TEST_MIGRATE_ENV = Join-Path $Cfg 'migrate.test.env'
   $fail = 0
-  foreach ($s in 'lint','typecheck','build','test') { Say "== api $s"; & npm.cmd --prefix $Api run -s $s; if ($LASTEXITCODE) { $fail++; Say "FAILED: $s" } }
+  foreach ($s in 'lint','typecheck','test') { Say "== api $s"; & npm.cmd --prefix $Api run -s $s; if ($LASTEXITCODE) { $fail++; Say "FAILED: $s" } }
   if ((Invoke-Sql 'fesgheli_dev' $CountSql) -ne $before) { $fail++; Say 'FAILED: the development database changed during tests' } else { Say 'OK   development database unchanged by tests' }
   if ($Frontend) {
     Start-Svc 'storefront'; $env:BASE = "http://127.0.0.1:$($Ports.storefront)"
@@ -351,15 +405,16 @@ function Do-Test {
   if ($fail) { Die "$fail step(s) failed" }; Say 'all tests passed'
 }
 
+if ($Command -notin 'status','health') { Enter-Lock }
 switch ($Command) {
   'setup'         { Do-Setup }
   'start'         { Get-Names | ForEach-Object { Start-Svc $_ } }
-  'stop'          { $n = @(Get-Names); [array]::Reverse($n); $n | ForEach-Object { Stop-Svc $_ } }
-  'restart'       { $n = @(Get-Names); $r = @($n); [array]::Reverse($r); $r | ForEach-Object { Stop-Svc $_ }; $n | ForEach-Object { Start-Svc $_ } }
+  'stop'          { if ('postgres' -in (Get-Names)) { Assert-NoTestRun }; $n = @(Get-Names); [array]::Reverse($n); $n | ForEach-Object { Stop-Svc $_ } }
+  'restart'       { if ('postgres' -in (Get-Names)) { Assert-NoTestRun }; $n = @(Get-Names); $r = @($n); [array]::Reverse($r); $r | ForEach-Object { Stop-Svc $_ }; $n | ForEach-Object { Start-Svc $_ } }
   'status'        { Do-Status }
   'health'        { Do-Health }
   'backup'        { Do-Backup | Out-Null }
   'restore'       { Do-Restore }
   'test'          { Do-Test }
-  'reset-test-db' { Reset-TestDb }
+  'reset-test-db' { Assert-NoTestRun; Build-Api; Reset-TestDb }
 }

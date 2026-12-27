@@ -49,3 +49,20 @@ Written **before** code, as `docs/modules/<module>.md`, and answered from the sy
 | Parallel, repeated | Atomic script; every request counts once. 50 requests on two processes: exactly 20 passed |
 | Server stops | The counter stays in Redis |
 | Events | 429 in the request log; one warning per minute while Redis is down |
+
+## 3. Operating rules for every phase
+
+Each rule came from a real fault. The last column is what stops it from coming back.
+
+| Rule | Meaning | Enforced by |
+|---|---|---|
+| CI failure integrity | A step that fails turns the job red. No `\|\| true`, no `continue-on-error`, no `x && ok` as a check, no pipe without `pipefail`. No test is removed, skipped or weakened to get a green run | `scripts/check-ci.mjs`, a canary in every job, `[gate-proof]` |
+| Backup isolation | Tests never see real backups or the development database. They run in an environment of their own | `test-environment.ps1` |
+| Safe resource cleanup | A script removes only what the same run created, by exact id, after checking place, marker, links and running programs. No wildcard. Backups are removed only on request (`backup -Prune`) | `run-scope.ps1`, `test-run-scope.ps1` |
+| Privacy by design | Personal data is not collected, logged or sent without a need that is written down. Entries in the audit trail hold ids, not phone numbers | [DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md), review |
+| Central log redaction | Every log line passes `common/redact.ts`. A new kind of secret or personal value is added there, with a test, before the code that handles it | `unit/redact.test.ts`, `security/http.test.ts` |
+| Request traceability | Every request has an id from its first moment, in the answer and in exactly one request log line, also when it is refused. Jobs keep the id of the request that caused them | `security/http.test.ts`, `limits.test.ts` |
+| Test isolation | One run per test database. Tests share no counters, keys or accounts | `test/helpers/one-run.ts`, key prefix per app |
+| Test stability | A test that fails sometimes is a fault to be explained, in the test, the code or a tool. A longer time limit or a retry is not an explanation | Repeated runs, recorded in the phase report |
+| Branch governance, pull request review, quality gates | [GIT_WORKFLOW.md](GIT_WORKFLOW.md) | CI, ruleset when the GitHub plan allows it |
+| Evidence-based phase closure | A phase is closed by the owner, on logs of runs of the exact commit. "Green" without reading the logs is not evidence | [DEFINITION_OF_DONE.md](DEFINITION_OF_DONE.md) |

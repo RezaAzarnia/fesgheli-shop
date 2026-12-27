@@ -8,8 +8,10 @@
 | Stop, restart | `stop.cmd`, `restart.cmd` in the same folder |
 | What runs, is it healthy | `status.cmd`, `health.cmd` |
 | All tests | `test.cmd`; with the storefront: `test.cmd -Frontend` |
-| Backup, restore | `backup.cmd`; `restore.cmd` restores the newest one into a **separate** database |
-| One service only | add `-Only postgres`, `redis`, `api`, `storefront` or `infra` |
+| Backup, restore | `backup.cmd`; `restore.cmd` restores the newest one into a **separate** database. Nothing is deleted; `backup.cmd -Prune` removes automatic copies beyond the newest 14 |
+| Self-test of all commands | `powershell -ExecutionPolicy Bypass -File infra\windows\test-environment.ps1`, in an environment of its own under `D:\fesgheli-dev\selftest`. With `-ApiTests`: the test suites there. Several can run at once |
+| Runs left behind | The same script with `-List`, then `-Remove <run id>`. A failed run is kept as evidence |
+| One service only | add `-Only postgres`, `redis`, `api`, `worker`, `storefront` or `infra` |
 
 `restore.cmd -File <dump> -IntoDev` replaces the development database. Stop the API first. It takes a backup and keeps the old database under another name.
 First setup, or after a clean clone: `powershell -ExecutionPolicy Bypass -File infra\windows\fesgheli.ps1 setup`. It is safe to repeat.
@@ -19,6 +21,7 @@ First setup, or after a clean clone: `powershell -ExecutionPolicy Bypass -File i
 | PostgreSQL | `127.0.0.1:5434` |
 | Garnet (Redis protocol) | `127.0.0.1:6381` |
 | API; Swagger in development | http://127.0.0.1:3100, `/docs` |
+| Worker (background jobs) | no port; `status` and `health` show it |
 | Admin, from Phase 5 | 3101 |
 | Storefront | http://127.0.0.1:3102 |
 
@@ -26,7 +29,7 @@ If a port is taken, the script refuses and names the process; it never stops it.
 
 ## Where things are
 
-`D:\fesgheli-dev` holds everything that is not source code: `postgres`, `redis` (each with `bin`, `data`, `logs`), `backups`, `config`, `downloads`, `logs`, `scripts`, `cache`, `tmp`. Nothing is installed in Windows: no service, no PATH or registry change.
+The source is in `D:\FESGHELI\fesgheli-shop`. If it is moved, run `setup` once: it rewrites the commands. `D:\fesgheli-dev` holds everything that is not source code: `postgres`, `redis` (each with `bin`, `data`, `logs`), `backups`, `config`, `downloads`, `logs`, `scripts`, `cache`, `tmp`. Nothing is installed in Windows: no service, no PATH or registry change.
 Passwords are random and only in `config`, readable by your Windows user. Never copy them into the repository.
 
 ## Verified downloads
@@ -48,7 +51,7 @@ A schema change: edit `prisma/schema.prisma`, write the SQL migration **with its
 
 ## Docker
 
-`infra/docker/compose.yml` and `apps/api/Dockerfile` are written but **have never been run**. Docker is not installed here.
+Docker is not installed on this PC. `infra/docker/check.sh` builds and checks the whole stack; the CI job `docker` runs it. State: [ENGINEERING_COMPLIANCE_MATRIX.md](ENGINEERING_COMPLIANCE_MATRIX.md), OPS-05.
 
 ## Remove everything
 

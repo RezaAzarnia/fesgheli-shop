@@ -15,7 +15,8 @@ Accepted by the owner, 2026-12-26.
 | BullMQ 6.9.2 | **Does not work: 0 of 12 features.** All its scripts need Streams |
 | `COPY`, `WAIT`, keyspace notifications | Not supported |
 | Lua `struct.pack('>I2')` | Gives a wrong result |
+| First use of a database other than 0 | **Splits it** when several connections open it at the same moment: each sees only its own keys until a restart. Found 2026-12-26 through failing tests in a new environment, 3 of 3 times with 10 connections, never after one connection had opened it. `fesgheli.ps1` opens database 1 once before it reports Garnet as started. Database 0 is not affected; the API should use nothing else |
 | Stability | After the BullMQ trial, `DBSIZE`, `KEYS` and `SAVE` stopped answering until a restart. No data was lost. The exact trigger was not isolated |
 
 **Rule.** Use only what `apps/api/test/redis/contract.test.ts` covers. A new command is added there first.
-**Risk.** Differences may remain. Only the CI run on real Redis removes it, and that has not happened yet.
+**Risk.** Differences may remain. Only the CI run on real Redis removes it. It passes there since 2026-12-26.

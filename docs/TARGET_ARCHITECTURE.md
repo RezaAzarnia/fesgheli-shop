@@ -52,7 +52,7 @@ Phase 1 pinned exact versions after a compatibility check. The reasons are in [a
 | PostgreSQL | 18.7 | Transactions, row locks, partial unique indexes and CHECKs carry the stock and payment guarantees | MongoDB: weaker fit for orders and stock |
 | Prisma | 7.10 ([why not 8](adr/0002-prisma-7.md)) | Typed queries, reviewed SQL migrations | Drizzle or raw SQL. Prisma cannot express partial indexes, CHECKs or triggers: these live in raw SQL migrations |
 | Redis with ioredis | Redis 8 in CI and production; Garnet 2.2 in development ([limits](adr/0003-garnet-in-development.md)) | Shared rate limits, OTP storage with expiry | In-memory limits: fail with two processes |
-| Jobs | open: [ADR 0004](adr/0004-background-jobs.md) | Proposed: outbox worker on PostgreSQL, because BullMQ does not run on Garnet | BullMQ |
+| Jobs: pg-boss | 12.43 ([why](adr/0004-background-jobs.md)) | A job is written in the same transaction as its cause | BullMQ, Graphile Worker |
 | REST + OpenAPI | `@nestjs/swagger` 12.2 | Generates the typed client; easy to inspect | GraphQL: no need here, and harder to rate limit |
 | React + Vite for admin | same as storefront | Shared skills, tokens and client | Next.js: admin needs no SEO |
 | TanStack Query and Table | 5.108 / 9.3 | Caching, invalidation, large tables | Hand-written fetching in contexts |
@@ -79,7 +79,7 @@ Rules:
 
 1. A module changes only its own tables. Others go through its service.
 2. Controllers handle HTTP only. Services hold rules. A repository class appears only where SQL is non-trivial (inventory, orders, reports).
-3. Cross-module effects after a commit go through the `outbox_events` table, written in the same transaction and dispatched by the worker. No SMS is lost or sent for an order that rolled back.
+3. Cross-module effects after a commit are background jobs, written in the same transaction and run by the worker. No SMS is lost or sent for an order that rolled back.
 4. One exception filter produces every error response. Logs are JSON (pino) with a request id and a redaction list.
 
 ## 5. The checkout transaction
@@ -92,7 +92,7 @@ One database transaction, `READ COMMITTED`:
    `UPDATE stock_levels SET reserved = reserved + :q WHERE variant_id = :v AND on_hand - reserved >= :q`.
    No row updated: roll back with `409 OUT_OF_STOCK`.
 4. Increment coupon usage with the same conditional pattern.
-5. Insert order, item snapshots, reservations (15 minutes), payment attempt and outbox event. Commit.
+5. Insert order, item snapshots, reservations (15 minutes), payment attempt and background job. Commit.
 6. Only then call the payment provider. No network call happens inside the transaction.
 
 A CHECK constraint (`reserved <= on_hand`) blocks overselling even if application code is wrong.
@@ -135,7 +135,7 @@ stateDiagram-v2
 ## 7. Payment integrity
 
 - Provider interface: `create`, `verify`, `inquire`, `refund`, plus capability flags, since not every gateway supports the last two.
-- The browser return is only a hint. The server locks the attempt row, calls the provider's verify API, and compares amount and order. Only then is the order `PAID`, stock consumed and the outbox written, in one transaction.
+- The browser return is only a hint. The server locks the attempt row, calls the provider's verify API, and compares amount and order. Only then is the order `PAID`, stock consumed and the background job written, in one transaction.
 - Repeated callbacks find the attempt finished and return the same result. The database also allows only one `SUCCEEDED` attempt per order.
 - A late payment after expiry tries to reserve again. If stock is gone, it goes to review and refund.
 - Staff cannot mark an online payment as paid. They can only trigger a new check.

@@ -6,6 +6,7 @@ import { loggerOptions } from './common/logger.js'
 import { ProblemFilter } from './common/problem.js'
 import { TimeoutInterceptor } from './common/timeout.interceptor.js'
 import { ENV, type Env } from './config/env.js'
+import { JobQueue } from './jobs/job-queue.js'
 import { HealthController } from './health/health.controller.js'
 import { PrismaService } from './infra/prisma.service.js'
 import { RedisService } from './infra/redis.service.js'
@@ -28,11 +29,12 @@ export class AppModule {
         PrismaService,
         RedisService,
         RateLimiter,
+        JobQueue,
         { provide: APP_FILTER, useClass: ProblemFilter },
         { provide: APP_GUARD, useClass: RateLimitGuard },
         { provide: APP_INTERCEPTOR, useClass: TimeoutInterceptor },
       ],
-      exports: [ENV, PrismaService, RedisService, RateLimiter],
+      exports: [ENV, PrismaService, RedisService, RateLimiter, JobQueue],
     }
   }
 }
