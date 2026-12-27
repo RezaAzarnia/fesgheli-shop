@@ -120,8 +120,8 @@ describe('abuse of codes', () => {
     const big = await World.start({ SMS_DAILY_LIMIT: '100000' })
     try {
       const at = (net: number) => new Client(big.url, 'shop', `2001:db8:77:${net}::1`), a = await big.customer(newPhone(), at(9)), s: number[] = []
-      for (let net = 1; net <= 4; net++) for (let i = 0; i < 6; i++) s.push(...(await Promise.all(Array.from({ length: 10 }, () => at(net).post('/auth/otp/request', { phone: newPhone() })))).map((r) => r.status))
-      expect([s.filter((x) => x === 202).length, s.filter((x) => x === 429).length]).toEqual([240, 0]) // the sign-in above was confirmed and does not count
+      for (let net = 1; net <= 4; net++) for (let i = 0; i < 6; i++) s.push(...(await Promise.all(Array.from({ length: 10 }, () => at(net).post('/auth/otp/request', { phone: newPhone() })))).map((r) => (r.status === 202 ? 202 : Number(r.headers['retry-after']))))
+      expect([s.filter((x) => x === 202).length, s.filter((x) => x !== 202)]).toEqual([240, []]) // the sign-in above was confirmed and does not count
       expect((await at(5).post('/auth/otp/request', { phone: newPhone() })).status).toBe(429)
       expect((await a.client.post('/auth/otp/request', { phone: a.phone })).status).toBe(202)
     } finally { await big.app.close() }

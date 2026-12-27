@@ -19,7 +19,7 @@ const RESERVED = 0.2
 /**
  * The budget for strangers. A message whose code comes back was wanted; one that stays unconfirmed may be abuse.
  * Only unconfirmed ones count per hour, so a busy day does not look like an attack. An hour gets an eighth of the day: an attack that
- * goes on for eight hours still ends the day for new customers, so staff are told in the first one (docs/THREAT_MODEL.md, section 5).
+ * fills every hour still ends the day for new customers after the seventh one (docs/THREAT_MODEL.md, section 5).
  */
 export function budget(dailyLimit: number) {
   const day = Math.ceil(dailyLimit * (1 - RESERVED)), hour = Math.max(20, Math.ceil(day / 8)), first = Math.max(20, Math.ceil(hour / 10))
@@ -29,7 +29,8 @@ export function budget(dailyLimit: number) {
 const IP_STEPS = [5, 15, 30]
 /**
  * At the last step of the shop an address (or IPv6 /48, twice as many) with so many unconfirmed messages waits: what is left is for others.
- * Many customers of a mobile operator share one address, so this is high, and one address alone cannot bring the shop to that step.
+ * Many customers of a mobile operator share one address, so this is high, and one IPv4 address alone cannot bring the shop to
+ * that step, as long as SMS_DAILY_LIMIT is above 1,200.
  */
 const IP_UNDER_ATTACK = 15
 /** So many more codes a day for a number, only for an address that has not asked for it yet: strangers cannot use up the owner's last chance. */
@@ -189,7 +190,7 @@ export class OtpService {
 
   /** If this fails the counters only stay stricter than needed, until their hour ends. */
   private async giveBack(keys: string[]) {
-    await this.redis.client.eval(GIVE_BACK, keys.length, ...keys).catch(() => undefined)
+    await this.redis.client.eval(GIVE_BACK, keys.length, ...keys).catch((err) => this.log.warn({ err }, 'a used message was not taken out of the counters'))
   }
 
   /** Once per period. A failure never stops the customer; the next request tries again. */

@@ -14,7 +14,9 @@ import { asMigrator, startApp } from './app.js'
 
 export const SHOP = 'http://localhost:3102', ADMIN = 'http://localhost:3101'
 export const PASSWORD = 'violet-harbour-lantern-52'
-export const newPhone = () => `0912${String(randomInt(0, 10_000_000)).padStart(7, '0')}`
+/** Never the same number twice in one process: among 240 random ones two are equal once in 350 runs, and the second gets a 429. */
+let lastPhone = randomInt(0, 10_000_000)
+export const newPhone = () => { lastPhone = (lastPhone + 1) % 10_000_000; return `0912${String(lastPhone).padStart(7, '0')}` }
 export const newIp = () => `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`
 
 /** The newest request per number, so that a test can answer from another browser. */
