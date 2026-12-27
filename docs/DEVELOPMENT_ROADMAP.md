@@ -97,7 +97,7 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 | D-30 | Where photos stay until D-19 | **Decided:** drive D, behind an interface that allows an object store later | |
 | D-31 | Product code (SKU) | **Decided:** made by the system; own codes and barcodes allowed; never twice | |
 | D-32 | Category and collection | **Decided:** two separate things. A product may be in several collections | |
-| D-33 | ADRs [0010](adr/0010-stock-kept-by-the-ledger.md) to [0013](adr/0013-persian-search.md) | **Approved on condition** of an independent review before any implementation | Phase 3, package 1 |
+| D-33 | ADRs [0010](adr/0010-stock-kept-by-the-ledger.md) to [0013](adr/0013-persian-search.md) | **Accepted:** approved on condition of an independent review; reviewed on 2026-12-27: no P0, two P1 and 23 P2, worked into the ADRs and the schema draft | |
 | D-34 | Complete paths instead of layers | **Decided:** yes | |
 | D-35 | Brands | **Decided:** optional | |
 | D-36 | Stocktaking | **Decided:** in the panel and with Excel; every change traceable | |
