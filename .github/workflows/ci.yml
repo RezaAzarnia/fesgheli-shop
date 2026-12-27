@@ -123,8 +123,8 @@ jobs:
         run: bash infra/backup/check.sh 2>&1 | tee "$GITHUB_WORKSPACE/out/restore.log"
         working-directory: .
         env: { PGPORT: 5434, PGPASSWORD: ci-only-admin-password }
-      - name: What the real Redis supports (information only, the tests above are the gate)
-        run: npm run probe:redis 2>&1 | tee "$GITHUB_WORKSPACE/out/redis-probe.log"
+      - name: Every probed command works on real Redis
+        run: npm run probe:redis -- --strict 2>&1 | tee "$GITHUB_WORKSPACE/out/redis-probe.log"
       - name: The committed OpenAPI file matches the code
         run: env -u MIGRATE_DATABASE_URL npm run openapi && git diff --exit-code openapi.json
       - name: Known vulnerabilities and licences
