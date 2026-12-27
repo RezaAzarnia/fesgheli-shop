@@ -55,4 +55,4 @@ Paths are inside `apps/api`; tests inside `apps/api/test`.
 
 ## Phase 3
 
-Planned, nothing is built. Requirements P3-01 to P3-14 and their acceptance tests: [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md). Their rows are added here with the work.
+Planned, nothing is built. Requirements P3-01 to P3-18 and their acceptance tests: [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md). Their rows are added here with the work.
