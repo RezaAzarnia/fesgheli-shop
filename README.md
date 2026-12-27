@@ -12,7 +12,6 @@ Online shop for baby and children's clothing: Persian, right to left, prices in 
 | `scripts` | Checks of secrets and of the CI file |
 | `docs` | Documents: start at [docs/README.md](docs/README.md) |
 | `prototypes` | Approved and proposed designs, as pages with invented data. Not part of the product |
-| `back` | Old map proxy, removed in Phase 4 |
 
 To come: `apps/admin` (admin panel) and `packages/api-client`.
 

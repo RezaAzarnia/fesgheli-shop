@@ -12,7 +12,7 @@ const SERVICES: { icon: IconName; title: string; text: string }[] = [
 ]
 
 // FAQ, size-guide and policy pages have no approved UI source yet; they route to the
-// contact page (see docs/routes-map.md).
+// contact page (see docs/archive/routes-map.md).
 const QUICK_LINKS = [
   { label: 'جدیدترین محصولات', to: '/shop' },
   { label: 'کالکشن نوزادی', to: '/category/newborn' },

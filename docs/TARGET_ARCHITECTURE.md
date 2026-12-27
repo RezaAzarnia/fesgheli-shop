@@ -37,7 +37,6 @@ apps/admin/             admin application
 packages/api-client/    generated from OpenAPI; used by both frontends
 packages/shared/        money, digits, phone, Jalali formatting (pure functions, tested)
 infra/                  compose files, Nginx, backup scripts
-back/                   removed once the Neshan module matches it (Phase 4)
 ```
 
 Each app keeps its own lock file for now; workspaces are reconsidered in Phase 5 ([ADR 0007](adr/0007-standalone-packages.md)). No Nx or Turborepo until build time justifies it.

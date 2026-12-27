@@ -204,6 +204,8 @@ function Do-Setup {
   if (Write-NewFile (Join-Path $Cfg 'redis.env') "REDIS_PASSWORD=$r`n") { Say 'generated redis password' }
   $r = (Read-EnvFile 'redis.env').REDIS_PASSWORD
   Write-NewFile (Join-Path $Cfg 'admin.env') "PG_ADMIN_PASSWORD=$(New-Secret)`nPG_BACKUP_PASSWORD=$(New-Secret)`n" | Out-Null
+  # Keys of the map service: filled in by hand. The first one stays on this PC, the second one is public in the browser.
+  Write-NewFile (Join-Path $Cfg 'map.env') "NESHAN_SERVICE_API_KEY=`nVITE_NESHAN_MAP_KEY=`n" | Out-Null
   $i = 0
   foreach ($w in 'dev','test') {
     $h = "127.0.0.1:$($Ports.postgres)/fesgheli_$w"
@@ -313,7 +315,9 @@ function Start-Svc($n) {
     }
     'storefront' {
       if (-not (Test-Path $ViteJs)) { Die 'storefront packages are missing. Run: npm --prefix front ci' }
-      $p = Start-Detached $NodeExe "`"$ViteJs`" --host 127.0.0.1 --port $($Ports.storefront) --strictPort" $Front @{ VITE_CACHE_DIR = (Join-Path $Root 'cache\vite') } "$Root\logs\storefront"
+      $vars = @{ VITE_CACHE_DIR = (Join-Path $Root 'cache\vite') }
+      if (Test-Path (Join-Path $Cfg 'map.env')) { $map = Read-EnvFile 'map.env'; foreach ($k in 'NESHAN_SERVICE_API_KEY','VITE_NESHAN_MAP_KEY') { if ($map.$k) { $vars[$k] = $map.$k } } }
+      $p = Start-Detached $NodeExe "`"$ViteJs`" --host 127.0.0.1 --port $($Ports.storefront) --strictPort" $Front $vars "$Root\logs\storefront"
       [IO.File]::WriteAllText($PidOf.storefront, "$($p.Id)", $Utf8)
       Wait-Ready $p { (Get-Http "http://127.0.0.1:$($Ports.storefront)/").Code -eq 200 } 30 'the storefront' "$Root\logs\storefront.err.log"
     }
