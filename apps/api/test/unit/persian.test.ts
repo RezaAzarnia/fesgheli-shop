@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { cleanName } from '../../src/common/persian.js'
+import { fold, searchable, wordsOf } from '../../src/search/fold.js'
 import { CATEGORIES, COLORS, SIZE_SYSTEMS, ATTRIBUTES } from '../../src/catalog/starter-data.js'
 
 it.each([
@@ -17,4 +18,13 @@ it('starter data is already clean, and nothing in it is double', () => {
   const names = [...CATEGORIES.flatMap(([, n, c = []]) => [n, ...c.map((x) => x[1])]), ...COLORS.flatMap((c) => [c[1], c[3]]), ...SIZE_SYSTEMS.flatMap((s) => [s.name, ...s.sizes.map((x) => x[1])]), ...ATTRIBUTES.map((a) => a[2])]
   for (const n of names) expect(cleanName(n)).toBe(n)
   for (const keys of [CATEGORIES.flatMap(([s, , c = []]) => [s, ...c.map((x) => x[0])]), COLORS.map((c) => c[0])]) expect(new Set(keys).size).toBe(keys.length)
+})
+
+it.each([
+  ['نیم\u200cتنه', 'نیم تنه'], ['كاپشن مردي', 'کاپشن مردی'], ['آبی', 'ابی'], ['لباسِ نوزادی', 'لباس نوزادی'], ['خانۀ', 'خانه'], ['جمعة', 'جمعه'], ['مؤثر مسئول', 'موثر مسیول'], ['أإٱ', 'ااا'], ['۳ تا ٦ ماه', '3 تا 6 ماه'],
+  ['FES-113-CRM/۰۳', 'fes-113-crm/03'], ['نیم-تنه، «گرم»!', 'نیم تنه گرم'], ['-a- 50%_x', 'a 50 x'], ['Café 👶', 'cafe'], ['!؟%', ''],
+])('for the search %j is %j', (from, to) => { expect(fold(from)).toBe(to); expect(fold(to)).toBe(to) })
+it('a question is words for LIKE, six at most, and none of them is a pattern', () => {
+  expect(wordsOf('  نیم\u200cتنه  نیم 1_2 ')).toEqual(['%نیم%', '%تنه%', '%1\\_2%']); expect(wordsOf('a b c d e f g h')).toHaveLength(6); expect(wordsOf('%_!')).toEqual([])
+  expect(searchable(['نیم\u200cتنه', null, 'گرم', 'گرم'])).toBe('نیم تنه\nگرم\nنیمتنه')
 })

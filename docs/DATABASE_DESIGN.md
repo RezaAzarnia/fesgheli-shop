@@ -124,7 +124,7 @@ erDiagram
 
 ## 5. Search, indexes, growth
 
-- `search_text` stores normalised Persian text (ی/ک variants, digits, half-spaces) and is searched with `LIKE`, without `pg_trgm`: [ADR 0013](adr/0013-persian-search.md), proposed.
+- `search_text` stores normalised Persian text (ی/ک variants, digits, half-spaces) and is searched with `LIKE`, without `pg_trgm`: [ADR 0013](adr/0013-persian-search.md), [module sheet](modules/shop-catalogue.md).
 - Lists use keyset pagination on `(published_at, id)` and similar pairs. Admin tables may use page numbers.
 - Every foreign key used in a list gets an index; Phase 1 verifies with `EXPLAIN` on 5,000 products and 100,000 orders of synthetic data.
 - `audit_logs` and `security_events` can be partitioned by month later. Not needed at launch.

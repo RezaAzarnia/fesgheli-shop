@@ -7,12 +7,13 @@ import { Prisma, type Product } from '../generated/prisma/client.js'
 import { PrismaService } from '../infra/prisma.service.js'
 import { MediaService, mediaSelect } from '../media/media.service.js'
 import type { ProductCreateDto, ProductDto, ProductMediaUpdateDto, ProductPageDto, ProductQueryDto, ProductStatusDto, ProductSummaryDto, ProductUpdateDto, SizeSystemChangeDto, SpecDto } from './products.dto.js'
+import { asked, inTheName, lockNames, renewSearch } from '../search/search-text.js'
 import { missingOf, moveAddress, refuse, slugIsFree, stayComplete } from './publishing.js'
 import { toVariant, variantSelect } from './variant-view.js'
 
 export type Tx = Prisma.TransactionClient
 export const wrongState = (title: string) => new AppError(409, 'INVALID_STATE', title)
-const SORTS = { newest: { number: 'desc' }, oldest: { number: 'asc' }, name: { name: 'asc' }, updated: { updatedAt: 'desc' } } as const
+const SORTS = { newest: Prisma.sql`p.number DESC`, oldest: Prisma.sql`p.number`, name: Prisma.sql`p.name, p.number`, updated: Prisma.sql`p.updated_at DESC, p.number DESC` } as const
 const LINKS = { categories: { select: { categoryId: true } }, filterValues: { select: { filterValueId: true } } } as const
 
 const slugTaken = () => new AppError(409, 'DUPLICATE', 'This name or code is in use', [{ field: 'slug', code: 'DUPLICATE' }])
@@ -30,11 +31,13 @@ export class ProductsService {
   constructor(private readonly db: PrismaService, private readonly audit: AuditService, private readonly media: MediaService) {}
 
   async list(q: ProductQueryDto): Promise<ProductPageDto> {
-    const size = q.pageSize ?? 25, where: Prisma.ProductWhereInput = {
-      ...(q.status && { status: q.status }), ...(q.gender && { gender: q.gender }), ...(q.brandId && { brandId: q.brandId }),
-      ...(q.categoryId && { categories: { some: { category: { OR: [{ id: q.categoryId }, { parentId: q.categoryId }] } } } }),
-    }
-    const [total, ids] = await Promise.all([this.db.product.count({ where }), this.db.product.findMany({ where, select: { id: true }, orderBy: [SORTS[q.sort ?? 'newest'], { id: 'asc' }], skip: ((q.page ?? 1) - 1) * size, take: size })])
+    const size = q.pageSize ?? 25, where = Prisma.join([Prisma.sql`true`, ...asked(q.q),
+      ...(q.status ? [Prisma.sql`p.status = ${q.status}`] : []), ...(q.gender ? [Prisma.sql`p.gender = ${q.gender}`] : []), ...(q.brandId ? [Prisma.sql`p.brand_id = ${q.brandId}::uuid`] : []),
+      ...(q.categoryId ? [Prisma.sql`EXISTS (SELECT 1 FROM product_categories pc JOIN categories c ON c.id = pc.category_id WHERE pc.product_id = p.id AND ${q.categoryId}::uuid IN (c.id, c.parent_id))`] : []),
+    ], ' AND ')
+    const order = q.sort ? SORTS[q.sort] : Prisma.sql`(${inTheName(q.q)}) DESC, ${SORTS.newest}`
+    const [[count], ids] = await Promise.all([this.db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM products p WHERE ${where}`, this.db.$queryRaw<{ id: string }[]>`SELECT p.id FROM products p WHERE ${where} ORDER BY ${order} LIMIT ${size} OFFSET ${((q.page ?? 1) - 1) * size}`])
+    const total = count!.n
     return { items: await this.summaries(ids.map((r) => r.id)), total }
   }
 
@@ -52,7 +55,7 @@ export class ProductsService {
   async get(me: StaffActor, id: string): Promise<ProductDto> {
     const p = await this.db.product.findUnique({ where: { id }, include: { ...LINKS, media: { select: { colorId: true, altText: true, asset: { select: mediaSelect } }, orderBy: { sortOrder: 'asc' } }, variants: { select: variantSelect(me), orderBy: [{ color: { sortOrder: 'asc' } }, { size: { sortOrder: 'asc' } }, { id: 'asc' }] } } })
     if (!p) throw notFound()
-    const { categories, filterValues, variants, specs, media, ...rest } = p
+    const { categories, filterValues, variants, specs, media, searchName: _n, searchText: _t, ...rest } = p
     return { ...rest, specs: specs as unknown as SpecDto[], categoryIds: categories.map((c) => c.categoryId), attributeIds: filterValues.map((f) => f.filterValueId), variants: variants.map(toVariant), media: media.map((m) => ({ ...this.media.view(m.asset), colorId: m.colorId, altText: m.altText })), missing: await missingOf(this.db, id) }
   }
 
@@ -60,6 +63,7 @@ export class ProductsService {
     const id = await this.write(async (tx) => {
       if (!(await slugIsFree(tx, b.slug))) throw slugTaken()
       const p = await tx.product.create({ data: { name: b.name, slug: b.slug }, select: { id: true, number: true } })
+      await renewSearch(tx, p.id)
       await this.audit.staff(tx, me, info, { action: 'product.create', entityType: 'product', entityId: p.id, after: { ...b, number: p.number } })
       return p.id
     })
@@ -68,13 +72,14 @@ export class ProductsService {
 
   async update(me: StaffActor, id: string, b: ProductUpdateDto, info: RequestInfo): Promise<ProductDto> {
     await this.write(async (tx) => {
+      await lockNames(tx, b)
       const now = await lockProduct(tx, id)
       if (now.version !== b.version) throw stale()
       if (now.status === 'ARCHIVED') throw wrongState('Bring the product back first')
       if (now.slug !== b.slug && !(await slugIsFree(tx, b.slug, now.slug))) throw slugTaken()
       const data = {
         name: b.name, slug: b.slug, subtitle: b.subtitle ?? null, description: b.description ?? null, gender: b.gender ?? null, brandId: b.brandId ?? null, sizeSystemId: b.sizeSystemId ?? null,
-        sizeGuideId: b.sizeGuideId ?? null, primaryCategoryId: b.primaryCategoryId ?? null, specs: b.specs.map(({ label, value }) => ({ label, value })), seoTitle: b.seoTitle ?? null, seoDescription: b.seoDescription ?? null, sizeChecked: b.sizeChecked ?? now.sizeChecked,
+        sizeGuideId: b.sizeGuideId ?? null, primaryCategoryId: b.primaryCategoryId ?? null, specs: b.specs.map(({ label, value }) => ({ label, value })), seoTitle: b.seoTitle ?? null, seoDescription: b.seoDescription ?? null, sizeChecked: b.sizeChecked ?? now.sizeChecked, searchExtra: b.searchExtra ?? null,
       }
       if (now.status === 'PUBLISHED') refuse([!data.primaryCategoryId && 'primaryCategoryId', !data.sizeChecked && 'sizeChecked'].filter((x): x is string => !!x))
       await this.checkReferences(tx, now, b)
@@ -87,6 +92,7 @@ export class ProductsService {
       await tx.productFilterValue.deleteMany({ where: { productId: id, filterValueId: { notIn: b.attributeIds } } })
       if (now.publishedAt && now.slug !== b.slug) await moveAddress(tx, now.slug, b.slug)
       await stayComplete(tx, now)
+      await renewSearch(tx, id)
       const before: Record<string, unknown> = { ...now, ...links }, after: Record<string, unknown> = { ...data, categoryIds: [...b.categoryIds].sort(), attributeIds: [...b.attributeIds].sort() }
       const changed = Object.keys(after).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k])), only = (o: Record<string, unknown>) => Object.fromEntries(changed.map((k) => [k, o[k]])) as Prisma.InputJsonObject
       await this.audit.staff(tx, me, info, { action: 'product.update', entityType: 'product', entityId: id, before: only(before), after: only(after) })

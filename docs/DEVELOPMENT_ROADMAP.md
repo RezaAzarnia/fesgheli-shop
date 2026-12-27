@@ -37,7 +37,7 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 - **Accepted when:** every route has a declared rule; the wrong-identity matrix passes; OTP limits, expiry and revocation tests pass; production start is refused with sandbox adapters.
 
 ### Phase 3: catalogue and stock
-- **State: approved by the owner on 2026-12-27, implementation by packages.** [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md). Package 1 holds the database and API of the base lists, package 2 those of products, variants, prices and collections; package 3 pictures, publishing and the sample goods as drafts, package 4 the stock ledger; panel pages wait for D-12.
+- **State: approved by the owner on 2026-12-27, implementation by packages.** [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md). Package 1 holds the database and API of the base lists, package 2 those of products, variants, prices and collections; package 3 pictures, publishing and the sample goods as drafts, package 4 the stock ledger, package 5 the search and the public catalogue; panel pages wait for D-12.
 - **Work:** products, variants, categories, media pipeline, search and filters, stock and ledger, import of current products as drafts.
 - **Accepted when:** 35 products imported with correct rial prices and unchanged slugs; unsafe uploads refused; ledger equals stock after a random-operation test; list queries meet the speed target on synthetic data.
 

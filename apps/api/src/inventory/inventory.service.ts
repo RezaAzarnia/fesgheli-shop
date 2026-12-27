@@ -5,7 +5,8 @@ import { AppError } from '../common/problem.js'
 import { Prisma } from '../generated/prisma/client.js'
 import { PrismaService } from '../infra/prisma.service.js'
 import type { AdjustedDto, AdjustmentDto, MovementDto, MovementPageDto, MovementQueryDto, StockDto, StockPageDto, StockQueryDto, ThresholdsDto } from './inventory.dto.js'
-import { moveStock, type Refused } from './ledger.js'
+import { asked } from '../search/search-text.js'
+import { moveStock, type Refused, STATE } from './ledger.js'
 
 const invalid = (field: string, code: string) => new AppError(422, 'VALIDATION_FAILED', 'Some fields are not valid', [{ field, code }])
 const TITLES = { UNKNOWN: 'Some fields are not valid', STOCK_MOVED: 'The stock has changed meanwhile', ALREADY_COUNTED: 'These goods were counted before', NOT_ENOUGH_STOCK: 'There are not enough goods', TOO_MANY: 'Some fields are not valid' } as const
@@ -15,7 +16,6 @@ function refusal(list: Refused[]): AppError {
 }
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const FROM = Prisma.sql`FROM stock_levels s JOIN product_variants v ON v.id = s.variant_id JOIN products p ON p.id = v.product_id JOIN colors c ON c.id = v.color_id JOIN sizes z ON z.id = v.size_id`
-const STATE = Prisma.sql`CASE WHEN s.on_hand - s.reserved <= 0 THEN 'OUT' WHEN s.on_hand - s.reserved <= s.low_stock_threshold THEN 'LOW' ELSE 'IN_STOCK' END`
 const STOCK = Prisma.sql`SELECT s.variant_id AS "variantId", p.id AS "productId", p.name AS "productName", p.status AS "productStatus", c.name AS "colorName", z.label AS "sizeLabel", v.sku, v.barcode, v.is_active AS "isActive",
   s.on_hand AS "onHand", s.reserved, s.on_hand - s.reserved AS available, s.low_stock_threshold AS "lowStockThreshold", ${STATE} AS state, EXISTS (SELECT 1 FROM inventory_movements m WHERE m.variant_id = s.variant_id) AS counted, s.updated_at AS "updatedAt"
   ${FROM}`
@@ -29,7 +29,7 @@ export class InventoryService {
 
   /** Goods that are for sale first, then by product. */
   async list(q: StockQueryDto): Promise<StockPageDto> {
-    const where = Prisma.join([Prisma.sql`true`,
+    const where = Prisma.join([Prisma.sql`true`, ...asked(q.q),
       ...(q.state ? [Prisma.sql`${STATE} = ${q.state}`] : []), ...(q.productId ? [Prisma.sql`v.product_id = ${q.productId}::uuid`] : []), ...(q.code ? [Prisma.sql`(v.sku = ${q.code} OR v.barcode = ${q.code})`] : []),
       ...(q.categoryId ? [Prisma.sql`EXISTS (SELECT 1 FROM product_categories pc JOIN categories k ON k.id = pc.category_id WHERE pc.product_id = p.id AND ${q.categoryId}::uuid IN (k.id, k.parent_id))`] : []),
     ], ' AND ')

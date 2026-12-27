@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service.js'
 import { AppError } from '../common/problem.js'
 import { Prisma } from '../generated/prisma/client.js'
 import { PrismaService } from '../infra/prisma.service.js'
+import { type NamedList, renewUsersOf } from '../search/search-text.js'
 
 /** The panel shows these lists whole, so they have an end. */
 export const MAX_LIST = 500
@@ -26,6 +27,9 @@ const ORDERED: Partial<Record<ListName, string>> = { color: 'colors', sizeSystem
 export const invalid = (field: string, code: string) => new AppError(422, 'VALIDATION_FAILED', 'Some fields are not valid', [{ field, code }])
 export const stale = () => new AppError(409, 'VERSION_CONFLICT', 'The list or entry has changed meanwhile')
 export const notFound = () => new AppError(404, 'NOT_FOUND', 'Not found')
+
+/** The field of each list that is part of the search text of the products. */
+const SEARCHED: Partial<Record<ListName, string>> & Record<NamedList, string> = { brand: 'name', color: 'name', category: 'name', filterValue: 'label' }
 
 /** What is written in the audit trail: the entry without its id and version. */
 const facts = ({ id: _id, version: _version, ...rest }: Data) => rest as Prisma.InputJsonObject
@@ -55,7 +59,8 @@ export class BaseLists {
       if (!now) throw notFound()
       if (now.version !== version) throw stale()
       const more = await decide?.(tx, now)
-      const row = await table(tx, list).update({ where: { id }, data: { ...data, ...more, version: { increment: 1 } } })
+      const row = await table(tx, list).update({ where: { id }, data: { ...data, ...more, version: { increment: 1 } } }), searched = SEARCHED[list]
+      if (searched && (now[searched] !== row[searched] || now['parentId'] !== row['parentId'])) await renewUsersOf(tx, list as NamedList, id)
       await this.audit.staff(tx, actor, info, { action: `catalog.${list}.update`, entityType: list, entityId: id, before: facts(now), after: facts(row) })
       return row as T
     })

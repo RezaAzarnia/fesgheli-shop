@@ -1,4 +1,4 @@
-import type { Prisma } from '../generated/prisma/client.js'
+import { Prisma } from '../generated/prisma/client.js'
 
 export type Reason = 'INITIAL' | 'RECEIPT' | 'ADJUSTMENT' | 'DAMAGE' | 'SALE' | 'RETURN' | 'COUNT'
 export interface Movement { variantId: string; delta: number; expectedOnHand?: number | undefined }
@@ -6,6 +6,8 @@ export interface Operation { id: string; reason: Reason; note: string | null; st
 export type Refusal = 'UNKNOWN' | 'STOCK_MOVED' | 'ALREADY_COUNTED' | 'NOT_ENOUGH_STOCK' | 'TOO_MANY'
 export interface Refused { index: number; variantId: string; code: Refusal }
 const MOST = 1_000_000
+/** "s" is the stock row. The panel and the shop call the same goods "low". */
+export const STATE = Prisma.sql`CASE WHEN s.on_hand - s.reserved <= 0 THEN 'OUT' WHEN s.on_hand - s.reserved <= s.low_stock_threshold THEN 'LOW' ELSE 'IN_STOCK' END`
 
 /**
  * The one way to move goods (ADR 0010). Everything is locked first, in the order of the ids: two operations over the same goods then wait

@@ -311,6 +311,10 @@ model Product {
   seoDescription    String?   @map("seo_description")
   version           Int       @default(1)
   sizeChecked       Boolean   @default(true) @map("size_checked")
+  searchExtra       String?   @map("search_extra")
+  /// These two are written only by src/search/search-text.ts (ADR 0013).
+  searchName        String    @default("") @map("search_name")
+  searchText        String    @default("") @map("search_text")
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 

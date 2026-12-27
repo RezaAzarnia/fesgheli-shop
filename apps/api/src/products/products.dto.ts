@@ -4,6 +4,7 @@ import { ValidateIf, ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean
 import { Clean, CleanOrNull, SLUG, Small } from '../catalog/catalog.dto.js'
 import { latinDigits } from '../common/digits.js'
 import { cleanName } from '../common/persian.js'
+import { MAX_QUESTION } from '../search/fold.js'
 import { MediaDto } from '../media/media.dto.js'
 
 export const GENDERS = ['GIRLS', 'BOYS', 'UNISEX'] as const
@@ -39,6 +40,7 @@ export class ProductUpdateDto extends ProductCreateDto {
   @ApiProperty({ type: [SpecDto] }) @IsArray() @ArrayMaxSize(30) @ValidateNested({ each: true }) @Type(() => SpecDto) specs!: SpecDto[]
   @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @CleanOrNull() @IsString() @MaxLength(120) seoTitle?: string | null
   @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @CleanOrNull() @IsString() @MaxLength(300) seoDescription?: string | null
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'Other words customers use for it, for the search only' }) @IsOptional() @CleanOrNull() @IsString() @MaxLength(300) searchExtra?: string | null
   @ApiPropertyOptional({ description: 'Someone has compared the sizes with the garment. Left out: stays as it is' }) @IsOptional() @IsBoolean() sizeChecked?: boolean
   @ApiProperty() @IsInt() @Min(1) version!: number
 }
@@ -69,9 +71,11 @@ export class PageQueryDto {
   @Page(10_000) page?: number
   @Page(100) pageSize?: number
 }
+export const Question = () => (t: object, k: string) => { for (const d of [ApiPropertyOptional({ maxLength: MAX_QUESTION, description: 'Every word must be found: name, brand, category, colour, attribute, SKU, barcode' }), IsOptional(), IsString(), MaxLength(MAX_QUESTION)]) (d as PropertyDecorator)(t, k) }
 export const PRODUCT_SORTS = ['newest', 'oldest', 'name', 'updated'] as const
 export class ProductQueryDto extends PageQueryDto {
-  @ApiPropertyOptional({ enum: PRODUCT_SORTS, description: '"updated": the product itself, not its prices' }) @IsOptional() @IsIn(PRODUCT_SORTS) sort?: (typeof PRODUCT_SORTS)[number]
+  @Question() q?: string
+  @ApiPropertyOptional({ enum: PRODUCT_SORTS, description: '"updated": the product itself, not its prices. Left out: with q the goods that have it in their name first, then the newest' }) @IsOptional() @IsIn(PRODUCT_SORTS) sort?: (typeof PRODUCT_SORTS)[number]
   @ApiPropertyOptional({ enum: STATUSES }) @IsOptional() @IsIn(STATUSES) status?: (typeof STATUSES)[number]
   @ApiPropertyOptional({ enum: GENDERS }) @IsOptional() @IsIn(GENDERS) gender?: Gender
   @ApiPropertyOptional({ format: 'uuid', description: 'With its subcategories' }) @IsOptional() @Small() @IsUUID() categoryId?: string
@@ -164,6 +168,7 @@ export class ProductDto {
   @ApiProperty({ type: [SpecDto] }) specs!: SpecDto[]
   @ApiProperty({ type: String, nullable: true }) seoTitle!: string | null
   @ApiProperty({ type: String, nullable: true }) seoDescription!: string | null
+  @ApiProperty({ type: String, nullable: true }) searchExtra!: string | null
   @ApiProperty() createdAt!: Date
   @ApiProperty() updatedAt!: Date
   @ApiProperty() version!: number

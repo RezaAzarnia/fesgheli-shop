@@ -6,6 +6,7 @@ import { AppError } from '../common/problem.js'
 import { Prisma } from '../generated/prisma/client.js'
 import { PrismaService } from '../infra/prisma.service.js'
 import type { CostsDto, PriceChangeDto, PricesDto, VariantDto, VariantsCreateDto, VariantUpdateDto } from './products.dto.js'
+import { lockNames, renewSearch } from '../search/search-text.js'
 import { stayComplete } from './publishing.js'
 import { lockProduct, type Tx, wrongState } from './products.service.js'
 import { seesCosts, text, toVariant, variantSelect } from './variant-view.js'
@@ -23,6 +24,7 @@ export class VariantsService {
   create(me: StaffActor, productId: string, b: VariantsCreateDto, info: RequestInfo): Promise<VariantDto[]> {
     const price = prices(b, 'priceIrr')
     return this.write(async (tx) => {
+      await lockNames(tx, b)
       const p = await lockProduct(tx, productId)
       if (p.status === 'ARCHIVED') throw wrongState('Bring the product back first')
       const systemId = p.sizeSystemId
@@ -40,6 +42,7 @@ export class VariantsService {
       const free = (sku: string) => { let s = sku; for (let i = 2; taken.has(s); i++) s = `${sku}-${i}`; taken.add(s); return s }
       await nameForHistory(tx, me, 'MANUAL')
       const made = await tx.productVariant.createManyAndReturn({ data: missing.map(({ c, s }) => ({ productId, colorId: c.id, sizeId: s.id, sizeSystemId: systemId, sku: free(`${base}${c.code}-${s.code}`), ...price })), select: { id: true, sku: true } })
+      await renewSearch(tx, productId)
       await this.audit.staff(tx, me, info, { action: 'variant.create', entityType: 'product', entityId: productId, after: { skus: made.map((v) => v.sku), priceIrr: b.priceIrr, compareAtIrr: b.compareAtIrr ?? null } })
       return (await tx.productVariant.findMany({ where: { id: { in: made.map((v) => v.id) } }, select: variantSelect(me), orderBy: [{ color: { sortOrder: 'asc' } }, { size: { sortOrder: 'asc' } }] })).map(toVariant)
     })
@@ -57,6 +60,7 @@ export class VariantsService {
       const { version: _v, ...before } = now, data = { sku: b.sku, barcode: b.barcode ?? null, weightG: b.weightG ?? null, isActive: b.isActive }
       const row = await tx.productVariant.update({ where: { id }, data: { ...data, version: { increment: 1 } }, select: variantSelect(me) })
       await stayComplete(tx, product)
+      await renewSearch(tx, product.id)
       await this.audit.staff(tx, me, info, { action: 'variant.update', entityType: 'variant', entityId: id, before, after: data })
       return toVariant(row)
     })

@@ -17,7 +17,7 @@ const EXPECTED = [
 const REQUIRED = {
   secrets: ['git /repo --redact --no-banner 2>&1 | tee', 'node scripts/check-secrets.mjs 2>&1 | tee', '[ -z "$bad" ]'],
   'static-analysis': ['bash infra/semgrep/scan.sh 2>&1 | tee', '(node scripts/check-ci.mjs --self-test && node scripts/check-ci.mjs) 2>&1 | tee', 'rhysd/actionlint:', 'config --exit-code 1 --severity HIGH,CRITICAL'],
-  api: ['(npm run build && npm run lint && npm run typecheck) 2>&1 | tee', '(npm run migrate && npm run migrate) 2>&1 | tee', 'run: npm run check:schema 2>&1 | tee', 'run: npm run probe:redis -- --strict 2>&1 | tee', 'run: npx vitest run --reporter=verbose 2>&1 | tee', "grep -E '^ *Tests .*(skipped|todo)'", 'run: bash infra/backup/check.sh 2>&1 | tee', 'npm run openapi && git diff --exit-code openapi.json', '          npm audit --audit-level=high 2>&1 | tee'],
+  api: ['(npm run build && npm run lint && npm run typecheck) 2>&1 | tee', '(npm run migrate && npm run migrate) 2>&1 | tee', 'run: npm run check:schema 2>&1 | tee', 'run: npm run probe:redis -- --strict 2>&1 | tee', 'run: npx vitest run --reporter=verbose 2>&1 | tee', "grep -E '^ *Tests .*(skipped|todo)'", 'run: bash infra/backup/check.sh 2>&1 | tee', 'run: npx vitest run --config test/speed/vitest.config.ts 2>&1 | tee', 'npm run openapi && git diff --exit-code openapi.json', '          npm audit --audit-level=high 2>&1 | tee'],
   storefront: ['(npm run lint && npm run build && npm audit --audit-level=high) 2>&1 | tee', '(npm run test:smoke && npm run test:routes && npm run test:e2e) 2>&1 | tee'],
   docker: ['run: bash infra/docker/check.sh 2>&1 | tee', '--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1'],
   'windows-scripts': ['-File infra/windows/test-run-scope.ps1 2>&1 | tee', 'exit $bad'],

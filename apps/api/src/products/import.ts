@@ -4,6 +4,7 @@ import type { AuditService } from '../audit/audit.service.js'
 import type { PrismaService } from '../infra/prisma.service.js'
 import type { KeptFile, MediaService } from '../media/media.service.js'
 import { PictureError } from '../media/picture.js'
+import { lockNames, renewSearch } from '../search/search-text.js'
 import { slugIsFree } from './publishing.js'
 import { nameForHistory } from './variants.service.js'
 
@@ -51,6 +52,7 @@ export async function importProducts(d: { db: PrismaService; audit: AuditService
       const system = systems.find((s) => p.sizes.every((l) => s.sizes.some((x) => x.label === l)))
       if (!system) throw new Error(`no size system holds all of ${p.sizes.join(', ')}`)
       const sizes = found('size', p.sizes, system.sizes, (s) => s.label)
+      await lockNames(tx, { categoryIds: categories.map((c) => c.id), colorIds: colors.map((c) => c.id), attributeIds: attributes.map((f) => f.id) })
       const { id, number } = await tx.product.create({ data: { slug: p.slug, name: p.name, subtitle: p.subtitle, description: p.description, gender: p.gender, sizeSystemId: system.id, sizeChecked: false }, select: { id: true, number: true } })
       await tx.productCategory.createMany({ data: categories.map((c) => ({ productId: id, categoryId: c.id })) })
       await tx.product.update({ where: { id }, data: { primaryCategoryId: categories[0]!.id } })
@@ -59,6 +61,7 @@ export async function importProducts(d: { db: PrismaService; audit: AuditService
       const price = { priceIrr: BigInt(p.priceToman) * 10n, compareAtIrr: p.compareAtToman === null ? null : BigInt(p.compareAtToman) * 10n }
       const variants = colors.flatMap((c) => sizes.map((s) => ({ productId: id, colorId: c.id, sizeId: s.id, sizeSystemId: system.id, sku: `FES-${number}-${c.code}-${s.code}`, ...price })))
       await tx.productVariant.createMany({ data: variants })
+      await renewSearch(tx, id)
       for (const f of kept) await d.media.record(tx, null, f, INFO)
       await tx.productMedia.createMany({ data: kept.map((f, sortOrder) => ({ productId: id, mediaId: f.id, sortOrder })) })
       await d.audit.staff(tx, null, INFO, { action: 'product.import', entityType: 'product', entityId: id, after: { slug: p.slug, number, skus: variants.map((v) => v.sku), priceIrr: price.priceIrr.toString(), pictures: kept.length } })

@@ -11,11 +11,11 @@ Swagger UI is off in production.
 | Money | Fields end in `Irr`, such as `"priceIrr": "3400000"`: a string, always rials. Frontends format tomans |
 | Time | ISO 8601 UTC |
 | Unknown fields | Rejected with `422` |
-| Lists | Public: `?cursor=&limit=` (max 48). Admin: `?page=&pageSize=&sort=` with allow-listed sort fields (max 100) |
+| Lists | Public: `?page=&pageSize=` (max 48), because goods are also sorted by price and relevance and the shop shows page numbers. Admin: `?page=&pageSize=&sort=` with allow-listed sort fields (max 100) |
 | Conflicts | `version` in the body; stale gives `409 VERSION_CONFLICT` |
 | Duplicate safety | `Idempotency-Key` (UUID) required on checkout, payment, refund, return creation and stock corrections |
 | Not yours | `404`, not `403`, for another customer's resource |
-| Caching | Public catalogue: ETag and short cache. Anything personal: `no-store` |
+| Caching | Public catalogue: ETag and 60 seconds. Anything personal: `no-store` |
 
 Error shape (RFC 9457 `application/problem+json`):
 
@@ -32,10 +32,10 @@ Error shape (RFC 9457 `application/problem+json`):
 | Method and path | Purpose | Auth |
 |---|---|---|
 | `GET /home` | Published homepage sections with products | none |
-| `GET /products` | Filters: category, collection, age, size, colour, fabric, price, stock, discount, `q`; includes facet counts | none |
-| `GET /products/{slug}` | Product, variants, media, availability | none |
-| `GET /products/{slug}/reviews`, `/related` | | none |
-| `GET /categories`, `/collections/{slug}` | | none |
+| `GET /products` | **Built.** Filters: `q`, `category`, `collection`, `brand`, `gender`, `age`, `size`, `color`, `attribute`, `minPriceIrr`, `maxPriceIrr`, `inStock`, `discount`; `sort`; `facets=true` for the counts. Rules: [sheet](modules/shop-catalogue.md) | none |
+| `GET /products/{slug}`, `/products/{slug}/related` | **Built.** Product, variants, pictures, size guide; related goods | none |
+| `GET /categories`, `/collections`, `/collections/{slug}`, `/redirects?path=` | **Built** | none |
+| `GET /products/{slug}/reviews` | | none |
 | `GET /content/pages/{slug}`, `/content/faq`, `/content/menus` | | none |
 | `GET /geo/provinces`, `/geo/provinces/{id}/cities` | | none |
 | `GET /geo/reverse`, `/geo/search` | Neshan, with validated coordinates, cache and quota | session or guest cart |

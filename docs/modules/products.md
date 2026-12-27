@@ -1,7 +1,7 @@
 # Module sheet: products, variants, prices, collections
 
 Code: `apps/api/src/products/`. Decisions: D-28, D-29, D-31, D-38, D-39, [ADR 0010](../adr/0010-stock-kept-by-the-ledger.md) point 4.
-Pictures, publishing and old addresses: [media.md](media.md). Stock, search and the shop's own routes come later.
+Pictures, publishing and old addresses: [media.md](media.md). Stock: [inventory.md](inventory.md). Search and what the shop shows: [shop-catalogue.md](shop-catalogue.md).
 
 ## Life
 

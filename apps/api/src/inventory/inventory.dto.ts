@@ -3,7 +3,7 @@ import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min, NotEquals, ValidateNested } from 'class-validator'
 import { CleanOrNull, Small } from '../catalog/catalog.dto.js'
 import { latinDigits } from '../common/digits.js'
-import { PageQueryDto } from '../products/products.dto.js'
+import { PageQueryDto, Question } from '../products/products.dto.js'
 
 /** Those a person may use. Sales, returns and stocktakes write their own. */
 export const REASONS = ['INITIAL', 'RECEIPT', 'ADJUSTMENT', 'DAMAGE'] as const
@@ -27,6 +27,7 @@ export class ThresholdItemDto {
 export class ThresholdsDto { @ApiProperty({ type: [ThresholdItemDto] }) @items @Type(() => ThresholdItemDto) items!: ThresholdItemDto[] }
 
 export class StockQueryDto extends PageQueryDto {
+  @Question() q?: string
   @ApiPropertyOptional({ enum: STATES }) @IsOptional() @IsIn(STATES) state?: (typeof STATES)[number]
   @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @Small() @IsUUID() productId?: string
   @ApiPropertyOptional({ format: 'uuid', description: 'With its subcategories' }) @IsOptional() @Small() @IsUUID() categoryId?: string
