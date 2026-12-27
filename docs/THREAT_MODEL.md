@@ -67,8 +67,8 @@ Tested in Phase 2: T-06 (sessions), T-07, T-08, T-10, T-11, T-12, T-16, T-22, T-
 
 | Risk | Why it stays | Decision needed |
 |---|---|---|
-| **P2.** About five addresses use up the day's 13 codes of one number, so its owner cannot sign in on a **new** device that day | Any limit per number can be filled by others | Accept for launch; staff can see it in the security events (`otp_number_used_up`) |
-| **P1 before real SMS.** A strong attacker with about ten addresses keeps new customers from signing in: each hour, and after the seventh hour for the rest of the day, every day again. It also costs up to `SMS_DAILY_LIMIT` messages a day | A puzzle costs computing time, which can be bought | Accept for launch; watch `sms_hourly_limit`. Next steps: a puzzle that needs memory, a second way to sign in |
+| **P2, blocks real SMS (D-25).** About five addresses use up the day's 13 codes of one number, so its owner cannot sign in on a **new** device that day | Any limit per number can be filled by others | **Not accepted.** Staff can see it in the security events (`otp_number_used_up`) |
+| **P1, blocks real SMS (D-24).** A strong attacker with about ten addresses keeps new customers from signing in: each hour, and after the seventh hour for the rest of the day, every day again. It also costs up to `SMS_DAILY_LIMIT` messages a day | A puzzle costs computing time, which can be bought | **Not accepted.** Watch `sms_hourly_limit`. Next steps: a puzzle that needs memory, a second way to sign in |
 | SMS sign-in can be defeated by SIM swap | Expected by customers and easy to use | Accept; no stored cards or wallet limits the damage |
 | One server is a single point of failure | Cost and simplicity at launch | Accept with a 4-hour recovery target |
 | Large denial-of-service attack | Not solvable on one server | Choose a CDN or host with protection |

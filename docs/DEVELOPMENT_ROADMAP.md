@@ -24,13 +24,13 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 
 ### Phase 1: backend base and database
 - **Branch:** `phase-1/backend-foundation`.
-- **State: Phases 1 and 1.1 verified in CI, Docker and on real Redis; not merged yet.** Results: [Phase 1](PHASE_1_REPORT_FA.md), [Phase 1.1](PHASE_1_1_REPORT_FA.md). Daily use: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
+- **State: Phases 1 and 1.1 verified in CI, Docker and on real Redis; merged into `master` with `237f3ec`.** Results: [Phase 1](PHASE_1_REPORT_FA.md), [Phase 1.1](PHASE_1_1_REPORT_FA.md). Daily use: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
 - **Not in it, by the approved Phase 1 scope:** the Neshan module. It moves to Phase 4, where addresses are built; `back/` stays until then.
 - **Work:** update vulnerable packages; version compatibility spike; NestJS API; native Windows environment; compose files with PostgreSQL and Redis; configuration validation; logging, errors, health; first migration with the six Phase 1 tables only (provinces, cities, store_settings, audit_logs, security_events and an outbox that Phase 1.1 replaced); backup and restore check; CI definition.
 - **Accepted when:** one command starts everything from a clean clone; migrations run on an empty database; malformed requests do not crash the API; storefront tests are no worse than the baseline; `npm audit` shows no critical or high issue.
 
 ### Phase 2: sign-in, permissions, security
-- **State: verified in CI, Docker and on real Redis, independently reviewed; waiting for the owner and the merge.** Before real SMS and before production: D-06, D-22, D-24. Result: [PHASE_2_REPORT_FA.md](PHASE_2_REPORT_FA.md).
+- **State: verified in CI, Docker and on real Redis, independently reviewed; merge into `master` ordered by the owner on 2026-12-27.** The merge accepts none of the open risks: see the release gates in section 3. Result: [PHASE_2_REPORT_FA.md](PHASE_2_REPORT_FA.md).
 - **Work:** OTP with sandbox SMS, sessions, staff password and MFA, roles, audit log, rate limits, CSRF.
 - **Accepted when:** every route has a declared rule; the wrong-identity matrix passes; OTP limits, expiry and revocation tests pass; production start is refused with sandbox adapters.
 
@@ -68,10 +68,12 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 | D-21 | Remove `back/` (old map server, unused) | Remove in Phase 4, when the new map module works | |
 | D-22 | Second place for backups outside this PC, who holds the key copies, RPO 15 min, RTO 4 h. Encryption is **done** ([ADR 0009](adr/0009-encrypted-backups.md)) | [Checklist](BACKUP_AND_DISASTER_RECOVERY.md), section 3 | Launch |
 | D-23 | Legal retention of orders, payments and customer data | Ask your accountant and lawyer; nothing is deleted until then | Launch |
-| D-24 | Protection of the SMS budget | **Done:** own puzzle, hourly budget ([ADR 0008](adr/0008-sms-abuse.md)). To accept: the risk that remains, [THREAT_MODEL.md](THREAT_MODEL.md), section 5 | Real SMS |
+| D-24 | Protection of the SMS budget | **Done:** own puzzle, hourly budget ([ADR 0008](adr/0008-sms-abuse.md)). **Open, not accepted:** many addresses together can still use up the shop's budget, [THREAT_MODEL.md](THREAT_MODEL.md), section 5 | Real SMS |
+| D-25 | Lockout of one chosen phone number for a day | **Open, not accepted:** [THREAT_MODEL.md](THREAT_MODEL.md), section 5 | Real SMS |
+| D-26 | Independent review of the last P3 corrections of Phase 2 (`89c81b2`, `353ea97`) | A reviewer who did not write them | Real SMS, launch |
 | D-03 | Brand spelling | **Fesgheli, pending final confirmation.** Kept in one setting | Launch |
 | D-04 | Remove unused Parsimap code | **Done** after checking dependencies | |
-| D-05 | People and their roles, second owner | Two owners. Eight roles as in [PERMISSION_MATRIX.md](PERMISSION_MATRIX.md); check what each may do | Phase 5 |
+| D-05 | People and their roles, second owner | Two owners. Eight roles as in [PERMISSION_MATRIX.md](PERMISSION_MATRIX.md); check what each may do | Phase 5, launch |
 | D-06 | SMS provider | Choose by delivery rate and template approval | Real SMS |
 | D-07 | Payment gateway(s) | One gateway at launch | Real payment |
 | D-08 | Stock hold time | 15 minutes, longer if the gateway session is longer | Phase 4 |
@@ -85,7 +87,16 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 | D-16 | Phone, address, guild number, eNAMAD, invoice and tax duties | Confirm with your accountant | Launch |
 | D-17 | Evidence for organic and anti-allergy claims | Remove until proven | Launch |
 | D-18 | Remove invented reviews and ratings | Remove | Launch |
-| D-19 | Hosting, storage, CDN | Decide after D-06 and D-07 | Launch |
+| D-19 | Hosting, storage, CDN; production server, domain, TLS and `TRUSTED_PROXIES` | Decide after D-06 and D-07 | Launch |
+
+### Release gates
+
+Ordered by the owner on 2026-12-27. Merged code is not a released product: each line stays closed until every decision in it is solved, or accepted by the owner in writing here.
+
+| Gate | Closed until | Held by |
+|---|---|---|
+| Sending real SMS | D-06, D-24, D-25, D-26 | No real provider exists in the code: `SMS_PROVIDER` knows only `none` and `sandbox`, and production refuses `sandbox` |
+| Production | The gate above, D-05, D-19, D-22, D-23, and every other decision above that blocks the launch | No server exists. Secrets, HTTPS origins and proxies are checked at the start of the API |
 
 ## 4. Main project risks
 
