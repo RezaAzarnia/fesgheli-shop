@@ -1,5 +1,6 @@
 import { mkdir, opendir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve, sep } from 'node:path'
+import { setTimeout } from 'node:timers/promises'
 
 /** Every access to files of pictures goes through this (ADR 0011). Another place for them means another implementation, nothing else. */
 export interface MediaStorage {
@@ -25,6 +26,16 @@ export function pictureOf(key: string): string | null { const m = KEY.exec(key);
 
 const missing = (e: unknown) => (e as NodeJS.ErrnoException).code === 'ENOENT'
 
+/** Windows refuses to replace a file while another program, usually the virus scanner, has it open for a moment. Linux has no such rule: there the first try counts. */
+async function replace(part: string, to: string) {
+  for (let i = 1; ; i++) {
+    try { return await rename(part, to) } catch (e) {
+      if (process.platform !== 'win32' || i === 10 || !['EPERM', 'EACCES', 'EBUSY'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e
+      await setTimeout(i * 20)
+    }
+  }
+}
+
 export class FolderStorage implements MediaStorage {
   private readonly root: string
   constructor(root: string) { this.root = resolve(root) }
@@ -37,7 +48,7 @@ export class FolderStorage implements MediaStorage {
   async put(key: string, data: Buffer) {
     const to = this.path(key), part = `${to}.${process.pid}-${performance.now()}.part`
     await mkdir(dirname(to), { recursive: true })
-    try { await writeFile(part, data, { flag: 'wx' }); await rename(part, to) } catch (e) { await rm(part, { force: true }); throw e }
+    try { await writeFile(part, data, { flag: 'wx' }); await replace(part, to) } catch (e) { await rm(part, { force: true }); throw e }
   }
   async get(key: string) { try { return await readFile(this.path(key)) } catch (e) { if (missing(e)) return null; throw e } }
   async exists(key: string) { try { return (await stat(this.path(key))).isFile() } catch (e) { if (missing(e)) return false; throw e } }

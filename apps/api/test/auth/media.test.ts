@@ -121,6 +121,27 @@ describe('publishing', () => {
   })
 })
 
+describe('another size system', () => {
+  it('replaces the sizes of a product that was never published; its variants stay the same ones', async () => {
+    const p = await complete(), url = `${A}/products/${p.id}/size-system`, from = system.sizes[0]!, kept = p.variants[0]!
+    const n = await make('/size-systems', { name: `عددی ${uid()}`, kind: 'NUMBER' }), [s40, s45] = [await make(`/size-systems/${n.id}/sizes`, { code: '40', label: '۴۰' }), await make(`/size-systems/${n.id}/sizes`, { code: '45', label: '۴۵' })]
+    const change = (sizes: object[], version = p.version, c = me) => c.put(url, { sizeSystemId: n.id, sizes, version })
+    expect(problem(await change([{ from: s40.id, to: s40.id }]))).toEqual([422, 'VALIDATION_FAILED', ['sizes']]) // not a size of the product
+    expect(problem(await change([{ from, to: s40.id }, { from: s45.id, to: s45.id }]))).toEqual([422, 'VALIDATION_FAILED', ['sizes']])
+    expect(problem(await change([{ from, to: from }]))).toEqual([422, 'VALIDATION_FAILED', ['sizes']]) // not a size of the new system
+    expect((await change([{ from, to: s40.id }], p.version + 1)).status).toBe(409)
+    await me.put(`${A}/products/${p.id}`, body(p, { sizeChecked: true })); const checked = await get(p.id); expect(checked.missing).toEqual([])
+    const two = await Promise.all([change([{ from, to: s40.id }], checked.version), change([{ from, to: s45.id }], checked.version)]); expect(two.map((r) => r.status).sort()).toEqual([200, 409])
+    const now = await get(p.id); expect([now['sizeSystemId'], now['sizeChecked'], now.missing]).toEqual([n.id, false, ['sizeChecked']]) // the new sizes must be looked at again
+    expect(now.variants[0]).toMatchObject({ id: kept.id, sku: kept.sku, version: kept.version + 1, sizeLabel: two[0]!.status === 200 ? '۴۰' : '۴۵' })
+
+    await me.put(`${A}/products/${p.id}`, body(now, { sizeChecked: true })); const out = await publish(await get(p.id)), draftAgain = await status(out, 'DRAFT')
+    const back = { sizeSystemId: system.id, sizes: [{ from: (now.variants[0] as unknown as { sizeId: string }).sizeId, to: from }], version: draftAgain.body.version }
+    expect(problem(await me.put(url, back))).toEqual([409, 'SIZE_SYSTEM_FIXED', ['sizeSystemId']]) // someone may have bought it by its size
+    await expect(asApp((c) => c.query('UPDATE product_variants SET size_id = size_id WHERE id = $1', [kept.id]))).rejects.toMatchObject({ constraint: 'size_is_fixed_once_published' }) // nor by hand
+  })
+})
+
 describe('old addresses', () => {
   const to = (from: string) => w.db.urlRedirect.findUnique({ where: { fromPath: `/product/${from}` } }).then((r) => r?.toPath ?? null), rename = async (p: P, slug: string) => { const now = await get(p.id); return me.put(`${A}/products/${p.id}`, body(now, { slug })) }
   it('lead to the present one, after two changes and after going back, and belong to the product for ever', async () => {

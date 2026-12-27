@@ -42,6 +42,15 @@ export class ProductUpdateDto extends ProductCreateDto {
   @ApiPropertyOptional({ description: 'Someone has compared the sizes with the garment. Left out: stays as it is' }) @IsOptional() @IsBoolean() sizeChecked?: boolean
   @ApiProperty() @IsInt() @Min(1) version!: number
 }
+export class SizePairDto {
+  @ApiProperty({ format: 'uuid', description: 'A size the product has now' }) @Small() @IsUUID() from!: string
+  @ApiProperty({ format: 'uuid', description: 'Its size in the new system' }) @Small() @IsUUID() to!: string
+}
+export class SizeSystemChangeDto {
+  @ApiProperty({ format: 'uuid' }) @Small() @IsUUID() sizeSystemId!: string
+  @ApiProperty({ type: [SizePairDto], description: 'Every size of the product once. Two old sizes cannot become one' }) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(60) @ArrayUnique((s: SizePairDto) => s?.from) @ArrayUnique((s: SizePairDto) => s?.to) @ValidateNested({ each: true }) @Type(() => SizePairDto) sizes!: SizePairDto[]
+  @ApiProperty() @IsInt() @Min(1) version!: number
+}
 export class ProductPictureDto {
   @ApiProperty({ format: 'uuid' }) @Small() @IsUUID() mediaId!: string
   @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true, description: 'The colour it shows' }) @IsOptional() @Small() @IsUUID() colorId?: string | null

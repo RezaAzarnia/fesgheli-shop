@@ -136,6 +136,10 @@ foreach ($x in $old) { [IO.File]::WriteAllText((Join-Path $bk $x), 'old') }
 Sql 'postgres' 'CREATE DATABASE fesgheli_dev_before_20200101000000' | Out-Null
 function Safeties { @(Get-ChildItem $bk -File | Where-Object Name -cmatch '^safety-.*\.dump(\.age)?$').Count }
 $left = { @($old | Where-Object { Test-Path -LiteralPath (Join-Path $bk $_) }).Count }
+$media = Join-Path $Root 'media'; $pic = 'products\00000000-0000-4000-8000-000000000001\320.webp'; $living = Join-Path $media $pic
+New-Item -ItemType Directory (Split-Path $living) | Out-Null; [IO.File]::WriteAllText($living, 'picture 1')
+$note = Join-Path $media 'note.txt'; [IO.File]::WriteAllText($note, 'x'); Check 'a strange file among the pictures is named, not left out silently' ((Run backup) -match 'note\.txt' -and $code -ne 0); Remove-Item $note
+foreach ($x in @(Get-ChildItem $bk -File | Where-Object Name -cmatch '^dev-.*\.dump\.age(\.json)?$')) { Remove-Item -LiteralPath $x.FullName }   # the half pair of that attempt
 Run backup | Out-Null; Check 'backup' ($code -eq 0)
 $dump = Get-ChildItem $bk -File | Where-Object Name -cmatch '^dev-.*\.dump\.age$' | Sort-Object Name | Select-Object -Last 1
 $h = [Security.Cryptography.SHA256]::Create(); $hash = -join ($h.ComputeHash([Text.Encoding]::UTF8.GetBytes([IO.Path]::GetFullPath($Root).TrimEnd('\').ToLowerInvariant())) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') })
@@ -155,7 +159,9 @@ Run start -Only api | Out-Null; $a = $code; Run start -Only worker | Out-Null
 Check 'and leaves development usable' ($a -eq 0 -and $code -eq 0 -and (Http '/health/ready') -eq 200)
 Check 'and keeps its data and its safety copy' ((Sql 'fesgheli_dev' "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '1' -and (Safeties) -eq 2)
 Sql 'fesgheli_dev' "UPDATE store_settings SET value='2' WHERE key='selftest.marker'" | Out-Null
+[IO.File]::WriteAllText($living, 'picture 2')
 Run restore | Out-Null
+Check 'the pictures are restored beside the living ones' ([IO.File]::ReadAllText((Join-Path $Root "media_restore_check\$pic")) -ceq 'picture 1' -and [IO.File]::ReadAllText($living) -ceq 'picture 2')
 Check 'restore into a separate database' ($code -eq 0 -and (Sql 'fesgheli_restore_check' "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '1')
 Check 'that restore did not touch development' ((Sql 'fesgheli_dev' "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '2')
 $shape = "SELECT md5(string_agg(x, '|' ORDER BY x)) FROM (SELECT conrelid::regclass || pg_get_constraintdef(oid) x FROM pg_constraint WHERE connamespace='public'::regnamespace UNION ALL SELECT indexdef FROM pg_indexes WHERE schemaname='public' UNION ALL SELECT tgrelid::regclass || pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal UNION ALL SELECT relname || relowner::regrole || coalesce(relacl, acldefault(CASE relkind WHEN 'S' THEN 's'::""char"" ELSE 'r'::""char"" END, relowner))::text FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind IN ('r','S')) t"
@@ -183,8 +189,8 @@ try {
   $o = Run backup-key -File $k -SameDisk; Check 'a copy of the key is written, and not shown' ($code -eq 0 -and (Test-Path -LiteralPath $k) -and $o -notmatch 'AGE-SECRET-KEY')
   $b = [IO.File]::ReadAllText($k); $o = Run backup-key -File $k -SameDisk; Check 'an existing copy is never overwritten' ($code -ne 0 -and $o -match 'exists already' -and [IO.File]::ReadAllText($k) -ceq $b)
   Check 'a backup is not copied beside the key' ((Run backup -CopyTo $safe) -match 'two disks' -and $code -ne 0 -and @(Get-ChildItem $safe -File).Count -eq 1)
-  Run backup -CopyTo $out | Out-Null; $away = Get-ChildItem $out -Filter '*.age'
-  Check 'a backup can go to another place, with its description' ($code -eq 0 -and @($away).Count -eq 1 -and (Test-Path "$($away.FullName).json"))
+  Run backup -CopyTo $out | Out-Null; $away = Get-ChildItem $out -Filter '*.dump.age'
+  Check 'a backup can go to another place, with its description' ($code -eq 0 -and @($away).Count -eq 1 -and (Test-Path "$($away.FullName).json") -and @(Get-ChildItem $out -File).Count -eq 4)   # database and pictures, each with its description
   Check 'but not into the environment itself' ((Run backup -CopyTo $bk) -match 'outside' -and $code -ne 0)
   Check 'and the key is not copied beside a backup' ((Run backup-key -File (Join-Path $out 'k.txt') -SameDisk) -match 'have both' -and $code -ne 0 -and -not (Test-Path (Join-Path $out 'k.txt')))
   Rename-Item (Join-Path $Root 'config\backup.env') 'gone.env'; $o = Run setup; Check 'lost settings of the backup are made again from the key' ($code -eq 0 -and [IO.File]::ReadAllText((Join-Path $Root 'config\backup.env')) -ceq [IO.File]::ReadAllText((Join-Path $Root 'config\gone.env'))); Remove-Item (Join-Path $Root 'config\gone.env')
@@ -227,6 +233,7 @@ Check 'replacing development while the API runs is refused' ((Run restore -File 
 Run stop -Only api | Out-Null; Run stop -Only worker | Out-Null
 Run restore -File $dump.FullName -IntoDev | Out-Null
 Check 'restore into development' ($code -eq 0 -and (Sql 'fesgheli_dev' "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '1')
+Check 'the pictures of that moment are back, the replaced ones are kept' ([IO.File]::ReadAllText($living) -ceq 'picture 1' -and [IO.File]::ReadAllText((Join-Path (Get-ChildItem $Root -Directory -Filter 'media_before_*' | Sort-Object Name | Select-Object -Last 1).FullName $pic)) -ceq 'picture 2')
 Run start -Only api | Out-Null
 Check 'the API works on the restored database' ($code -eq 0 -and (Http '/health/ready') -eq 200)
 $olds = @((Sql 'postgres' "SELECT datname FROM pg_database WHERE datname LIKE 'fesgheli\_dev\_before\_%'") -split "`r?`n")

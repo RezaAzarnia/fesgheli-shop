@@ -1,6 +1,8 @@
 // Encrypted backups of a PostgreSQL database. Used by infra/windows/fesgheli.ps1 and by CI; the same tool is meant for the server.
 //   backup.mjs keygen                 prints a new key pack as JSON: { identity, recipient, macKey }
 //   backup.mjs create <file.dump.age> writes the file and <file>.json beside it
+//   backup.mjs create-media <file.media.age>  the pictures of MEDIA_ROOT, with a description of the same kind
+//   backup.mjs restore-media <file>   into MEDIA_ROOT, which must be empty or missing; every checksum is compared. Key pack on stdin
 //   backup.mjs verify <file>          checksum and origin; needs no private key
 //   backup.mjs check-key              the key pack on stdin really opens what BACKUP_RECIPIENT closes
 //   backup.mjs restore <file>         decrypts into the database of PG*, which must be empty, and compares every row count. Key pack on stdin
@@ -8,11 +10,13 @@
 //   PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE, PG_BIN (folder of pg_dump), AGE (path of age), BACKUP_RECIPIENT, BACKUP_MAC_KEY
 //   DATA_ENCRYPTION_KEY (optional): only its fingerprint is written down, to notice later that a backup needs another one
 // The readable dump never touches a disk: pg_dump writes into age, age writes into pg_restore.
+// Pictures: for each file one line of JSON { name, bytes, sha256 }, then its bytes; at the end the line { end: number of files }.
 import { spawn } from 'node:child_process'
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { closeSync, createReadStream, existsSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, createReadStream, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, relative, sep } from 'node:path'
+import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { text } from 'node:stream/consumers'
 
@@ -89,6 +93,82 @@ async function create(file) {
   } catch (e) { if (mine) rmSync(part, { force: true }); if (described) rmSync(`${file}.json`, { force: true }); throw e } finally { await c.end().catch(() => undefined) }
 }
 
+/** The names that the program itself makes (storage.ts). Nothing else is taken along, and nothing else is ever written back. */
+const PICTURE = /^(?:incoming\/[0-9a-f-]{36}|products\/[0-9a-f-]{36}\/[a-z0-9]{1,12}\.webp)$/
+const hash = (b) => createHash('sha256').update(b).digest('hex')
+const isEmpty = (dir) => !existsSync(dir) || readdirSync(dir).length === 0
+
+/** Made after the backup of the database: a picture the database knows is then in the folder, unless it was deleted in between. */
+async function createMedia(file) {
+  if (!/\.media\.age$/.test(file)) throw new Error('the name must end with .media.age')
+  if (existsSync(file) || existsSync(`${file}.json`)) throw new Error('this file exists already')
+  const recipient = need('BACKUP_RECIPIENT'), part = `${file}.part`, root = need('MEDIA_ROOT')
+  if (!/^age1[0-9a-z]{58,4000}$/.test(recipient)) throw new Error('BACKUP_RECIPIENT is not an age public key')
+  macKey()
+  if (existsSync(part)) throw new Error(`${part} exists already`)
+  const names = existsSync(root) ? readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => relative(root, join(f.parentPath, f.name)).split(sep).join('/')).sort() : []
+  const left = names.filter((n) => !PICTURE.test(n) && !n.endsWith('.part'))
+  if (left.length) throw new Error(`${left.length} file(s) in the folder of the pictures do not belong there, the first is ${left[0]}. Nothing was backed up`)
+  let files = 0, described = false
+  async function* content() {
+    for (const name of names) {
+      if (!PICTURE.test(name)) continue // a file that is being written this moment
+      let data
+      try { data = readFileSync(join(root, ...name.split('/'))) } catch (e) { if (e.code === 'ENOENT') continue; throw e } // removed since the list was made
+      files++
+      yield Buffer.from(`${JSON.stringify({ name, bytes: data.length, sha256: hash(data) })}\n`)
+      yield data
+    }
+    yield Buffer.from(`${JSON.stringify({ end: files })}\n`)
+  }
+  try {
+    const sealed = run(age(), ['-r', recipient, '-o', part], ['pipe', 'ignore'])
+    await all(sealed.done, pipeline(Readable.from(content()), sealed.p.stdin))
+    flush(part)
+    const m = { format: 1, file: basename(file), created: new Date().toISOString(), bytes: statSync(part).size, sha256: await sha256(part), recipient, dataKey: null, rows: { pictures: files } }
+    writeFileSync(`${file}.json`, `${JSON.stringify({ ...m, mac: seal(m) }, null, 1)}\n`, { flag: 'wx', mode: 0o600 })
+    described = true; flush(`${file}.json`)
+    renameSync(part, file)
+    return m
+  } catch (e) { rmSync(part, { force: true }); if (described) rmSync(`${file}.json`, { force: true }); throw e }
+}
+
+/** Exact pieces out of a stream: a line, or a number of bytes. */
+function reader(stream) {
+  const it = stream[Symbol.asyncIterator](); let held = Buffer.alloc(0)
+  const more = async () => { const { value, done } = await it.next(); if (done) throw new Error('refused: the backup of the pictures ends too early'); held = Buffer.concat([held, value]) }
+  return {
+    async line() { let at; while ((at = held.indexOf(10)) < 0) { if (held.length > 1000) throw new Error('refused: this is not a backup of pictures'); await more() } const l = held.subarray(0, at).toString(); held = held.subarray(at + 1); return JSON.parse(l) },
+    async bytes(n) { const parts = [held]; let have = held.length; while (have < n) { held = Buffer.alloc(0); await more(); parts.push(held); have += held.length } const whole = Buffer.concat(parts); held = whole.subarray(n); return whole.subarray(0, n) },
+    async over() { if (held.length || !(await it.next()).done) throw new Error('refused: something follows after the last picture') },
+  }
+}
+
+async function restoreMedia(file) {
+  const pack = await readPack(), root = need('MEDIA_ROOT')
+  process.env.BACKUP_MAC_KEY = pack.macKey
+  const m = await verify(file)
+  if (!/\.media\.age$/.test(m.file)) throw new Error('refused: this is not a backup of pictures')
+  if (m.recipient !== pack.recipient) throw new Error('refused: this backup was made for another key')
+  if (!isEmpty(root)) throw new Error('refused: the target folder is not empty')
+  const open = run(age(), ['-d', '-i', '-', file], ['pipe', 'pipe'])
+  open.p.stdin.on('error', () => undefined).end(`${pack.identity}\n`)
+  const unpack = async () => {
+    const from = reader(open.p.stdout)
+    for (let n = 0; ; n++) {
+      const h = await from.line()
+      if ('end' in h) { await from.over(); if (h.end !== n || n !== m.rows.pictures) throw new Error(`the number of pictures differs from the backup: ${m.rows.pictures} -> ${n}`); return }
+      if (!PICTURE.test(h.name) || !Number.isSafeInteger(h.bytes) || h.bytes < 0) throw new Error('refused: a name in the backup is not one of a picture')
+      const data = await from.bytes(h.bytes), to = join(root, ...h.name.split('/'))
+      if (hash(data) !== h.sha256) throw new Error(`refused: ${h.name} is damaged`)
+      mkdirSync(dirname(to), { recursive: true }); writeFileSync(to, data, { flag: 'wx' })
+    }
+  }
+  try { await all(open.done, unpack().catch((e) => { open.p.kill(); throw e })) } catch (e) { throw e instanceof SyntaxError ? new Error('refused: this is not a backup of pictures') : e }
+  mkdirSync(root, { recursive: true }) // also when there were no pictures
+  return m
+}
+
 async function verify(file) {
   if (!existsSync(`${file}.json`)) throw new Error(`no description beside ${file}`)
   const { mac, ...m } = JSON.parse(readFileSync(`${file}.json`, 'utf8'))
@@ -119,6 +199,7 @@ async function restore(file) {
   const pack = await readPack()
   process.env.BACKUP_MAC_KEY = pack.macKey // the key of the pack, so that it also works on another computer
   const m = await verify(file)
+  if (!/\.dump\.age$/.test(m.file)) throw new Error('refused: this is not a backup of a database')
   if (m.recipient !== pack.recipient) throw new Error('refused: this backup was made for another key')
   const c = await connect()
   try {
@@ -142,8 +223,8 @@ async function keygen() {
 
 const [command, file] = process.argv.slice(2)
 try {
-  const commands = { keygen, create, verify, restore, 'check-key': checkKey }
-  if (!Object.hasOwn(commands, command ?? '') || (!['keygen', 'check-key'].includes(command) && !file)) throw new Error('usage: backup.mjs keygen | check-key | create <file> | verify <file> | restore <file>')
+  const commands = { keygen, create, verify, restore, 'create-media': createMedia, 'restore-media': restoreMedia, 'check-key': checkKey }
+  if (!Object.hasOwn(commands, command ?? '') || (!['keygen', 'check-key'].includes(command) && !file)) throw new Error('usage: backup.mjs keygen | check-key | create <file> | create-media <file> | verify <file> | restore <file> | restore-media <file>')
   const r = await commands[command](file)
   console.log(JSON.stringify(command === 'keygen' ? r : { ok: command, file: r.file, created: r.created, bytes: r.bytes, dataMark: r.dataKey, tables: Object.keys(r.rows).length, rows: Object.values(r.rows).reduce((a, b) => a + b, 0) }))
 } catch (e) {

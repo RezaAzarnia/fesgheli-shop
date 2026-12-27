@@ -1,10 +1,20 @@
 import { randomBytes } from 'node:crypto'
-import { spawnSync } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { RouteRules } from '../../src/access/access.js'
 import { AuditService } from '../../src/audit/audit.service.js'
 import { fillStarterData } from '../../src/catalog/starter.js'
 import { CATEGORIES, COLORS } from '../../src/catalog/starter-data.js'
+import { ENV, type Env } from '../../src/config/env.js'
+import { PrismaService } from '../../src/infra/prisma.service.js'
+import { JobQueue } from '../../src/jobs/job-queue.js'
+import { MediaService } from '../../src/media/media.service.js'
+import { FolderStorage } from '../../src/media/storage.js'
+import { type ImportProduct, importFile, importProducts } from '../../src/products/import.js'
 import { asApp, asMigrator } from '../helpers/app.js'
 import { type Client, World } from '../helpers/auth.js'
 
@@ -226,4 +236,40 @@ describe('rules of the database, whatever the code does', () => {
     const u = uid(), top = (slug: string) => c.query('INSERT INTO categories(slug,name,sort_order) VALUES ($1,$2,0)', [slug, `هم‌نام ${u}`])
     try { await top(`t1-${u}`); await expect(top(`t2-${u}`)).rejects.toThrow(/categories_parent_id_name_key/) } finally { await c.query('DELETE FROM categories WHERE slug=$1', [`t1-${u}`]) }
   }))
+})
+
+describe('the goods of the sample catalogue (A-02)', () => {
+  const root = mkdtempSync(join(import.meta.dirname, '../../node_modules/.media-test-')); afterAll(() => rmSync(root, { recursive: true, force: true }))
+  const goods = () => { const db = w.app.get(PrismaService), audit = w.app.get(AuditService); return { db, audit, media: new MediaService(db, audit, w.app.get(JobQueue), new FolderStorage(root), w.app.get<Env>(ENV)) } }
+  const photo = () => sharp({ create: { width: 400, height: 500, channels: 3, background: '#c8946a' } }).jpeg().toBuffer()
+  it('come in as drafts, once, with their addresses and exactly ten times the toman', async () => {
+    const run = promisify(execFile), repo = join(import.meta.dirname, '../../../..'), raw = JSON.parse((await run(process.execPath, [join(repo, 'scripts/storefront-products.mjs')])).stdout) as ImportProduct[]
+    expect([raw.length, raw.reduce((n, p) => n + p.colors.length * p.sizes.length, 0)]).toEqual([35, 115])
+    const { db } = goods(), mark = `-${uid()}`
+    // Addresses of this run only: the test database is used again.
+    const list = importFile.parse(raw.map((p) => ({ ...p, slug: p.slug + mark }))), small = await photo(), broken = list[3]!.pictures[0]!, lost = list[4]!.pictures[0]!
+    const picture = async (name: string) => { if (name === broken) return Buffer.from('not a picture'); if (name === lost) throw Object.assign(new Error('no file'), { code: 'ENOENT' }); return small }
+    const d = goods(), first = await importProducts(d, list, picture)
+    expect(first).toMatchObject({ created: 35, variants: 115, existed: [], pictures: raw.flatMap((p) => p.pictures).length - 2 }); expect(first.notes.sort()).toEqual([`${list[3]!.slug}: picture ${broken} was left out (NOT_AN_IMAGE)`, `${list[4]!.slug}: picture ${lost} was left out (there is no such file)`].sort())
+    const rows = await db.product.findMany({ where: { slug: { endsWith: mark } }, include: { variants: true, media: true }, orderBy: { number: 'desc' } })
+    expect(rows.map((p) => p.slug)).toEqual(list.map((p) => p.slug)) // the newest first, as today
+    for (const [i, p] of rows.entries()) {
+      expect([p.status, p.sizeChecked, p.name, p.variants.length]).toEqual(['DRAFT', false, list[i]!.name, list[i]!.colors.length * list[i]!.sizes.length])
+      for (const v of p.variants) expect([v.priceIrr, v.compareAtIrr, v.costIrr]).toEqual([BigInt(list[i]!.priceToman) * 10n, list[i]!.compareAtToman === null ? null : BigInt(list[i]!.compareAtToman!) * 10n, null])
+    }
+    expect((await db.$queryRaw<{ reason: string }[]>`SELECT DISTINCT h.reason FROM price_history h JOIN product_variants v ON v.id = h.variant_id WHERE v.product_id = ${rows[0]!.id}::uuid`)).toEqual([{ reason: 'IMPORT' }])
+    expect((await me.get(`${A}/products/${rows[0]!.id}`)).body.missing).toContain('sizeChecked')
+
+    // Someone has worked on one of them since. The second run brings nothing new and changes nothing.
+    await db.product.update({ where: { id: rows[1]!.id }, data: { name: 'نام دیگر' } })
+    expect(await importProducts(d, list, picture)).toMatchObject({ created: 0, variants: 0, pictures: 0, existed: expect.objectContaining({ length: 35 }) })
+    expect(await db.product.count({ where: { slug: { endsWith: mark } } })).toBe(35); expect((await db.product.findUniqueOrThrow({ where: { id: rows[1]!.id } })).name).toBe('نام دیگر')
+  }, 60_000)
+  it('are refused whole when something is unknown, and never name a path', async () => {
+    const good = { slug: `i-${uid()}`, name: 'کالا', subtitle: null, description: null, gender: null, categories: ['no-such-category'], attributes: [], priceToman: 1000, compareAtToman: null, colors: ['#FAF5EC'], sizes: ['تک‌سایز'], pictures: [] }
+    const { db } = goods()
+    await expect(importProducts(goods(), importFile.parse([good]), () => photo())).rejects.toThrow(`${good.slug}: category no-such-category is not in the shop`)
+    expect(await db.product.count({ where: { slug: good.slug } })).toBe(0)
+    for (const bad of [[good, good], [{ ...good, pictures: ['../secret.jpg'] }], [{ ...good, compareAtToman: 1000 }], [{ ...good, rating: 5 }], [{ ...good, priceToman: 10.5 }]]) expect(importFile.safeParse(bad).success).toBe(false)
+  })
 })

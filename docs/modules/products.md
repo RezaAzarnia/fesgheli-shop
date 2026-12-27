@@ -10,7 +10,9 @@ Pictures, publishing and old addresses: [media.md](media.md). Stock, search and 
 | Created | A product as a draft, by `catalog.write`, with a name and an address. Variants by choosing colours and sizes: every missing pair is made, with one price and an automatic SKU. This also needs `prices.write` |
 | Read | By `catalog.read`. Buying prices only by `costs.read`: for others the field is not in the answer |
 | Changed | Text, categories, attributes, SKU and barcode: `catalog.write`. Selling prices: `prices.write`. Buying prices: `costs.write` |
-| Never changed | The number of a product; the colour and size of a variant. The size system once there are variants |
+| Never changed | The number of a product; the colour and size of a variant. The size system once there are variants, except as in the next line |
+| Sizes replaced | A garment that came in with ages may carry the label 40. Until its first publication `PUT products/:id/size-system` replaces every size by one of another system. The variants stay the same ones, with prices, SKU (also when it names the old size) and barcode, and the size has to be checked again. After the first publication never: a trigger refuses it too |
+| Brought in | `import-products` writes the goods of a file as drafts with an unchecked size, reason `IMPORT`, without a person. An address that exists is left exactly as it is, so a second run changes nothing. An unknown category, colour, size or attribute stops it at that product, by name; a broken picture is left out and named |
 | Archived | By `catalog.publish`; comes back as a draft |
 | Deleted | Never. A variant is switched off |
 | Prices | Selling prices are whole tomans. Buying prices may be any rial, because an average cost seldom ends in a round number. Stored in rials, sent as text. Every change is written to `price_history` by a trigger, with person and reason; that table only grows |

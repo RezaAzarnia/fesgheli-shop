@@ -5,6 +5,7 @@ import type { RequestInfo, StaffActor } from '../access/access.js'
 import { AuditService } from '../audit/audit.service.js'
 import { AppError } from '../common/problem.js'
 import { ENV, type Env } from '../config/env.js'
+import type { Prisma } from '../generated/prisma/client.js'
 import { PrismaService } from '../infra/prisma.service.js'
 import { JobQueue } from '../jobs/job-queue.js'
 import { mediaProcess } from './media-jobs.js'
@@ -14,6 +15,7 @@ import { incomingKey, MASTER, MEDIA_STORAGE, type MediaStorage, pictureKey } fro
 
 export const mediaSelect = { id: true, status: true, failure: true, width: true, height: true, widths: true } as const
 export interface MediaRow { id: string; status: string; failure: string | null; width: number | null; height: number | null; widths: number[] }
+export interface KeptFile { id: string; mime: string; bytes: number }
 const none = () => new AppError(404, 'NOT_FOUND', 'Not found')
 
 @Injectable()
@@ -33,15 +35,24 @@ export class MediaService {
 
   /** The file first, the row and its job second: what is stored without a row is deleted a day later. */
   async upload(me: StaffActor, req: Request, info: RequestInfo): Promise<MediaDto> {
-    const storage = this.place(), file = await readBody(req), id = randomUUID()
-    const { mime } = await inspect(file).catch((e: unknown) => { throw e instanceof PictureError ? new AppError(422, 'VALIDATION_FAILED', 'Some fields are not valid', [{ field: 'file', code: e.fault }]) : e })
-    await storage.put(incomingKey(id), file)
-    return this.db.$transaction(async (tx) => {
-      const row = await tx.mediaAsset.create({ data: { id, mime, bytes: file.length, uploadedBy: me.id }, select: mediaSelect })
-      await this.jobs.enqueue(tx, mediaProcess, { mediaId: id }, { requestId: info.requestId, dedupeKey: id })
-      await this.audit.staff(tx, me, info, { action: 'media.upload', entityType: 'media', entityId: id, after: { mime, bytes: file.length } })
-      return this.view(row)
-    })
+    this.place()
+    const file = await this.keep(await readBody(req)).catch((e: unknown) => { throw e instanceof PictureError ? new AppError(422, 'VALIDATION_FAILED', 'Some fields are not valid', [{ field: 'file', code: e.fault }]) : e })
+    return this.db.$transaction(async (tx) => this.view(await this.record(tx, me, file, info)))
+  }
+
+  /** Looks at the picture and stores its file; the row follows with record(). */
+  async keep(data: Buffer): Promise<KeptFile> {
+    const { mime } = await inspect(data), id = randomUUID()
+    await this.place().put(incomingKey(id), data)
+    return { id, mime, bytes: data.length }
+  }
+
+  /** me: null for a command on the server. */
+  async record(tx: Prisma.TransactionClient, me: StaffActor | null, f: KeptFile, info: RequestInfo): Promise<MediaRow> {
+    const row = await tx.mediaAsset.create({ data: { ...f, uploadedBy: me?.id ?? null }, select: mediaSelect })
+    await this.jobs.enqueue(tx, mediaProcess, { mediaId: f.id }, { requestId: info.requestId, dedupeKey: f.id })
+    await this.audit.staff(tx, me, info, { action: 'media.upload', entityType: 'media', entityId: f.id, after: { mime: f.mime, bytes: f.bytes } })
+    return row
   }
 
   async file(id: string, name: string): Promise<Buffer> {

@@ -13,7 +13,7 @@ import { seesCosts, text, toVariant, variantSelect } from './variant-view.js'
 const MAX_VARIANTS = 300, MAX_PRICE = 100_000_000_000n
 
 /** The trigger that writes the price history reads these; they end with the transaction. */
-export const nameForHistory = (tx: Tx, me: StaffActor, reason: 'MANUAL' | 'BULK' | 'IMPORT' | 'PURCHASE') => tx.$executeRaw`SELECT set_config('fesgheli.staff_id', ${me.id}, true), set_config('fesgheli.reason', ${reason}, true)`
+export const nameForHistory = (tx: Tx, me: StaffActor | null, reason: 'MANUAL' | 'BULK' | 'IMPORT' | 'PURCHASE') => tx.$executeRaw`SELECT set_config('fesgheli.staff_id', ${me?.id ?? ''}, true), set_config('fesgheli.reason', ${reason}, true)`
 
 @Injectable()
 export class VariantsService {

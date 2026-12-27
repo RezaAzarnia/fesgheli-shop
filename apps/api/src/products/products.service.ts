@@ -6,7 +6,7 @@ import { AppError } from '../common/problem.js'
 import { Prisma, type Product } from '../generated/prisma/client.js'
 import { PrismaService } from '../infra/prisma.service.js'
 import { MediaService, mediaSelect } from '../media/media.service.js'
-import type { ProductCreateDto, ProductDto, ProductMediaUpdateDto, ProductPageDto, ProductQueryDto, ProductStatusDto, ProductSummaryDto, ProductUpdateDto, SpecDto } from './products.dto.js'
+import type { ProductCreateDto, ProductDto, ProductMediaUpdateDto, ProductPageDto, ProductQueryDto, ProductStatusDto, ProductSummaryDto, ProductUpdateDto, SizeSystemChangeDto, SpecDto } from './products.dto.js'
 import { missingOf, moveAddress, refuse, slugIsFree, stayComplete } from './publishing.js'
 import { toVariant, variantSelect } from './variant-view.js'
 
@@ -90,6 +90,30 @@ export class ProductsService {
       const before: Record<string, unknown> = { ...now, ...links }, after: Record<string, unknown> = { ...data, categoryIds: [...b.categoryIds].sort(), attributeIds: [...b.attributeIds].sort() }
       const changed = Object.keys(after).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k])), only = (o: Record<string, unknown>) => Object.fromEntries(changed.map((k) => [k, o[k]])) as Prisma.InputJsonObject
       await this.audit.staff(tx, me, info, { action: 'product.update', entityType: 'product', entityId: id, before: only(before), after: only(after) })
+    })
+    return this.get(me, id)
+  }
+
+  /** The variants stay the same ones, with their prices, SKU and barcode; only the name of their size changes. */
+  async changeSizeSystem(me: StaffActor, id: string, b: SizeSystemChangeDto, info: RequestInfo): Promise<ProductDto> {
+    await this.write(async (tx) => {
+      const now = await lockProduct(tx, id)
+      if (now.version !== b.version) throw stale()
+      if (now.status === 'ARCHIVED') throw wrongState('Bring the product back first')
+      if (now.publishedAt) throw new AppError(409, 'SIZE_SYSTEM_FIXED', 'The sizes of a product that was published are fixed', [{ field: 'sizeSystemId', code: 'FIXED' }])
+      if (now.sizeSystemId === b.sizeSystemId) throw invalid('sizeSystemId', 'SAME')
+      const system = await tx.sizeSystem.findUnique({ where: { id: b.sizeSystemId }, include: { sizes: { where: { id: { in: b.sizes.map((s) => s.to) }, isActive: true }, select: { id: true } } } })
+      if (!system) throw invalid('sizeSystemId', 'UNKNOWN')
+      if (!system.isActive) throw invalid('sizeSystemId', 'HIDDEN')
+      if (system.brandId && system.brandId !== now.brandId) throw invalid('sizeSystemId', 'OTHER_BRAND')
+      if (system.sizes.length !== b.sizes.length) throw invalid('sizes', 'UNKNOWN')
+      const has = new Set((await tx.productVariant.findMany({ where: { productId: id }, select: { sizeId: true } })).map((v) => v.sizeId))
+      if (has.size !== b.sizes.length || !b.sizes.every((s) => has.has(s.from))) throw invalid('sizes', 'NOT_ALL')
+      await tx.$executeRaw`SET CONSTRAINTS system_of_the_product DEFERRED` // the product and its variants change together
+      await tx.product.update({ where: { id }, data: { sizeSystemId: b.sizeSystemId, sizeChecked: false, version: { increment: 1 } } })
+      await tx.$executeRaw`UPDATE product_variants v SET size_id = n.new, size_system_id = ${b.sizeSystemId}::uuid, version = v.version + 1 FROM unnest(${b.sizes.map((s) => s.from)}::uuid[], ${b.sizes.map((s) => s.to)}::uuid[]) n(old, new) WHERE v.product_id = ${id}::uuid AND v.size_id = n.old`
+      await tx.$executeRaw`SET CONSTRAINTS system_of_the_product IMMEDIATE`
+      await this.audit.staff(tx, me, info, { action: 'product.size_system', entityType: 'product', entityId: id, before: { sizeSystemId: now.sizeSystemId }, after: { sizeSystemId: b.sizeSystemId, sizes: b.sizes.map(({ from, to }) => ({ from, to })) } })
     })
     return this.get(me, id)
   }

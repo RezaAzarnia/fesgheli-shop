@@ -2780,6 +2780,61 @@
         ]
       }
     },
+    "/api/v1/admin/products/{id}/size-system": {
+      "put": {
+        "operationId": "ProductsController_sizeSystem_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SizeSystemChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "products"
+        ]
+      }
+    },
     "/api/v1/admin/products/{id}/media": {
       "put": {
         "operationId": "ProductsController_pictures_v1",
@@ -6027,6 +6082,49 @@
           "categoryIds",
           "attributeIds",
           "specs",
+          "version"
+        ]
+      },
+      "SizePairDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A size the product has now"
+          },
+          "to": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its size in the new system"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "SizeSystemChangeDto": {
+        "type": "object",
+        "properties": {
+          "sizeSystemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sizes": {
+            "description": "Every size of the product once. Two old sizes cannot become one",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SizePairDto"
+            }
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "sizeSystemId",
+          "sizes",
           "version"
         ]
       },

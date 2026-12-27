@@ -8,8 +8,10 @@ The **development** backup exists and is tested. The **production** plan uses th
 |---|---|---|
 | Encryption | `backup.cmd` lets `pg_dump` write straight into age ([ADR 0009](adr/0009-encrypted-backups.md)). No readable dump touches the disk | Yes |
 | Key | Private half: Windows profile (`%LOCALAPPDATA%\Fesgheli`), encrypted for this Windows user. Backups: `D:\fesgheli-dev\backups`, on the same physical disk. Never in Git, settings or logs | Yes |
+| Pictures of the goods | Every backup is a pair: `<name>.dump.age` and, made right after it, `<name>.media.age` with the folder `D:\fesgheli-dev\media`. A foreign file in that folder is named and stops the backup. Without its pair a database can still be restored; the pictures then stay as they are, with a warning | Yes, also in CI: byte for byte |
 | Integrity | A signed description beside each file: checksum, size, time, rows of every table. Read back after writing | Damaged, changed and foreign files are refused |
 | Restore check | `restore.cmd` restores into a separate database and compares the rows of every table | Yes, also in CI: constraints, triggers, owners, rights |
+| Restore of the pictures | Into `media_restore_check`. With `-IntoDev` it takes the place of `media`; the folder used before is kept as `media_before_*` | Yes |
 | Access | Folders of key and backups: this Windows user and the system | Yes |
 | Retention | Nothing is deleted by itself. `backup.cmd -Prune` keeps the newest 14; `safety-*` copies stay | Yes |
 | Another place | `backup.cmd -CopyTo X:\backups` copies and reads back. No service outside is used | Yes, with a folder |

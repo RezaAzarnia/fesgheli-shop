@@ -113,7 +113,9 @@ describe('variants', () => {
     await asApp(async (c) => {
       const add = (size: string, sys: string) => c.query(`INSERT INTO product_variants(product_id,color_id,size_id,size_system_id,sku,price_irr) VALUES ($1,$2,$3,$4,$5,1000)`, [p.id, blue.id, size, sys, `X-${up()}`])
       await expect(add(foreign.sizes[0]!.id, age.id)).rejects.toThrow(/size_of_the_system/); await expect(add(foreign.sizes[0]!.id, foreign.id)).rejects.toThrow(/system_of_the_product/)
-      await expect(c.query('UPDATE products SET size_system_id=$1 WHERE id=$2', [foreign.id, p.id])).rejects.toThrow(/system_of_the_product/); for (const col of ['color_id', 'size_id', 'product_id']) await expect(c.query(`UPDATE product_variants SET ${col}=${col} WHERE id=$1`, [v!.id]), col).rejects.toThrow(/permission denied/)
+      await expect(c.query('UPDATE products SET size_system_id=$1 WHERE id=$2', [foreign.id, p.id])).rejects.toThrow(/system_of_the_product/); for (const col of ['color_id', 'product_id']) await expect(c.query(`UPDATE product_variants SET ${col}=${col} WHERE id=$1`, [v!.id]), col).rejects.toThrow(/permission denied/)
+      // The size may only change together with the system of the product (changeSizeSystem).
+      await expect(c.query('UPDATE product_variants SET size_id=$1 WHERE id=$2', [foreign.sizes[0]!.id, v!.id])).rejects.toThrow(/size_of_the_system/); await expect(c.query('UPDATE product_variants SET size_id=$1, size_system_id=$2 WHERE id=$3', [foreign.sizes[0]!.id, foreign.id, v!.id])).rejects.toThrow(/system_of_the_product/)
     })
   })
 })
