@@ -1,0 +1,23 @@
+PASS two runs in the same second get different folders
+PASS refuses '*'
+PASS refuses 'run-*'
+PASS refuses ''
+PASS refuses '.'
+PASS refuses '..'
+PASS refuses '..\backups'
+PASS refuses 'run-20261227-161139-aa325994a21d\..\run-20261227-161140-b6c6e238ff3d'
+PASS refuses 'run-20261227-161139-aa325994a21d*'
+PASS refuses 'C:\Users\runneradmin\AppData\Local\Temp\fesgheli-scope-test-ba0b122723f248b5b2d3bd87d8b93832\backups'
+PASS refuses 'run-20261227-161139-aa325994a21d\'
+PASS refuses 'RUN-20261227-161139-AA325994A21D'
+PASS refuses 'run-20260101-000000-000000000000'
+PASS refuses a folder without a marker
+PASS refuses a marker copied from another run
+PASS refuses a run that contains a link, and the target keeps its files
+PASS refuses a base reached through a link
+PASS refuses to remove a run that is still going
+PASS a killed run stays for diagnosis
+PASS and can then be removed by its exact id
+PASS removes its own folder
+PASS the other run and all backups are untouched
+0 failed
