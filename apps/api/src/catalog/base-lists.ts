@@ -24,8 +24,8 @@ const table = (tx: Tx, list: ListName) => tx[list] as unknown as Table
 const ORDERED: Partial<Record<ListName, string>> = { color: 'colors', sizeSystem: 'size_systems', size: 'sizes', filterValue: 'filter_values', category: 'categories' }
 
 export const invalid = (field: string, code: string) => new AppError(422, 'VALIDATION_FAILED', 'Some fields are not valid', [{ field, code }])
-const stale = () => new AppError(409, 'VERSION_CONFLICT', 'The list or entry has changed meanwhile')
-const notFound = () => new AppError(404, 'NOT_FOUND', 'Not found')
+export const stale = () => new AppError(409, 'VERSION_CONFLICT', 'The list or entry has changed meanwhile')
+export const notFound = () => new AppError(404, 'NOT_FOUND', 'Not found')
 
 /** What is written in the audit trail: the entry without its id and version. */
 const facts = ({ id: _id, version: _version, ...rest }: Data) => rest as Prisma.InputJsonObject
@@ -74,8 +74,7 @@ export class BaseLists {
     try {
       return await this.db.$transaction(async (tx) => { await lockList(tx, list); return work(tx) })
     } catch (e) {
-      if ((e as { code?: string }).code === 'P2002') throw new AppError(409, 'DUPLICATE', 'This name or code is in use', [{ field: takenField(e), code: 'DUPLICATE' }])
-      throw e
+      throw orDuplicate(e)
     }
   }
 }
@@ -96,5 +95,7 @@ export async function lastPlace(tx: Tx, list: ListName, group: Data): Promise<{ 
 /** From the name of the unique rule, such as sizes_system_id_code_key: the last column is what the person typed. */
 function takenField(e: unknown): string {
   const rule = (e as { meta?: { driverAdapterError?: { cause?: { constraint?: { index?: string } } } } }).meta?.driverAdapterError?.cause?.constraint?.index
-  return /_(slug|code|label|name)_key$/.exec(rule ?? '')?.[1] ?? 'name'
+  return /_(slug|code|label|name|sku|barcode)_key$/.exec(rule ?? '')?.[1] ?? 'name'
 }
+/** A broken unique rule becomes 409 with the field; any other error stays what it is. */
+export const orDuplicate = (e: unknown) => ((e as { code?: string }).code === 'P2002' ? new AppError(409, 'DUPLICATE', 'This name or code is in use', [{ field: takenField(e), code: 'DUPLICATE' }]) : e)

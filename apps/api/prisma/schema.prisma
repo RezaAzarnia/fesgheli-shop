@@ -147,6 +147,7 @@ model StaffUser {
   sessions           StaffSession[]
   auditLogs          AuditLog[]
   settings           StoreSetting[]
+  priceChanges       PriceHistory[]
 
   @@index([roleCode])
   @@map("staff_users")
@@ -173,25 +174,28 @@ model StaffSession {
 // ── Base lists of the catalogue: docs/modules/catalog-basics.md ──
 
 model Brand {
-  id       String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  slug     String       @unique
-  name     String       @unique
-  isActive Boolean      @default(true) @map("is_active")
-  version  Int          @default(1)
-  systems  SizeSystem[]
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug        String       @unique
+  name        String       @unique
+  isActive    Boolean      @default(true) @map("is_active")
+  version     Int          @default(1)
+  systems     SizeSystem[]
+  products    Product[]
+  collections Collection[]
 
   @@map("brands")
 }
 
 model Color {
-  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code      String  @unique
-  name      String  @unique
+  id        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code      String           @unique
+  name      String           @unique
   hex       String
   family    String
-  sortOrder Int     @map("sort_order")
-  isActive  Boolean @default(true) @map("is_active")
-  version   Int     @default(1)
+  sortOrder Int              @map("sort_order")
+  isActive  Boolean          @default(true) @map("is_active")
+  version   Int              @default(1)
+  variants  ProductVariant[]
 
   @@map("colors")
 }
@@ -205,6 +209,7 @@ model SizeGuide {
   isActive Boolean      @default(true) @map("is_active")
   version  Int          @default(1)
   systems  SizeSystem[]
+  products Product[]
 
   @@map("size_guides")
 }
@@ -221,23 +226,25 @@ model SizeSystem {
   brand       Brand?     @relation(fields: [brandId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   sizeGuide   SizeGuide? @relation(fields: [sizeGuideId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   sizes       Size[]
+  products    Product[]
 
   @@map("size_systems")
 }
 
 model Size {
-  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  systemId     String     @map("system_id") @db.Uuid
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  systemId     String           @map("system_id") @db.Uuid
   code         String
   label        String
-  minAgeMonths Int?       @map("min_age_months")
-  maxAgeMonths Int?       @map("max_age_months")
-  minHeightCm  Int?       @map("min_height_cm")
-  maxHeightCm  Int?       @map("max_height_cm")
-  sortOrder    Int        @map("sort_order")
-  isActive     Boolean    @default(true) @map("is_active")
-  version      Int        @default(1)
-  system       SizeSystem @relation(fields: [systemId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  minAgeMonths Int?             @map("min_age_months")
+  maxAgeMonths Int?             @map("max_age_months")
+  minHeightCm  Int?             @map("min_height_cm")
+  maxHeightCm  Int?             @map("max_height_cm")
+  sortOrder    Int              @map("sort_order")
+  isActive     Boolean          @default(true) @map("is_active")
+  version      Int              @default(1)
+  system       SizeSystem       @relation(fields: [systemId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  variants     ProductVariant[]
 
   @@unique([systemId, code])
   @@unique([systemId, label])
@@ -246,13 +253,15 @@ model Size {
 }
 
 model FilterValue {
-  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  groupCode String  @map("group_code")
-  code      String
-  label     String
-  sortOrder Int     @map("sort_order")
-  isActive  Boolean @default(true) @map("is_active")
-  version   Int     @default(1)
+  id          String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  groupCode   String                  @map("group_code")
+  code        String
+  label       String
+  sortOrder   Int                     @map("sort_order")
+  isActive    Boolean                 @default(true) @map("is_active")
+  version     Int                     @default(1)
+  products    ProductFilterValue[]
+  collections CollectionFilterValue[]
 
   @@unique([groupCode, code])
   @@unique([groupCode, label])
@@ -260,18 +269,172 @@ model FilterValue {
 }
 
 model Category {
-  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  parentId       String?    @map("parent_id") @db.Uuid
-  slug           String     @unique
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  parentId       String?           @map("parent_id") @db.Uuid
+  slug           String            @unique
   name           String
-  seoTitle       String?    @map("seo_title")
-  seoDescription String?    @map("seo_description")
-  sortOrder      Int        @map("sort_order")
-  isVisible      Boolean    @default(true) @map("is_visible")
-  version        Int        @default(1)
-  parent         Category?  @relation("tree", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  children       Category[] @relation("tree")
+  seoTitle       String?           @map("seo_title")
+  seoDescription String?           @map("seo_description")
+  sortOrder      Int               @map("sort_order")
+  isVisible      Boolean           @default(true) @map("is_visible")
+  version        Int               @default(1)
+  parent         Category?         @relation("tree", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  children       Category[]        @relation("tree")
+  products       ProductCategory[]
+  collections    Collection[]
 
   @@unique([parentId, name])
   @@map("categories")
+}
+
+// ── Products, variants, prices, collections: docs/modules/products.md ──
+
+model Product {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number            Int       @unique @default(autoincrement())
+  slug              String    @unique
+  name              String
+  subtitle          String?
+  description       String?
+  status            String    @default("DRAFT")
+  publishedAt       DateTime? @map("published_at") @db.Timestamptz(6)
+  primaryCategoryId String?   @map("primary_category_id") @db.Uuid
+  brandId           String?   @map("brand_id") @db.Uuid
+  gender            String?
+  sizeSystemId      String?   @map("size_system_id") @db.Uuid
+  sizeGuideId       String?   @map("size_guide_id") @db.Uuid
+  specs             Json      @default("[]")
+  seoTitle          String?   @map("seo_title")
+  seoDescription    String?   @map("seo_description")
+  version           Int       @default(1)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  primaryCategory ProductCategory?     @relation("main", fields: [id, primaryCategoryId], references: [productId, categoryId], onDelete: NoAction, onUpdate: NoAction, map: "main_category_is_one_of_them")
+  brand           Brand?               @relation(fields: [brandId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  sizeSystem      SizeSystem?          @relation(fields: [sizeSystemId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  sizeGuide       SizeGuide?           @relation(fields: [sizeGuideId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  categories      ProductCategory[]    @relation("all")
+  filterValues    ProductFilterValue[]
+  variants        ProductVariant[]
+  collections     CollectionProduct[]
+
+  @@unique([id, sizeSystemId])
+  @@index([brandId])
+  @@map("products")
+}
+
+model ProductCategory {
+  productId  String    @map("product_id") @db.Uuid
+  categoryId String    @map("category_id") @db.Uuid
+  product    Product   @relation("all", fields: [productId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  category   Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  mainOf     Product[] @relation("main")
+
+  @@id([productId, categoryId])
+  @@index([categoryId])
+  @@map("product_categories")
+}
+
+model ProductFilterValue {
+  productId     String      @map("product_id") @db.Uuid
+  filterValueId String      @map("filter_value_id") @db.Uuid
+  product       Product     @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  filterValue   FilterValue @relation(fields: [filterValueId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([productId, filterValueId])
+  @@index([filterValueId])
+  @@map("product_filter_values")
+}
+
+model ProductVariant {
+  id           String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId    String  @map("product_id") @db.Uuid
+  colorId      String  @map("color_id") @db.Uuid
+  sizeId       String  @map("size_id") @db.Uuid
+  sizeSystemId String  @map("size_system_id") @db.Uuid
+  sku          String  @unique
+  barcode      String? @unique
+  priceIrr     BigInt  @map("price_irr")
+  compareAtIrr BigInt? @map("compare_at_irr")
+  costIrr      BigInt? @map("cost_irr")
+  weightG      Int?    @map("weight_g")
+  isActive     Boolean @default(true) @map("is_active")
+  version      Int     @default(1)
+
+  product Product        @relation(fields: [productId, sizeSystemId], references: [id, sizeSystemId], onDelete: Restrict, onUpdate: NoAction, map: "system_of_the_product")
+  color   Color          @relation(fields: [colorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  size    Size           @relation(fields: [sizeId, sizeSystemId], references: [id, systemId], onDelete: Restrict, onUpdate: NoAction, map: "size_of_the_system")
+  history PriceHistory[]
+
+  @@unique([productId, colorId, sizeId])
+  @@index([sizeId])
+  @@map("product_variants")
+}
+
+/// Written only by the trigger variants_remember_price.
+model PriceHistory {
+  id           BigInt         @id @default(autoincrement())
+  variantId    String         @map("variant_id") @db.Uuid
+  priceIrr     BigInt         @map("price_irr")
+  compareAtIrr BigInt?        @map("compare_at_irr")
+  costIrr      BigInt?        @map("cost_irr")
+  reason       String
+  changedBy    String?        @map("changed_by") @db.Uuid
+  changedAt    DateTime       @default(now()) @map("changed_at") @db.Timestamptz(6)
+  variant      ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  staff        StaffUser?     @relation(fields: [changedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([variantId, id(sort: Desc)])
+  @@map("price_history")
+}
+
+model Collection {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug           String    @unique
+  name           String    @unique
+  status         String    @default("DRAFT")
+  startsAt       DateTime? @map("starts_at") @db.Timestamptz(6)
+  endsAt         DateTime? @map("ends_at") @db.Timestamptz(6)
+  isAutomatic    Boolean   @map("is_automatic")
+  gender         String?
+  minAgeMonths   Int?      @map("min_age_months")
+  maxAgeMonths   Int?      @map("max_age_months")
+  brandId        String?   @map("brand_id") @db.Uuid
+  categoryId     String?   @map("category_id") @db.Uuid
+  seoTitle       String?   @map("seo_title")
+  seoDescription String?   @map("seo_description")
+  version        Int       @default(1)
+
+  brand        Brand?                  @relation(fields: [brandId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  category     Category?               @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  products     CollectionProduct[]
+  filterValues CollectionFilterValue[]
+
+  @@unique([id, isAutomatic])
+  @@map("collections")
+}
+
+model CollectionProduct {
+  collectionId String     @map("collection_id") @db.Uuid
+  isAutomatic  Boolean    @default(false) @map("is_automatic")
+  productId    String     @map("product_id") @db.Uuid
+  sortOrder    Int        @map("sort_order")
+  collection   Collection @relation(fields: [collectionId, isAutomatic], references: [id, isAutomatic], onDelete: Restrict, onUpdate: NoAction)
+  product      Product    @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([collectionId, productId])
+  @@index([productId])
+  @@map("collection_products")
+}
+
+model CollectionFilterValue {
+  collectionId  String      @map("collection_id") @db.Uuid
+  isAutomatic   Boolean     @default(true) @map("is_automatic")
+  filterValueId String      @map("filter_value_id") @db.Uuid
+  collection    Collection  @relation(fields: [collectionId, isAutomatic], references: [id, isAutomatic], onDelete: Restrict, onUpdate: NoAction)
+  filterValue   FilterValue @relation(fields: [filterValueId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([collectionId, filterValueId])
+  @@map("collection_filter_values")
 }

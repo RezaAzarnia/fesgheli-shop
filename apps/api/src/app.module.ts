@@ -21,6 +21,10 @@ import { HealthController } from './health/health.controller.js'
 import { PrismaService } from './infra/prisma.service.js'
 import { RedisService } from './infra/redis.service.js'
 import { MetaController } from './meta/meta.controller.js'
+import { CollectionsService } from './products/collections.service.js'
+import { CollectionsController, ProductsController } from './products/products.controller.js'
+import { ProductsService } from './products/products.service.js'
+import { VariantsService } from './products/variants.service.js'
 import { RateLimitGuard } from './rate-limit/rate-limit.guard.js'
 import { RateLimiter } from './rate-limit/rate-limiter.js'
 import { createSmsProvider } from './sms/providers.js'
@@ -41,14 +45,14 @@ export class AppModule {
       module: AppModule,
       global: true,
       imports: [LoggerModule.forRoot(loggerOptions(env, options.logStream)), DiscoveryModule, ...(options.imports ?? [])],
-      controllers: [HealthController, MetaController, AuthController, MeController, StaffAuthController, StaffController, CatalogController],
+      controllers: [HealthController, MetaController, AuthController, MeController, StaffAuthController, StaffController, CatalogController, ProductsController, CollectionsController],
       providers: [
         { provide: ENV, useValue: env },
         PrismaService,
         RedisService,
         RateLimiter,
         JobQueue,
-        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules, BaseLists, CatalogService,
+        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules, BaseLists, CatalogService, ProductsService, VariantsService, CollectionsService,
         { provide: SMS_PROVIDER, useFactory: () => createSmsProvider(env) },
         { provide: APP_FILTER, useClass: ProblemFilter },
         { provide: APP_GUARD, useClass: RateLimitGuard }, // before the access guard: floods must not reach the database
