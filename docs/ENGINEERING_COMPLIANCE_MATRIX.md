@@ -3,7 +3,7 @@
 What the [standards](ENGINEERING_STANDARDS.md) require, and how far each point is proven. Requirement by requirement, per phase: [REQUIREMENTS_TRACEABILITY_MATRIX.md](REQUIREMENTS_TRACEABILITY_MATRIX.md).
 
 Statuses, in order: Not Applicable, Not Assessed, Planned, Partially Implemented, Implemented, Tested (passed on the development PC), Independently Verified (also passed in CI, staging or with the real provider), Approved (by the owner).
-**Nothing is Independently Verified yet**, because CI has not run. A status is never raised without evidence.
+CI evidence: the runs named below. Run 2 could hide a failed step in the jobs `api` and `storefront`, so later runs count. A status is never raised without evidence.
 
 | ID | Domain | Module | Phase | Risk | Implementation | Test | Evidence | Status | Remaining risk | Approval |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -19,16 +19,17 @@ Statuses, in order: Not Applicable, Not Assessed, Planned, Partially Implemented
 | SEC-02 | Separate development and test data | database | 1 | High | `fesgheli.ps1`, `test/helpers/env.ts` | Row counts before and after | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | | |
 | SEC-03 | Configuration and secrets | config | 1 | High | `config/env.ts`, `check-secrets.mjs` | `env.test.ts` | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | Production secret store in Phase 7 | |
 | SEC-04 | Request validation, safe errors, limits | http | 1 | High | `app.ts`, `problem.ts` | `security/http.test.ts` | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | Repeated for each new route | |
-| SEC-05 | Rate limiting between processes | rate-limit | 1 | High | `rate-limiter.ts` | `limits.test.ts` | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | Real Redis not tried | |
-| SEC-06 | Clean logs | logging | 1 | High | `redact.ts`, `logger.ts` | `redact.test.ts` | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | New field names must be added | |
-| SEC-07 | Dependencies | supply chain | 1 | Medium | Lock files, exact versions | `npm audit` | 0 findings, 2026-12-26 | Tested | Runs by hand until CI is on | |
+| SEC-05 | Rate limiting between processes | rate-limit | 1 | High | `rate-limiter.ts` | `limits.test.ts` | [run 8](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51967578111) on `fa739f9` | Independently Verified |  | |
+| SEC-06 | Clean logs, privacy | logging | 1 | High | `redact.ts`, `logger.ts`, `fatal.ts` | `redact.test.ts`: 20 number formats in 3 kinds of digits; `logger.test.ts`; `security/http.test.ts` | [run 8](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51967578111) on `fa739f9` | Independently Verified | New kinds of secrets must be added | |
+| SEC-07 | Dependencies | supply chain | 1 | Medium | Lock files, exact versions | `npm audit` | 0 findings, [run 8](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51967578111) on `fa739f9` | Independently Verified | Semgrep rule packs are not pinned | |
 | SEC-08 | Append-only audit trail | database | 1 | High | Trigger and grants | `database.test.ts` | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | A database superuser can still change it | |
 | SEC-09 | Sign-in, sessions, permissions, CSRF | auth, access | 2 | Critical | [SECURITY_ARCHITECTURE.md](SECURITY_ARCHITECTURE.md) | None | Design only | Planned | All of it | |
 | CON-01 | Atomic counters | redis | 1 | High | Lua scripts | `redis/contract.test.ts` | [Phase 1](PHASE_1_REPORT_FA.md) | Tested | Garnet needs a special setting | |
 | CON-02 | Checkout, stock, payment, refund | orders | 4 | Critical | [CONCURRENCY_AND_IDEMPOTENCY.md](CONCURRENCY_AND_IDEMPOTENCY.md) | None | Design only | Planned | All of it | |
 | OPS-01 | Health, recovery after a crash | infra | 1 | Medium | `health`, `fesgheli.ps1` | `test-environment.ps1` | [Phase 1.1](PHASE_1_1_REPORT_FA.md) | Tested | Power loss not simulated | |
-| OPS-02 | Backup and restore | infra | 1 | Critical | `fesgheli.ps1`, [policy](BACKUP_AND_DISASTER_RECOVERY.md) | Restore compared by rows and structure | [Phase 1](PHASE_1_REPORT_FA.md) | Partially Implemented | Backups are on the same PC, not encrypted | D-22 |
-| OPS-03 | Real Redis | redis | 1.1 | Medium | `ci.yml` | **Not run** | None | Implemented | Differences unknown until it runs | |
-| OPS-04 | CI pipeline | infra | 1.1 | Medium | `ci.yml` | **Not run** | None | Implemented | Needs the branches on GitHub | |
-| OPS-05 | Docker | infra | 1.1 | Medium | `Dockerfile`, `infra/docker` | **Not run** | None | Implemented | May contain errors | |
+| OPS-02 | Backup and restore | infra | 1 | Critical | `fesgheli.ps1`, `run-scope.ps1`, [policy](BACKUP_AND_DISASTER_RECOVERY.md) | `test-environment.ps1` 40 checks, `test-run-scope.ps1` 22 checks; restore in CI | Local, also two runs at once; [run 8](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51967578111) on `fa739f9` | Partially Implemented | Backups are on the same PC, not encrypted | D-22 |
+| OPS-03 | Real Redis | redis | 1.1 | Medium | `ci.yml` | 312 passed, 0 skipped, on Redis 8.2 | [run 8](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51967578111) on `fa739f9`, `tests.log` | Independently Verified | Phase 2 code has not run on it | |
+| OPS-04 | CI pipeline and gate | infra | 1.1 | High | `ci.yml`, `check-ci.mjs` (25 ways to hide a failure), [GIT_WORKFLOW.md](GIT_WORKFLOW.md) | A failing test behind `tee` turned the run red, on purpose | Red on purpose: [run 5](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51962657618) on `87cab39`; green: [run 8](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51967578111) on `fa739f9` | Independently Verified | Rules for `master` need the GitHub Pro plan | |
+| OPS-05 | Docker | infra | 1.1 | Medium | `Dockerfile`, `infra/docker` | `check.sh`, 8 checks | [run 8](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51967578111) on `fa739f9`, `docker.log` | Independently Verified | Phase 2 settings have not run | |
+| OPS-07 | Request traceability | http | 1 | High | `app.ts`, `unreadable.ts` | `security/http.test.ts`, `limits.test.ts` | [run 8](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51967578111) on `fa739f9` | Independently Verified | | |
 | OPS-06 | Monitoring and alerts | infra | 7 | High | None | None | None | Planned | | |

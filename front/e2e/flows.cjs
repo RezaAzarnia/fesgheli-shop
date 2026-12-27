@@ -282,6 +282,15 @@ const suites = [
         await page.locator('button:has-text("تأیید و ورود به فسقلی")').click()
         await page.waitForURL(/\/account\/orders$/, { timeout: 6000 })
       }],
+      ['OTP typed the moment the page opens keeps every digit', async (t, page) => {
+        await t.goto('/auth/login')
+        await page.fill('#mobile-input', '09121234567')
+        await page.locator('button:has-text("دریافت کد تأیید")').click()
+        await page.locator('input.otp-digit').first().focus()
+        await page.keyboard.type('12345', { delay: 60 }) // 300 ms in all, so a late focus() falls into it
+        const typed = await page.locator('input.otp-digit').evaluateAll((all) => all.map((i) => i.value).join(''))
+        t.expect(typed === '12345', `typed 12345, the page holds "${typed}"`)
+      }],
       ['OTP "edit number" returns to login with number kept', async (t, page) => {
         await t.goto('/auth/login')
         await page.fill('#mobile-input', '09121234567')

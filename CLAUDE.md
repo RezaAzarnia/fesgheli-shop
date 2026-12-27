@@ -13,6 +13,13 @@
 
 **Before "done"**
 - docs/DEFINITION_OF_DONE.md and docs/SECURITY_ENGINEERING_CHECKLIST.md, real test runs, updated matrices with evidence and remaining risk. Never report a test that did not run.
+- Every change reaches master through a pull request: docs/GIT_WORKFLOW.md.
+
+**Always** (docs/ENGINEERING_STANDARDS.md, section 3)
+- A failure must be visible: no hidden exit code in CI or scripts, no test skipped, weakened or given more time to get a green run. A test that fails sometimes gets its cause explained.
+- A script deletes only what its own run created, by exact id, never by wildcard. Tests never touch real backups or the development database: infra/windows/test-environment.ps1.
+- Every request has an id from its first moment, refused ones too. Logs pass common/redact.ts; new secrets and personal values are added there with a test.
+- A phase closes on evidence for the exact commit, after an independent review, by the owner.
 
 **Limits**
 - Work in phases; stop at the end of a phase and wait for the owner. Merging into master and pushing need approval. Never force-push. No secrets or real customer data in Git, logs or output.

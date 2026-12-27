@@ -33,6 +33,65 @@ describe('headers', () => {
       expect(headers['x-request-id']).toMatch(/^req_/)
     }
   })
+  it('every refused request has an id, also in the body, and exactly one log line', async () => {
+    const seen: [string, string, number][] = []
+    const add = (r: request.Response) => { expect(r.body.requestId ?? r.headers['x-request-id']).toBe(r.headers['x-request-id']); seen.push([r.headers['x-request-id'] as string, r.request.method, r.status]) }
+    add(await post(order({ isPaid: true })).expect(422)) // validation
+    add(await post('{"note":').expect(400)) // JSON parser
+    add(await post('a=1', 'text/plain').expect(415)) // content type
+    add(await post({ note: 'x'.repeat(101 * 1024), items: [] }).expect(413)) // size
+    add(await request(url).get('/api/v1/none').expect(404))
+    add(await request(url).get('/api/v1/lab/slow').expect(503)) // timeout
+    add(await request(url).options('/api/v1/meta').set({ Origin: ORIGIN, 'Access-Control-Request-Method': 'GET' }).expect(204)) // answered by CORS
+    for (let i = 0; i < 3; i++) await request(url).get('/api/v1/lab/sensitive').expect(200)
+    add(await request(url).get('/api/v1/lab/sensitive').expect(429)) // guard
+    await new Promise((r) => setTimeout(r, 100))
+    const lines = log.text().trim().split('\n').map((l) => JSON.parse(l) as { req?: { id: string; method: string }; res?: { statusCode: number } })
+    for (const [id, method, status] of seen) {
+      expect(id).toMatch(/^req_[\w-]{12}$/)
+      const mine = lines.filter((l) => l.req?.id === id && l.res)
+      expect(mine).toHaveLength(1)
+      expect([mine[0]!.req!.method, mine[0]!.res!.statusCode]).toEqual([method, status])
+    }
+    expect(new Set(seen.map(([id]) => id)).size).toBe(seen.length)
+  })
+  it('requests that Node cannot parse are answered with an id and logged without their content', async () => {
+    for (const [bytes, status] of [['GET / HTTP/1.1\r\nHost: x\r\nX-A: ' + '09123456789'.repeat(2_000) + '\r\n\r\n', 431], ['NOT HTTP 09123456789\r\n\r\n', 400]] as const) {
+      const { text } = await raw(bytes)
+      expect(text).toMatch(new RegExp(`^HTTP/1\\.1 ${status}`))
+      const id = /X-Request-Id: (req_[\w-]+)/.exec(text)?.[1]
+      expect(id).toBeDefined()
+      expect(log.text()).toContain(`"requestId":"${id}"`)
+    }
+    expect(log.text()).not.toContain('0912')
+  })
+  it('requests that Node would answer or drop by itself have an id and a log line too', async () => {
+    for (const [bytes, status] of [['GET /health/live HTTP/1.1\r\nConnection: close\r\n\r\n', 400], ['GET /health/live HTTP/1.1\r\nHost: x\r\nExpect: 09123456789\r\nConnection: close\r\n\r\n', 417], ['CONNECT x:443 HTTP/1.1\r\nHost: x\r\n\r\n', 405]] as const) {
+      const { text } = await raw(bytes)
+      expect(text).toMatch(new RegExp(`^HTTP/1\\.1 ${status}`))
+      const id = /X-Request-Id: (req_[\w-]+)/.exec(text)?.[1]
+      expect(id).toBeDefined()
+      expect(log.text().split('\n').filter((l) => l.includes(id!))).toHaveLength(1)
+    }
+    // Rubbish behind a running request: no second answer on that connection, but a line of its own.
+    await raw('GET /api/v1/lab/slow HTTP/1.1\r\nHost: x\r\n\r\nNOT HTTP\r\n\r\n')
+    expect(log.text()).toContain('unreadable request, connection closed')
+  })
+  it('a refused client that never closes its side holds neither the socket nor the shutdown', async () => {
+    const own = capture()
+    const other = await startApp({}, { logStream: own.stream })
+    const clients = ['CONNECT x:443 HTTP/1.1\r\nHost: x\r\n\r\n', 'NOT HTTP\r\n\r\n'].flatMap((bytes) => Array.from({ length: 5 }, () => {
+      const c = connect({ port: Number(new URL(other.url).port), host: '127.0.0.1', allowHalfOpen: true }, () => { c.write(bytes); setTimeout(() => c.write('MORE RUBBISH\r\n\r\n'), 100) })
+      return c.on('error', () => undefined).on('data', () => undefined)
+    }))
+    try {
+      await new Promise((r) => setTimeout(r, 300))
+      const t = Date.now()
+      await other.app.close()
+      expect(Date.now() - t).toBeLessThan(3_000)
+      expect(own.text().split('\n').filter((l) => l.includes('unreadable'))).toHaveLength(10) // one line each
+    } finally { clients.forEach((c) => c.destroy()) }
+  })
   it('a client cannot choose the request id', async () => expect((await request(url).get('/health/live').set('X-Request-Id', 'evil')).headers['x-request-id']).not.toBe('evil'))
 })
 
@@ -108,12 +167,14 @@ describe('errors do not leak', () => {
 it('logs contain no secret or personal data, but keep what is needed to trace a request', async () => {
   const res = await request(url).get('/api/v1/lab/search?q=x&code=54321&phone=09123456789').set({ Cookie: 'sid=COOKIEVALUE', Authorization: 'Bearer AUTHVALUE', 'X-Api-Key': 'KEYVALUE' })
   await request(url).get('/api/v1/lab/crash')
+  await request(url).get('/api/v1/lab/leak')
+  await request(url).get('/api/v1/lab/customers/989123456789')
   await post({ note: 'BODYVALUE', items: [], password: 'PASSVALUE' })
   await new Promise((r) => setTimeout(r, 100))
   const text = log.text()
   expect(text).toContain(res.headers['x-request-id'])
   expect(text).toContain('/api/v1/lab/search')
   expect(text).toContain('unhandled error')
-  for (const s of ['54321', '09123456789', 'COOKIEVALUE', 'AUTHVALUE', 'KEYVALUE', 'BODYVALUE', 'PASSVALUE', 'hunter2', new URL(process.env.DATABASE_URL!).password, new URL(process.env.REDIS_URL!).password]) expect(text).not.toContain(s)
+  for (const s of ['LEAKVALUE', '912345', '9123456', '654321', '54321', '09123456789', 'COOKIEVALUE', 'AUTHVALUE', 'KEYVALUE', 'BODYVALUE', 'PASSVALUE', 'hunter2', new URL(process.env.DATABASE_URL!).password, new URL(process.env.REDIS_URL!).password]) expect(text).not.toContain(s)
   for (const line of text.trim().split('\n')) expect(() => JSON.parse(line)).not.toThrow()
 })
