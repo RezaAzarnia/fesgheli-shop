@@ -55,4 +55,11 @@ Paths are inside `apps/api`; tests inside `apps/api/test`.
 
 ## Phase 3
 
-Planned, nothing is built. Requirements P3-01 to P3-18 and their acceptance tests: [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md). Their rows are added here with the work.
+Requirements P3-01 to P3-18 and their acceptance tests: [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md). Their rows are added here with the work.
+
+| Work | Where | Proof | Status |
+|---|---|---|---|
+| Module boundaries | `src`, [standards](ENGINEERING_STANDARDS.md) | `unit/modules.test.ts` | Tested |
+| Categories, brands, colours, sizes of five kinds, size guides, attributes: database and API (D-28, D-38) | `src/catalog`, [sheet](modules/catalog-basics.md) | `auth/catalog.test.ts`, `auth/access.test.ts` | Tested. No panel page before D-12 |
+| Categories not fixed in the code (D-38) | Starter data written once by `starter-data` | `auth/catalog.test.ts`, "starter data" | API: tested. The storefront still shows its own list until package 4 |
+| Buying price out of logs, right `costs.write` (D-39) | `common/redact.ts`, `access/permissions.ts` | `unit/redact.test.ts`, `auth/database.test.ts` | Logs and right: tested. No table holds a buying price yet |
