@@ -10,7 +10,7 @@
 | All tests | `test.cmd`; with the storefront: `test.cmd -Frontend` |
 | Backup, restore | `backup.cmd` (encrypted); `restore.cmd` restores the newest one into a **separate** database. Copies elsewhere, the key, cleaning up: [BACKUP_AND_DISASTER_RECOVERY.md](BACKUP_AND_DISASTER_RECOVERY.md) |
 | Copy of the backup key | `backup-key.cmd -File <path on a USB disk>`. **Do this once**, or a lost PC means lost backups |
-| Self-test of all commands | `powershell -ExecutionPolicy Bypass -File infra\windows\test-environment.ps1`, in an environment of its own under `D:\fesgheli-dev\selftest`. With `-ApiTests`: the test suites there. Several can run at once |
+| Self-test of all commands | `powershell -ExecutionPolicy Bypass -File infra\windows\test-environment.ps1`, in an environment of its own under `D:\fesgheli-dev\selftest`. With `-ApiTests`: the test suites there. One runs at a time on this PC: a second one says so and waits. Every command, its time and its answer are in `commands.log` of the run |
 | Runs left behind | The same script with `-List`, then `-Remove <run id>`. A failed run is kept as evidence |
 | One service only | add `-Only postgres`, `redis`, `api`, `worker`, `storefront` or `infra` |
 
@@ -47,13 +47,22 @@ Fingerprints: `D:\fesgheli-dev\downloads\SHA256SUMS`. PostgreSQL and Garnet limi
 
 ## Working on the API
 
-In `apps/api`: `npm run lint`, `typecheck`, `build`, `test`, `openapi` (rewrites `openapi.json`), `probe:redis` (which Redis commands the running server supports).
+In `apps/api`: `npm run lint`, `typecheck`, `build`, `test`, `openapi` (rewrites `openapi.json`), `probe:redis` (which Redis commands the running server supports; Garnet lacks some).
 Tests use only `fesgheli_test`, with a role that cannot open the development database.
 
 **Signing in locally.** `SMS_PROVIDER=sandbox` sends nothing: codes are written to `D:\fesgheli-dev\config\sms-sandbox.log`. First owner: `node --env-file=D:\fesgheli-dev\config\api.dev.env dist/staff/create-owner-cli.js --email you@example.com --name "Your Name"` in `apps/api`. The configuration refuses the sandbox in production.
 After an update that needs new settings, run `setup`: it adds the missing ones and keeps the others.
 
 A schema change: edit `prisma/schema.prisma`, write the SQL migration **with its grants**, run `setup`, run the tests. The drift test compares both.
+
+## Map keys
+
+`setup` creates `D:\fesgheli-dev\config\map.env` with two empty lines. Fill in what you have and restart the storefront.
+
+| Name | Used for | Secret |
+|---|---|---|
+| `NESHAN_SERVICE_API_KEY` | Address search, in the development server only | Yes: never in Git, never with the prefix `VITE_` |
+| `VITE_NESHAN_MAP_KEY` | Map tiles in the browser | No, every visitor can read it. Limit it to your domain in the Neshan panel |
 
 ## Docker
 

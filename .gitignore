@@ -1,41 +1,74 @@
+# One file for the whole repository. Runtime, data, backups and secrets live in D:\fesgheli-dev, never here.
+
 # Dependencies
 node_modules/
 
-# Build output
+# Build output and generated code
 dist/
 dist-ssr/
 build/
+apps/*/src/generated/
 
-# Environment / secrets
-.env
-.env.*
+# Secrets: settings, keys, copies of the backup key
+.env*
 !.env.example
+*.local
+*.pem
+*.key
+*.p12
+*.pfx
+*.dpapi
+*backup-key*.txt
+backup.env
 
-# Caches & tooling
-.vite/
-*.tsbuildinfo
-.eslintcache
+# Data: databases, backups, uploads, Excel files of the shop
+*.dump
+*.dump.age
+*.dump.age.json
+*.sql.gz
+*.sqlite
+*.db
+/uploads/
+/media/
+/storage/
+/apps/*/uploads/
+/apps/*/media/
+/apps/*/storage/
+*.xlsx
+*.xls
+!apps/*/test/fixtures/*.xlsx
+
+# Tests: evidence of a run stays on the PC or in CI
 coverage/
-.cache/
+front/e2e/artifacts/
+playwright-report/
+test-results/
 
-# Logs & temp
+# Caches
+.cache/
+.vite/
+.eslintcache
+*.tsbuildinfo
+
+# Logs and temporary files
+/logs/
+/apps/*/logs/
+/front/logs/
 *.log
-npm-debug.log*
+*.log.[0-9]*
+*.pid
+*.part
 *.tmp
 *.temp
+*.bak
+*.orig
 
-# OS / editor
+# Operating system and editors
 .DS_Store
 Thumbs.db
 desktop.ini
 .idea/
+.vscode/*
+!.vscode/extensions.json
 *.swp
-
-# Runtime and tooling output
-*.dump
-*.dump.age
-*.dump.age.json
-*.dpapi
-backup.env
-*.pid
-*.part
+*.suo

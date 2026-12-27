@@ -15,7 +15,8 @@ const GAP = '[\\s()._/*\\-\\u2010-\\u2015\\u2212\\u200b-\\u200f\\u202a-\\u202e\\
 const ID = /(?<![\da-f])([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|[\da-f]{64}|[\da-f]{40}|[\da-f]{32})(?![\da-f])/i
 /** Iranian mobile numbers: 09, 98, +98, 0098, "+98 (0)", with or without separators. Without a prefix only as a word of its own that is not an amount. */
 const COMMA_GAP = GAP.replace('[', '[,')
-const PHONE = new RegExp(`(?:(?<!\\d)(?:\\+|00)?98${COMMA_GAP}(?:0${COMMA_GAP})?|(?<!\\d)(?!0\\.\\d{10})0${COMMA_GAP})9(?:${COMMA_GAP}\\d){9}(?!\\d)|(?<![\\da-z-]|\\d\\.)(?=9[0-49])(?!\\d{10}\\s{0,3}(?:(?:rials?|tomans?|irr)(?![a-z])|ریال|تومان))9(?:${GAP}\\d){9}(?!\\d)`, 'gi')
+const phone = (end: string) => new RegExp(`(?:(?<!\\d)(?:\\+|00)?98${COMMA_GAP}(?:0${COMMA_GAP})?|(?<!\\d)(?!0\\.\\d{10})0${COMMA_GAP})9(?:${COMMA_GAP}\\d){9}(?!\\d)|(?<![\\da-z-]|\\d\\.)(?=9[0-49])(?!\\d{10}\\s{0,3}(?:(?:rials?|tomans?|irr)(?![a-z])|ریال|تومان))9(?:${GAP}\\d){9}${end}`, 'gi')
+const LANDLINE = /(?<!\d-?)(?:(?:\+|00)98[ -]?(?:\(0\)[ -]?)?\(?|0)[1-8]\d(?:[ ./()-]{0,3}\d){8}(?!\d)/g // 021 8877 6655
 /** A quoted value may hold escaped quotes, and may itself stand inside quoted JSON. An unquoted one ends at a space or "&". */
 const VALUE = String.raw`\\"(?:\\{3}"|[^"\\\r\n]|\\(?!"))*|"(?:\\.|[^"\\\r\n])*"?|'(?:\\.|[^'\\\r\n])*'?|[^\s&]+|&[^\s&=]+(?=[\s&]|$)`
 const SECRETS: [RegExp, string][] = [
@@ -29,13 +30,14 @@ const SECRETS: [RegExp, string][] = [
   [/(?<![\w-])[\w-]{43}(?![\w-])/g, '[token]'], // our own tokens: 32 random bytes in base64url
   [/[\p{L}\p{N}_.+-]{1,64}@(?:[\p{L}\p{N}-]{1,63}\.){1,8}\p{L}[\p{L}\p{N}-]{1,62}/giu, '[email]'],
 ]
-/** Groups of digits, looked for between the ids only. */
+/** Groups of digits, looked for between the ids only. Phone numbers come before codes: "code sent to 0912 345 6789" must not lose only its first group.
+ * And after them once more: "otp 944269 0912 345 6789" is a code and a number, so before the codes a number without prefix may have no digits behind it. */
 const DIGITS: [RegExp, string][] = [
+  [/(?<!\d)[2-9](?:[ -]?\d){15}(?!\d)/g, '[card]'], // no card starts with 1, but times in microseconds do
+  [phone(`(?!${GAP}\\d)`), '[phone]'], [LANDLINE, '[phone]'],
   [/((?:(?<!\b(?:status|error|exit)\s)\b(?:(?!(?:status|error|exit|reason|bar)_?code)\w{0,30}code|otp|pin)\b|کد|رمز)[^\d\r\n]{0,20})(?<!\w)\d{4,10}(?![\d\w])/gi, '$1[code]'],
   [/(?<![\w-])\d{4,8}(?=\s{1,3}(?:is\s{1,3}(?:your|the\s{1,3}code)\b|کد|رمز))/gi, '[code]'],
-  [/(?<!\d)[2-9](?:[ -]?\d){15}(?!\d)/g, '[card]'], // no card starts with 1, but times in microseconds do
-  [PHONE, '[phone]'],
-  [/(?<!\d-?)(?:(?:\+|00)98[ -]?(?:\(0\)[ -]?)?\(?|0)[1-8]\d(?:[ ./()-]{0,3}\d){8}(?!\d)/g, '[phone]'], // landlines: 021 8877 6655
+  [phone('(?!\\d)'), '[phone]'], [LANDLINE, '[phone]'],
 ]
 const MAX_DEPTH = 6
 

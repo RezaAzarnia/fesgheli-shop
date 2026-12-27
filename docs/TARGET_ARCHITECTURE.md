@@ -1,6 +1,6 @@
 # Target architecture
 
-Status: proposed, awaiting approval. Nothing here is built.
+Status: approved (D-01). Built: the API and worker base, identity and permissions. Not built: every shop module, the admin and `packages/`. Measured state: [ECOMMERCE_AUDIT_FA.md](ECOMMERCE_AUDIT_FA.md).
 
 ## 1. Shape
 
@@ -37,7 +37,6 @@ apps/admin/             admin application
 packages/api-client/    generated from OpenAPI; used by both frontends
 packages/shared/        money, digits, phone, Jalali formatting (pure functions, tested)
 infra/                  compose files, Nginx, backup scripts
-back/                   removed once the Neshan module matches it (Phase 4)
 ```
 
 Each app keeps its own lock file for now; workspaces are reconsidered in Phase 5 ([ADR 0007](adr/0007-standalone-packages.md)). No Nx or Turborepo until build time justifies it.

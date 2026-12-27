@@ -99,6 +99,13 @@ function Get-PortOwner([int]$port) { (Get-NetTCPConnection -State Listen -LocalP
 function Assert-PortFree($n) {
   if (Get-Addresses $Ports.$n) { Die "port $($Ports.$n) for $n is used by process $(Get-PortOwner $Ports.$n), which is not ours. It was left alone. Pick a free port in $PortsFile and run setup again." }
 }
+# The name $test would be hidden by the one of Wait-Until. "Ended by itself" is a fault of the program, "still starting" one of a busy computer. The message says which.
+function Wait-Ready($p, [scriptblock]$ready, [int]$seconds, [string]$what, [string]$log) {
+  if ((Wait-Until { $p.HasExited -or (& $ready) } $seconds) -and -not $p.HasExited) { return }
+  if ($p.HasExited) { Die "$what ended by itself. See $log" }
+  $load = try { (Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average } catch { '?' }
+  Die "$what is still starting after $seconds s (processor $load % busy). See $log"
+}
 function Wait-Until([scriptblock]$test, [int]$seconds) { $t = [Diagnostics.Stopwatch]::StartNew(); while ($t.Elapsed.TotalSeconds -lt $seconds) { if (& $test) { return $true }; Start-Sleep -Milliseconds 200 }; $false }
 # Started through the shell, so the service inherits no handles: otherwise "start | more" would wait for ever.
 function Start-Detached([string]$exe, [string]$argv, [string]$cwd, [hashtable]$vars, [string]$log) {
@@ -197,6 +204,8 @@ function Do-Setup {
   if (Write-NewFile (Join-Path $Cfg 'redis.env') "REDIS_PASSWORD=$r`n") { Say 'generated redis password' }
   $r = (Read-EnvFile 'redis.env').REDIS_PASSWORD
   Write-NewFile (Join-Path $Cfg 'admin.env') "PG_ADMIN_PASSWORD=$(New-Secret)`nPG_BACKUP_PASSWORD=$(New-Secret)`n" | Out-Null
+  # Keys of the map service: filled in by hand. The first one stays on this PC, the second one is public in the browser.
+  Write-NewFile (Join-Path $Cfg 'map.env') "NESHAN_SERVICE_API_KEY=`nVITE_NESHAN_MAP_KEY=`n" | Out-Null
   $i = 0
   foreach ($w in 'dev','test') {
     $h = "127.0.0.1:$($Ports.postgres)/fesgheli_$w"
@@ -287,7 +296,7 @@ function Start-Svc($n) {
     'redis' {
       $p = Start-Detached $RedisExe "--config-import-path `"$Cfg\garnet.conf`"" (Join-Path $Root 'redis\bin') @{ DOTNET_ROOT = (Join-Path $Root 'redis\dotnet'); DOTNET_CLI_TELEMETRY_OPTOUT = '1' } "$Root\redis\logs\stdio"
       [IO.File]::WriteAllText($PidOf.redis, "$($p.Id)", $Utf8)
-      if (-not (Wait-Until { $p.HasExited -or (Invoke-Redis @('PING')) -eq '+PONG' } 25) -or $p.HasExited) { Die "Garnet did not answer. See $Root\redis\logs" }
+      Wait-Ready $p { (Invoke-Redis @('PING')) -eq '+PONG' } 25 'Garnet' "$Root\redis\logs"
       # Garnet 2.2.15 splits a database other than 0 when several connections are the first to open it: each sees only its own keys (ADR 0003).
       # Database 1 (tests) is therefore opened once, by one connection, before anyone else can.
       if ((Invoke-Redis @('SET', 'fes:opened', '1', 'PX', '1000') '1') -ne '+OK') { Die "Garnet database 1 cannot be written. See $Root\redis\logs" }
@@ -296,19 +305,21 @@ function Start-Svc($n) {
       if (-not (Test-Path $ApiJs)) { Die 'the API is not built. Run: npm --prefix apps/api run build' }
       $p = Start-Detached $NodeExe "--env-file=`"$Cfg\api.dev.env`" `"$ApiJs`"" $Api @{} "$Root\logs\api"
       [IO.File]::WriteAllText($PidOf.api, "$($p.Id)", $Utf8)
-      if (-not (Wait-Until { $p.HasExited -or (Get-Http "http://127.0.0.1:$($Ports.api)/health/ready").Code -eq 200 } 25) -or $p.HasExited) { Die "the API is not ready. See $Root\logs\api.out.log" }
+      Wait-Ready $p { (Get-Http "http://127.0.0.1:$($Ports.api)/health/ready").Code -eq 200 } 25 'the API' "$Root\logs\api.out.log"
     }
     'worker' {   # has no port: it is ready when it has registered itself in the database
       if (-not (Test-Path $WorkerJs)) { Die 'the API is not built. Run: npm --prefix apps/api run build' }
       $p = Start-Detached $NodeExe "--env-file=`"$Cfg\api.dev.env`" `"$WorkerJs`"" $Api @{} "$Root\logs\worker"
       [IO.File]::WriteAllText($PidOf.worker, "$($p.Id)", $Utf8)
-      if (-not (Wait-Until { $p.HasExited -or (Test-Worker $p.Id) } 25) -or $p.HasExited) { Die "the worker is not ready. See $Root\logs\worker.out.log" }
+      Wait-Ready $p { Test-Worker $p.Id } 25 'the worker' "$Root\logs\worker.out.log"
     }
     'storefront' {
       if (-not (Test-Path $ViteJs)) { Die 'storefront packages are missing. Run: npm --prefix front ci' }
-      $p = Start-Detached $NodeExe "`"$ViteJs`" --host 127.0.0.1 --port $($Ports.storefront) --strictPort" $Front @{ VITE_CACHE_DIR = (Join-Path $Root 'cache\vite') } "$Root\logs\storefront"
+      $vars = @{ VITE_CACHE_DIR = (Join-Path $Root 'cache\vite') }
+      if (Test-Path (Join-Path $Cfg 'map.env')) { $map = Read-EnvFile 'map.env'; foreach ($k in 'NESHAN_SERVICE_API_KEY','VITE_NESHAN_MAP_KEY') { if ($map.$k) { $vars[$k] = $map.$k } } }
+      $p = Start-Detached $NodeExe "`"$ViteJs`" --host 127.0.0.1 --port $($Ports.storefront) --strictPort" $Front $vars "$Root\logs\storefront"
       [IO.File]::WriteAllText($PidOf.storefront, "$($p.Id)", $Utf8)
-      if (-not (Wait-Until { $p.HasExited -or (Get-Http "http://127.0.0.1:$($Ports.storefront)/").Code -eq 200 } 30) -or $p.HasExited) { Die "the storefront is not ready. See $Root\logs\storefront.err.log" }
+      Wait-Ready $p { (Get-Http "http://127.0.0.1:$($Ports.storefront)/").Code -eq 200 } 30 'the storefront' "$Root\logs\storefront.err.log"
     }
   }
   Say "$n started$(if ($Ports.$n) { " on 127.0.0.1:$($Ports.$n)" })"
@@ -381,44 +392,61 @@ function Initialize-BackupKey {
   $envFile = Join-Path $Cfg 'backup.env'
   if (Test-Path $envFile) {
     if ($KeyFile -and (Get-KeyState) -ne 'ok') {   # brings a copy back
-      $text = Read-BackupKey; $r = Invoke-BackupTool 'check-key' '-' @{} $text; if ($r.Code) { Die "$($r.Err)".Trim() }
-      $p = $text | ConvertFrom-Json; New-Item -ItemType Directory -Force $KeyDir | Out-Null; Set-PrivateAcl $KeyDir
-      if (Test-Path $KeyPath) { Rename-Item $KeyPath ('key-unusable-{0}.dpapi' -f (Get-Date -Format 'yyyyMMddHHmmss')) }
+      $text = Read-BackupKey; $p = Read-KeyPack $text; $r = Invoke-BackupTool 'check-key' '-' @{} $text; if ($r.Code) { Die "$($r.Err)".Trim() }
+      New-Item -ItemType Directory -Force $KeyDir | Out-Null; Set-PrivateAcl $KeyDir
+      if (Test-Path $KeyPath) { Move-StaleKey }
       Save-BackupKey ([ordered]@{ identity = $p.identity; recipient = $p.recipient; macKey = $p.macKey } | ConvertTo-Json -Compress); Say 'the key of the backups is back on this PC'
+    } elseif ($KeyFile) {   # never without a word: the owner would believe that the other key is in use
+      $text = Read-BackupKey
+      if ((Read-KeyPack $text).recipient -cne (Read-EnvFile 'backup.env').BACKUP_RECIPIENT) { Die 'this PC already makes its backups for another key. Nothing was changed. To open an old backup: restore.cmd -File <backup> -KeyFile <path>' }
+      if ((Invoke-BackupTool 'check-key' '-' @{} $text).Code) { Die 'this copy names the key of this PC but does not open its backups. Do not rely on it. Make a new one: backup-key.cmd -File <path on a USB disk>' }
+      Say 'this PC already uses the key from the copy'
     } elseif (-not (Test-Path $KeyPath)) { Say "warning: the key that opens the backups is not on this PC ($KeyPath). Bring it back from a copy: setup.cmd -KeyFile <path>" }
     return
   }
   # Never a second key by accident: older backups could then no longer be opened. The file is made again from the key.
-  if (Test-Path $KeyPath) {
+  $stale = (Test-Path $KeyPath) -and $null -eq (Open-StoredKey)   # of another Windows user, or damaged: it opens nothing here
+  if ((Test-Path $KeyPath) -and -not ($KeyFile -and $stale)) {
     if ($KeyFile) { Die "$KeyPath exists, but $envFile is missing. Run setup without -KeyFile: it makes the file again from the key on this PC" }
-    $pack = Read-BackupKey | ConvertFrom-Json
+    $pack = Read-KeyPack (Read-BackupKey)
     Write-NewFile $envFile "BACKUP_RECIPIENT=$($pack.recipient)`nBACKUP_MAC_KEY=$($pack.macKey)`n" | Out-Null; Say "made $envFile again from the key of the backups"; return
   }
   if ($KeyFile) {   # a new PC goes on with the key of the old one
-    $p = Read-BackupKey | ConvertFrom-Json; $made = [ordered]@{ identity = $p.identity; recipient = $p.recipient; macKey = $p.macKey } | ConvertTo-Json -Compress
+    $p = Read-KeyPack (Read-BackupKey); $made = [ordered]@{ identity = $p.identity; recipient = $p.recipient; macKey = $p.macKey } | ConvertTo-Json -Compress
     $r = Invoke-Native $NodeExe @($BackupTool, 'check-key') @{ AGE = $Age; BACKUP_RECIPIENT = "$($p.recipient)"; BACKUP_MAC_KEY = "$($p.macKey)" } $Root $made -Capture; if ($r.Code) { Die "this copy of the key is not usable: $($r.Err)" }
   } else {
     $r = Invoke-Native $NodeExe @($BackupTool, 'keygen') @{ AGE = $Age } $Root -Capture; if ($r.Code) { Die "no key for the backups: $($r.Err)" }
     $made = $r.Out.Trim()
   }
-  $pack = $made | ConvertFrom-Json
+  $pack = Read-KeyPack $made
   New-Item -ItemType Directory -Force $KeyDir | Out-Null; Set-PrivateAcl $KeyDir
+  if ($stale) { Move-StaleKey }
   Save-BackupKey $made
   Write-NewFile $envFile "BACKUP_RECIPIENT=$($pack.recipient)`nBACKUP_MAC_KEY=$($pack.macKey)`n" | Out-Null
-  if ($KeyFile) { Say 'this PC uses the key from the copy'; return }
+  if ($KeyFile) { Say 'this PC uses the key from the copy. Only an old backup shows that nothing in it was changed: try restore.cmd -File <old backup>'; return }
   Say "generated the key of the backups. Keep a copy outside this PC: backup-key.cmd -File <path on a USB disk>"
+}
+function Move-StaleKey { Rename-Item $KeyPath ('key-unusable-{0}.dpapi' -f (Get-Date -Format 'yyyyMMddHHmmss')) }
+# $null if this Windows user cannot open it.
+function Open-StoredKey {
+  Add-Type -AssemblyName System.Security
+  try { [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($KeyPath), $null, 'CurrentUser')) } catch { $null }
+}
+# The only place that takes a key apart. The message of ConvertFrom-Json repeats its input, which here is the private key: it is never shown.
+function Read-KeyPack([string]$text) {
+  $p = try { $text | ConvertFrom-Json } catch { $null }
+  if ("$($p.identity)" -cnotmatch '^AGE-SECRET-KEY-[0-9A-Z-]+$' -or "$($p.recipient)" -cnotmatch '^age1[0-9a-z]{58,4000}$' -or "$($p.macKey)" -cnotmatch '^[0-9a-f]{64}$') { Die 'this key of the backups is damaged or not complete. Nothing was changed. Use another copy of it' }
+  $p
 }
 function Read-BackupKey {
   if ($KeyFile) { if (-not (Test-Path -LiteralPath $KeyFile)) { Die "missing $KeyFile" }; return [IO.File]::ReadAllText((Resolve-Path -LiteralPath $KeyFile).Path).Trim() }
   if (-not (Test-Path $KeyPath)) { Die "the key that opens the backups is not on this PC ($KeyPath). Use a copy: -KeyFile <path>" }
-  Add-Type -AssemblyName System.Security
-  try { [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($KeyPath), $null, 'CurrentUser')) } catch { Die 'the key of the backups was made by another Windows user, or is damaged. Use a copy: -KeyFile <path>' }
+  $k = Open-StoredKey; if ($null -ne $k) { $k } else { Die 'the key of the backups was made by another Windows user, or is damaged. Use a copy: -KeyFile <path>' }
 }
 # 'ok', 'missing' or the reason why the key on this PC does not open the backups that are made here.
 function Get-KeyState {
   if (-not (Test-Path $KeyPath)) { return 'missing' }
-  Add-Type -AssemblyName System.Security
-  try { $k = [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($KeyPath), $null, 'CurrentUser')) } catch { return 'it was made by another Windows user, or is damaged' }
+  $k = Open-StoredKey; if ($null -eq $k) { return 'it was made by another Windows user, or is damaged' }
   $r = Invoke-BackupTool 'check-key' '-' @{} $k; if ($r.Code) { "$($r.Err)".Trim() } else { 'ok' }
 }
 # The number of the physical disk: C:, D: and E: are often parts of one. Empty if Windows does not say.
@@ -444,7 +472,7 @@ function Do-BackupKey {   # the copy is readable by whoever holds it: it belongs
   if (-not (Test-Path -LiteralPath (Split-Path $to) -PathType Container)) { Die "missing folder: $(Split-Path $to)" }
   if (-not $SameDisk -and (Test-SameDisk $to)) { Die "$to is on the physical disk that holds the backups, even if its letter is another one. If that disk fails, both are gone. Use a USB disk, or add -SameDisk if you know what you do" }
   $near = Find-OnSameDisk (Split-Path $to) { $_.Name -like '*.dump.age' }; if ($near) { Die "a backup lies on the same place ($($near.FullName)). Whoever finds it would have both: choose another disk" }
-  $p = Read-BackupKey | ConvertFrom-Json
+  $p = Read-KeyPack (Read-BackupKey)
   # With the second key a restored database is also usable: the second factors of the staff are encrypted with it.
   $data = if ($KeyFile) { "$($p.dataEncryptionKey)" } else { Get-DataKey }   # a copy of a copy keeps what belongs to its backups
   if (-not $data) { Die 'DATA_ENCRYPTION_KEY is missing: without it a restored database is not fully usable. Nothing was written' }
@@ -517,7 +545,7 @@ function Do-Restore {
   Say "rows: $(Invoke-Sql $tmp $CountSql)"
   $mark = if ($sealed) { "$(($r.Out | ConvertFrom-Json).dataKey)" } else { '' }; $newKey = $null
   if ($mark -and $mark -cne (Get-DataKeyMark (Get-DataKey))) {
-    $k = "$(($key | ConvertFrom-Json).dataEncryptionKey)"; if ((Get-DataKeyMark $k) -ceq $mark) { $newKey = $k }
+    $k = "$((Read-KeyPack $key).dataEncryptionKey)"; if ((Get-DataKeyMark $k) -ceq $mark) { $newKey = $k }
     Say $(if ($newKey) { 'this backup needs the DATA_ENCRYPTION_KEY from the copy of the key. -IntoDev puts it into the settings' } else { 'WARNING: this backup was made with another DATA_ENCRYPTION_KEY. Staff cannot use their second factor until it is in config\api.dev.env' })
   }
   if (-not $IntoDev) { Say 'the development database was not touched. Add -IntoDev to replace it.'; return }

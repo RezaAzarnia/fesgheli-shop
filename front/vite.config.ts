@@ -1,22 +1,8 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
-import fs from 'node:fs'
-import path from 'node:path'
 
-function getNeshanServiceKey(): string {
-  if (process.env.NESHAN_SERVICE_API_KEY) return process.env.NESHAN_SERVICE_API_KEY.trim()
-  const envFiles = [
-    path.resolve(import.meta.dirname, '../back/.env.local'),
-    path.resolve(import.meta.dirname, '../back/.env'),
-  ]
-  for (const f of envFiles) {
-    if (fs.existsSync(f)) {
-      const match = fs.readFileSync(f, 'utf8').match(/^[ \t]*NESHAN_SERVICE_API_KEY[ \t]*=[ \t]*([^\r\n#]*)/m)
-      if (match && match[1] && match[1].trim()) return match[1].trim()
-    }
-  }
-  return ''
-}
+// Only from the environment. fesgheli.ps1 reads it from config\map.env, outside the repository (docs/LOCAL_DEVELOPMENT.md).
+const getNeshanServiceKey = () => (process.env.NESHAN_SERVICE_API_KEY ?? '').trim()
 
 /**
  * Built-in secure proxy middleware for Neshan Maps Platform Geocoding in dev mode.
@@ -46,7 +32,7 @@ function neshanDevProxyPlugin() {
           if (!neshanKey) {
             res.statusCode = 500
             res.setHeader('Content-Type', 'application/json')
-            res.end(JSON.stringify({ status: 'ERROR', message: 'NESHAN_SERVICE_API_KEY not configured in back/.env.local' }))
+            res.end(JSON.stringify({ status: 'ERROR', message: 'NESHAN_SERVICE_API_KEY is not set' }))
             return
           }
 
@@ -113,7 +99,7 @@ function neshanDevProxyPlugin() {
           if (!neshanKey) {
             res.statusCode = 500
             res.setHeader('Content-Type', 'application/json')
-            res.end(JSON.stringify({ status: 'ERROR', message: 'NESHAN_SERVICE_API_KEY not configured in back/.env.local' }))
+            res.end(JSON.stringify({ status: 'ERROR', message: 'NESHAN_SERVICE_API_KEY is not set' }))
             return
           }
 

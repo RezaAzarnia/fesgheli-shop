@@ -22,7 +22,8 @@ The **development** backup exists and is tested. The **production** plan uses th
 2. `restore.cmd -KeyFile X:\fesgheli-backup-key.txt` proves that the copy works.
 3. Backups go to **another** disk. Both commands refuse a place where they find the other one, in the folder or the first levels of the disk.
 
-Every backup and `health.cmd` check that the key on this PC still fits. If it is missing, `-Prune` removes nothing. `setup.cmd -KeyFile X:\fesgheli-backup-key.txt` brings it back.
+Every backup and `health.cmd` check that the key on this PC still fits. If it is missing, `-Prune` removes nothing. `setup.cmd -KeyFile X:\fesgheli-backup-key.txt` brings it back. An unreadable old key file is kept as `key-unusable-*`.
+A damaged copy is refused without showing any of it. A PC that already uses another key refuses the copy and says so. A copy whose signing part was changed but still looks right is only found by restoring an older backup: step 2 does that.
 
 **If this PC or Windows profile is lost and no copy exists, no backup can ever be opened.** On a new PC: install as in [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md), but run `setup.cmd -KeyFile <copy>`; then `restore.cmd -File <file> -KeyFile <copy> -IntoDev`.
 `-IntoDev` then also puts the right `DATA_ENCRYPTION_KEY` into the settings.

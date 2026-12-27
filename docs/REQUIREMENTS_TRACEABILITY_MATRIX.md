@@ -1,7 +1,7 @@
 # Requirements traceability
 
 Each requirement of the owner's phase message, where it is built and what proves it. Status words: [ENGINEERING_COMPLIANCE_MATRIX.md](ENGINEERING_COMPLIANCE_MATRIX.md).
-Phase 2 rows with "CI" also passed in [run 13](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/51998374484) on `4d7d698`.
+Phase 2 rows with "CI" also passed in [run 15](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/52061791703) on `178ac20`.
 "External" means it needs GitHub, Docker or a provider that this PC does not have.
 
 ## Phase 1.1
@@ -11,15 +11,15 @@ Phase 2 rows with "CI" also passed in [run 13](https://github.com/RezaAzarnia/fe
 | P1.1-01 | Checkpoint before the work, Phase 1 marked as locally verified | Tag `checkpoint/phase-1`, [roadmap](DEVELOPMENT_ROADMAP.md) | `git tag` | Tested |
 | P1.1-02 | Repository on drive D | `D:\FESGHELI\fesgheli-shop` | 1090 of 1090 files equal by hash, `git fsck` clean, all tests from the new place | Tested |
 | P1.1-04 | Choose a job queue by comparison and tests | [ADR 0004](adr/0004-background-jobs.md) | Trial of three options | Tested |
-| P1.1-05 | Job engineering: retry, timeout, dead letters, duplicates, shutdown, crash | `src/jobs`, [document](BACKGROUND_JOB_ARCHITECTURE.md) | `test/jobs`, 17 tests | Tested |
+| P1.1-05 | Job engineering: retry, timeout, dead letters, duplicates, shutdown, crash | `src/jobs`, [document](BACKGROUND_JOB_ARCHITECTURE.md) | `test/jobs`, 37 tests | Tested |
 | P1.1-06 | Garnet only for what is proven, defined outage behaviour | [ADR 0003](adr/0003-garnet-in-development.md) | `test/redis`, 19 tests; `limits.test.ts` | Tested |
-| P1.1-06b | Same tests on real Redis | `ci.yml` | Passed in CI run 8 on `fa739f9` | Independently Verified |
+| P1.1-06b | Same tests on real Redis | `ci.yml` | CI run 8 on `fa739f9`, again in run 15 on `178ac20` | Independently Verified |
 | P1.1-07 | Private repository, secret and history scan, real CI run | `ci.yml`, `check-secrets.mjs` | Repository is private; scans clean; gate proven red and green in CI | Independently Verified |
-| P1.1-08 | Docker build and compose start tested | `Dockerfile`, `infra/docker` | Passed in CI run 8 on `fa739f9` | Independently Verified |
+| P1.1-08 | Docker build and compose start tested | `Dockerfile`, `infra/docker` | CI run 8 on `fa739f9`, again in run 15 on `178ac20` | Independently Verified |
 | P1.1-09 | Backup and disaster recovery policy | [Document](BACKUP_AND_DISASTER_RECOVERY.md) | See P2-21 | Partially Implemented, decision D-22 |
-| P1.1-10 | Old map server assessed and isolated | `back/server.mjs` | Crash reproduced, then fixed; nothing uses it | Tested, decision D-21 |
+| P1.1-10 | Old map server assessed and isolated | Removed on 2026-12-27, D-21 | Crash reproduced and fixed before the removal; nothing used it | Closed |
 | P1.1-11 | Permanent rules for agents | `CLAUDE.md`, `AGENTS.md` | Files | Implemented |
-| P1.1-13 | Quality gate, independent review | [Report](PHASE_1_1_REPORT_FA.md) | Review by a second agent without the author's notes | Tested |
+| P1.1-13 | Quality gate, independent review | [Report](archive/PHASE_1_1_REPORT_FA.md) | Review by a second agent without the author's notes | Tested |
 
 ## Phase 2
 
@@ -47,8 +47,12 @@ Paths are inside `apps/api`; tests inside `apps/api/test`.
 | P2-17 | Privacy and retention | [DATA_RETENTION_POLICY.md](DATA_RETENTION_POLICY.md) | Session cleanup | Partially Implemented, D-23 |
 | P2-18 | End-to-end test in a browser | None: no screen uses the API yet | HTTP journeys with cookies, Origin and CSRF token | Planned for Phases 5 and 6 |
 | P2-20 | Strangers cannot keep customers or staff out | Unconfirmed budget, puzzle, known browsers, reserve ([ADR 0008](adr/0008-sms-abuse.md)) | `auth/sms-abuse.test.ts`, `auth/customer.test.ts`, `auth/staff.test.ts` | Independently Verified (CI); the risk that remains needs the owner, D-24 |
-| P2-21 | Backups encrypted, key kept elsewhere | `infra/backup`, `fesgheli.ps1`, [ADR 0009](adr/0009-encrypted-backups.md) | `infra/backup/check.sh`, `test-environment.ps1` | Independently Verified (CI); second place open, D-22 |
+| P2-21 | Backups encrypted, key kept elsewhere | `infra/backup`, `fesgheli.ps1`, [ADR 0009](adr/0009-encrypted-backups.md) | `infra/backup/check.sh`, `test-environment.ps1` | Independently Verified (CI); second place open, D-22; repairs after the merge wait in `fix/post-merge-closure`, D-26 |
 | P2-22 | Only listed proxies are believed; no unsafe start in production | `common/proxy.ts`, `config/env.ts` | `security/proxy.test.ts`, `unit/env.test.ts`, real Nginx in `infra/docker/check.sh` | Independently Verified (CI) |
 | P2-23 | A sensitive job never runs again by itself, and is never lost | `jobs/job-queue.ts`, `jobs/repair.ts` | `jobs/failure.test.ts` | Independently Verified (CI); first use in Phase 4 |
 | P2-24 | Security rules of the same version every time | `infra/semgrep` | Planted faults are found; 121 rules, 156 files | Independently Verified (CI) |
-| P2-19 | Same tests on real Redis, in CI and in Docker | `ci.yml`, `infra/docker` | 649 API tests on Redis 8.2 and PostgreSQL 18.7; 10 Docker checks | Independently Verified |
+| P2-19 | Same tests on real Redis, in CI and in Docker | `ci.yml`, `infra/docker` | 651 API tests on Redis 8.2 and PostgreSQL 18.7; 10 Docker checks | Independently Verified |
+
+## Phase 3
+
+Planned, nothing is built. Requirements P3-01 to P3-18 and their acceptance tests: [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md). Their rows are added here with the work.

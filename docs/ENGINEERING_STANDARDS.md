@@ -67,5 +67,6 @@ Each rule came from a real fault. The last column is what stops it from coming b
 | Sensitive jobs | A failed job that moves money, goods or messages starts again only by a person's decision | `jobs/failure.test.ts` |
 | Test isolation | One run per test database. A test closes the workers and connections it opened. Tests share no counters, keys or accounts | `test/helpers/one-run.ts`, key prefix per app |
 | Test stability | A test that fails sometimes is a fault to be explained, in the test, the code or a tool. A longer time limit or a retry is not an explanation | Repeated runs, recorded in the phase report |
+| One heavy run at a time | On one PC, suites that start servers wait for each other. An overloaded PC reaches time limits that say nothing about the code. A failed check shows its last command, and its answer is kept. Fixed ports lie below 49152: above it Windows gives them to outgoing connections | `test-environment.ps1` |
 | Branch governance, pull request review, quality gates | [GIT_WORKFLOW.md](GIT_WORKFLOW.md) | CI, ruleset when the GitHub plan allows it |
 | Evidence-based phase closure | A phase is closed by the owner, on logs of runs of the exact commit. "Green" without reading the logs is not evidence | [DEFINITION_OF_DONE.md](DEFINITION_OF_DONE.md) |

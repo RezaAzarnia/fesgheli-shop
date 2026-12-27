@@ -8,7 +8,7 @@
 >
 > متن زیر گزارش اولیه است. این موارد پس از آن تغییر کرد:
 >
-> - پایگاه داده از ۶۰ جدول به ۵۶ جدول رسید و ۸ جدول به نسخه‌های بعد رفت: [بازبینی جدول‌ها](DATABASE_REVIEW_FA.md)
+> - پایگاه داده از ۶۰ جدول به ۵۶ جدول رسید و ۸ جدول به نسخه‌های بعد رفت: [بازبینی جدول‌ها](../DATABASE_REVIEW_FA.md)
 > - همه‌ی ۲۲ بخش پنل طراحی شد. مسیر خرید مشتری هم نمونه‌ی طراحی دارد: `prototypes/storefront-shop/index.html`
 > - خطای منوی موبایل رفع شد و تست جریان‌ها به ۴۵ از ۴۵ رسید.
 > - کد بلااستفاده‌ی پارسی‌مپ حذف شد.
@@ -193,13 +193,13 @@
 
 - [بررسی پروژه](PROJECT_AUDIT.md)
 - [وضعیت فعلی](CURRENT_STATE_REPORT.md)
-- [معماری هدف](TARGET_ARCHITECTURE.md)
-- [طراحی پایگاه داده](DATABASE_DESIGN.md)
-- [قرارداد API](API_CONTRACT_PLAN.md)
-- [بخش‌های پنل](ADMIN_MODULES.md)
-- [سیستم طراحی پنل](ADMIN_UI_DESIGN_SYSTEM.md)
-- [برنامه‌ی بهبود سایت](STOREFRONT_UI_IMPROVEMENT_PLAN.md)
-- [معماری امنیت](SECURITY_ARCHITECTURE.md)
-- [مدل تهدید](THREAT_MODEL.md)
-- [نقشه‌ی راه](DEVELOPMENT_ROADMAP.md)
-- [برنامه‌ی تست و پذیرش](TESTING_AND_ACCEPTANCE_PLAN.md)
+- [معماری هدف](../TARGET_ARCHITECTURE.md)
+- [طراحی پایگاه داده](../DATABASE_DESIGN.md)
+- [قرارداد API](../API_CONTRACT_PLAN.md)
+- [بخش‌های پنل](../ADMIN_MODULES.md)
+- [سیستم طراحی پنل](../ADMIN_UI_DESIGN_SYSTEM.md)
+- [برنامه‌ی بهبود سایت](../STOREFRONT_UI_IMPROVEMENT_PLAN.md)
+- [معماری امنیت](../SECURITY_ARCHITECTURE.md)
+- [مدل تهدید](../THREAT_MODEL.md)
+- [نقشه‌ی راه](../DEVELOPMENT_ROADMAP.md)
+- [برنامه‌ی تست و پذیرش](../TESTING_AND_ACCEPTANCE_PLAN.md)

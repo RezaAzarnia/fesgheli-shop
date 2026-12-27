@@ -107,6 +107,7 @@ async function readPack() {
   return pack
 }
 async function checkKey() {
+  macKey() // its form too: a backup would only fail later
   const pack = await readPack(), g = run(join(dirname(age()), `age-keygen${exe}`), ['-y'], ['pipe', 'pipe']), out = text(g.p.stdout)
   g.p.stdin.on('error', () => undefined).end(`${pack.identity}\n`)
   await g.done

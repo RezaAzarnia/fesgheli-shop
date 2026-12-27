@@ -15,6 +15,7 @@ describe('redaction', () => {
     ['order FES-100286', 'order FES-100286'],
     ['to a@b.c.d.e.f.g.example', 'to [email]'], ['to ali@فروشگاه.ایران now', 'to [email] now'], ['علی@example.com', '[email]'], ['a@xn--mgba3a4f16a.xn--mgba3a4f16a', '[email]'],
     ['call 02188776655', 'call [phone]'], ['call ۰۲۱-۸۸۷۷ ۶۶۵۵', 'call [phone]'], ['+98 21 8877 6655', '[phone]'], ['0912*3456789', '[phone]'],
+    ['code sent to 0912 345 6789', 'code sent to [phone]'], ['otp for 0912345678 9', 'otp for [phone]'], ['otp for 9123 456789', 'otp for [phone]'], ['otp 944269 0912 345 6789', 'otp [code] [phone]'], ['code 123456-021 8877 6655', 'code [code]-[phone]'], ['otp 123456 021 8877 6655', 'otp [code] [phone]'], ['code sent to 0098912345 6789', 'code sent to [phone]'], ['code 123456 for 09123456789', 'code [code] for [phone]'], ['کد به ۰۹۱۲ ۳۴۵ ۶۷۸۹ رفت', 'کد به [phone] رفت'],
     ['code=1234567890', 'code=[code]'], ['ratio 0.2188776655', 'ratio 0.2188776655'],
     ['021/8877/6655', '[phone]'], ['tel-02188776655', 'tel-[phone]'], ['+98 (21) 88776655', '[phone]'], ['(021) 8877.6655', '([phone]'], ['021 (8877) 6655', '[phone]'],
     ['2026-07-26 1234567', '2026-07-26 1234567'], ['05/01/2026 123', '05/01/2026 123'], ['05.01.2026 1234', '05.01.2026 1234'],

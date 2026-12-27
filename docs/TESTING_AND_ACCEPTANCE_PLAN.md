@@ -109,8 +109,8 @@ Coverage is reported but is not a goal by itself; pricing, stock, payment and pe
 | Homepage prototype | Built |
 | Shopping path prototype | Built; 50 automatic checks passed |
 | Database review | At that time 56 + 8 tables, 25 checks. Now 60 + 5 and 28 checks |
-| Development PC check and install plan | [DEV_ENVIRONMENT_FA.md](DEV_ENVIRONMENT_FA.md) |
-| Persian report | [PHASE_0_REPORT_FA.md](PHASE_0_REPORT_FA.md) |
+| Development PC check and install plan | [DEV_ENVIRONMENT_FA.md](archive/DEV_ENVIRONMENT_FA.md) |
+| Persian report | [PHASE_0_REPORT_FA.md](archive/PHASE_0_REPORT_FA.md) |
 | Baseline tag and separate branch | `baseline/pre-phase-0`, `phase-0/audit-and-architecture` |
 | Existing application code | Two approved changes: F-01 fix and Parsimap removal |
 | Owner approval | Conditional; prototypes and install plan **pending** |
