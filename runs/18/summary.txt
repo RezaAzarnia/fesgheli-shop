@@ -1,0 +1,8 @@
+https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/52075055671
+fix/post-merge-closure 42591fc0f997867295b2f1d7713947370bdfe9fc
+secrets: success
+static-analysis: success
+api: success
+storefront: success
+docker: success
+windows-scripts: success
