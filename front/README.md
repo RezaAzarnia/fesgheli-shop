@@ -8,6 +8,7 @@ React 19 + TypeScript + Vite 8 implementation of the approved Google Stitch desi
 ```bash
 npm install
 npm run dev          # http://localhost:5173  (add --host 127.0.0.1 if localhost resolves to ::1 only)
+                     # address search needs NESHAN_SERVICE_API_KEY; D:\fesgheli-dev\scripts\start.cmd sets it from config\map.env
 npm run build        # type-check + production build into dist/
 npm run preview      # serve dist/
 npm run lint         # oxlint
@@ -66,4 +67,4 @@ State persists in `localStorage` (`fesgholi:*` keys). Clear site data to reset t
 - Promo codes: `GHAN1403`, `NOOR1403` (50,000 Toman).
 - Contact form and newsletter only show a confirmation.
 
-See `../docs/` for the UI inventory, routes map, asset report and visual QA notes.
+See `../docs/archive/` for the UI inventory, routes map, asset report and visual QA notes.

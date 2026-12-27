@@ -51,7 +51,7 @@ flowchart LR
 | T-22 | Session theft | L | H | HttpOnly, no tokens in storage, revocation | Cookie flags test |
 | T-23 | Secret in Git, bundle or logs | M | H | Scanning, redaction, bundle check | CI scan |
 | T-24 | Vulnerable or hostile package | M | H | Lockfile, scan, few dependencies, install scripts reviewed | CI |
-| T-25 | Crash or overload by crafted requests (today: S-06) | H | M | Central error handling, size and time limits, health restart | Malformed request set |
+| T-25 | Crash or overload by crafted requests (S-06, in the map server, went with it) | H | M | Central error handling, size and time limits, health restart | Malformed request set |
 | T-26 | Using our map key for free | M | L | Session, limits, cache, quota | Limit test |
 | T-27 | Data loss or ransomware | L | H | Offsite, versioned backups, restore tests | Restore drill |
 | T-28 | Denying an action | M | M | Append-only audit and history | UPDATE refused by the database |

@@ -73,7 +73,7 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 | D-23 | Legal retention of orders, payments and customer data | Ask your accountant and lawyer; nothing is deleted until then | Launch |
 | D-24 | Protection of the SMS budget | **Done:** own puzzle, hourly budget ([ADR 0008](adr/0008-sms-abuse.md)). **Open, not accepted:** many addresses together can still use up the shop's budget, [THREAT_MODEL.md](THREAT_MODEL.md), section 5 | Real SMS |
 | D-25 | Lockout of one chosen phone number for a day | **Open, not accepted:** [THREAT_MODEL.md](THREAT_MODEL.md), section 5 | Real SMS |
-| D-26 | Independent review of the last P3 corrections of Phase 2 (`89c81b2`, `353ea97`) | **Reviewed on 2026-12-27:** no P0 or P1. Two P2 and several P3 repaired in `fix/post-merge-closure` ([report](PHASE_2_REPORT_FA.md), section 10). **Open** until the repairs are proven by CI, merged, and accepted by the owner | Real SMS, launch |
+| D-26 | Independent review of the last P3 corrections of Phase 2 (`89c81b2`, `353ea97`) | **Reviewed on 2026-12-27:** no P0 or P1. Two P2 and several P3 repaired ([report](PHASE_2_REPORT_FA.md), section 10), merged with `d540b89`, CI run 19 green. **Open** until the owner accepts them | Real SMS, launch |
 | D-03 | Brand spelling | **Fesgheli, pending final confirmation.** Kept in one setting | Launch |
 | D-04 | Remove unused Parsimap code | **Done** after checking dependencies | |
 | D-05 | People and their roles, second owner | Two owners. Eight roles as in [PERMISSION_MATRIX.md](PERMISSION_MATRIX.md); check what each may do | Phase 5, launch |

@@ -17,7 +17,7 @@ const EXPECTED = [
 const REQUIRED = {
   secrets: ['git /repo --redact --no-banner 2>&1 | tee', 'node scripts/check-secrets.mjs 2>&1 | tee', '[ -z "$bad" ]'],
   'static-analysis': ['bash infra/semgrep/scan.sh 2>&1 | tee', '(node scripts/check-ci.mjs --self-test && node scripts/check-ci.mjs) 2>&1 | tee', 'rhysd/actionlint:', 'config --exit-code 1 --severity HIGH,CRITICAL'],
-  api: ['(npm run build && npm run lint && npm run typecheck) 2>&1 | tee', '(npm run migrate && npm run migrate) 2>&1 | tee', 'run: npm run check:schema 2>&1 | tee', 'run: npx vitest run --reporter=verbose 2>&1 | tee', "grep -E '^ *Tests .*(skipped|todo)'", 'run: bash infra/backup/check.sh 2>&1 | tee', 'npm run openapi && git diff --exit-code openapi.json', '          npm audit --audit-level=high 2>&1 | tee'],
+  api: ['(npm run build && npm run lint && npm run typecheck) 2>&1 | tee', '(npm run migrate && npm run migrate) 2>&1 | tee', 'run: npm run check:schema 2>&1 | tee', 'run: npm run probe:redis -- --strict 2>&1 | tee', 'run: npx vitest run --reporter=verbose 2>&1 | tee', "grep -E '^ *Tests .*(skipped|todo)'", 'run: bash infra/backup/check.sh 2>&1 | tee', 'npm run openapi && git diff --exit-code openapi.json', '          npm audit --audit-level=high 2>&1 | tee'],
   storefront: ['(npm run lint && npm run build && npm audit --audit-level=high) 2>&1 | tee', '(npm run test:smoke && npm run test:routes && npm run test:e2e) 2>&1 | tee'],
   docker: ['run: bash infra/docker/check.sh 2>&1 | tee', '--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1'],
   'windows-scripts': ['-File infra/windows/test-run-scope.ps1 2>&1 | tee', 'exit $bad'],
@@ -136,7 +136,7 @@ if (process.argv.includes('--self-test')) {
     'a failure inside [ ]': add('[ -z "$(npm test)" ]'), 'a failure inside export': add('export A=$(npm test)'), 'a failure inside case': add('case $(npm test) in *) echo x;; esac'),
     'a failure before && at the end of a loop': add('for i in 1; do\n            npm test && npm run x\n          done\n          echo end'),
     'find -exec': add('find . -exec npm test \\;'), 'sh -c with two commands': add('sh -c "npm test; echo x"'), 'exit 0 with more spaces': add('npm test; exit  0'), 'a bare exit': add('exit'), 'exit with a quoted 0': add('exit "0"'), 'exit with a sum': add('exit $((0))'), 'exec true': add('exec true'),
-    'tests only listed': good.replace('npx vitest run --reporter', 'npx vitest list --reporter'), 'a check replaced by echo': good.replace('bash infra/backup/check.sh', 'echo fine'),
+    'tests only listed': good.replace('npx vitest run --reporter', 'npx vitest list --reporter'), 'a check replaced by echo': good.replace('bash infra/backup/check.sh', 'echo fine'), 'a Redis check that no longer fails': good.replace(' -- --strict', ''),
   })
   let bad = problems(good).length
   const sh = readFileSync(new URL('infra/backup/check.sh', root), 'utf8').replace(/\r\n/g, '\n')

@@ -6,7 +6,8 @@ node_modules/
 # Build output and generated code
 dist/
 dist-ssr/
-build/
+/apps/*/build/
+/front/build/
 apps/*/src/generated/
 
 # Secrets: settings, keys, copies of the backup key
@@ -19,7 +20,8 @@ apps/*/src/generated/
 *.pfx
 *.dpapi
 *backup-key*.txt
-backup.env
+*.env
+garnet.conf
 
 # Data: databases, backups, uploads, Excel files of the shop
 *.dump
@@ -36,7 +38,8 @@ backup.env
 /apps/*/storage/
 *.xlsx
 *.xls
-!apps/*/test/fixtures/*.xlsx
+!apps/*/test/**/*.xlsx
+!apps/*/public/**/*.xlsx
 
 # Tests: evidence of a run stays on the PC or in CI
 coverage/
