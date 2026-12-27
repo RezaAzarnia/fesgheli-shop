@@ -70,5 +70,13 @@ describe('redaction', () => {
     expect(redact(Object.assign(new Error('x'), { message: { a: 1 } }))).toMatchObject({ message: '[object Object]' })
     expect(redact(new AggregateError([new Error('first 09123456789'), new Error('second')], 'all'))).toMatchObject({ errors: [{ message: 'first [phone]' }, { message: 'second' }] })
   })
+  it('hides buying prices: by key, and in the row PostgreSQL repeats', () => {
+    const out = JSON.stringify(redact({ costIrr: 7654321, cost_irr: 7654321n, change: { unitCost: '7654321' }, detail: 'Failing row contains (a, 7654321)', price: 9900000 }))
+    expect(out).not.toContain('7654321'); expect(out).toContain('9900000')
+    const e = Object.assign(new Error('new row violates check constraint'), { detail: 'Failing row contains (1, سرهمی, 7654321, (x), 5).', code: '23514' })
+    expect(JSON.stringify(redact(new Error('failed', { cause: e })))).not.toContain('7654321')
+    expect(redactText('DETAIL:  Failing row contains (1, a) b\nsecond line, 7654321).')).toBe('DETAIL:  Failing row contains [redacted]')
+    expect(redact({ detail: 'Key (slug)=(x) already exists' })).toEqual({ detail: 'Key (slug)=(x) already exists' })
+  })
   it('survives circular objects', () => { const a: Record<string, unknown> = {}; a['a'] = a; expect(() => JSON.stringify(redact(a))).not.toThrow() })
 })

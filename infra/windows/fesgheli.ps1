@@ -285,6 +285,7 @@ log_rotation_age = 1d
 log_statement = 'none'
 log_parameter_max_length_on_error = 0
 log_min_error_statement = panic
+log_error_verbosity = terse
 log_connections = off
 "@, $Utf8)
   [IO.File]::WriteAllText((Join-Path $PgData 'pg_hba.conf'), @'
