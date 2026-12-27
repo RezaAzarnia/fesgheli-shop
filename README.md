@@ -1,30 +1,19 @@
-# Fesgholi — فسقلی
+# Fesgheli, فسقلی
 
-Persian (RTL) storefront for an organic baby & children's clothing boutique, implemented
-in React from the approved Google Stitch exports in the parent `ui/` folder (which are
-kept untouched as read-only references).
+Online shop for baby and children's clothing: Persian, right to left, prices in toman.
 
-```text
-fesgholi-project/
-├── front/   React + TypeScript + Vite frontend (runs standalone)
-├── back/    Old map server, unused and isolated (the backend is `apps/api/`)
-└── docs/    ui-inventory · routes-map · missing-assets · visual-qa
-```
+**State, 2026-12-27:** the storefront is a complete demo with fixed data. The backend has sign-in, permissions and its base. Products, stock, orders and payment are not built yet. Measured: [docs/ECOMMERCE_AUDIT_FA.md](docs/ECOMMERCE_AUDIT_FA.md).
 
-## Run
+| Folder | What it is |
+|---|---|
+| `apps/api` | Backend: NestJS API and worker, PostgreSQL schema and migrations, their tests |
+| `front` | Storefront: React, with browser tests in `front/e2e` |
+| `infra` | Windows development environment, Docker, backup, security scan |
+| `scripts` | Checks of secrets and of the CI file |
+| `docs` | Documents: start at [docs/README.md](docs/README.md) |
+| `prototypes` | Approved and proposed designs, as pages with invented data. Not part of the product |
+| `back` | Old map proxy, removed in Phase 4 |
 
-```bash
-cd front
-npm install
-npm run dev
-```
+To come: `apps/admin` (admin panel) and `packages/api-client`.
 
-Open http://localhost:5173. Details, QA commands and demo behaviour: `front/README.md`.
-
-## Status
-
-- All approved screens implemented (storefront, cart & checkout, customer account,
-  invoice, login, OTP, 404) with working routes and frontend state.
-- Header, Footer and global theme taken only from `ui/index`.
-- Payments, SMS/OTP and the contact form are **frontend demonstrations**; no backend or
-  third-party service is contacted.
+Daily commands: [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md). Databases, backups, keys, uploads and logs live in `D:\fesgheli-dev`, never in this repository. Rules for work: [CLAUDE.md](CLAUDE.md).

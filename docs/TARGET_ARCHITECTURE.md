@@ -1,6 +1,6 @@
 # Target architecture
 
-Status: proposed, awaiting approval. Nothing here is built.
+Status: approved (D-01). Built: the API and worker base, identity and permissions. Not built: every shop module, the admin and `packages/`. Measured state: [ECOMMERCE_AUDIT_FA.md](ECOMMERCE_AUDIT_FA.md).
 
 ## 1. Shape
 

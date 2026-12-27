@@ -1,16 +1,6 @@
-# Fesgholi — Backend (placeholder)
+# Old map server
 
-Backend development has **not started yet**. This folder is intentionally empty apart
-from this note.
+A small proxy to the Neshan map service, from before the backend existed. **It is not the backend**: that is `apps/api`.
 
-The React frontend in `../front` currently runs fully on its own:
-
-- Catalogue, orders, profile and addresses come from static modules in `front/src/data/`.
-- Cart, wishlist, checkout details, session flag, profile edits, addresses and demo orders
-  are kept in the browser (`localStorage`, keys prefixed with `fesgholi:`).
-- Login/OTP, payments and the newsletter are **demonstration flows only** — no SMS is sent,
-  no payment gateway is contacted, and no data leaves the browser.
-
-When the backend is built, the natural integration points are the providers in
-`front/src/context/` (`ShopProvider`, `AccountProvider`), which already expose every
-read/write the pages need.
+The shop does not call this server. In development `front/vite.config.ts` does the same work and reads `NESHAN_SERVICE_API_KEY` from `back/.env.local`.
+The folder goes when the map module of the API works, in Phase 4 (D-21 in [the roadmap](../docs/DEVELOPMENT_ROADMAP.md)).
