@@ -147,3 +147,4 @@ table.edit td{padding:5px 8px}table.edit .field{width:100%;min-width:62px;height
 @media(max-width:1100px){.split,.compose,.pos{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:860px){.g2,.aside{grid-template-columns:minmax(0,1fr)}.aside .list{display:flex;overflow-x:auto}.list a{white-space:nowrap}.low{display:none}.form.two:not(.flat){grid-template-columns:1fr}.kpis.k3{grid-template-columns:1fr 1fr}.head .acts .btn{height:32px}td,th{padding-inline:9px}.prod{max-width:200px}.prod span{white-space:normal}.pl .lb{display:none}.steps li:not(:last-child)::after{width:10px}.tools input.field{max-width:none}}
 .lib button,.tiles button{display:flex;flex-direction:column;justify-content:flex-start}
+.codes{display:grid;gap:4px;width:150px}.codes .field{height:28px}

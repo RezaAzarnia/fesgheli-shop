@@ -5,7 +5,7 @@ Open the files directly; no server is needed. Keep the folder inside the reposit
 
 | Prototype | Open | Shows |
 |---|---|---|
-| Admin | `admin-dashboard/index.html` | All 22 modules, 53 screens. The screen tagged ۲ is the full till: a later release. Manual in-store sales are in release 1.0 and still need a simple screen (Phase 5). Sign-in is at `#login` |
+| Admin | `admin-dashboard/index.html` | All 22 modules plus brands, colours, sizes and stocktaking for Phase 3, 58 screens. The screen tagged ۲ is the full till: a later release. Manual in-store sales are in release 1.0 and still need a simple screen (Phase 5). Sign-in is at `#login` |
 | Homepage | `storefront-home/index.html` | Three themes, age picker |
 | Shopping path | `storefront-shop/index.html` | Shop, product, cart, checkout, account in three themes |
 
