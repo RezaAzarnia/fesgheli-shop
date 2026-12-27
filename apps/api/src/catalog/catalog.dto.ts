@@ -2,9 +2,8 @@ import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger'
 import { Transform } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min } from 'class-validator'
 import { cleanName } from '../common/persian.js'
+import { MAX_LIST } from './base-lists.js'
 
-/** The panel shows these lists whole, so they have an end. */
-export const MAX_LIST = 500
 export const SIZE_KINDS = ['AGE', 'NUMBER', 'TEXT', 'HEIGHT', 'FREE'] as const
 export const ATTRIBUTE_GROUPS = ['FABRIC', 'SEASON', 'OCCASION'] as const
 export type AttributeGroup = (typeof ATTRIBUTE_GROUPS)[number]

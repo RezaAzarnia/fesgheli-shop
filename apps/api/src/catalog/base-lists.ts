@@ -4,8 +4,9 @@ import { AuditService } from '../audit/audit.service.js'
 import { AppError } from '../common/problem.js'
 import { Prisma } from '../generated/prisma/client.js'
 import { PrismaService } from '../infra/prisma.service.js'
-import { MAX_LIST } from './catalog.dto.js'
 
+/** The panel shows these lists whole, so they have an end. */
+export const MAX_LIST = 500
 export type ListName = 'brand' | 'color' | 'sizeGuide' | 'sizeSystem' | 'size' | 'filterValue' | 'category'
 type Tx = Prisma.TransactionClient
 type Data = Record<string, unknown>
