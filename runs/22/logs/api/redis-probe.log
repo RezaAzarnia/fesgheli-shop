@@ -1,0 +1,15 @@
+
+> fesgheli-api@0.1.0 probe:redis
+> node test/redis/probe.mjs --strict
+
+redis_version:8.2.13
+strings: 8/8
+expiry: 7/7
+hashes: 5/5
+lists: 7/7
+sorted_sets: 8/8
+streams: 10/10
+server: 8/8
+lua: 5/5
+pubsub: 2/2
+cleaned 10 probe keys
