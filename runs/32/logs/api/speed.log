@@ -1,0 +1,27 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/home/runner/work/fesgheli-shop/fesgheli-shop/apps/api[39m
+
+all search texts: 778 ms
+ [31m❯[39m test/speed/catalogue.test.ts [2m([22m[2m2 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 24147[2mms[22m[39m
+   [32m✓[39m writes the search text of 5,000 products well within one transaction[32m 1[2mms[22m[39m
+[31m   [31m×[31m answers 95 % of all questions in less than 200 ms[39m[33m 18095[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m test/speed/catalogue.test.ts[2m > [22manswers 95 % of all questions in less than 200 ms
+[31m[1mError[22m: many filters with all counts: 503 {"type":"about:blank","status":503,"code":"REQUEST_TIMEOUT","title":"The request took too long","requestId":"req_lSiNc5RFAD_M"}[39m
+[36m [2m❯[22m ask test/speed/catalogue.test.ts:[2m56:239[22m[39m
+
+[90m [2m❯[22m test/speed/catalogue.test.ts:[2m59:176[22m[39m
+[90m [2m❯[22m test/speed/catalogue.test.ts:[2m59:3[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (2)[39m
+[2m   Start at [22m 18:09:18
+[2m   Duration [22m 25.35s[2m (tests 96%, import 2%, transform 2%)[22m
+
+
+::error file=/home/runner/work/fesgheli-shop/fesgheli-shop/apps/api/test/speed/catalogue.test.ts,title=test/speed/catalogue.test.ts > answers 95 %25 of all questions in less than 200 ms,line=56,column=239::Error: many filters with all counts: 503 {"type":"about:blank","status":503,"code":"REQUEST_TIMEOUT","title":"The request took too long","requestId":"req_lSiNc5RFAD_M"}%0A ❯ ask test/speed/catalogue.test.ts:56:239%0A ❯ test/speed/catalogue.test.ts:59:176%0A ❯ test/speed/catalogue.test.ts:59:3%0A%0A
