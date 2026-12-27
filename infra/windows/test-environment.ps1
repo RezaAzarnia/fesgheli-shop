@@ -175,6 +175,9 @@ try {
   Check 'a damaged key stops the backup' ((Run backup) -match 'does not fit' -and $code -ne 0)
   Run setup -KeyFile "$k.other" | Out-Null; Check 'a key that does not belong here is not taken' ($code -ne 0 -and [IO.File]::ReadAllText((Join-Path $Root 'keys\key.dpapi')) -eq 'damaged')
   Run setup -KeyFile $k | Out-Null; $a = $code; Run backup | Out-Null; $b = $code; Run restore | Out-Null; Check 'a copy brings the key back' ($a -eq 0 -and $b -eq 0 -and $code -eq 0)
+  Remove-Item (Join-Path $Root 'keys\key.dpapi'); Rename-Item (Join-Path $Root 'config\backup.env') 'gone.env'
+  $o = Run setup -KeyFile $k; $a = $code; $same = [IO.File]::ReadAllText((Join-Path $Root 'config\backup.env')) -ceq [IO.File]::ReadAllText((Join-Path $Root 'config\gone.env')); Remove-Item (Join-Path $Root 'config\gone.env')
+  Run restore -File $away.FullName | Out-Null; Check 'a new PC goes on with the key from the copy' ($a -eq 0 -and $same -and $o -notmatch 'generated the key' -and $code -eq 0)
   Run start -Only api | Out-Null; Run start -Only worker | Out-Null
 } finally { foreach ($d in $out, $safe) { foreach ($f in @(Get-ChildItem -LiteralPath $d -File)) { Remove-Item -LiteralPath $f.FullName }; Remove-Item -LiteralPath $d } }   # this run made this folder
 Check 'replacing development while the API runs is refused' ((Run restore -File $dump.FullName -IntoDev) -match 'stop the API and the worker' -and $code -ne 0)

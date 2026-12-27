@@ -390,14 +390,22 @@ function Initialize-BackupKey {
   }
   # Never a second key by accident: older backups could then no longer be opened. The file is made again from the key.
   if (Test-Path $KeyPath) {
+    if ($KeyFile) { Die "$KeyPath exists, but $envFile is missing. Run setup without -KeyFile: it makes the file again from the key on this PC" }
     $pack = Read-BackupKey | ConvertFrom-Json
     Write-NewFile $envFile "BACKUP_RECIPIENT=$($pack.recipient)`nBACKUP_MAC_KEY=$($pack.macKey)`n" | Out-Null; Say "made $envFile again from the key of the backups"; return
   }
-  $r = Invoke-Native $NodeExe @($BackupTool, 'keygen') @{ AGE = $Age } $Root -Capture; if ($r.Code) { Die "no key for the backups: $($r.Err)" }
-  $pack = $r.Out | ConvertFrom-Json
+  if ($KeyFile) {   # a new PC goes on with the key of the old one
+    $p = Read-BackupKey | ConvertFrom-Json; $made = [ordered]@{ identity = $p.identity; recipient = $p.recipient; macKey = $p.macKey } | ConvertTo-Json -Compress
+    $r = Invoke-Native $NodeExe @($BackupTool, 'check-key') @{ AGE = $Age; BACKUP_RECIPIENT = "$($p.recipient)"; BACKUP_MAC_KEY = "$($p.macKey)" } $Root $made -Capture; if ($r.Code) { Die "this copy of the key is not usable: $($r.Err)" }
+  } else {
+    $r = Invoke-Native $NodeExe @($BackupTool, 'keygen') @{ AGE = $Age } $Root -Capture; if ($r.Code) { Die "no key for the backups: $($r.Err)" }
+    $made = $r.Out.Trim()
+  }
+  $pack = $made | ConvertFrom-Json
   New-Item -ItemType Directory -Force $KeyDir | Out-Null; Set-PrivateAcl $KeyDir
-  Save-BackupKey $r.Out.Trim()
+  Save-BackupKey $made
   Write-NewFile $envFile "BACKUP_RECIPIENT=$($pack.recipient)`nBACKUP_MAC_KEY=$($pack.macKey)`n" | Out-Null
+  if ($KeyFile) { Say 'this PC uses the key from the copy'; return }
   Say "generated the key of the backups. Keep a copy outside this PC: backup-key.cmd -File <path on a USB disk>"
 }
 function Read-BackupKey {

@@ -46,7 +46,7 @@ export function scriptProblems(name, source) {
     for (const e of IN_SCRIPTS) rest = rest.replace(e, '')
     // Commands inside quotes run elsewhere and give their answer as text; what is outside must not swallow an exit code.
     const bare = rest.replace(/'[^']*'/g, "''")
-    if (/\b(?:if|while|until)\s+(?!\[|(?:IFS==\s+)?read\b|grep -q|log=)|(?:^|[;\s])!\s|\becho\s+"?\$\(|\[\s-[nz]\s"\$\(|(?<![&>|<])&(?![&>\d])|(?<!done < )<\((?!echo )|-exec\s|\bexit\s+["']?0/.test(bare) || (bare.includes('&&') && !/\|\|\s*(?:fail\b|\{)/.test(bare))) out.push(`${name}: may hide an exit code: ${line.trim().slice(0, 100)}`)
+    if (/\b(?:if|while|until)\s+(?!\[|(?:IFS==\s+)?read\b|grep -q|log=)|(?:^|[;\s])!\s|\becho\s+"?\$\(|\[\s-[nz]\s"\$\(|(?<![&>|<])&(?![&>\d])|(?<!done < )<\((?!echo )|-exec\s|\bexit\s+["']?0|\bexit\s*(?:;|$)/.test(bare) || (bare.includes('&&') && !/\|\|\s*(?:fail\b|\{)/.test(bare))) out.push(`${name}: may hide an exit code: ${line.trim().slice(0, 100)}`)
     if (/\|\|(?!\s*(?:\{.*;\s*exit\s+1;\s*\}|fail\b|exit\s+1\b|pg_get_\w+\(oid\)|' '|md5\())|\bset\s.*\+\w*[eo]|\btrap\b|\bexit\s+0\b|;\s*(?:true|:)\s*$|\b(?:export|local|declare|readonly)\s[^;]*=["']?\$\(/.test(rest.replace(/\] \|\| \[/g, ''))) out.push(`${name}: hides an exit code: ${line.trim().slice(0, 100)}`)
   }
   return out
@@ -138,7 +138,7 @@ if (process.argv.includes('--self-test')) {
   })
   let bad = problems(good).length
   const sh = readFileSync(new URL('infra/backup/check.sh', root), 'utf8').replace(/\r\n/g, '\n')
-  for (const [name, text] of Object.entries({ '|| true': `${sh}tool verify x || true\n`, '|| :': `${sh}tool verify x || :\n`, 'set +e': `${sh}set +e\n`, 'no pipefail': sh.replace('set -euo pipefail', 'set -eu'), 'exit 0': `${sh}exit 0\n`, 'x && echo': `${sh}tool verify x && echo fine\n`, 'if x': `${sh}if tool verify x; then echo fine; fi\n`, '! x': `${sh}! tool verify x\n`, 'while x': `${sh}while tool verify x; do echo; done\n`, 'echo $( )': `${sh}echo "$(tool verify x)"\n`, '[ -z $( ) ]': `${sh}[ -z "$(tool verify x)" ]\n`, 'x &': `${sh}tool verify x & wait\n`, '<( )': `${sh}cat <(tool verify x)\n`, '-exec': `${sh}find . -exec false \\;\n`, 'local x=$( )': `${sh}f() { local x=$(false); }\n` })) {
+  for (const [name, text] of Object.entries({ '|| true': `${sh}tool verify x || true\n`, '|| :': `${sh}tool verify x || :\n`, 'set +e': `${sh}set +e\n`, 'no pipefail': sh.replace('set -euo pipefail', 'set -eu'), 'exit 0': `${sh}exit 0\n`, 'exit': sh.replace('t=$(mktemp -d)', 'exit\nt=$(mktemp -d)'), 'x && echo': `${sh}tool verify x && echo fine\n`, 'if x': `${sh}if tool verify x; then echo fine; fi\n`, '! x': `${sh}! tool verify x\n`, 'while x': `${sh}while tool verify x; do echo; done\n`, 'echo $( )': `${sh}echo "$(tool verify x)"\n`, '[ -z $( ) ]': `${sh}[ -z "$(tool verify x)" ]\n`, 'x &': `${sh}tool verify x & wait\n`, '<( )': `${sh}cat <(tool verify x)\n`, '-exec': `${sh}find . -exec false \\;\n`, 'local x=$( )': `${sh}f() { local x=$(false); }\n` })) {
     const ok = scriptProblems('infra/backup/check.sh', sh).length === 0 && scriptProblems('x', text).length > 0; if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} notices in a script: ${name}`)
   }
   for (const [name, text] of Object.entries(broken)) { const ok = text !== good && problems(text).length > 0; if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} notices: ${name}`) }
