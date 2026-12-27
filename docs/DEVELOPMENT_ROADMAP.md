@@ -37,7 +37,7 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 - **Accepted when:** every route has a declared rule; the wrong-identity matrix passes; OTP limits, expiry and revocation tests pass; production start is refused with sandbox adapters.
 
 ### Phase 3: catalogue and stock
-- **State: final plan, waiting for the owner; no code.** [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md).
+- **State: approved by the owner on 2026-12-27, implementation by packages.** [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md).
 - **Work:** products, variants, categories, media pipeline, search and filters, stock and ledger, import of current products as drafts.
 - **Accepted when:** 35 products imported with correct rial prices and unchanged slugs; unsafe uploads refused; ledger equals stock after a random-operation test; list queries meet the speed target on synthetic data.
 
@@ -83,7 +83,7 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 | D-09 | Refunds with one manager | Second approval above a set amount | Phase 4 |
 | D-10 | Shipping methods, prices, slots, free limit (now 800,000 toman) | Needs your carrier data | Phase 4 |
 | D-11 | Return rules (site now says 7 days) | Confirm with a lawyer | Phase 4, 6 |
-| D-12 | Approve the admin pages of Phase 3 | Prototype completed on 2026-12-27; review it in section 2 of the [plan](PHASE_3_PLAN_FA.md) | Phase 3, package 1 |
+| D-12 | Approve the admin pages of Phase 3 | Look unchanged; pages, pictures and flows ready: [ADMIN_PANEL_REVIEW_FA.md](ADMIN_PANEL_REVIEW_FA.md). **No panel page is built before the owner approves** | Every panel page of Phase 3 |
 | D-13 | Approve the homepage and shopping path prototypes | Approve or comment | Phase 6 |
 | D-14 | Search metadata approach | Server-provided metadata first | Phase 6 |
 | D-15 | Real product photos; replace 15 damaged ones | Start now, usually slow | Launch |
@@ -92,18 +92,18 @@ Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes
 | D-18 | Remove invented reviews and ratings | Remove | Launch |
 | D-19 | Hosting, storage, CDN; production server, domain, TLS and `TRUSTED_PROXIES` | Decide after D-06 and D-07 | Launch |
 | D-27 | Suppliers, purchases and expenses | **Decided:** Phase 5. Until then buying prices are entered by hand, behind their own right | |
-| D-28 | Sizes | **Decided:** flexible systems: age, number, text, height, own sizes of a brand, guides, order. **Open:** drop the numbers 30 to 50 of today's demo data | Phase 3, package 4 |
+| D-28 | Sizes | **Decided:** age, number, text, height, free, own sizes of a brand, guides, order. The numbers 30 to 50 stay as a system. Sizes of the 35 products are confirmed from the garment before publishing: [review](PRODUCT_SIZE_REVIEW_FA.md) | |
 | D-29 | Who sees buying prices | **Decided:** only holders of the financial right; not the warehouse | |
 | D-30 | Where photos stay until D-19 | **Decided:** drive D, behind an interface that allows an object store later | |
 | D-31 | Product code (SKU) | **Decided:** made by the system; own codes and barcodes allowed; never twice | |
 | D-32 | Category and collection | **Decided:** two separate things. A product may be in several collections | |
-| D-33 | ADRs [0010](adr/0010-stock-kept-by-the-ledger.md) to [0013](adr/0013-persian-search.md) | Written, waiting for the final review | Phase 3, package 1 |
+| D-33 | ADRs [0010](adr/0010-stock-kept-by-the-ledger.md) to [0013](adr/0013-persian-search.md) | **Approved on condition** of an independent review before any implementation | Phase 3, package 1 |
 | D-34 | Complete paths instead of layers | **Decided:** yes | |
 | D-35 | Brands | **Decided:** optional | |
 | D-36 | Stocktaking | **Decided:** in the panel and with Excel; every change traceable | |
 | D-37 | BullMQ: a library that the app does not use | **Done on 2026-12-27:** library and its probe removed. The probe of plain Redis commands stays and now fails CI on real Redis ([ADR 0003](adr/0003-garnet-in-development.md)) | |
-| D-38 | Tree of categories | Section 3 of the [plan](PHASE_3_PLAN_FA.md) | Phase 3, package 2 |
-| D-39 | A new right `costs.write` to enter buying prices | Owner and finance | Phase 3, package 3 |
+| D-38 | Tree of categories | **Decided:** by kind of garment, sleepwear included; girls, boys and unisex are an attribute; collections fill themselves from any attributes; nothing about categories in source code; today's addresses are kept as far as possible | |
+| D-39 | A new right `costs.write` to enter buying prices | **Decided:** owner and holders of the financial right, enforced by the server | |
 
 ### Release gates
 
