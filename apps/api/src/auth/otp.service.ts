@@ -149,7 +149,7 @@ export class OtpService {
     const ofAddress = [`otp:ip:${who}${own}`, `otp:net:${ipNetwork(ip)}${own}`], ofNumber = [`otp:hour:${p}`, `otp:day:${p}`, `otp:pairhour:${pair}`, `otp:pairday:${pair}`]
     const spent = known ? ofAddress : [...ofAddress, OPEN]
     const undo = [codeKey, gapKey, ...ofNumber, SHOP, ...spent]
-    const undoAll = () => this.redis.client.eval(UNDO, undo.length, ...undo).catch(() => undefined)
+    const undoAll = () => this.redis.client.eval(UNDO, undo.length, ...undo).catch(this.notGivenBack)
     const [status, wait, n] = (await this.call(RESERVE,
       [gapKey, ...ofNumber, ...ofAddress, OPEN, SHOP, codeKey, `otp:puzzle:${work?.id ?? 'none'}`],
       [known ? 1 : 0, OTP.perHour, OTP.perDay, OTP.perPairHour, OTP.perPairDay, OTP.perIpHour, OTP.perNetworkHour, share.hour, known ? limit : share.day,
@@ -175,7 +175,7 @@ export class OtpService {
     if (n >= Math.ceil(limit / 2)) await this.reportOnce('half', await this.redis.client.pttl(SHOP).catch(() => HOUR), info, { kind: 'sms_half_of_daily_limit', severity: 'WARNING', details: { limit } })
     if (sent === 'NOT_TRIED') { await undoAll(); throw noSms(this.sms.pausedMs()) }
     if (sent !== 'FAILED') return challenge // UNKNOWN may have arrived, so the code stays valid
-    await this.redis.client.del(gapKey, codeKey).catch(() => undefined) // the counts of the number and the address stay
+    await this.redis.client.del(gapKey, codeKey).catch(this.notGivenBack) // the counts of the number and the address stay
     await this.giveBack(known ? [SHOP] : [SHOP, OPEN]) // nothing was sent, so nothing was spent
     throw noSms()
   }
@@ -188,9 +188,11 @@ export class OtpService {
     return r === 1
   }
 
-  /** If this fails the counters only stay stricter than needed, until their hour ends. */
+  /** The counters then stay stricter than needed until they end: an hour, for the shop a day. The customer is not told, the operator is. */
+  private readonly notGivenBack = (err: unknown) => this.log.warn({ err }, 'counters of a message may not have been given back')
+
   private async giveBack(keys: string[]) {
-    await this.redis.client.eval(GIVE_BACK, keys.length, ...keys).catch((err) => this.log.warn({ err }, 'a used message was not taken out of the counters'))
+    await this.redis.client.eval(GIVE_BACK, keys.length, ...keys).catch(this.notGivenBack)
   }
 
   /** Once per period. A failure never stops the customer; the next request tries again. */
