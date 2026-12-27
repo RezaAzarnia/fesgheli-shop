@@ -833,6 +833,3 @@ export const curatedTabs = {
 export const relatedOverrides: Record<string, string[]> = {
   'mellow-bear-romper': ['mellow-lace-up-booties', 'cable-knit-swaddle-blanket', 'muslin-reversible-bib', 'beech-bear-teether'],
 }
-
-/** ui/_1 — «پیشنهادهای مکمل و محبوب بوتیک برای شما» */
-export const wishlistRecommendationSlugs = ['embroidered-muslin-bib', 'bear-ear-knit-hat', 'beech-wood-teether', 'olive-cotton-bodysuit']
