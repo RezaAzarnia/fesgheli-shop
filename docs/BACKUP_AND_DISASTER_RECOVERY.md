@@ -11,9 +11,9 @@ The **development** backup exists and is tested. The **production** plan uses th
 | Pictures of the goods | Every backup is a pair: `<name>.dump.age` and, made right after it, `<name>.media.age` with the folder `D:\fesgheli-dev\media`. A foreign file in that folder is named and stops the backup. Without its pair a database can still be restored; the pictures then stay as they are, with a warning | Yes, also in CI: byte for byte |
 | Integrity | A signed description beside each file: checksum, size, time, rows of every table. Read back after writing | Damaged, changed and foreign files are refused |
 | Restore check | `restore.cmd` restores into a separate database and compares the rows of every table | Yes, also in CI: constraints, triggers, owners, rights |
-| Restore of the pictures | Into `media_restore_check`. With `-IntoDev` it takes the place of `media`; the folder used before is kept as `media_before_*` | Yes |
+| Restore of the pictures | Into `media_restore_check`. With `-IntoDev` it takes the place of `media`; the folder used before is kept as `media_before_*`. Without a backup of the pictures beside the file `-IntoDev` refuses, unless `-WithoutPictures` is added. A replacement that stopped half-way is noticed, and the restored pictures are not thrown away | Yes |
 | Access | Folders of key and backups: this Windows user and the system | Yes |
-| Retention | Nothing is deleted by itself. `backup.cmd -Prune` keeps the newest 14; `safety-*` copies stay | Yes |
+| Retention | Nothing is deleted by itself. `backup.cmd -Prune` keeps the newest 14 **whole** ones, database and pictures together, and everything newer; `safety-*` copies stay. A plain `restore` takes the newest whole one and says so if a newer half exists | Yes |
 | Another place | `backup.cmd -CopyTo X:\backups` copies and reads back. No service outside is used | Yes, with a folder |
 
 ### The key: do this once

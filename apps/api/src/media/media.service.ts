@@ -16,10 +16,13 @@ import { incomingKey, MASTER, MEDIA_STORAGE, type MediaStorage, pictureKey } fro
 export const mediaSelect = { id: true, status: true, failure: true, width: true, height: true, widths: true } as const
 export interface MediaRow { id: string; status: string; failure: string | null; width: number | null; height: number | null; widths: number[] }
 export interface KeptFile { id: string; mime: string; bytes: number }
+/** Each one is held in memory whole. */
+export const MAX_AT_ONCE = 6
 const none = () => new AppError(404, 'NOT_FOUND', 'Not found')
 
 @Injectable()
 export class MediaService {
+  private uploading = 0
   constructor(private readonly db: PrismaService, private readonly audit: AuditService, private readonly jobs: JobQueue, @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage | null, @Inject(ENV) private readonly env: Env) {}
 
   view(m: MediaRow): MediaDto {
@@ -36,7 +39,13 @@ export class MediaService {
   /** The file first, the row and its job second: what is stored without a row is deleted a day later. */
   async upload(me: StaffActor, req: Request, info: RequestInfo): Promise<MediaDto> {
     this.place()
+    if (this.uploading >= MAX_AT_ONCE) throw new AppError(503, 'BUSY', 'Too many pictures at once', undefined, 2)
+    this.uploading++
+    try { return await this.receive(me, req, info) } finally { this.uploading-- }
+  }
+  private async receive(me: StaffActor, req: Request, info: RequestInfo): Promise<MediaDto> {
     const file = await this.keep(await readBody(req)).catch((e: unknown) => { throw e instanceof PictureError ? new AppError(422, 'VALIDATION_FAILED', 'Some fields are not valid', [{ field: 'file', code: e.fault }]) : e })
+    if (req.res?.writableEnded) throw new AppError(503, 'REQUEST_TIMEOUT', 'The request took too long') // the person was told that it failed, so it must not appear later
     return this.db.$transaction(async (tx) => this.view(await this.record(tx, me, file, info)))
   }
 

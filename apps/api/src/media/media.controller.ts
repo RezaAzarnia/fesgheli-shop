@@ -5,6 +5,7 @@ import { Info, MeStaff, Public, type RequestInfo, Staff, type StaffActor } from 
 import { SMALL } from '../catalog/catalog.controller.js'
 import { AppError } from '../common/problem.js'
 import { ProblemDto } from '../common/problem.dto.js'
+import { RateLimit } from '../rate-limit/rate-limit.guard.js'
 import { MediaDto } from './media.dto.js'
 import { MediaService } from './media.service.js'
 import { MASTER, WIDTHS } from './storage.js'
@@ -18,7 +19,7 @@ export class MediaController {
   constructor(private readonly media: MediaService) {}
 
   /** The body is the file itself. The answer comes before the picture is ready: ask for it again until it is. */
-  @Post() @Staff('catalog.write') @ApiConsumes('image/jpeg', 'image/png', 'image/webp') @ApiBody({ schema: { type: 'string', format: 'binary' } }) @ApiCreatedResponse({ type: MediaDto })
+  @Post() @Staff('catalog.write') @RateLimit({ name: 'media-upload', limit: 60, windowMs: 60_000 }) @ApiConsumes('image/jpeg', 'image/png', 'image/webp') @ApiBody({ schema: { type: 'string', format: 'binary' } }) @ApiCreatedResponse({ type: MediaDto })
   upload(@MeStaff() me: StaffActor, @Req() req: Request, @Info() info: RequestInfo): Promise<MediaDto> { return this.media.upload(me, req, info) }
   @Get(':id') @Staff('catalog.read') @ApiOkResponse({ type: MediaDto })
   get(@Param('id', ParseUUIDPipe, SMALL) id: string): Promise<MediaDto> { return this.media.get(id) }

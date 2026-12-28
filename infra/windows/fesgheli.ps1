@@ -13,6 +13,7 @@ param(
   [switch]$SameDisk,      # backup-key: write the copy although it is on the disk that holds the backups. It is then lost together with them
   [switch]$Unsigned,      # restore: accept a file from before the encryption, .dump with .sha256. Anyone can make such a file
   [switch]$IntoDev,       # restore: replace the development database (a safety backup is taken first)
+  [switch]$WithoutPictures, # restore -IntoDev: also when no pictures lie beside the backup. Those that only newer goods use are then deleted a day later
   [switch]$Frontend,      # test: also run the storefront suites
   [switch]$Prune          # backup: afterwards remove automatic backups beyond the newest 14. Nothing is removed without it
 )
@@ -531,6 +532,12 @@ function Invoke-BackupTool([string]$command, [string]$path, [hashtable]$vars, [s
   Invoke-Native $NodeExe @($BackupTool, $command, $path) $v $Root $stdin -Capture
 }
 
+# Where the API really keeps them. A backup of another folder would look good and hold nothing.
+function Get-MediaRoot { $m = (Read-EnvFile 'api.dev.env').MEDIA_ROOT; if ($m) { [IO.Path]::GetFullPath($m).TrimEnd('\') } else { $Media } }
+# The database, its pictures and both descriptions: only the four together bring the shop back.
+function Get-Backups { Get-ChildItem -LiteralPath (Join-Path $Root 'backups') -File | Where-Object Name -cmatch '^dev-\d{8}-\d{6}-\d{3}\.dump(\.age)?$' | Sort-Object Name -Descending }
+function Test-Whole([string]$dump) { $twin = Get-MediaTwin $dump; [bool]$twin -and -not @("$dump.json", $twin, "$twin.json" | Where-Object { -not (Test-Path -LiteralPath $_) }).Count }
+
 function Do-Backup([string]$kind = 'dev') {   # 'safety' copies are made before development is replaced and are never pruned
   $a = Read-EnvFile 'admin.env'; $f = Join-Path $Root ("backups\$kind-{0}.dump.age" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
   if ($CopyTo -and ((Test-Inside $CopyTo $Root) -or -not (Test-Path -LiteralPath $CopyTo -PathType Container))) { Die "-CopyTo must be an existing folder outside $Root" }
@@ -540,13 +547,16 @@ function Do-Backup([string]$kind = 'dev') {   # 'safety' copies are made before 
   elseif ($state -ne 'ok' -and $kind -eq 'safety') { Say "WARNING: the key on this PC does not fit ($state). The replaced database itself is kept too" }
   elseif ($state -ne 'ok') { Die "the key on this PC does not fit: $state. No backup was made" }
   foreach ($x in @(Get-ChildItem -LiteralPath (Join-Path $Root 'backups') -File -Filter '*.part')) { Say "note: $($x.Name) was left by a backup that was interrupted. It can be deleted" }
+  $folder = Get-MediaRoot; if (-not (Test-Path -LiteralPath $folder -PathType Container)) { Die "the folder of the pictures is not there: $folder. Nothing was backed up" }
+  $ready = if (Invoke-Sql 'fesgheli_dev' "SELECT to_regclass('public.media_assets')") { [int](Invoke-Sql 'fesgheli_dev' "SELECT count(*) FROM media_assets WHERE status = 'READY'") } else { 0 }
   $r = Invoke-BackupTool 'create' $f @{ PGUSER = 'fesgheli_backup'; PGPASSWORD = $a.PG_BACKUP_PASSWORD; PGDATABASE = 'fesgheli_dev'; DATA_ENCRYPTION_KEY = Get-DataKey }
   if ($r.Code) { Die "backup failed: $($r.Err)" }
   Test-Backup $f
   # The pictures come second: every picture that the database of this backup knows was already in the folder.
-  $g = Get-MediaTwin $f; $r = Invoke-BackupTool 'create-media' $g @{ MEDIA_ROOT = $Media }
+  $g = Get-MediaTwin $f; $r = Invoke-BackupTool 'create-media' $g @{ MEDIA_ROOT = $folder }
   if ($r.Code) { Die "the database is backed up ($f), but its pictures are not: $($r.Err)" }
   Test-Backup $g; $pictures = ($r.Out | ConvertFrom-Json).rows
+  if ($pictures -lt $ready) { foreach ($x in $g, "$g.json") { Remove-Item -LiteralPath $x }; Die "the database knows $ready finished picture(s), but $folder holds only $pictures file(s). The database is backed up ($f), the pictures are not" }
   if ($CopyTo) {
     $to = (Resolve-Path -LiteralPath $CopyTo).Path
     $all = $f, "$f.json", $g, "$g.json"; $copies = @($all | ForEach-Object { Join-Path $to (Split-Path $_ -Leaf) })
@@ -557,7 +567,10 @@ function Do-Backup([string]$kind = 'dev') {   # 'safety' copies are made before 
     if (Test-SameDisk $to) { Say 'WARNING: the copy is on the same physical disk. It does not help when the drive fails' }
   }
   if ($Prune -and $kind -eq 'dev') {   # asked for by a person: one exact file after the other, each one named
-    foreach ($old in @(Get-ChildItem -LiteralPath (Join-Path $Root 'backups') -File | Where-Object Name -cmatch '^dev-\d{8}-\d{6}-\d{3}\.dump(\.age)?$' | Sort-Object Name -Descending | Select-Object -Skip 14)) {
+    # Counted are only whole ones: fourteen failed backups must not push out the last good one.
+    $last = @(Get-Backups | Where-Object { Test-Whole $_.FullName } | Select-Object -Skip 13 -First 1).Name
+    if (-not $last) { Say 'there are fewer than 14 whole backups: no older one is removed' }
+    foreach ($old in @(Get-Backups | Where-Object { $last -and [string]::CompareOrdinal($_.Name, $last) -lt 0 })) {
       Remove-Item -LiteralPath $old.FullName; foreach ($x in 'json','sha256') { if (Test-Path -LiteralPath "$($old.FullName).$x") { Remove-Item -LiteralPath "$($old.FullName).$x" } }
       $twin = Get-MediaTwin $old.FullName; if ($twin) { foreach ($x in $twin, "$twin.json") { if (Test-Path -LiteralPath $x) { Remove-Item -LiteralPath $x } } }; Say "removed old backup: $($old.Name)"
     }
@@ -574,13 +587,23 @@ function Set-DataKey([string]$k, [string]$old) {
   Say 'DATA_ENCRYPTION_KEY was taken from the copy of the key'
 }
 function Do-Restore {
-  $f = if ($File) { (Resolve-Path -LiteralPath $File).Path } else { (Get-ChildItem (Join-Path $Root 'backups') -File | Where-Object Name -cmatch '^dev-\d{8}-\d{6}-\d{3}\.dump\.age$' | Sort-Object Name -Descending | Select-Object -First 1).FullName }
+  $f = if ($File) { (Resolve-Path -LiteralPath $File).Path } else {
+    $all = @(Get-Backups | Where-Object Name -clike '*.age'); $whole = @($all | Where-Object { Test-Whole $_.FullName })[0]
+    if ($whole -and $whole.Name -cne $all[0].Name) { Say "WARNING: $($all[0].Name) is newer, but its pictures or its description are missing. $($whole.Name) is used" }
+    if ($whole) { $whole.FullName } else { $all[0].FullName }
+  }
   if (-not $f) { Die 'no encrypted backup found' }
   $sealed = $f -like '*.age'   # files from before the encryption: .dump with .sha256
   if ($sealed) { $key = Read-BackupKey }
   elseif (-not $Unsigned) { Die 'this file is not signed: nobody can tell who made it. If you know that it is yours, add -Unsigned' }
   elseif (-not (Test-Path -LiteralPath "$f.sha256")) { Die "no checksum beside $f" }
   elseif ((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash -ne (Get-Content -LiteralPath "$f.sha256" -Raw).Trim()) { Die 'checksum does not match: the backup is damaged or was changed' }
+  $twin = Get-MediaTwin $f; $place = Get-MediaRoot; $check = "${place}_restore_check"; $pictures = $twin -and (Test-Path -LiteralPath $twin)
+  if ($IntoDev -and -not $pictures -and -not $WithoutPictures) { Die 'there is no backup of the pictures beside this file, so goods and pictures would no longer fit together. Nothing was changed. If you want that, add -WithoutPictures' }
+  # The last replacement stopped between the database and its pictures: this folder then holds the only restored ones.
+  $empty = { param($d) -not (Test-Path -LiteralPath $d) -or -not @(Get-ChildItem -LiteralPath $d -Force | Select-Object -First 1).Count }
+  $earlier = @(Get-ChildItem -LiteralPath (Split-Path $place) -Directory -Filter "$(Split-Path $place -Leaf)_before_*")
+  if ($earlier.Count -and (& $empty $place) -and -not (& $empty $check)) { Die "an earlier replacement was not finished. The restored pictures are in $check and must become $place; the replaced ones are in $(($earlier | Sort-Object Name | Select-Object -Last 1).FullName). Nothing was changed" }
   $tmp = 'fesgheli_restore_check'
   Invoke-Sql 'postgres' "DROP DATABASE IF EXISTS $tmp WITH (FORCE);" | Out-Null
   Invoke-Sql 'postgres' "CREATE DATABASE $tmp TEMPLATE template0;" | Out-Null
@@ -595,7 +618,6 @@ function Do-Restore {
     $k = "$((Read-KeyPack $key).dataEncryptionKey)"; if ((Get-DataKeyMark $k) -ceq $mark) { $newKey = $k }
     Say $(if ($newKey) { 'this backup needs the DATA_ENCRYPTION_KEY from the copy of the key. -IntoDev puts it into the settings' } else { 'WARNING: this backup was made with another DATA_ENCRYPTION_KEY. Staff cannot use their second factor until it is in config\api.dev.env' })
   }
-  $twin = Get-MediaTwin $f; $check = Join-Path $Root 'media_restore_check'; $pictures = $twin -and (Test-Path -LiteralPath $twin)
   if ($pictures) {
     if (Test-Path -LiteralPath $check) { Remove-Item -LiteralPath $check -Recurse }   # like the database of the same name: only this command makes it
     $r = Invoke-BackupTool 'restore-media' $twin @{ MEDIA_ROOT = $check } $key; if ($r.Code) { Die "the database could be restored, its pictures could not: $($r.Err)" }
@@ -604,24 +626,25 @@ function Do-Restore {
   if (-not $IntoDev) { Say 'the development database was not touched. Add -IntoDev to replace it.'; return }
   if ((Get-Svc 'api') -or (Get-Svc 'worker')) { Die 'stop the API and the worker first' }
   Do-Backup 'safety' | Out-Null
-  $old = 'fesgheli_dev_before_{0}' -f (Get-Date -Format 'yyyyMMddHHmmss')
-  Say "replacing development. If this is interrupted: run 'fesgheli.ps1 setup', which gives the programs their access back$(if ($newKey) { ', and put DATA_ENCRYPTION_KEY from the copy of the key into config\api.dev.env' })"
-  $done = $false
+  $old = 'fesgheli_dev_before_{0}' -f (Get-Date -Format 'yyyyMMddHHmmss'); $before = "$place$($old.Substring('fesgheli_dev'.Length))"
+  Say "replacing development. If this is interrupted: run 'fesgheli.ps1 setup', which gives the programs their access back$(if ($newKey) { ', and put DATA_ENCRYPTION_KEY from the copy of the key into config\api.dev.env' })$(if ($pictures) { ". The present pictures become $before, the restored ones are in $check and must become $place" })"
+  $done = $false; $moved = $false
   try {
+  # The pictures step aside first: whatever stops this, no cleaning can delete them, because it finds nothing in the living folder.
+  if ($pictures -and (Test-Path -LiteralPath $place)) { Rename-Item -LiteralPath $place (Split-Path $before -Leaf); $moved = $true }
   Invoke-Sql 'postgres' "REVOKE CONNECT ON DATABASE fesgheli_dev FROM fesgheli_dev_app, fesgheli_dev_migrator, fesgheli_backup; SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='fesgheli_dev';" | Out-Null
   # Both names change together: a stop in between cannot leave the PC without a development database.
   Invoke-Sql 'postgres' "BEGIN; ALTER DATABASE fesgheli_dev RENAME TO $old; ALTER DATABASE $tmp RENAME TO fesgheli_dev; COMMIT;" | Out-Null
   $done = $true
   if ($newKey) { Set-DataKey $newKey $old }
   } finally {   # also after a failure: otherwise development would stay locked for its own programs
-    if (-not $done) { Say 'the development database was NOT replaced; its programs get their access back' }
+    if (-not $done) { Say 'the development database was NOT replaced; its programs get their access back'; if ($moved) { Rename-Item -LiteralPath $before (Split-Path $place -Leaf) } }
     Grant-Db 'fesgheli_dev' 'fesgheli_dev'
   }
   if ($pictures) {
-    $before = $old -replace '^fesgheli_dev', 'media'
-    try { if (Test-Path -LiteralPath $Media) { Rename-Item -LiteralPath $Media $before }; Rename-Item -LiteralPath $check (Split-Path $Media -Leaf) }
-    catch { Die "the database was replaced, the pictures were not: $($_.Exception.Message). The restored pictures are in $check; that folder must become $Media, the earlier one is $Media or $before" }
-    Say "pictures replaced. The previous folder is kept as $before"
+    try { Rename-Item -LiteralPath $check (Split-Path $place -Leaf) }
+    catch { Die "the database was replaced, the pictures were not: $($_.Exception.Message). The restored pictures are in $check; that folder must become $place. The earlier one is $before" }
+    Say "pictures replaced. The previous folder is kept as $(Split-Path $before -Leaf)"
   }
   Say "development database replaced. The previous one is kept as $old"
 }

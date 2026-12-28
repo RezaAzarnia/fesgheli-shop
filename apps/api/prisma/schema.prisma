@@ -453,18 +453,20 @@ model CollectionFilterValue {
 // ── Pictures, old addresses: docs/modules/media.md ──
 
 model MediaAsset {
-  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  status     String         @default("PENDING")
-  failure    String?
-  mime       String
-  bytes      Int
-  width      Int?
-  height     Int?
-  widths     Int[]          @default([])
-  uploadedBy String?        @map("uploaded_by") @db.Uuid
-  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  staff      StaffUser?     @relation(fields: [uploadedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  products   ProductMedia[]
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  status      String         @default("PENDING")
+  failure     String?
+  mime        String
+  bytes       Int
+  width       Int?
+  height      Int?
+  widths      Int[]          @default([])
+  uploadedBy  String?        @map("uploaded_by") @db.Uuid
+  /// Set by the trigger product_media_let_go whenever a product lets it go.
+  unusedSince DateTime       @default(now()) @map("unused_since") @db.Timestamptz(6)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  staff       StaffUser?     @relation(fields: [uploadedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  products    ProductMedia[]
 
   @@index([createdAt])
   @@map("media_assets")

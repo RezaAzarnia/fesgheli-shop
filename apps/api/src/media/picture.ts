@@ -17,6 +17,7 @@ function kindOf(b: Buffer): 'jpeg' | 'png' | 'webp' | null {
 
 /** Reads only the header. */
 export async function inspect(b: Buffer): Promise<{ mime: string }> {
+  if (b.length > MAX_BYTES) throw new PictureError('TOO_LARGE') // also for files that do not come through the web
   const kind = kindOf(b)
   if (!kind) throw new PictureError('NOT_AN_IMAGE')
   // Without the limit here: the size is judged below, so that the person learns the real reason.
@@ -26,12 +27,15 @@ export async function inspect(b: Buffer): Promise<{ mime: string }> {
   return { mime: `image/${kind}` }
 }
 
+/** A slow or full computer is not a fault of the picture: the job tries again instead of giving it up for ever. */
+export const isOurFault = (e: Error) => /timeout|memory|allocat|too many open files|no space|thread/i.test(e.message)
+
 export interface Made { width: number; height: number; widths: number[]; files: { name: number | string; data: Buffer }[] }
 /** Decodes everything and writes it anew. What is not a pixel, such as the place of the camera, is left behind. */
 export async function remake(b: Buffer): Promise<Made> {
   await inspect(b)
   const { data, info } = await open(b).timeout({ seconds: 30 }).autoOrient().toColourspace('srgb').resize({ width: MASTER_WIDTH, withoutEnlargement: true }).raw({ depth: 'uchar' }).toBuffer({ resolveWithObject: true })
-    .catch((e: Error) => { if (/timeout/i.test(e.message)) throw e; throw new PictureError('NOT_AN_IMAGE') }) // a slow computer is not a fault of the picture
+    .catch((e: Error) => { throw isOurFault(e) ? e : new PictureError('NOT_AN_IMAGE') })
   const master = () => sharp(data, { raw: { width: info.width, height: info.height, channels: info.channels } }), widths = WIDTHS.filter((w) => w < info.width)
   const files: Made['files'] = [{ name: MASTER, data: await master().webp({ quality: 88 }).toBuffer() }]
   for (const w of widths) files.push({ name: w, data: await master().resize({ width: w }).webp({ quality: 80 }).toBuffer() })

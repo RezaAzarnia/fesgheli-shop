@@ -21,15 +21,18 @@ export interface ImportReport { created: number; variants: number; pictures: num
 
 const INFO: RequestInfo = { requestId: 'server-command', ip: null, userAgent: null }
 
-/** All of these must be there, or nothing of the product is written. */
+/** All of these must be there, visible and only once, or nothing of the product is written. */
 function found<T>(what: string, wanted: string[], rows: T[], key: (row: T) => string): T[] {
-  const by = new Map(rows.map((r) => [key(r).toLowerCase(), r]))
-  return wanted.map((w) => { const r = by.get(w.toLowerCase()); if (!r) throw new Error(`${what} ${w} is not in the shop`); return r })
+  return wanted.map((w) => {
+    const fits = rows.filter((r) => key(r).toLowerCase() === w.toLowerCase())
+    if (fits.length !== 1) throw new Error(`${what} ${w} ${fits.length ? 'fits several entries of the shop' : 'is not in the shop, or hidden'}`)
+    return fits[0]!
+  })
 }
 
 /**
  * Every product as a draft whose size nobody has checked: a person looks at each one before it is sold.
- * A product whose address exists is left exactly as it is, so a second run, or one after an interruption, only adds what is missing.
+ * A product whose address exists is left exactly as it is, so a second run, or one after an interruption, only adds products that are missing.
  */
 export async function importProducts(d: { db: PrismaService; audit: AuditService; media: MediaService }, list: ImportProduct[], picture: (name: string) => Promise<Buffer>): Promise<ImportReport> {
   const r: ImportReport = { created: 0, variants: 0, pictures: 0, existed: [], notes: [] }
@@ -39,21 +42,23 @@ export async function importProducts(d: { db: PrismaService; audit: AuditService
     const kept: KeptFile[] = []
     for (const name of p.pictures) {
       try { kept.push(await d.media.keep(await picture(name))) } catch (e) {
-        const missing = (e as NodeJS.ErrnoException).code === 'ENOENT'
-        if (!missing && !(e instanceof PictureError)) throw e
-        r.notes.push(`${p.slug}: picture ${name} was left out (${missing ? 'there is no such file' : (e as PictureError).fault})`)
+        // A second run would not add it, because the product is then there: a wrong folder must stop this, not make goods without pictures.
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') throw new Error(`${p.slug}: there is no picture ${name}`, { cause: e })
+        if (!(e instanceof PictureError)) throw e
+        r.notes.push(`${p.slug}: picture ${name} was left out (${e.fault})`)
       }
     }
     const made = await d.db.change(async (tx) => {
-      const categories = found('category', p.categories, await tx.category.findMany({ where: { slug: { in: p.categories } } }), (c) => c.slug)
-      const attributes = found('attribute', p.attributes, await tx.filterValue.findMany({ where: { code: { in: p.attributes } } }), (f) => f.code)
-      const colors = found('colour', p.colors, await tx.color.findMany(), (c) => c.hex)
-      const systems = await tx.sizeSystem.findMany({ where: { brandId: null, sizes: { some: { label: { in: p.sizes } } } }, include: { sizes: true } })
-      const system = systems.find((s) => p.sizes.every((l) => s.sizes.some((x) => x.label === l)))
-      if (!system) throw new Error(`no size system holds all of ${p.sizes.join(', ')}`)
+      const categories = found('category', p.categories, await tx.category.findMany({ where: { slug: { in: p.categories }, isVisible: true } }), (c) => c.slug)
+      const attributes = found('attribute', p.attributes, await tx.filterValue.findMany({ where: { code: { in: p.attributes }, isActive: true } }), (f) => f.code)
+      const colors = found('colour', p.colors, await tx.color.findMany({ where: { isActive: true } }), (c) => c.hex)
+      const systems = await tx.sizeSystem.findMany({ where: { brandId: null, isActive: true, sizes: { some: { label: { in: p.sizes } } } }, include: { sizes: { where: { isActive: true } } } })
+      const [system, second] = systems.filter((s) => p.sizes.every((l) => s.sizes.some((x) => x.label === l)))
+      if (!system || second) throw new Error(`${second ? 'several size systems hold' : 'no size system holds'} all of ${p.sizes.join(', ')}`)
       const sizes = found('size', p.sizes, system.sizes, (s) => s.label)
       await lockNames(tx, { categoryIds: categories.map((c) => c.id), colorIds: colors.map((c) => c.id), attributeIds: attributes.map((f) => f.id) })
       const { id, number } = await tx.product.create({ data: { slug: p.slug, name: p.name, subtitle: p.subtitle, description: p.description, gender: p.gender, sizeSystemId: system.id, sizeChecked: false }, select: { id: true, number: true } })
+      if (!(await slugIsFree(tx, p.slug))) throw new Error('this address has just become the old one of another product')
       await tx.productCategory.createMany({ data: categories.map((c) => ({ productId: id, categoryId: c.id })) })
       await tx.product.update({ where: { id }, data: { primaryCategoryId: categories[0]!.id } })
       await tx.productFilterValue.createMany({ data: attributes.map((f) => ({ productId: id, filterValueId: f.id })) })

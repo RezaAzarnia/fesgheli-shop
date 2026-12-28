@@ -56,7 +56,7 @@ export class CollectionsService {
       if ((await tx.product.count({ where: { id: { in: b.productIds }, status: { not: 'ARCHIVED' } } })) !== b.productIds.length) throw invalid('productIds', 'UNKNOWN')
       const before = await tx.collectionProduct.findMany({ where: { collectionId: id }, include: { product: { select: { status: true } } }, orderBy: { sortOrder: 'asc' } })
       // Archived goods are not in the list the person sees. They keep their link, at the end, and are there again when they come back.
-      const ids = [...b.productIds, ...before.filter((p) => p.product.status === 'ARCHIVED').map((p) => p.productId)]
+      const ids = [...new Set([...b.productIds, ...before.filter((p) => p.product.status === 'ARCHIVED').map((p) => p.productId)])] // one may have been archived this moment
       note.before = { productIds: before.map((p) => p.productId) }; note.after = { productIds: ids }
       await tx.collectionProduct.deleteMany({ where: { collectionId: id } })
       await tx.collectionProduct.createMany({ data: ids.map((productId, sortOrder) => ({ collectionId: id, productId, sortOrder })) })

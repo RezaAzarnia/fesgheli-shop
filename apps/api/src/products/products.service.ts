@@ -61,8 +61,8 @@ export class ProductsService {
 
   async create(me: StaffActor, b: ProductCreateDto, info: RequestInfo): Promise<ProductDto> {
     const id = await this.write(async (tx) => {
-      if (!(await slugIsFree(tx, b.slug))) throw slugTaken()
       const p = await tx.product.create({ data: { name: b.name, slug: b.slug }, select: { id: true, number: true } })
+      if (!(await slugIsFree(tx, b.slug))) throw slugTaken() // after the insert: it has waited for a product that is just leaving this address
       await renewSearch(tx, p.id)
       await this.audit.staff(tx, me, info, { action: 'product.create', entityType: 'product', entityId: p.id, after: { ...b, number: p.number } })
       return p.id
@@ -76,7 +76,6 @@ export class ProductsService {
       const now = await lockProduct(tx, id)
       if (now.version !== b.version) throw stale()
       if (now.status === 'ARCHIVED') throw wrongState('Bring the product back first')
-      if (now.slug !== b.slug && !(await slugIsFree(tx, b.slug, now.slug))) throw slugTaken()
       const data = {
         name: b.name, slug: b.slug, subtitle: b.subtitle ?? null, description: b.description ?? null, gender: b.gender ?? null, brandId: b.brandId ?? null, sizeSystemId: b.sizeSystemId ?? null,
         sizeGuideId: b.sizeGuideId ?? null, primaryCategoryId: b.primaryCategoryId ?? null, specs: b.specs.map(({ label, value }) => ({ label, value })), seoTitle: b.seoTitle ?? null, seoDescription: b.seoDescription ?? null, sizeChecked: b.sizeChecked ?? now.sizeChecked, searchExtra: b.searchExtra ?? null,
@@ -87,6 +86,7 @@ export class ProductsService {
       // New links first, old ones last: the main category must be among them at every moment.
       await tx.productCategory.createMany({ data: b.categoryIds.map((categoryId) => ({ productId: id, categoryId })), skipDuplicates: true })
       await tx.product.update({ where: { id }, data: { ...data, version: { increment: 1 } } })
+      if (now.slug !== b.slug && !(await slugIsFree(tx, b.slug, now.slug))) throw slugTaken() // after the update, as in create
       await tx.productCategory.deleteMany({ where: { productId: id, categoryId: { notIn: b.categoryIds } } })
       await tx.productFilterValue.createMany({ data: b.attributeIds.map((filterValueId) => ({ productId: id, filterValueId })), skipDuplicates: true })
       await tx.productFilterValue.deleteMany({ where: { productId: id, filterValueId: { notIn: b.attributeIds } } })

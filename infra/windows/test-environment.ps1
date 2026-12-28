@@ -131,15 +131,20 @@ if (((Get-Process -Id $pgpid).Path -replace '/', '\').StartsWith($Root, 'Ordinal
 
 # backup and restore. Older copies stand in for real ones: no command may remove them.
 $bk = Join-Path $Root 'backups'
-$old = @(1..16 | ForEach-Object { 'dev-20200101-0000{0:00}-000.dump' -f $_ }) + 'safety-20200101-000000-000.dump', 'my-own-copy.dump'
-foreach ($x in $old) { [IO.File]::WriteAllText((Join-Path $bk $x), 'old') }
+$old = @(1..16 | ForEach-Object { 'dev-20200101-0000{0:00}-000.dump.age' -f $_ }) + 'safety-20200101-000000-000.dump', 'my-own-copy.dump'
+foreach ($x in $old) { [IO.File]::WriteAllText((Join-Path $bk $x), 'old'); if ($x -like 'dev-*') { foreach ($y in "$x.json", ($x -replace 'dump', 'media'), "$($x -replace 'dump', 'media').json") { [IO.File]::WriteAllText((Join-Path $bk $y), 'old') } } }   # the automatic ones are whole
 Sql 'postgres' 'CREATE DATABASE fesgheli_dev_before_20200101000000' | Out-Null
 function Safeties { @(Get-ChildItem $bk -File | Where-Object Name -cmatch '^safety-.*\.dump(\.age)?$').Count }
 $left = { @($old | Where-Object { Test-Path -LiteralPath (Join-Path $bk $_) }).Count }
 $media = Join-Path $Root 'media'; $pic = 'products\00000000-0000-4000-8000-000000000001\320.webp'; $living = Join-Path $media $pic
 New-Item -ItemType Directory (Split-Path $living) | Out-Null; [IO.File]::WriteAllText($living, 'picture 1')
 $note = Join-Path $media 'note.txt'; [IO.File]::WriteAllText($note, 'x'); Check 'a strange file among the pictures is named, not left out silently' ((Run backup) -match 'note\.txt' -and $code -ne 0); Remove-Item $note
-foreach ($x in @(Get-ChildItem $bk -File | Where-Object Name -cmatch '^dev-.*\.dump\.age(\.json)?$')) { Remove-Item -LiteralPath $x.FullName }   # the half pair of that attempt
+foreach ($x in @(Get-ChildItem $bk -File | Where-Object Name -cmatch '^dev-(?!2020).*\.dump\.age(\.json)?$')) { Remove-Item -LiteralPath $x.FullName }   # the half pair of that attempt
+Rename-Item $media 'media_lost'; $o = Run backup; Check 'a lost folder of pictures is no empty one' ($o -match 'pictures is not there' -and $code -ne 0); Rename-Item (Join-Path $Root 'media_lost') 'media'
+Sql 'fesgheli_dev' "INSERT INTO media_assets (status, mime, bytes, width, height) SELECT 'READY', 'image/webp', 7, 1, 1 FROM generate_series(1, 2)" | Out-Null
+$o = Run backup; Check 'a backup with fewer pictures than the database knows is none' ($o -match 'knows 2 finished' -and $code -ne 0 -and -not @(Get-ChildItem $bk -File | Where-Object Name -cmatch '^dev-(?!2020).*\.media\.age').Count)
+Sql 'fesgheli_dev' "DELETE FROM media_assets WHERE bytes = 7 AND width = 1" | Out-Null
+foreach ($x in @(Get-ChildItem $bk -File | Where-Object Name -cmatch '^dev-(?!2020).*\.dump\.age(\.json)?$')) { Remove-Item -LiteralPath $x.FullName }   # the half of that attempt
 Run backup | Out-Null; Check 'backup' ($code -eq 0)
 $dump = Get-ChildItem $bk -File | Where-Object Name -cmatch '^dev-.*\.dump\.age$' | Sort-Object Name | Select-Object -Last 1
 $h = [Security.Cryptography.SHA256]::Create(); $hash = -join ($h.ComputeHash([Text.Encoding]::UTF8.GetBytes([IO.Path]::GetFullPath($Root).TrimEnd('\').ToLowerInvariant())) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') })
@@ -162,6 +167,13 @@ Sql 'fesgheli_dev' "UPDATE store_settings SET value='2' WHERE key='selftest.mark
 [IO.File]::WriteAllText($living, 'picture 2')
 Run restore | Out-Null
 Check 'the pictures are restored beside the living ones' ([IO.File]::ReadAllText((Join-Path $Root "media_restore_check\$pic")) -ceq 'picture 1' -and [IO.File]::ReadAllText($living) -ceq 'picture 2')
+$half = Join-Path $bk 'dev-20990101-000000-000.dump.age'; [IO.File]::WriteAllText($half, 'half')
+$o = Run restore; Check 'a newer backup without its pictures is passed over, aloud' ($code -eq 0 -and $o -match 'dev-20990101-000000-000\.dump\.age is newer, but'); Remove-Item $half
+$alone = Join-Path $Root 'tmp\alone'; New-Item -ItemType Directory $alone | Out-Null; foreach ($x in $dump.FullName, "$($dump.FullName).json") { Copy-Item $x $alone }
+$o = Run restore -File (Join-Path $alone $dump.Name) -IntoDev; Check 'a database without its pictures does not replace development' ($code -ne 0 -and $o -match 'WithoutPictures'); foreach ($x in @(Get-ChildItem $alone -File)) { Remove-Item $x.FullName }; Remove-Item $alone
+$aside = Join-Path $Root 'media_before_20200101000000'; Rename-Item $media (Split-Path $aside -Leaf); New-Item -ItemType Directory $media | Out-Null
+$o = Run restore; Check 'after an unfinished replacement the restored pictures are not thrown away' ($code -ne 0 -and $o -match 'was not finished' -and (Test-Path (Join-Path $Root "media_restore_check\$pic"))); Remove-Item $media; Rename-Item $aside 'media'
+Run restore | Out-Null
 Check 'restore into a separate database' ($code -eq 0 -and (Sql 'fesgheli_restore_check' "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '1')
 Check 'that restore did not touch development' ((Sql 'fesgheli_dev' "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '2')
 $shape = "SELECT md5(string_agg(x, '|' ORDER BY x)) FROM (SELECT conrelid::regclass || pg_get_constraintdef(oid) x FROM pg_constraint WHERE connamespace='public'::regnamespace UNION ALL SELECT indexdef FROM pg_indexes WHERE schemaname='public' UNION ALL SELECT tgrelid::regclass || pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal UNION ALL SELECT relname || relowner::regrole || coalesce(relacl, acldefault(CASE relkind WHEN 'S' THEN 's'::""char"" ELSE 'r'::""char"" END, relowner))::text FROM pg_class WHERE relnamespace='public'::regnamespace AND relkind IN ('r','S')) t"
@@ -240,8 +252,10 @@ $olds = @((Sql 'postgres' "SELECT datname FROM pg_database WHERE datname LIKE 'f
 Check 'the replaced database was kept, and so was the older one' ($olds.Count -eq 3 -and $olds -contains 'fesgheli_dev_before_20200101000000')
 Check 'the data that was replaced is still in it' ((Sql ($olds | Sort-Object | Select-Object -Last 1) "SELECT value FROM store_settings WHERE key='selftest.marker'") -eq '2')
 Check 'backup and restore removed no older copy' ((& $left) -eq 18)
-Run backup -Prune | Out-Null
-Check 'prune keeps the newest 14 automatic copies' ($code -eq 0 -and @(Get-ChildItem $bk -File | Where-Object Name -cmatch '^dev-\d{8}-\d{6}-\d{3}\.dump(\.age)?$').Count -eq 14)
+$halves = @(1..14 | ForEach-Object { Join-Path $bk ('dev-20990101-0000{0:00}-000.dump.age' -f $_) }); foreach ($x in $halves) { [IO.File]::WriteAllText($x, 'half') }
+Run backup -Prune | Out-Null; $a = $code; foreach ($x in $halves) { Remove-Item $x }
+$kept = { param($kind) @(Get-ChildItem $bk -File | Where-Object Name -cmatch "^dev-\d{8}-\d{6}-\d{3}\.$kind\.age$").Count }
+Check 'prune keeps the newest 14 whole automatic copies, whatever failed after them' ($a -eq 0 -and (& $kept 'dump') -eq 14 -and (& $kept 'media') -eq 14)
 Check 'and never a safety copy or a file with another name' ((Test-Path (Join-Path $bk 'safety-20200101-000000-000.dump')) -and (Test-Path (Join-Path $bk 'my-own-copy.dump')) -and (Safeties) -eq 4)
 
 # tests that were started without this script hold a lock in the test database

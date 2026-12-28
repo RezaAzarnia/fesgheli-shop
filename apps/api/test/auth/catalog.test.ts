@@ -247,10 +247,10 @@ describe('the goods of the sample catalogue (A-02)', () => {
     expect([raw.length, raw.reduce((n, p) => n + p.colors.length * p.sizes.length, 0)]).toEqual([35, 115])
     const { db } = goods(), mark = `-${uid()}`
     // Addresses of this run only: the test database is used again.
-    const list = importFile.parse(raw.map((p) => ({ ...p, slug: p.slug + mark }))), small = await photo(), broken = list[3]!.pictures[0]!, lost = list[4]!.pictures[0]!
-    const picture = async (name: string) => { if (name === broken) return Buffer.from('not a picture'); if (name === lost) throw Object.assign(new Error('no file'), { code: 'ENOENT' }); return small }
+    const list = importFile.parse(raw.map((p) => ({ ...p, slug: p.slug + mark }))), small = await photo(), broken = list[3]!.pictures[0]!
+    const picture = async (name: string) => { if (name === broken) return Buffer.from('not a picture'); return small }
     const d = goods(), first = await importProducts(d, list, picture)
-    expect(first).toMatchObject({ created: 35, variants: 115, existed: [], pictures: raw.flatMap((p) => p.pictures).length - 2 }); expect(first.notes.sort()).toEqual([`${list[3]!.slug}: picture ${broken} was left out (NOT_AN_IMAGE)`, `${list[4]!.slug}: picture ${lost} was left out (there is no such file)`].sort())
+    expect(first).toMatchObject({ created: 35, variants: 115, existed: [], pictures: raw.flatMap((p) => p.pictures).length - 1 }); expect(first.notes).toEqual([`${list[3]!.slug}: picture ${broken} was left out (NOT_AN_IMAGE)`])
     const rows = await db.product.findMany({ where: { slug: { endsWith: mark } }, include: { variants: true, media: true }, orderBy: { number: 'desc' } })
     expect(rows.map((p) => p.slug)).toEqual(list.map((p) => p.slug)) // the newest first, as today
     for (const [i, p] of rows.entries()) {
@@ -269,6 +269,14 @@ describe('the goods of the sample catalogue (A-02)', () => {
     const good = { slug: `i-${uid()}`, name: 'کالا', subtitle: null, description: null, gender: null, categories: ['no-such-category'], attributes: [], priceToman: 1000, compareAtToman: null, colors: ['#FAF5EC'], sizes: ['تک‌سایز'], pictures: [] }
     const { db } = goods()
     await expect(importProducts(goods(), importFile.parse([good]), () => photo())).rejects.toThrow(`${good.slug}: category no-such-category is not in the shop`)
+    expect(await db.product.count({ where: { slug: good.slug } })).toBe(0)
+    // a wrong folder of pictures, a hidden category, two colours that both fit
+    const cat = await category(), right = { ...good, categories: [cat.slug], colors: ['#FAF5EC'], sizes: [] as string[] }, sys = await system(), label = `یکتا ${uid()}`; await make(`/size-systems/${sys.id}/sizes`, { code: 'U', label }); right.sizes = [label]
+    const go = (o: object, picture = () => photo()) => importProducts(goods(), importFile.parse([{ ...right, ...o }]), picture)
+    await expect(go({ pictures: ['a.jpg'] }, async () => { throw Object.assign(new Error('no file'), { code: 'ENOENT' }) })).rejects.toThrow('there is no picture a.jpg')
+    const hex = `#${up()}`; for (let i = 0; i < 2; i++) await make('/colors', { code: up(), name: `رنگ ${uid()}`, hex, family: 'سبز' }); await expect(go({ colors: [hex] })).rejects.toThrow('fits several entries')
+    const twin = await system(); await make(`/size-systems/${twin.id}/sizes`, { code: 'U', label }); await expect(go({})).rejects.toThrow('several size systems')
+    expect((await me.put(`${A}/categories/${cat.id}`, catUpdate(cat, { isVisible: false }))).status).toBe(200); await expect(go({})).rejects.toThrow('or hidden')
     expect(await db.product.count({ where: { slug: good.slug } })).toBe(0)
     for (const bad of [[good, good], [{ ...good, pictures: ['../secret.jpg'] }], [{ ...good, compareAtToman: 1000 }], [{ ...good, rating: 5 }], [{ ...good, priceToman: 10.5 }]]) expect(importFile.safeParse(bad).success).toBe(false)
   })

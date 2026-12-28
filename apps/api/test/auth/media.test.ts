@@ -1,12 +1,17 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdtempSync, readdirSync, rmSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
+import { PassThrough } from 'node:stream'
 import { crc32 } from 'node:zlib'
+import type { Request } from 'express'
 import sharp from 'sharp'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { AppError } from '../../src/common/problem.js'
 import { parseEnv } from '../../src/config/env.js'
 import { PrismaService } from '../../src/infra/prisma.service.js'
 import { cleanMedia, processMedia } from '../../src/media/media-jobs.js'
+import { MAX_AT_ONCE, MediaService } from '../../src/media/media.service.js'
+import { inspect, isOurFault, MAX_BYTES, MAX_PIXELS, remake } from '../../src/media/picture.js'
 import { FolderStorage, incomingKey, MEDIA_STORAGE, type MediaStorage, pictureKey, pictureOf } from '../../src/media/storage.js'
 import { asApp, asMigrator, testEnv } from '../helpers/app.js'
 import { type Client, World } from '../helpers/auth.js'
@@ -47,7 +52,7 @@ describe('an uploaded picture', () => {
     const job = await asApp(async (c) => (await c.query(`SELECT data->'data' AS d FROM pgboss.job WHERE name='media.process' AND data->'data'->>'mediaId'=$1`, [r.body.id])).rows); expect(job).toEqual([{ d: { mediaId: r.body.id } }])
     await work(r.body.id); const m = (await me.get(`${A}/media/${r.body.id}`)).body
     expect(m).toMatchObject({ status: 'READY', width: 2000, height: 3000 }); expect(m.sources.map((s: { width: number }) => s.width)).toEqual([320, 640, 1080, 1600, 2000]) // turned as the camera noted
-    expect(await store.exists(incomingKey(r.body.id))).toBe(false)
+    expect(await store.exists(incomingKey(r.body.id))).toBe(true) // until the cleaning of the next day: a backup of this moment may need it
     for (const s of m.sources) {
       const f = await w.shop().get(s.url.replace('/api/v1', '')), meta = await sharp(f.body as Buffer).metadata()
       expect([f.status, f.headers['content-type'], f.headers['cache-control'], f.headers['cross-origin-resource-policy']]).toEqual([200, 'image/webp', 'public, max-age=31536000, immutable', 'cross-origin'])
@@ -74,13 +79,13 @@ describe('an uploaded picture', () => {
   })
   it('damage that only decoding shows is reported at the picture', async () => {
     const noise = await sharp(randomBytes(900 * 900 * 3), { raw: { width: 900, height: 900, channels: 3 } }).jpeg().toBuffer(), r = await send(noise.subarray(0, noise.length / 3)); expect(r.status, r.text).toBe(201)
-    await work(r.body.id); expect((await me.get(`${A}/media/${r.body.id}`)).body).toMatchObject({ status: 'FAILED', failure: 'NOT_AN_IMAGE', sources: [] }); expect(await store.exists(incomingKey(r.body.id))).toBe(false)
+    await work(r.body.id); expect((await me.get(`${A}/media/${r.body.id}`)).body).toMatchObject({ status: 'FAILED', failure: 'NOT_AN_IMAGE', sources: [] })
   })
   it('A-17: a worker that stops half-way starts again and leaves one set of files', async () => {
     const r = await send(await photo()), before = files(); let writes = 0
     const breaking = Object.assign(Object.create(store) as FolderStorage, { put: async (k: string, d: Buffer) => { if (++writes === 3) throw new Error('disk is full'); return store.put(k, d) } })
     await expect(work(r.body.id, breaking)).rejects.toThrow('disk is full'); expect((await me.get(`${A}/media/${r.body.id}`)).body.status).toBe('PENDING')
-    await Promise.all([work(r.body.id), work(r.body.id).catch(() => undefined)]); await work(r.body.id); expect((await me.get(`${A}/media/${r.body.id}`)).body.status).toBe('READY'); expect(files()).toBe(before - 1 + 4) // 320, 640, 1080, master
+    await Promise.all([work(r.body.id), work(r.body.id).catch(() => undefined)]); await work(r.body.id); expect((await me.get(`${A}/media/${r.body.id}`)).body.status).toBe('READY'); expect(files()).toBe(before + 4) // 320, 640, 1080, master
   })
   it('a file has an address only under its exact name', async () => {
     const id = await ready(), code = async (p: string) => (await w.shop().get(`/media/products/${p}`)).status
@@ -155,16 +160,57 @@ describe('old addresses', () => {
 })
 
 describe('the daily cleaning', () => {
+  it('a picture that was let go today stays today, however old it is, and can be put back', async () => {
+    const id = await ready(), p = await draft(), put = (items: object[], version: number) => me.put(`${A}/products/${p.id}/media`, { items, version }), rowsLeft = () => w.db.mediaAsset.count({ where: { id } })
+    await put([{ mediaId: id }], 1); await asMigrator((c) => c.query(`UPDATE media_assets SET created_at = now() - interval '40 days', unused_since = now() - interval '40 days' WHERE id = $1`, [id]))
+    expect((await put([], 2)).status).toBe(200); await cleanMedia(w.db, store, { signal }); expect(await rowsLeft()).toBe(1); expect((await put([{ mediaId: id }], 3)).status).toBe(200)
+    await put([], 4); await cleanMedia(w.db, store, { signal }, Date.now() + 25 * 3_600_000); expect(await rowsLeft()).toBe(0)
+  })
+  it('while pictures are being attached: what is used stays, and an attached one is never without its row', async () => {
+    const ids = [await ready(), await ready(), await ready(), await ready()], ps = await Promise.all(ids.map(() => draft())); await asMigrator((c) => c.query(`UPDATE media_assets SET unused_since = now() - interval '2 days' WHERE id = ANY($1)`, [ids]))
+    const attach = ps.map((p, i) => me.put(`${A}/products/${p.id}/media`, { items: [{ mediaId: ids[i] }], version: 1 })), clean = Array.from({ length: 3 }, () => cleanMedia(w.db, store, { signal }).catch((e: { code?: string }) => e.code)) // a foreign key may stop one of them; the job then tries again
+    const answers = await Promise.all(attach); await Promise.all(clean); for (const [i, r] of answers.entries()) { expect([200, 422]).toContain(r.status); expect(await w.db.mediaAsset.count({ where: { id: ids[i]! } }), String(r.status)).toBe(r.status === 200 ? 1 : 0) }
+  })
   it('deletes only what nothing uses: files without a row, then rows, their files a day later', async () => {
     const [used, unused, fresh] = [await ready(), await ready(), await ready()], orphan = randomUUID(), stuck = (await send(await photo())).body.id as string, p = await draft()
     await me.put(`${A}/products/${p.id}/media`, { items: [{ mediaId: used }, { mediaId: stuck }], version: 1 }); await store.put(incomingKey(orphan), Buffer.from('x')); await store.put(pictureKey(orphan, 320), Buffer.from('x')); await store.put(incomingKey(used), Buffer.from('left over'))
     const old = new Date(Date.now() - 25 * 3_600_000), age = (key: string) => utimesSync(join(root, ...key.split('/')), old, old)
     for (const id of [used, unused, orphan]) age(pictureKey(id, 320)); for (const id of [orphan, used, stuck]) age(incomingKey(id))
-    await asMigrator((c) => c.query(`UPDATE media_assets SET created_at=$1 WHERE id=ANY($2::uuid[])`, [old, [used, unused, stuck]]))
+    await asMigrator((c) => c.query(`UPDATE media_assets SET created_at=$1, unused_since=$1 WHERE id=ANY($2::uuid[])`, [old, [used, unused, stuck]]))
     const has = async () => Promise.all([pictureKey(used, 320), pictureKey(unused, 320), pictureKey(fresh, 320), pictureKey(orphan, 320), incomingKey(orphan), incomingKey(used), incomingKey(stuck)].map((k) => store.exists(k))), rows = async () => (await w.db.mediaAsset.findMany({ where: { id: { in: [used, unused, fresh, stuck] } }, select: { id: true } })).map((r) => r.id).sort()
     await cleanMedia(w.db, store, { signal }); expect(await has()).toEqual([true, true, true, false, false, false, true]); expect(await rows()).toEqual([used, fresh, stuck].sort())
     expect((await me.get(`${A}/media/${stuck}`)).body).toMatchObject({ status: 'FAILED', failure: 'NOT_PROCESSED' })
     await cleanMedia(w.db, store, { signal }); expect(await has()).toEqual([true, false, true, false, false, false, false])
+  })
+})
+
+describe('findings of the review', () => {
+  it('an address that a product is just leaving cannot be taken by another one', async () => {
+    for (const q of [null, await draft()]) {
+      const p = await publish(await complete()), one = p.slug, taken = await asApp(async (c) => { // the rename is held open until the other request waits for it
+        await c.query('BEGIN'); await c.query('UPDATE products SET slug = $2 WHERE id = $1', [p.id, `${one}-new`]); await c.query('INSERT INTO url_redirects(from_path, to_path) VALUES ($1, $2)', [`/product/${one}`, `/product/${one}-new`])
+        const other = q ? me.put(`${A}/products/${q.id}`, body(q, { slug: one })) : me.post(`${A}/products`, { name: 'x', slug: one }), me_ = (await c.query('SELECT pg_backend_pid() AS pid')).rows[0].pid
+        await vi.waitFor(async () => expect((await asApp((x) => x.query('SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [me_]))).rowCount).toBe(1), 5_000)
+        await c.query('COMMIT'); return other
+      })
+      expect([taken.status, taken.body.code, taken.body.errors?.[0]?.field]).toEqual([409, 'DUPLICATE', 'slug']); expect(await w.db.product.count({ where: { slug: one } })).toBe(0)
+    }
+  })
+  it('the date of the first publication cannot be changed in the database either', async () => {
+    const p = await publish(await complete()); for (const at of [null, new Date()]) await expect(w.db.product.update({ where: { id: p.id }, data: { status: 'DRAFT', publishedAt: at } })).rejects.toThrow(/first publication|first_publication_stays/)
+  })
+  it('only a few pictures at once, and none that the person was told had failed', async () => {
+    const media = w.app.get(MediaService), slow = new PassThrough() as unknown as Request, rows = () => w.db.mediaAsset.count(); Object.assign(slow, { is: () => 'image/jpeg', headers: {}, res: { writableEnded: false } })
+    const info = { requestId: 't', ip: null, userAgent: null }, actor = { id: null } as never, held = Array.from({ length: MAX_AT_ONCE }, () => media.upload(actor, slow, info).catch((e: AppError) => e.code))
+    expect((await send(await photo())).body.code).toBe('BUSY'); const before = await rows(); Object.assign(slow, { res: { writableEnded: true } }); (slow as unknown as PassThrough).end(await photo())
+    expect(new Set(await Promise.all(held))).toEqual(new Set(['REQUEST_TIMEOUT'])); expect(await rows()).toBe(before); expect((await send(await photo())).status).toBe(201)
+  })
+  it('a computer without memory is not a fault of the picture; a file that is too large is one, wherever it comes from', async () => {
+    for (const [m, ours] of [['unable to allocate 123 bytes', true], ['timeout: 30% complete', true], ['vips_malloc: out of memory', true], ['VipsJpeg: premature end of JPEG image', false], ['pngload_buffer: libspng read error', false]] as const) expect(isOurFault(new Error(m)), m).toBe(ours)
+    await expect(inspect(Buffer.concat([await photo(), Buffer.alloc(MAX_BYTES)]))).rejects.toMatchObject({ fault: 'TOO_LARGE' })
+  })
+  it('the decoder has its own limit of pixels, also when the header was believed', async () => {
+    const big = await sharp({ create: { width: 7000, height: 6000, channels: 3, background: 'red' } }).png().toBuffer(); await expect(sharp(big, { limitInputPixels: MAX_PIXELS }).raw().toBuffer()).rejects.toThrow(/pixel limit/); await expect(remake(big)).rejects.toMatchObject({ fault: 'TOO_LARGE' })
   })
 })
 
@@ -173,8 +219,8 @@ describe('the place of the files', () => {
     const memory = new Map<string, Buffer>(), other: MediaStorage = { put: async (k, d) => void memory.set(k, d), get: async (k) => memory.get(k) ?? null, exists: async (k) => memory.has(k), delete: async (k) => void memory.delete(k), list: async function* () { for (const key of memory.keys()) yield { key, modifiedAt: new Date() } } }
     const x = await World.start({ MEDIA_BASE_URL: 'https://pictures.example/shop/' }); try {
       const c = (await x.staff('catalog')).client; expect((await send(await photo(), 'image/jpeg', c)).body.code).toBe('MEDIA_UNAVAILABLE')
-      Object.assign(x.app.get((await import('../../src/media/media.service.js')).MediaService), { storage: other }); expect(x.app.get(MEDIA_STORAGE)).toBeNull()
-      const r = await send(await photo(), 'image/jpeg', c); await work(r.body.id, other); expect((await c.get(`${A}/media/${r.body.id}`)).body.sources[0].url).toBe(`https://pictures.example/shop/${pictureKey(r.body.id, 320)}`); expect([...memory.keys()]).toHaveLength(4)
+      Object.assign(x.app.get(MediaService), { storage: other }); expect(x.app.get(MEDIA_STORAGE)).toBeNull()
+      const r = await send(await photo(), 'image/jpeg', c); await work(r.body.id, other); expect((await c.get(`${A}/media/${r.body.id}`)).body.sources[0].url).toBe(`https://pictures.example/shop/${pictureKey(r.body.id, 320)}`); expect([...memory.keys()]).toHaveLength(5)
     } finally { await x.app.close() }
   })
   it('production refuses a local folder and plain http', () => {

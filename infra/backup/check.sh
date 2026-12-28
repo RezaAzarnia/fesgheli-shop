@@ -77,6 +77,6 @@ cp "$g" "$g.json" "$t/bad/"; printf 'damaged!' | dd of="$t/bad/ci.media.age" bs=
 refused 'the checksum does not match' into "$t/back" "$t/bad/ci.media.age" "$t/key.json"
 if [ -e "$t/back" ]; then fail 'a refused backup left files behind'; fi
 into "$t/back" "$g" "$t/key.json"; diff -r "$MEDIA_ROOT" "$t/back" || fail 'the restored pictures differ'
-MEDIA_ROOT="$t/none" tool create-media "$t/out/none.media.age"; into "$t/back-none" "$t/out/none.media.age" "$t/key.json"
+MEDIA_ROOT="$t/none" refused 'is not there' tool create-media "$t/out/none.media.age"; mkdir "$t/none"; MEDIA_ROOT="$t/none" tool create-media "$t/out/none.media.age"; into "$t/back-none" "$t/out/none.media.age" "$t/key.json"
 [ -d "$t/back-none" ] || fail 'no folder for no pictures'
 echo 'PASS the pictures come back byte for byte, only with the key, and never over others'

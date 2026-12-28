@@ -98,7 +98,7 @@ const PICTURE = /^(?:incoming\/[0-9a-f-]{36}|products\/[0-9a-f-]{36}\/[a-z0-9]{1
 const hash = (b) => createHash('sha256').update(b).digest('hex')
 const isEmpty = (dir) => !existsSync(dir) || readdirSync(dir).length === 0
 
-/** Made after the backup of the database: a picture the database knows is then in the folder, unless it was deleted in between. */
+/** Made after the backup of the database: a picture the database knows is then in the folder. An upload stays there for a day after it was processed (media-jobs.ts). */
 async function createMedia(file) {
   if (!/\.media\.age$/.test(file)) throw new Error('the name must end with .media.age')
   if (existsSync(file) || existsSync(`${file}.json`)) throw new Error('this file exists already')
@@ -106,7 +106,8 @@ async function createMedia(file) {
   if (!/^age1[0-9a-z]{58,4000}$/.test(recipient)) throw new Error('BACKUP_RECIPIENT is not an age public key')
   macKey()
   if (existsSync(part)) throw new Error(`${part} exists already`)
-  const names = existsSync(root) ? readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => relative(root, join(f.parentPath, f.name)).split(sep).join('/')).sort() : []
+  if (!existsSync(root)) throw new Error('the folder of the pictures is not there. Nothing was backed up') // an empty one is fine, a lost one is not
+  const names = readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => relative(root, join(f.parentPath, f.name)).split(sep).join('/')).sort()
   const left = names.filter((n) => !PICTURE.test(n) && !n.endsWith('.part'))
   if (left.length) throw new Error(`${left.length} file(s) in the folder of the pictures do not belong there, the first is ${left[0]}. Nothing was backed up`)
   let files = 0, described = false
