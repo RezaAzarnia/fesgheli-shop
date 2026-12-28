@@ -31,7 +31,7 @@ export class ProductsService {
   constructor(private readonly db: PrismaService, private readonly audit: AuditService, private readonly media: MediaService) {}
 
   async list(q: ProductQueryDto): Promise<ProductPageDto> {
-    const size = q.pageSize ?? 25, where = Prisma.join([Prisma.sql`true`, ...asked(q.q),
+    const size = q.pageSize ?? 25, where = Prisma.join([Prisma.sql`true`, ...asked(q.q, 'staff'),
       ...(q.status ? [Prisma.sql`p.status = ${q.status}`] : []), ...(q.gender ? [Prisma.sql`p.gender = ${q.gender}`] : []), ...(q.brandId ? [Prisma.sql`p.brand_id = ${q.brandId}::uuid`] : []),
       ...(q.categoryId ? [Prisma.sql`EXISTS (SELECT 1 FROM product_categories pc JOIN categories c ON c.id = pc.category_id WHERE pc.product_id = p.id AND ${q.categoryId}::uuid IN (c.id, c.parent_id))`] : []),
     ], ' AND ')

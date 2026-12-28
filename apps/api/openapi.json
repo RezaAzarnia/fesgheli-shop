@@ -8096,7 +8096,7 @@
           },
           "facets": {
             "nullable": true,
-            "description": "Only with facets=true",
+            "description": "Only with facets=true. The counts may be up to 30 seconds old, and are left out while they cannot be had",
             "type": "object",
             "allOf": [
               {

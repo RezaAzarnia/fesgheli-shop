@@ -2,20 +2,22 @@ import { Injectable } from '@nestjs/common'
 import { SLUG } from '../catalog/catalog.dto.js'
 import { AppError } from '../common/problem.js'
 import { Prisma } from '../generated/prisma/client.js'
-import { PrismaService } from '../infra/prisma.service.js'
 import { STATE } from '../inventory/ledger.js'
 import { MediaService, type MediaRow, mediaSelect } from '../media/media.service.js'
 import { matching } from '../products/collection-rules.js'
 import type { RulesDto } from '../products/collections.dto.js'
 import { productPath } from '../products/publishing.js'
+import { wordsOf } from '../search/fold.js'
 import { asked, inTheName } from '../search/search-text.js'
 import { countFacets } from './facets.js'
-import { and, filtersOf, sqlOf } from './filters.js'
+import { and, filtersOf } from './filters.js'
+import { CatalogueSnapshot } from './snapshot.js'
+import { ShopDb } from './shop-db.js'
 import type { CardDto, FacetsDto, PictureDto, RedirectDto, ShopCategoryDto, ShopCollectionDto, ShopPageDto, ShopProductDto, ShopQueryDto, ShopTopCategoryDto, Stock } from './shop.dto.js'
 
 const { sql } = Prisma
 const none = () => new AppError(404, 'NOT_FOUND', 'Not found')
-const RELATED = 8, COUNTS_KEPT_MS = 30_000, COUNTS_KEPT = 200
+const RELATED = 8
 const VARIANTS = sql`product_variants v JOIN sizes z ON z.id = v.size_id JOIN colors c ON c.id = v.color_id JOIN stock_levels s ON s.variant_id = v.id`
 /** What the card of a product shows about its variants. The former price belongs to the cheapest one, never to another. */
 const OFFER = sql`v.product_id AS id, min(v.price_irr) AS price, max(v.price_irr) AS "highest", (array_agg(v.compare_at_irr ORDER BY v.price_irr, v.compare_at_irr DESC NULLS LAST))[1] AS former,
@@ -28,38 +30,32 @@ const picturesOf = { where: { asset: { status: 'READY' } }, orderBy: { sortOrder
 /** Only published goods and only facts that are for everybody: no buying price, no exact stock, no SKU, no internal number. */
 @Injectable()
 export class ShopService {
-  private readonly counts = new Map<string, { until: number; answer: Promise<FacetsDto> }>()
-  constructor(private readonly db: PrismaService, private readonly media: MediaService) {}
+  constructor(private readonly db: ShopDb, private readonly media: MediaService, private readonly snapshot: CatalogueSnapshot) {}
 
   async list(q: ShopQueryDto): Promise<ShopPageDto> {
     const size = q.pageSize ?? 24, collection = q.collection ? await this.openCollection(q.collection) : null
-    const base = and([sql`p.status = 'PUBLISHED'`, ...asked(q.q), ...(q.collection ? [collection ? inCollection(collection) : sql`false`] : [])]), f = filtersOf(q)
+    const base = and([sql`p.status = 'PUBLISHED'`, ...asked(q.q, 'customer'), ...(q.collection ? [collection ? inCollection(collection) : sql`false`] : [])]), f = filtersOf(q)
     const byHand = collection && !collection.isAutomatic ? sql`(SELECT cp.sort_order FROM collection_products cp WHERE cp.collection_id = ${collection.id}::uuid AND cp.product_id = p.id), ` : Prisma.empty
     const order = { relevance: sql`(${inTheName(q.q)}) DESC, ${NEWEST}`, newest: NEWEST, cheap: sql`o.price, ${NEWEST}`, expensive: sql`o.price DESC, ${NEWEST}`, discount: sql`o.cut DESC NULLS LAST, ${NEWEST}` }
     const sorted = q.sort ? order[q.sort] : q.q ? order.relevance : sql`${byHand}${NEWEST}`
     // First which goods and in what order, then what their cards show, for this page only. The variants of all goods are looked at just when a wish or the order needs them.
-    const wanted = and([sql`v.is_active`, ...sqlOf(f.variant)]), byOffer = q.sort === 'cheap' || q.sort === 'expensive' || q.sort === 'discount'
-    const fitting = f.variant.size || byOffer ? sql`JOIN (SELECT v.product_id AS id, min(v.price_irr) AS price, max(1 - v.price_irr::float8 / v.compare_at_irr) AS cut FROM ${VARIANTS} WHERE ${wanted} GROUP BY v.product_id) o ON o.id = p.id WHERE true`
+    const wanted = and([sql`v.is_active`, ...f.variant]), byOffer = q.sort === 'cheap' || q.sort === 'expensive' || q.sort === 'discount'
+    const fitting = f.variant.length || byOffer ? sql`JOIN (SELECT v.product_id AS id, min(v.price_irr) AS price, (array_agg(1 - v.price_irr::float8 / v.compare_at_irr ORDER BY v.price_irr, v.compare_at_irr DESC NULLS LAST))[1] AS cut FROM ${VARIANTS} WHERE ${wanted} GROUP BY v.product_id) o ON o.id = p.id WHERE true`
       : sql`WHERE EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id AND v.is_active)`
     const [rows, facets] = await Promise.all([
       this.db.$queryRaw<(Offer & { total: number })[]>`
-        WITH hits AS MATERIALIZED (SELECT p.id, row_number() OVER (ORDER BY ${sorted}) AS place FROM products p ${fitting} AND ${base} AND ${and(sqlOf(f.product))}),
+        WITH hits AS MATERIALIZED (SELECT p.id, row_number() OVER (ORDER BY ${sorted}) AS place FROM products p ${fitting} AND ${base} AND ${and(f.product)}),
           shown AS MATERIALIZED (SELECT * FROM hits ORDER BY place LIMIT ${size} OFFSET ${((q.page ?? 1) - 1) * size})
         SELECT n.total, o.* FROM (SELECT count(*)::int AS total FROM hits) n LEFT JOIN (shown h CROSS JOIN LATERAL (SELECT ${OFFER} FROM ${VARIANTS} WHERE v.product_id = h.id AND ${wanted} GROUP BY v.product_id) o) ON true ORDER BY h.place`,
-      q.facets ? this.shared(q, () => countFacets(this.db, base, f)) : null,
+      q.facets ? this.count(q, base) : null,
     ])
     return { items: await this.cards(rows.filter((r) => r.id)), total: rows[0]!.total, facets }
   }
 
-  /** Counting is the dearest question and its answer the same for everybody: equal ones share it for half a minute. Goods, prices and stock are always read afresh. */
-  private shared({ page: _p, pageSize: _s, sort: _o, ...q }: ShopQueryDto, count: () => Promise<FacetsDto>): Promise<FacetsDto> {
-    const key = JSON.stringify(Object.entries(q).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1))), now = Date.now(), kept = this.counts.get(key)
-    if (kept && kept.until > now) return kept.answer
-    const mine = { until: now + COUNTS_KEPT_MS, answer: count() }
-    this.counts.delete(key); this.counts.set(key, mine)
-    mine.answer.catch(() => { if (this.counts.get(key) === mine) this.counts.delete(key) })
-    if (this.counts.size > COUNTS_KEPT) this.counts.delete(this.counts.keys().next().value!) // the oldest
-    return mine.answer
+  /** From the memory, at most 30 seconds old (ADR 0014). Goods, prices and stock of the list are always read afresh. null: not to be had at the moment. */
+  private async count(q: ShopQueryDto, base: Prisma.Sql): Promise<FacetsDto | null> {
+    const [now, left] = await Promise.all([this.snapshot.get(), wordsOf(q.q ?? '').length || q.collection ? this.db.$queryRaw<{ numbers: number[] | null }[]>`SELECT array_agg(p.number) AS numbers FROM products p WHERE ${base}` : null])
+    return now && countFacets(now, q, left && new Set(left[0]!.numbers))
   }
 
   async product(slug: string): Promise<ShopProductDto> {
@@ -92,14 +88,14 @@ export class ShopService {
     const p = SLUG.test(slug) ? await this.db.product.findFirst({ where: { slug, status: 'PUBLISHED' }, select: { id: true, gender: true, primaryCategoryId: true } }) : null
     if (!p) throw none()
     return this.cards(await this.db.$queryRaw<Offer[]>`
-      SELECT o.* FROM (SELECT ${OFFER} FROM ${VARIANTS} WHERE v.is_active AND v.product_id IN (SELECT product_id FROM product_categories WHERE category_id = ${p.primaryCategoryId}::uuid) GROUP BY v.product_id) o JOIN products p ON p.id = o.id
+      SELECT o.* FROM (SELECT ${OFFER} FROM ${VARIANTS} WHERE v.is_active AND v.product_id IN (SELECT id FROM products WHERE primary_category_id = ${p.primaryCategoryId}::uuid) GROUP BY v.product_id) o JOIN products p ON p.id = o.id
       WHERE p.status = 'PUBLISHED' AND p.id <> ${p.id}::uuid AND (${p.gender}::text IS NULL OR p.gender IS NULL OR 'UNISEX' IN (p.gender, ${p.gender}) OR p.gender = ${p.gender}) ORDER BY o.stock = 2, ${NEWEST} LIMIT ${RELATED}`)
   }
 
   async categories(): Promise<ShopTopCategoryDto[]> {
     const rows = await this.db.$queryRaw<(ShopCategoryDto & { id: string; parentId: string | null })[]>`
-      SELECT k.id, k.parent_id AS "parentId", k.slug, k.name, k.seo_title AS "seoTitle", k.seo_description AS "seoDescription", (SELECT count(DISTINCT pc.product_id)::int FROM product_categories pc JOIN categories own ON own.id = pc.category_id JOIN products p ON p.id = pc.product_id WHERE k.id IN (own.id, own.parent_id) AND p.status = 'PUBLISHED') AS "productCount"
-      FROM categories k WHERE k.is_visible ORDER BY k.sort_order`
+      SELECT k.id, k.parent_id AS "parentId", k.slug, k.name, k.seo_title AS "seoTitle", k.seo_description AS "seoDescription", coalesce(n.products, 0) AS "productCount"
+      FROM categories k LEFT JOIN (SELECT x.id, count(DISTINCT pc.product_id)::int AS products FROM product_categories pc JOIN products p ON p.id = pc.product_id AND p.status = 'PUBLISHED' JOIN categories own ON own.id = pc.category_id CROSS JOIN LATERAL (VALUES (own.id), (own.parent_id)) x(id) GROUP BY x.id) n ON n.id = k.id WHERE k.is_visible ORDER BY k.sort_order`
     const below = (id: string | null) => rows.filter((r) => r.parentId === id), plain = ({ id: _i, parentId: _p, ...c }: (typeof rows)[number]) => c
     return below(null).map((c) => ({ ...plain(c), children: below(c.id).map(plain) }))
   }

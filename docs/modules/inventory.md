@@ -21,7 +21,7 @@ Code: `apps/api/src/inventory/`. Decision: [ADR 0010](../adr/0010-stock-kept-by-
 | Stock is never below zero, nor below what is reserved | Check in the database: 409 `NOT_ENOUGH_STOCK` with the lines |
 | The sum of the ledger is the stock | Trigger; a job compares both every night and reports a difference to a person |
 | A correction and a loss name a person and say why | Check in the database, and 422 before |
-| `INITIAL` only while the variant has no row yet | Unique index: 409 `ALREADY_COUNTED` |
+| `INITIAL` only while the variant has no row yet | Trigger, under the lock of the stock row: 409 `ALREADY_COUNTED` |
 | `RECEIPT` and `INITIAL` only add, `DAMAGE` only takes away | Check in the database, and 422 before |
 | Ledger rows are neither changed nor deleted | Trigger and rights |
 

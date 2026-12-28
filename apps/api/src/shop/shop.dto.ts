@@ -99,7 +99,7 @@ export class FacetsDto {
 export class ShopPageDto {
   @ApiProperty({ type: [CardDto] }) items!: CardDto[]
   @ApiProperty() total!: number
-  @ApiProperty({ type: FacetsDto, nullable: true, description: 'Only with facets=true' }) facets!: FacetsDto | null
+  @ApiProperty({ type: FacetsDto, nullable: true, description: 'Only with facets=true. The counts may be up to 30 seconds old, and are left out while they cannot be had' }) facets!: FacetsDto | null
 }
 export class ShopCategoryDto extends NamedDto {
   @ApiProperty({ type: String, nullable: true }) seoTitle!: string | null

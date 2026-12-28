@@ -2,9 +2,10 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { renewAll, renewSearch } from '../../src/search/search-text.js'
+import { renewAll, renewSearch, renewUsersOf } from '../../src/search/search-text.js'
 import { AGES } from '../../src/shop/filters.js'
-import { ShopService } from '../../src/shop/shop.service.js'
+import { ShopDb } from '../../src/shop/shop-db.js'
+import { CatalogueSnapshot } from '../../src/shop/snapshot.js'
 import { asApp } from '../helpers/app.js'
 import { type Client, World } from '../helpers/auth.js'
 
@@ -45,7 +46,7 @@ beforeAll(async () => {
   for (const family of ['قرمز', 'قرمز', 'آبی']) { const code = up(), name = `رنگ ${uid()}`; colors.push({ ...(await make('/colors', { code, name, hex: '#aabbcc', family: `${family} ${WORD}` })), code, name }) }
   const cat = async (parent: string | null, o = {}) => { const slug = `z-${uid()}`; const c = await make('/categories', { slug, name: `دسته ${uid()}`, parentId: parent, ...o }); cats.push({ id: c.id, slug, parent: parent && cats.find((x) => x.id === parent)!.slug }) }
   await cat(null); await cat(cats[0]!.id); await cat(cats[0]!.id); await cat(null)
-  for (const group of ['FABRIC', 'FABRIC', 'SEASON']) { const code = `z-${uid()}`; attrs.push({ ...(await make('/attributes', { group, code, label: `ویژگی ${uid()}` })), group, code }) }
+  for (const group of ['FABRIC', 'FABRIC', 'SEASON', 'OCCASION']) { const code = `z-${uid()}`; attrs.push({ ...(await make('/attributes', { group, code, label: `ویژگی ${uid()}` })), group, code }) }
   for (let i = 0; i < 2; i++) { const slug = `z-${uid()}`, name = `برند ${uid()}`; brands.push({ ...(await make('/brands', { slug, name })), slug, name }) }
 }, 60_000)
 afterAll(() => w.app.close())
@@ -65,6 +66,7 @@ describe('filters', () => {
       const parts = some(cats); all.push(good({ name: q, gender: pick([null, 'GIRLS', 'BOYS', 'UNISEX']), brand: pick([null, brands[0]!.id, brands[1]!.id]), categories: parts.length ? parts : [cats[3]!], attributes: some(attrs), variants, at: at(i), status: Math.random() < 0.1 ? 'DRAFT' : 'PUBLISHED' }))
     }
     for (const g of all) await put(g)
+    Object.assign(w.app.get(CatalogueSnapshot), { now: undefined }) // the counts may be 30 seconds old: shop-counts.test.ts
     const shown = all.filter((g) => g.status === 'PUBLISHED')
     type Q = { category?: string[]; brand?: string[]; gender?: string; age?: string[]; size?: string[]; color?: string[]; attribute?: string[]; minPriceIrr?: string; maxPriceIrr?: string; inStock?: string; discount?: string }
     const hits = (f: Q) => shown.flatMap((g) => {
@@ -72,16 +74,16 @@ describe('filters', () => {
       if (f.gender && !(g.gender === f.gender || (g.gender === 'UNISEX'))) return []
       if (f.brand?.length && !f.brand.includes(brands.find((b) => b.id === g.brand)?.slug ?? '')) return []
       if (f.category?.length && !g.categories.some((c) => f.category!.includes(c.slug) || f.category!.includes(c.parent ?? ''))) return []
-      for (const group of ['FABRIC', 'SEASON']) { const want = f.attribute?.filter((a) => a.startsWith(group)) ?? []; if (want.length && !g.attributes.some((a) => want.includes(`${a.group}:${a.code}`))) return [] }
+      for (const group of ['FABRIC', 'SEASON', 'OCCASION']) { const want = f.attribute?.filter((a) => a.startsWith(group)) ?? []; if (want.length && !g.attributes.some((a) => want.includes(`${a.group}:${a.code}`))) return [] }
       const vs = g.variants.filter((v) => v.active && (!f.color?.length || f.color.includes(v.color.family)) && (!f.size?.length || f.size.includes(v.size.label)) && (!f.inStock || v.onHand > 0) && (!f.discount || v.former) && v.price >= Number(f.minPriceIrr ?? 0) && v.price <= Number(f.maxPriceIrr ?? 1e9)
         && (!f.age?.length || f.age.some((a) => v.size.min !== null && v.size.min < span(a)[1] && v.size.max! > span(a)[0])))
-      return vs.length ? [{ g, vs, price: Math.min(...vs.map((v) => v.price)) }] : []
+      const first = [...vs].sort((a, b) => a.price - b.price || (b.former ?? 0) - (a.former ?? 0))[0]; return first ? [{ g, vs, price: first.price, former: first.former, cut: first.former ? 1 - first.price / first.former : -1 }] : []
     })
     for (let i = 0; i < 60; i++) {
       const few = <T>(l: T[]) => { const x = Math.random() < 0.3 ? some(l) : []; return x.length ? x : undefined }, bit = () => (Math.random() < 0.2 ? 'true' : undefined)
-      const f = JSON.parse(JSON.stringify({ category: few(cats.map((c) => c.slug)), brand: few(brands.map((b) => b.slug)), gender: Math.random() < 0.2 ? pick(['GIRLS', 'BOYS', 'UNISEX']) : undefined, age: few(AGES.slice(0, 4)), size: few(sizes.map((s) => s.label)), color: few([...new Set(colors.map((c) => c.family))]), attribute: few(attrs.map((a) => `${a.group}:${a.code}`)), minPriceIrr: Math.random() < 0.2 ? '3000' : undefined, maxPriceIrr: Math.random() < 0.2 ? '7000' : undefined, inStock: bit(), discount: bit() })) as Q
-      const sort = pick(['newest', 'cheap', 'expensive'] as const), want = hits(f).sort((a, b) => (sort === 'cheap' ? a.price - b.price : sort === 'expensive' ? b.price - a.price : 0) || +b.g.at - +a.g.at), r = await get(ask({ q, sort, pageSize: '10', page: '2', facets: 'true', ...f })), why = JSON.stringify({ sort, f })
-      expect(r.total, why).toBe(want.length); expect(r.items.map((x: { slug: string }) => x.slug), why).toEqual(want.slice(10, 20).map((x) => x.g.slug)); expect(r.items.map((x: { priceIrr: string }) => x.priceIrr), why).toEqual(want.slice(10, 20).map((x) => String(x.price)))
+      const f = JSON.parse(JSON.stringify({ category: few(cats.map((c) => c.slug)), brand: few([...brands.map((b) => b.slug), 'no-such-brand']), gender: Math.random() < 0.2 ? pick(['GIRLS', 'BOYS', 'UNISEX']) : undefined, age: few([...AGES.slice(0, 4), '2-7', '9-9']), size: few(sizes.map((s) => s.label)), color: few([...new Set(colors.map((c) => c.family))]), attribute: few(attrs.map((a) => `${a.group}:${a.code}`)), minPriceIrr: Math.random() < 0.2 ? '3000' : undefined, maxPriceIrr: Math.random() < 0.2 ? '7000' : undefined, inStock: bit(), discount: bit() })) as Q
+      const sort = pick(['newest', 'cheap', 'expensive', 'discount'] as const), want = hits(f).sort((a, b) => (sort === 'cheap' ? a.price - b.price : sort === 'expensive' ? b.price - a.price : sort === 'discount' ? b.cut - a.cut : 0) || +b.g.at - +a.g.at), r = await get(ask({ q, sort, pageSize: '10', page: '2', facets: 'true', ...f })), why = JSON.stringify({ sort, f })
+      expect(r.total, why).toBe(want.length); expect(r.items.map((x: { slug: string }) => x.slug), why).toEqual(want.slice(10, 20).map((x) => x.g.slug)); expect(r.items.map((x: { priceIrr: string; compareAtIrr: string | null; severalPrices: boolean; stock: string }) => [x.priceIrr, x.compareAtIrr, x.severalPrices, x.stock]), why).toEqual(want.slice(10, 20).map((x) => [String(x.price), x.former === null ? null : String(x.former), x.vs.some((v) => v.price !== x.price), x.vs.some((v) => v.onHand > 3) ? 'IN_STOCK' : x.vs.some((v) => v.onHand) ? 'LOW' : 'OUT']))
       const count = (o: Q) => hits({ ...f, ...o }).length, dict = (l: { count: number }[], key: (x: never) => string) => Object.fromEntries(l.map((x) => [key(x as never), x.count])), expected = <T extends string>(keys: T[], o: (k: T) => Q) => Object.fromEntries(keys.map((k) => [k, count(o(k))] as const).filter(([, n]) => n))
       expect(dict(r.facets.categories, (x: { slug: string }) => x.slug), why).toEqual(expected(cats.map((c) => c.slug), (k) => ({ category: [k] })))
       expect(dict(r.facets.brands, (x: { slug: string }) => x.slug), why).toEqual(expected(brands.map((b) => b.slug), (k) => ({ brand: [k] })))
@@ -95,12 +97,6 @@ describe('filters', () => {
     }
     expect((await get(ask({ q, page: '900' })))).toMatchObject({ items: [], total: hits({}).length, facets: null })
   }, 90_000)
-  it('equal questions share one count for a while; a count that failed is not kept', async () => {
-    const shop = w.app.get(ShopService), q = `${WORD} شمارش`, ask1 = () => shop.list({ q, facets: 'true' }); await put(good({ name: q }))
-    const raw = vi.spyOn(w.db, '$queryRaw').mockRejectedValue(new Error('no answer')); await expect(ask1()).rejects.toThrow('no answer'); raw.mockRestore()
-    expect((await ask1()).facets!.inStock).toBe(1); await put(good({ name: q })); const again = await ask1(); expect([again.total, again.facets!.inStock]).toEqual([2, 1])
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 31_000 }); try { expect((await ask1()).facets!.inStock).toBe(2) } finally { vi.useRealTimers() }
-  })
   it('refuses what is not a filter, and too many of them', async () => {
     for (const q of ['x=1', 'sort=cost', 'pageSize=49', 'page=0', 'page=1001', 'age=3', 'attribute=COLOR:x', 'minPriceIrr=-1', 'gender=MEN', 'inStock=1', `q=${'x'.repeat(81)}`, 'q=a&q=b', 'collection=a&collection=b', Array.from({ length: 21 }, (_, i) => `size=${i}`).join('&'), 'size[a]=1', `category=${encodeURIComponent("' OR 1=1--")}`]) { const r = await anyone.get(`/products?${q}`); expect(r.status, q).toBe(422) }
     for (const q of [`size=${encodeURIComponent("40' OR '1'='1")}`, 'category=nothing-like-this', 'collection=nothing-like-this', 'brand=none', `q=${encodeURIComponent('%')}${WORD}x`]) expect((await get(`/products?${q}`)).total, q).toBe(0)
@@ -119,8 +115,29 @@ describe('search', () => {
     expect(await slugs({ q: own })).toEqual([a.slug, b.slug]); expect(await slugs({ q: own, sort: 'newest' })).toEqual([b.slug, a.slug]); expect(await slugs({ q: `${own} پیژامه` })).toEqual([b.slug])
     const names = await w.db.category.findMany({ where: { id: { in: cats.slice(0, 2).map((c) => c.id) } } }), label = (await w.db.filterValue.findUniqueOrThrow({ where: { id: attrs[0]!.id } })).label, sku = (await w.db.productVariant.findFirstOrThrow({ where: { productId: ids[0]!.id } })).sku
     for (const q of [brands[0]!.name, colors[0]!.name, label, sku, sku.toLowerCase(), ...names.map((n) => n.name)]) expect(await slugs({ q: `${own} ${q}` }), q).toContain(a.slug)
+    for (const none of ['', '?q=', '?q=!']) { const r = await me.get(`${A}/products${none}`); expect(r.status, r.text).toBe(200); expect(r.body.items.length).toBeGreaterThan(1) }
     const staff = (await me.get(`${A}/products?q=${encodeURIComponent(sku)}`)).body; expect(staff.items.map((x: Id) => x.id)).toEqual([ids[0]!.id])
+    // Staff find a part of a code; a stranger cannot spell one out, nor find goods that are switched off.
+    const part = sku.slice(0, -2); expect((await me.get(`${A}/products?q=${encodeURIComponent(part.replace(/-/g, ''))}`)).body.items.map((x: Id) => x.id)).toContain(ids[0]!.id); expect(await slugs({ q: part })).toEqual([]); expect(await slugs({ q: sku })).toEqual([a.slug])
+    await w.db.productVariant.updateMany({ where: { sku }, data: { isActive: false } }); expect(await slugs({ q: sku })).toEqual([]); await w.db.productVariant.updateMany({ where: { sku }, data: { isActive: true } })
     expect((await (await w.staff('warehouse')).client.get(`${A}/inventory?q=${encodeURIComponent(own)}`)).body.total).toBe(2)
+  })
+  it.each([['brand', 'brands'], ['color', 'colors'], ['attribute', 'filter_values'], ['category', 'categories'], ['parent', 'categories']] as const)('a new link to a %s that is being renamed at this moment gets the new name', async (kind, table) => {
+    const own = `n${uid()}`, slug = `z-${uid()}`, parent = kind === 'parent' ? (await make('/categories', { slug, name: `قدیم ${own}` })).id as string : null
+    const [path, body] = ({ brand: ['/brands', { slug, name: `قدیم ${own}` }], color: ['/colors', { code: up(), name: `قدیم ${own}`, hex: '#112233', family: 'سبز' }], attribute: ['/attributes', { group: 'FABRIC', code: slug, label: `قدیم ${own}` }], category: ['/categories', { slug, name: `قدیم ${own}` }], parent: ['/categories', { slug: `z-${uid()}`, name: `زیر ${uid()}`, parentId: parent }] } as const)[kind], made = await make(path, body)
+    const { id } = await put(good({ status: 'DRAFT' })), p = (await me.get(`${A}/products/${id}`)).body, base = Object.fromEntries(['name', 'slug', 'brandId', 'sizeSystemId', 'categoryIds', 'primaryCategoryId', 'attributeIds', 'specs', 'version'].map((k) => [k, p[k]])), rename = parent ?? made.id as string
+    // Exactly what a rename does: it changes the name, writes it into the goods that use it now, and has not ended yet.
+    let save: Promise<{ status: number; text: string }> | undefined
+    await w.db.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(`UPDATE ${table} SET ${kind === 'attribute' ? 'label' : 'name'} = $1 WHERE id = $2::uuid`, `تازه ${own}`, rename); await renewUsersOf(tx, kind === 'attribute' ? 'filterValue' : kind === 'parent' ? 'category' : kind, rename)
+      save = kind === 'color' ? me.post(`${A}/products/${id}/variants`, { colorIds: [made.id], sizeIds: [sizes[0]!.id], priceIrr: '1000' }) : me.put(`${A}/products/${id}`, { ...base, ...(kind === 'brand' ? { brandId: made.id } : kind === 'attribute' ? { attributeIds: [made.id] } : { categoryIds: [...p.categoryIds, made.id] }) })
+      save = save.then((r) => r); await new Promise((r) => setTimeout(r, 400)) // without the lock the save ends in this time, with the old name
+    })
+    const r = await save!; expect(r.status, r.text).toBe(kind === 'color' ? 201 : 200); const { searchText } = await w.db.product.findUniqueOrThrow({ where: { id } }); expect(searchText).toContain(`تازه ${own}`); expect(searchText).not.toContain(`قدیم ${own}`)
+  })
+  it('a hidden category is not found by its name, nor is what lies below it; shown again it is', async () => {
+    const own = `h${uid()}`, top = await make('/categories', { slug: `z-${uid()}`, name: `بالا ${own}` }), sub = await make('/categories', { slug: `z-${uid()}`, name: `زیر ${own}`, parentId: top.id }), g = good({ categories: [{ id: sub.id, slug: sub.slug, parent: top.slug }] }); await put(g)
+    let version = top.version as number; for (const isVisible of [true, false, true]) { const r = await me.put(`${A}/categories/${top.id}`, { name: top.name, isVisible, version }); expect(r.status, r.text).toBe(200); version = r.body.version; expect(await slugs({ q: `زیر ${own}` })).toEqual(isVisible ? [g.slug] : []) }
   })
   it('follows a rename and a move, also when a product is saved at the same moment, and nobody\'s open form becomes stale', async () => {
     const own = `x${uid()}`, owner = (await w.staff('owner')).client, color = { ...colors[0]!, ...(await make('/colors', { code: up(), name: `رنگ ${own}0`, hex: '#112233', family: 'سبز' })) }, ids: string[] = []
@@ -136,7 +153,7 @@ describe('search', () => {
     const c = (await make('/categories', { slug: `z-${uid()}`, name: `زیر ${own}`, parentId: cats[0]!.id })) as Id & { version: number; name: string }, top = await make('/categories', { slug: `z-${uid()}`, name: `بالا ${own}` }), g = good({ categories: [{ id: c.id, slug: '', parent: null }] }); await put(g)
     expect(await slugs({ q: `${WORD} بالا ${own}` })).toEqual([]); expect((await me.put(`${A}/categories/${c.id}`, { name: c.name, parentId: top.id, isVisible: true, version: c.version })).status).toBe(200); expect(await slugs({ q: `${WORD} بالا ${own}` })).toEqual([g.slug])
     // Everything that was written in this file through the real routes is up to date: writing all of it again changes none of it.
-    const mine = async () => asApp(async (x) => (await x.query('SELECT id, search_name, search_text FROM products WHERE search_text LIKE $1 ORDER BY id', [`%${WORD}%`])).rows), before = await mine(); expect(before.length).toBeGreaterThan(5); await w.db.change(renewAll); expect(await mine()).toEqual(before)
+    const mine = async () => asApp(async (x) => (await x.query('SELECT id, search_name, search_text FROM products WHERE search_text LIKE $1 ORDER BY id', [`%${WORD}%`])).rows), before = await mine(); expect(before.length).toBeGreaterThan(5); await renewAll(w.db); expect(await mine()).toEqual(before)
   }, 60_000)
 })
 
@@ -147,8 +164,10 @@ describe('what the shop shows', () => {
     await w.db.product.update({ where: { id }, data: { sizeGuideId: guide.id, specs: [{ label: 'شست‌وشو', value: 'آب سرد' }] } })
     const r = await anyone.get(`/products/${g.slug}`), b = r.body; expect(r.status).toBe(200); expect(r.headers['cache-control']).toBe('public, max-age=60'); expect(r.headers['set-cookie']).toBeUndefined()
     expect(b).toMatchObject({ slug: g.slug, gender: 'GIRLS', brand: { slug: brands[0]!.slug }, path: [{ slug: cats[0]!.slug }, { slug: cats[1]!.slug }], attributes: [{ group: 'FABRIC', code: attrs[0]!.code }], specs: [{ label: 'شست‌وشو', value: 'آب سرد' }], sizeGuide: { columns: ['سایز', 'قد'], rows: [['۳۰', '۵۰']] } })
-    expect(b.colors.map((c: { code: string }) => c.code)).toEqual([colors[0]!.code, colors[2]!.code]); expect(b.sizes.map((s: { label: string }) => s.label)).toEqual([sizes[0]!.label, sizes[1]!.label]); expect(b.pictures[0].sources.map((s: { width: number }) => s.width)).toEqual([320, 640, 800])
-    expect(b.variants).toEqual([{ id: variants[1]!.id, color: colors[0]!.code, size: sizes[0]!.label, priceIrr: '1000', compareAtIrr: null, stock: 'OUT' }, { id: variants[0]!.id, color: colors[2]!.code, size: sizes[1]!.label, priceIrr: '3000', compareAtIrr: '4000', stock: 'LOW' }])
+    // Another test file orders the list of colours meanwhile: what counts is the order of this moment.
+    const lines = [{ id: variants[1]!.id, color: colors[0]!.code, size: sizes[0]!.label, priceIrr: '1000', compareAtIrr: null, stock: 'OUT' }, { id: variants[0]!.id, color: colors[2]!.code, size: sizes[1]!.label, priceIrr: '3000', compareAtIrr: '4000', stock: 'LOW' }]
+    await vi.waitFor(async () => { const now = (await w.db.color.findMany({ where: { code: { in: lines.map((l) => l.color) } }, orderBy: { sortOrder: 'asc' } })).map((c) => c.code), x = await get(`/products/${g.slug}`); expect(x.colors.map((c: { code: string }) => c.code)).toEqual(now); expect(x.variants).toEqual(now.map((code) => lines.find((l) => l.color === code))) })
+    expect(b.sizes.map((s: { label: string }) => s.label)).toEqual([sizes[0]!.label, sizes[1]!.label]); expect(b.pictures[0].sources.map((s: { width: number }) => s.width)).toEqual([320, 640, 800])
     const again = await anyone.get(`/products/${g.slug}`, { 'If-None-Match': r.headers['etag']! }); expect(again.status).toBe(304)
     // A-12, D-39: neither the figure nor a field for it, no code, no exact stock, no number, also not in the list
     for (const text of [r.text, (await anyone.get(ask({ q: WORD, pageSize: '48', facets: 'true' }))).text, (await anyone.get(`/products/${g.slug}/related`)).text]) { expect(text).not.toContain(String(COST)); expect(text).not.toMatch(/cost|sku|barcode|onHand|on_hand|reserved|"number"|version|staff|status|searchText|threshold/i) }
@@ -184,5 +203,5 @@ describe('what the shop shows', () => {
     for (const g of [me_, girl, sold, boy, any]) await put(g); expect((await get(`/products/${me_.slug}/related`)).map((x: { slug: string }) => x.slug)).toEqual([any.slug, girl.slug, sold.slug])
   })
   // Only databases with this compiler show the difference (the image of CI and of the server; not the one for Windows): the widest question then ran into the time limit.
-  it('questions are not compiled each time', async () => { expect(await w.db.$queryRaw`SHOW jit`).toEqual([{ jit: 'off' }]) })
+  it('questions are not compiled each time', async () => { for (const db of [w.db, w.app.get(ShopDb)]) expect(await db.$queryRaw`SHOW jit`).toEqual([{ jit: 'off' }]) })
 })

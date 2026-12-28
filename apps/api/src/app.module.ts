@@ -33,7 +33,9 @@ import { VariantsService } from './products/variants.service.js'
 import { RateLimitGuard } from './rate-limit/rate-limit.guard.js'
 import { RateLimiter } from './rate-limit/rate-limiter.js'
 import { ShopController } from './shop/shop.controller.js'
+import { ShopDb } from './shop/shop-db.js'
 import { ShopService } from './shop/shop.service.js'
+import { CatalogueSnapshot } from './shop/snapshot.js'
 import { createSmsProvider } from './sms/providers.js'
 import { SMS_PROVIDER, SmsService } from './sms/sms.js'
 import { LoginThrottle } from './staff/login-throttle.js'
@@ -55,7 +57,7 @@ export class AppModule {
       controllers: [HealthController, MetaController, AuthController, MeController, StaffAuthController, StaffController, CatalogController, ProductsController, CollectionsController, MediaController, MediaFilesController, InventoryController, ShopController],
       providers: [
         { provide: ENV, useValue: env },
-        PrismaService,
+        PrismaService, ShopDb, CatalogueSnapshot,
         RedisService,
         RateLimiter,
         JobQueue,

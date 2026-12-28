@@ -60,7 +60,7 @@ export class BaseLists {
       if (now.version !== version) throw stale()
       const more = await decide?.(tx, now)
       const row = await table(tx, list).update({ where: { id }, data: { ...data, ...more, version: { increment: 1 } } }), searched = SEARCHED[list]
-      if (searched && (now[searched] !== row[searched] || now['parentId'] !== row['parentId'])) await renewUsersOf(tx, list as NamedList, id)
+      if (searched && (now[searched] !== row[searched] || now['parentId'] !== row['parentId'] || now['isVisible'] !== row['isVisible'])) await renewUsersOf(tx, list as NamedList, id)
       await this.audit.staff(tx, actor, info, { action: `catalog.${list}.update`, entityType: list, entityId: id, before: facts(now), after: facts(row) })
       return row as T
     })
@@ -77,7 +77,7 @@ export class BaseLists {
 
   private async write<T>(list: ListName, work: (tx: Tx) => Promise<T>): Promise<T> {
     try {
-      return await this.db.change(async (tx) => { await lockList(tx, list); return work(tx) })
+      return await this.db.change(async (tx) => { await lockList(tx, list); return work(tx) }, 14_000) // a new name may have to be written into thousands of goods
     } catch (e) {
       throw orDuplicate(e)
     }

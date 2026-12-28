@@ -1,53 +1,69 @@
-import { Prisma } from '../generated/prisma/client.js'
-import type { PrismaService } from '../infra/prisma.service.js'
-import { AGES, available, type Filters, type Wish, type Wishes } from './filters.js'
-import type { FacetsDto } from './shop.dto.js'
+import { AGES } from './filters.js'
+import type { FacetsDto, ShopQueryDto } from './shop.dto.js'
+import { AVAILABLE, CUT, GENDER, type Snapshot } from './snapshot.js'
 
-const { sql } = Prisma
-interface Row { kind: string; key: string | null; label: string | null; extra: string | null; n: number }
+const GROUPS = ['FABRIC', 'SEASON', 'OCCASION'] as const
+/** Which wish something fails. ALL: none. MANY: more than one, so that no single choice would bring it back. */
+const ALL = 0, MANY = -1, CATEGORY = 1, BRAND = 2, SEX = 3, GROUP = 4, AGE = 1, SIZE = 2, COLOR = 3, PRICE = 4, STOCK = 5, DISCOUNT = 6
 
 /**
  * What every single choice would give. A choice is counted with all other wishes as they are but without those of its own kind, so that a
- * customer who chose red still sees how many are blue. Each row therefore knows how many wishes it misses, and which ones. All facts about
- * the variants of a product are gathered once, because counting different products again for each filter took a second for 5,000 of them.
- * The conditions are columns of true and false, because PostgreSQL expects a comparison of two numbers to be true for hardly any row and then
- * looks up thousands one by one. A product has one size system, so its size ids stand for its labels.
+ * customer who chose red still sees how many are blue. The same rules as in filters.ts, which finds the goods themselves; a test compares
+ * both with a third calculation. "only": the numbers of the products that a search or a collection leaves over.
  */
-export async function countFacets(db: PrismaService, base: Prisma.Sql, f: Filters): Promise<FacetsDto> {
-  const PRODUCT = ['category', 'brand', 'gender', 'FABRIC', 'SEASON', 'OCCASION'], VARIANT = ['age', 'size', 'color', 'price', 'stock', 'discount']
-  const no = (keys: string[], w: Wishes) => Prisma.join(keys.map((k) => { const x = w.get(k); return sql`${x ? sql`(NOT ${x.sql})::int` : sql`0`} AS ${Prisma.raw(`no_${k.toLowerCase()}`)}` }))
-  const sum = (keys: string[]) => Prisma.raw(keys.map((k) => `no_${k.toLowerCase()}`).join(' + '))
-  const alone = (wish: Wish) => Prisma.raw(`misses = no_${wish}`)
-  // OFFSET 0 keeps the inner question whole: without it every condition would be worked out again wherever its column is used.
-  const rows = await db.$queryRaw<Row[]>`
-    WITH p AS MATERIALIZED (SELECT y.*, misses = 0 AS fits_all, ${alone('category')} AS category, ${alone('brand')} AS brand, ${alone('gender')} AS for_gender FROM (SELECT x.*, ${sum(PRODUCT)} AS misses FROM (SELECT p.id, p.brand_id, p.gender, ${no(PRODUCT, f.product)} FROM products p WHERE ${base} OFFSET 0) x) y),
-    v AS (SELECT x.*, ${sum(VARIANT)} AS misses FROM (SELECT v.product_id, v.size_id, v.price_irr, v.compare_at_irr IS NOT NULL AS cut, z.min_age_months, z.max_age_months, c.family, ${available} AS available, ${no(VARIANT, f.variant)}
-      FROM product_variants v JOIN sizes z ON z.id = v.size_id JOIN colors c ON c.id = v.color_id JOIN stock_levels s ON s.variant_id = v.id WHERE v.is_active AND v.product_id IN (SELECT id FROM p WHERE p.misses <= 1) OFFSET 0) x),
-    o AS MATERIALIZED (SELECT product_id, bool_or(misses = 0) AS fits, array_agg(DISTINCT size_id) FILTER (WHERE ${alone('size')}) AS sizes, array_agg(DISTINCT family) FILTER (WHERE ${alone('color')}) AS families,
-        ARRAY[${Prisma.join(AGES.map((a) => { const [min, max] = a.split('-').map(Number); return sql`bool_or(${alone('age')} AND min_age_months < ${max} AND max_age_months > ${min})` }))}] AS ages,
-        bool_or(available AND ${alone('stock')}) AS stock, bool_or(cut AND ${alone('discount')}) AS cut, min(price_irr) FILTER (WHERE ${alone('price')}) AS lowest, max(price_irr) FILTER (WHERE ${alone('price')}) AS highest FROM v GROUP BY product_id),
-    g AS MATERIALIZED (SELECT p.* FROM p JOIN o ON o.product_id = p.id WHERE o.fits),
-    w AS MATERIALIZED (SELECT o.* FROM o JOIN p ON p.id = o.product_id WHERE p.fits_all)
-    SELECT 'category' AS kind, k.slug AS key, k.name AS label, NULL AS extra, x.n, k.sort_order AS place FROM (SELECT id, count(*)::int AS n FROM (SELECT DISTINCT g.id AS product, k.id FROM g JOIN product_categories pc ON pc.product_id = g.id JOIN categories own ON own.id = pc.category_id CROSS JOIN LATERAL (VALUES (own.id), (own.parent_id)) k(id) WHERE g.category) y GROUP BY id) x
-        JOIN categories k ON k.id = x.id LEFT JOIN categories up ON up.id = k.parent_id WHERE k.is_visible AND up.is_visible IS NOT FALSE
-    UNION ALL SELECT 'brand', b.slug, b.name, NULL, x.n, 0 FROM (SELECT brand_id, count(*)::int AS n FROM g WHERE g.brand GROUP BY brand_id) x JOIN brands b ON b.id = x.brand_id
-    UNION ALL SELECT 'gender', gender, NULL, NULL, count(*)::int, 0 FROM g WHERE gender IS NOT NULL AND g.for_gender GROUP BY gender
-    UNION ALL SELECT 'attribute', f.code, f.label, f.group_code, sum(y.n)::int, f.sort_order FROM (SELECT pf.filter_value_id, g.no_fabric, g.no_season, g.no_occasion, g.misses, count(*)::int AS n FROM g JOIN product_filter_values pf ON pf.product_id = g.id GROUP BY 1, 2, 3, 4, 5) y
-        JOIN filter_values f ON f.id = y.filter_value_id WHERE y.misses = CASE f.group_code WHEN 'FABRIC' THEN y.no_fabric WHEN 'SEASON' THEN y.no_season ELSE y.no_occasion END GROUP BY f.id
-    UNION ALL SELECT 'size', z.label, NULL, NULL, sum(x.n)::int, min(z.sort_order) FROM (SELECT size_id, count(*) AS n FROM w CROSS JOIN LATERAL unnest(w.sizes) size_id GROUP BY size_id) x JOIN sizes z ON z.id = x.size_id GROUP BY z.label
-    UNION ALL SELECT 'color', x.family, NULL, c.hex, x.n, c.sort_order FROM (SELECT family, count(*)::int AS n FROM w CROSS JOIN LATERAL unnest(w.families) family GROUP BY family) x CROSS JOIN LATERAL (SELECT hex, sort_order FROM colors WHERE family = x.family ORDER BY sort_order LIMIT 1) c
-    UNION ALL SELECT 'age', a.age, NULL, NULL, a.n, a.place::int FROM (SELECT ARRAY[${Prisma.join(AGES.map((_a, i) => sql`count(*) FILTER (WHERE ages[${i + 1}::int])::int`))}] AS counts FROM w) x CROSS JOIN LATERAL unnest(${AGES}::text[], x.counts) WITH ORDINALITY a(age, n, place) WHERE a.n > 0
-    UNION ALL SELECT 'stock', NULL, NULL, NULL, count(*) FILTER (WHERE stock)::int, 0 FROM w
-    UNION ALL SELECT 'discount', NULL, NULL, NULL, count(*) FILTER (WHERE cut)::int, 0 FROM w
-    UNION ALL SELECT 'price', min(lowest)::text, max(highest)::text, NULL, 0, 0 FROM w
-    ORDER BY kind, place, key`
-  const of = (kind: string) => rows.filter((r) => r.kind === kind), named = (kind: string) => of(kind).map((r) => ({ slug: r.key!, name: r.label!, count: r.n }))
-  const [price] = of('price'), genders = new Map(of('gender').map((r) => [r.key!, r.n])), both = genders.get('UNISEX') ?? 0
+export function countFacets(s: Snapshot, q: ShopQueryDto, only: Set<number> | null): FacetsDto {
+  const places = (asked: string[] | undefined, find: (x: string) => number) => (asked?.length ? new Set(asked.map(find)) : null), n = s.names
+  const categories = places(q.category, (x) => n.categories.find(x)), brands = places(q.brand, (x) => n.brands.find(x)), sizes = places(q.size, (x) => n.sizes.find(x)), colors = places(q.color, (x) => n.colors.find(x)), gender = q.gender ? GENDER[q.gender] : 0
+  const groups = GROUPS.map((g) => places(q.attribute?.filter((a) => a.startsWith(`${g}:`)), (x) => n.attributes.find(x))), groupOf = n.attributes.list.map((a) => GROUPS.findIndex((g) => a.startsWith(`${g}:`)))
+  const ages = q.age?.length ? q.age.map((a) => a.split('-').map(Number) as [number, number]) : null, min = Number(q.minPriceIrr ?? 0), max = Number(q.maxPriceIrr ?? Infinity)
+  const count = { categories: new Int32Array(n.categories.list.length), brands: new Int32Array(n.brands.list.length), genders: new Int32Array(4), attributes: new Int32Array(n.attributes.list.length), ages: new Int32Array(AGES.length), sizes: new Int32Array(n.sizes.list.length), colors: new Int32Array(n.colors.list.length) }
+  const sizeSeen = new Int32Array(n.sizes.list.length).fill(-1), colorSeen = new Int32Array(n.colors.list.length).fill(-1); let inStock = 0, discount = 0, lowest = Infinity, highest = -Infinity
+  const among = (wanted: Set<number>, list: Int32Array, from: number, to: number) => { for (let i = from; i < to; i++) if (wanted.has(list[i]!)) return true; return false }
+
+  for (let p = 0; p < s.numbers.length; p++) {
+    if (only && !only.has(s.numbers[p]!)) continue
+    let fails = ALL; const fail = (wish: number) => { fails = fails === ALL ? wish : MANY }
+    if (categories && !among(categories, s.categories, s.categoryStart[p]!, s.categoryStart[p + 1]!)) fail(CATEGORY)
+    if (brands && !brands.has(s.brands[p]!)) fail(BRAND)
+    if (gender && s.genders[p] !== gender && s.genders[p] !== GENDER.UNISEX) fail(SEX)
+    for (let g = 0; g < 3; g++) if (groups[g] && !among(groups[g]!, s.attributes, s.attributeStart[p]!, s.attributeStart[p + 1]!)) fail(GROUP + g)
+    if (fails === MANY) continue
+
+    let fits = false, stock = false, cut = false, ageBits = 0
+    for (let v = s.variantStart[p]!; v < s.variantStart[p + 1]!; v++) {
+      const price = s.prices[v]!, flags = s.flags[v]!; let f = ALL
+      if (ages && !ages.some(([from, to]) => s.from[v]! < to && s.to[v]! > from)) f = AGE
+      if (sizes && !sizes.has(s.sizes[v]!)) f = f === ALL ? SIZE : MANY
+      if (colors && !colors.has(s.colors[v]!)) f = f === ALL ? COLOR : MANY
+      if (price < min || price > max) f = f === ALL ? PRICE : MANY
+      if (q.inStock && !(flags & AVAILABLE)) f = f === ALL ? STOCK : MANY
+      if (q.discount && !(flags & CUT)) f = f === ALL ? DISCOUNT : MANY
+      if (f === MANY) continue
+      if (f === ALL) fits = true
+      if (fails !== ALL) continue
+      if (f === ALL || f === AGE) ageBits |= s.ages[v]!
+      if (f === ALL || f === SIZE) { const z = s.sizes[v]!; if (sizeSeen[z] !== p) { sizeSeen[z] = p; count.sizes[z]!++ } }
+      if (f === ALL || f === COLOR) { const c = s.colors[v]!; if (colorSeen[c] !== p) { colorSeen[c] = p; count.colors[c]!++ } }
+      if (f === ALL || f === PRICE) { if (price < lowest) lowest = price; if (price > highest) highest = price }
+      if ((f === ALL || f === STOCK) && flags & AVAILABLE) stock = true
+      if ((f === ALL || f === DISCOUNT) && flags & CUT) cut = true
+    }
+    if (stock) inStock++
+    if (cut) discount++
+    for (let i = 0; ageBits; i++, ageBits >>= 1) if (ageBits & 1) count.ages[i]!++
+    if (!fits) continue
+    if (fails === ALL || fails === CATEGORY) for (let i = s.categoryStart[p]!; i < s.categoryStart[p + 1]!; i++) count.categories[s.categories[i]!]!++
+    if ((fails === ALL || fails === BRAND) && s.brands[p]! >= 0) count.brands[s.brands[p]!]!++
+    if (fails === ALL || fails === SEX) count.genders[s.genders[p]!]!++
+    for (let i = s.attributeStart[p]!; i < s.attributeStart[p + 1]!; i++) { const a = s.attributes[i]!; if (fails === ALL || fails === GROUP + groupOf[a]!) count.attributes[a]!++ }
+  }
+
+  const of = (counts: Int32Array, place: number) => (place < 0 ? 0 : counts[place]!), some = <T extends { count: number }>(list: T[]) => list.filter((x) => x.count), both = count.genders[GENDER.UNISEX]!, l = s.lists
   return {
-    categories: named('category'), brands: named('brand').sort((a, b) => a.name.localeCompare(b.name, 'fa')),
-    genders: (['GIRLS', 'BOYS', 'UNISEX'] as const).map((gender) => ({ gender, count: gender === 'UNISEX' ? both : (genders.get(gender) ?? 0) + both })).filter((x) => x.count),
-    ages: of('age').map((r) => ({ age: r.key!, count: r.n })), sizes: of('size').map((r) => ({ label: r.key!, count: r.n })), colors: of('color').map((r) => ({ family: r.key!, hex: r.extra!, count: r.n })),
-    attributes: of('attribute').map((r) => ({ group: r.extra!, code: r.key!, label: r.label!, count: r.n })),
-    inStock: of('stock')[0]!.n, discount: of('discount')[0]!.n, minPriceIrr: price?.key ?? null, maxPriceIrr: price?.label ?? null,
+    categories: some(l.categories.map(([slug, name]) => ({ slug, name, count: of(count.categories, n.categories.find(slug)) }))), brands: some(l.brands.map(([slug, name]) => ({ slug, name, count: of(count.brands, n.brands.find(slug)) }))).sort((a, b) => a.name.localeCompare(b.name, 'fa')),
+    genders: some((['GIRLS', 'BOYS', 'UNISEX'] as const).map((g) => ({ gender: g, count: g === 'UNISEX' ? both : count.genders[GENDER[g]]! + both }))), ages: some(AGES.map((age, i) => ({ age, count: count.ages[i]! }))),
+    sizes: some(l.sizes.map(([label]) => ({ label, count: of(count.sizes, n.sizes.find(label)) }))), colors: some(l.colors.map(([family, hex]) => ({ family, hex, count: of(count.colors, n.colors.find(family)) }))),
+    attributes: some(l.attributes.map(([group, code, label]) => ({ group, code, label, count: of(count.attributes, n.attributes.find(`${group}:${code}`)) }))),
+    inStock, discount, minPriceIrr: lowest === Infinity ? null : String(lowest), maxPriceIrr: highest === -Infinity ? null : String(highest),
   }
 }

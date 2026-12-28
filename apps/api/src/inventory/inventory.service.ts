@@ -29,7 +29,7 @@ export class InventoryService {
 
   /** Goods that are for sale first, then by product. */
   async list(q: StockQueryDto): Promise<StockPageDto> {
-    const where = Prisma.join([Prisma.sql`true`, ...asked(q.q),
+    const where = Prisma.join([Prisma.sql`true`, ...asked(q.q, 'staff'),
       ...(q.state ? [Prisma.sql`${STATE} = ${q.state}`] : []), ...(q.productId ? [Prisma.sql`v.product_id = ${q.productId}::uuid`] : []), ...(q.code ? [Prisma.sql`(v.sku = ${q.code} OR v.barcode = ${q.code})`] : []),
       ...(q.categoryId ? [Prisma.sql`EXISTS (SELECT 1 FROM product_categories pc JOIN categories k ON k.id = pc.category_id WHERE pc.product_id = p.id AND ${q.categoryId}::uuid IN (k.id, k.parent_id))`] : []),
     ], ' AND ')

@@ -15,3 +15,4 @@
 | [0011](0011-product-images.md) | Product images made anew, stored behind an interface | Accepted after review |
 | [0012](0012-excel.md) | Excel in and out, in two steps | Accepted after review |
 | [0013](0013-persian-search.md) | Persian search with PostgreSQL, without pg_trgm | Accepted after review |
+| [0014](0014-counts-from-memory.md) | Counts of the shop's filters from memory, at most 30 seconds old | Approved by the owner; review pending |

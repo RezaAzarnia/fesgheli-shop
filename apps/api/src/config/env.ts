@@ -40,6 +40,8 @@ const schema = z
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'silent']).default('info'),
     DATABASE_URL: secretUrl('postgresql:', 'postgres:'),
     DB_POOL_MAX: int(1, 50, 10),
+    /** For the public pages of the shop only, so that a rush there cannot keep out customers who sign in, or staff. */
+    SHOP_DB_POOL_MAX: int(1, 50, 6),
     REDIS_URL: secretUrl('redis:', 'rediss:'),
     REDIS_KEY_PREFIX: z.string().regex(/^[a-z0-9:_-]{3,32}:$/, 'must end with a colon'),
     /** Shop addresses. Only these may send changes to customer routes. */
