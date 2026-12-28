@@ -1,18 +1,21 @@
 // The five rooms of the shop. A page belongs to one room; the sidebar opens only the room you are in.
 const ROOMS = [
-  { id: 'front', name: 'ویترین', pages: [['dashboard', 'امروز در فروشگاه'], ['collections', 'کالکشن‌ها'], ['discounts', 'تخفیف‌ها'], ['reports/sales', 'گزارش فروش']] },
-  { id: 'wardrobe', name: 'کمد لباس', pages: [['products', 'محصولات'], ['images', 'تصویرها'], ['categories', 'دسته‌بندی‌ها'], ['colors', 'رنگ و سایز', ['sizes', 'size-guide']], ['brands', 'برند و ویژگی', ['attributes']]] },
+  { id: 'front', name: 'ویترین', plain: 'نمای کلی', pages: [['dashboard', 'امروز در فروشگاه'], ['collections', 'کالکشن‌ها'], ['discounts', 'تخفیف‌ها'], ['reports/sales', 'گزارش فروش']] },
+  { id: 'wardrobe', name: 'کمد لباس', plain: 'محصولات', pages: [['products', 'محصولات'], ['images', 'تصویرها'], ['categories', 'دسته‌بندی‌ها'], ['colors', 'رنگ و سایز', ['sizes', 'size-guide']], ['brands', 'برند و ویژگی', ['attributes']]] },
   { id: 'store', name: 'انبار', pages: [['stock', 'موجودی'], ['movements', 'گردش کالا'], ['stocktake', 'انبارگردانی'], ['excel', 'ورود و خروج اکسل'], ['purchases', 'خرید'], ['suppliers', 'تأمین‌کنندگان']] },
-  { id: 'counter', name: 'پیشخوان', pages: [['orders', 'سفارش‌ها'], ['customers', 'مشتریان'], ['shipping', 'ارسال'], ['returns', 'مرجوعی']] },
-  { id: 'office', name: 'دفتر', pages: [['finance', 'گزارش مالی'], ['expenses', 'هزینه‌ها'], ['users', 'کاربران و دسترسی'], ['settings', 'تنظیمات فروشگاه']] },
+  { id: 'counter', name: 'پیشخوان', plain: 'سفارش‌ها', pages: [['orders', 'سفارش‌ها'], ['customers', 'مشتریان'], ['shipping', 'ارسال'], ['returns', 'مرجوعی']] },
+  { id: 'office', name: 'دفتر', plain: 'مالی و تنظیمات', pages: [['finance', 'گزارش مالی'], ['expenses', 'هزینه‌ها'], ['users', 'کاربران و دسترسی'], ['settings', 'تنظیمات فروشگاه']] },
 ]
+// The owner can compare both ways of naming in the menu of the account; nothing else changes.
+let plainNames = false
+for (const r of ROOMS) { const own = r.name; Object.defineProperty(r, 'name', { get: () => (plainNames && r.plain) || own }) }
 const baseOf = (r) => r.replace(/\/\*$/, '').replace(/\/new$/, '')
 const pageOf = (r) => { const b = baseOf(r); for (const m of ROOMS) for (const p of m.pages) if (p[0] === b || p[2]?.includes(b)) return [m, p]; return [ROOMS[0], ROOMS[0].pages[0]] }
 const roomOf = (r) => pageOf(r)[0].id, waiting = () => D.orders.filter((o) => o.status === 'new').length
 const MARK = '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 13v-1.500c0-1.500 3-2 3-4.500a3 3 0 0 0-6 0"/><path d="M16 13 4.500 21c-1.500 1.200-.8 3 1 3h21c1.800 0 2.500-1.800 1-3z"/></svg>'
 function shell() {
   const [room, page] = pageOf(route), b = baseOf(route), h1 = $('#view h1')?.firstChild?.textContent.trim() || page[1], deep = b !== page[0] || route !== b
-  $('#side').innerHTML = `<a class="brand" href="#dashboard" aria-label="فسقلی، برو به امروز">${MARK}<span>فسقلی<small>پشت صحنه‌ی فروشگاه</small></span></a>
+  $('#side').innerHTML = `<a class="brand" href="#dashboard" aria-label="فسقلی، برو به امروز">${MARK}<span>فسقلی<small>${plainNames ? 'پنل مدیریت' : 'پشت صحنه‌ی فروشگاه'}</small></span></a>
   <nav class="rooms" aria-label="اتاق‌های فروشگاه">${ROOMS.map((r) => `<div class="room ${r === room ? 'on' : ''}" data-room="${r.id}"><a class="room-b" href="#${r.pages[0][0]}" title="${r.name}" aria-label="${r.name}">${ic(r.id)}<span>${r.name}</span>${r.id === 'counter' && waiting() ? `<b class="n" title="سفارش در انتظار">${fa(waiting())}</b>` : ''}</a>${r === room ? `<div class="pages">${r.pages.map((p) => `<a href="#${p[0]}" ${p === page ? 'aria-current="page"' : ''}>${p[1]}</a>`).join('')}</div>` : ''}</div>`).join('')}</nav>
   <div class="side-end"><button class="room-b fold-b" data-do="fold" aria-label="جمع و باز کردن منو">${ic('fold')}<span class="muted small">جمع کردن منو</span></button><button class="me" data-do="meMenu" aria-haspopup="menu" aria-label="حساب من"><b class="mono">م</b><span class="grow"><b>مالک فروشگاه</b></span></button></div>`
   $('#top').innerHTML = `<nav class="crumb" aria-label="مسیر"><a href="#${room.pages[0][0]}">${room.name}</a>${ic('next', 's')}${deep ? `<a href="#${page[0]}">${page[1]}</a>${ic('next', 's')}` : ''}<b class="cut">${deep ? h1 : page[1]}</b></nav>
@@ -23,8 +26,9 @@ function shell() {
   $('#sub [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
 }
 act.fold = () => { document.body.classList.toggle('fold'); paint(document) }
+act.names = () => { closeAll(); plainNames = !plainNames; render(); shell(); $('.me')?.focus() }
 act.quick = (el) => menu(el, [['tag', 'ثبت محصول', 'to', 'products/new'], ['counter', 'ثبت سفارش', 'newOrder'], ['box', 'اصلاح موجودی', 'to', 'stock'], ['scan', 'شروع شمارش انبار', 'to', 'stocktake']])
-act.meMenu = (el) => menu(el, [['user', 'کاربران و دسترسی', 'to', 'users'], ['office', 'تنظیمات فروشگاه', 'to', 'settings'], null, ['lock', 'خروج از پنل', 'to', 'login']])
+act.meMenu = (el) => menu(el, [['user', 'کاربران و دسترسی', 'to', 'users'], ['office', 'تنظیمات فروشگاه', 'to', 'settings'], ['tag', plainNames ? 'نام‌های بوتیکی بخش‌ها' : 'نام‌های معمولی بخش‌ها', 'names'], null, ['lock', 'خروج از پنل', 'to', 'login']])
 act.to = (el, v) => { closeAll(); go(v) }
 const ALERT = { stock: ['box', 'stock', 'rose'], order: ['counter', 'orders', 'honey'], return: ['back', 'returns', 'plum'], import: ['sheet', 'excel', 'sage'] }
 // the demo alert names an order; name one that really exists in the same data
