@@ -19,7 +19,7 @@ const RELATED = 8, COUNTS_KEPT_MS = 30_000, COUNTS_KEPT = 200
 const VARIANTS = sql`product_variants v JOIN sizes z ON z.id = v.size_id JOIN colors c ON c.id = v.color_id JOIN stock_levels s ON s.variant_id = v.id`
 /** What the card of a product shows about its variants. The former price belongs to the cheapest one, never to another. */
 const OFFER = sql`v.product_id AS id, min(v.price_irr) AS price, max(v.price_irr) AS "highest", (array_agg(v.compare_at_irr ORDER BY v.price_irr, v.compare_at_irr DESC NULLS LAST))[1] AS former,
-  max(1 - v.price_irr::float8 / v.compare_at_irr) AS cut, min(CASE ${STATE} WHEN 'IN_STOCK' THEN 0 WHEN 'LOW' THEN 1 ELSE 2 END) AS stock`
+  min(CASE ${STATE} WHEN 'IN_STOCK' THEN 0 WHEN 'LOW' THEN 1 ELSE 2 END) AS stock`
 const STATES: Stock[] = ['IN_STOCK', 'LOW', 'OUT']
 interface Offer { id: string; price: bigint; highest: bigint; former: bigint | null; stock: number }
 const NEWEST = sql`p.published_at DESC, p.number DESC`
@@ -37,10 +37,15 @@ export class ShopService {
     const byHand = collection && !collection.isAutomatic ? sql`(SELECT cp.sort_order FROM collection_products cp WHERE cp.collection_id = ${collection.id}::uuid AND cp.product_id = p.id), ` : Prisma.empty
     const order = { relevance: sql`(${inTheName(q.q)}) DESC, ${NEWEST}`, newest: NEWEST, cheap: sql`o.price, ${NEWEST}`, expensive: sql`o.price DESC, ${NEWEST}`, discount: sql`o.cut DESC NULLS LAST, ${NEWEST}` }
     const sorted = q.sort ? order[q.sort] : q.q ? order.relevance : sql`${byHand}${NEWEST}`
+    // First which goods and in what order, then what their cards show, for this page only. The variants of all goods are looked at just when a wish or the order needs them.
+    const wanted = and([sql`v.is_active`, ...sqlOf(f.variant)]), byOffer = q.sort === 'cheap' || q.sort === 'expensive' || q.sort === 'discount'
+    const fitting = f.variant.size || byOffer ? sql`JOIN (SELECT v.product_id AS id, min(v.price_irr) AS price, max(1 - v.price_irr::float8 / v.compare_at_irr) AS cut FROM ${VARIANTS} WHERE ${wanted} GROUP BY v.product_id) o ON o.id = p.id WHERE true`
+      : sql`WHERE EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id AND v.is_active)`
     const [rows, facets] = await Promise.all([
       this.db.$queryRaw<(Offer & { total: number })[]>`
-        WITH hits AS MATERIALIZED (SELECT o.*, row_number() OVER (ORDER BY ${sorted}) AS place FROM (SELECT ${OFFER} FROM ${VARIANTS} WHERE v.is_active AND ${and(sqlOf(f.variant))} GROUP BY v.product_id) o JOIN products p ON p.id = o.id WHERE ${base} AND ${and(sqlOf(f.product))})
-        SELECT n.total, h.* FROM (SELECT count(*)::int AS total FROM hits) n LEFT JOIN (SELECT * FROM hits ORDER BY place LIMIT ${size} OFFSET ${((q.page ?? 1) - 1) * size}) h ON true ORDER BY h.place`,
+        WITH hits AS MATERIALIZED (SELECT p.id, row_number() OVER (ORDER BY ${sorted}) AS place FROM products p ${fitting} AND ${base} AND ${and(sqlOf(f.product))}),
+          shown AS MATERIALIZED (SELECT * FROM hits ORDER BY place LIMIT ${size} OFFSET ${((q.page ?? 1) - 1) * size})
+        SELECT n.total, o.* FROM (SELECT count(*)::int AS total FROM hits) n LEFT JOIN (shown h CROSS JOIN LATERAL (SELECT ${OFFER} FROM ${VARIANTS} WHERE v.product_id = h.id AND ${wanted} GROUP BY v.product_id) o) ON true ORDER BY h.place`,
       q.facets ? this.shared(q, () => countFacets(this.db, base, f)) : null,
     ])
     return { items: await this.cards(rows.filter((r) => r.id)), total: rows[0]!.total, facets }

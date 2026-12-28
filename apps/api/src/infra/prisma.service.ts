@@ -16,6 +16,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnAppli
       adapter: new PrismaPg({
         connectionString: env.DATABASE_URL, max: env.DB_POOL_MAX, application_name: `fesgheli-api-${env.NODE_ENV}`,
         connectionTimeoutMillis: 3_000, idleTimeoutMillis: 30_000, statement_timeout: 10_000, idle_in_transaction_session_timeout: 15_000,
+        options: '-c jit=off', // compiling a question takes seconds and pays only for reports that run for minutes; ours are short, and it would be done again each time
       }),
       errorFormat: 'minimal', // the default format prints query arguments
     })

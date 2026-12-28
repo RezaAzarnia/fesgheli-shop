@@ -65,3 +65,5 @@ The storefront is not connected yet; it waits for the owner's choice of design.
 | 7 | Exactly these routes are public | `auth/access.test.ts` |
 
 **Measured** on 2026-12-27 on the development PC, 3,520 mixed answers through HTTP, program and database on the same machine: half in 63 ms, 95 % in 182 ms, the slowest 272 ms. The dearest kind, many filters with all counts and never the same question twice, 216 ms for 95 %.
+
+**Changed after the first CI run**, which stopped at the time limit on the dearest question. The database image has a compiler for questions (JIT), the one for Windows does not, and a question estimated as dear was compiled anew each time. The API now switches it off for its connections. The question itself works out each condition once (118 ms became 42 ms in the database), and a list chooses the goods of the page first and reads prices and stock for those only. The number that counts is the one of the CI run.

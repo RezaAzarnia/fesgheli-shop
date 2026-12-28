@@ -183,4 +183,6 @@ describe('what the shop shows', () => {
     const [me_, girl, sold, boy, any] = [good({ categories: c, gender: 'GIRLS' }), good({ categories: c, gender: 'GIRLS', at: at(1) }), good({ categories: c, gender: 'GIRLS', at: at(9), variants: none }), good({ categories: c, gender: 'BOYS' }), good({ categories: c, gender: 'UNISEX', at: at(2) })]
     for (const g of [me_, girl, sold, boy, any]) await put(g); expect((await get(`/products/${me_.slug}/related`)).map((x: { slug: string }) => x.slug)).toEqual([any.slug, girl.slug, sold.slug])
   })
+  // Only databases with this compiler show the difference (the image of CI and of the server; not the one for Windows): the widest question then ran into the time limit.
+  it('questions are not compiled each time', async () => { expect(await w.db.$queryRaw`SHOW jit`).toEqual([{ jit: 'off' }]) })
 })

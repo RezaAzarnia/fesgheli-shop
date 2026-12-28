@@ -14,15 +14,15 @@ interface Row { kind: string; key: string | null; label: string | null; extra: s
  * looks up thousands one by one. A product has one size system, so its size ids stand for its labels.
  */
 export async function countFacets(db: PrismaService, base: Prisma.Sql, f: Filters): Promise<FacetsDto> {
-  const miss = (w: Wishes, key: string) => { const x = w.get(key); return x ? sql`(NOT ${x.sql})::int` : sql`0` }
-  const sum = (w: Wishes) => (w.size ? Prisma.join([...w.values()].map((x) => sql`(NOT ${x.sql})::int`), ' + ') : sql`0`)
+  const PRODUCT = ['category', 'brand', 'gender', 'FABRIC', 'SEASON', 'OCCASION'], VARIANT = ['age', 'size', 'color', 'price', 'stock', 'discount']
+  const no = (keys: string[], w: Wishes) => Prisma.join(keys.map((k) => { const x = w.get(k); return sql`${x ? sql`(NOT ${x.sql})::int` : sql`0`} AS ${Prisma.raw(`no_${k.toLowerCase()}`)}` }))
+  const sum = (keys: string[]) => Prisma.raw(keys.map((k) => `no_${k.toLowerCase()}`).join(' + '))
   const alone = (wish: Wish) => Prisma.raw(`misses = no_${wish}`)
+  // OFFSET 0 keeps the inner question whole: without it every condition would be worked out again wherever its column is used.
   const rows = await db.$queryRaw<Row[]>`
-    WITH p AS MATERIALIZED (SELECT x.*, misses = 0 AS fits_all, ${alone('category')} AS category, ${alone('brand')} AS brand, ${alone('gender')} AS for_gender FROM (SELECT p.id, p.brand_id, p.gender, ${sum(f.product)} AS misses, ${miss(f.product, 'category')} AS no_category, ${miss(f.product, 'brand')} AS no_brand, ${miss(f.product, 'gender')} AS no_gender,
-        ${miss(f.product, 'FABRIC')} AS no_fabric, ${miss(f.product, 'SEASON')} AS no_season, ${miss(f.product, 'OCCASION')} AS no_occasion FROM products p WHERE ${base}) x),
-    v AS (SELECT v.product_id, v.size_id, v.price_irr, v.compare_at_irr IS NOT NULL AS cut, z.min_age_months, z.max_age_months, c.family, ${available} AS available,
-        ${sum(f.variant)} AS misses, ${miss(f.variant, 'age')} AS no_age, ${miss(f.variant, 'size')} AS no_size, ${miss(f.variant, 'color')} AS no_color, ${miss(f.variant, 'price')} AS no_price, ${miss(f.variant, 'stock')} AS no_stock, ${miss(f.variant, 'discount')} AS no_discount
-      FROM product_variants v JOIN sizes z ON z.id = v.size_id JOIN colors c ON c.id = v.color_id JOIN stock_levels s ON s.variant_id = v.id WHERE v.is_active AND v.product_id IN (SELECT id FROM p WHERE p.misses <= 1)),
+    WITH p AS MATERIALIZED (SELECT y.*, misses = 0 AS fits_all, ${alone('category')} AS category, ${alone('brand')} AS brand, ${alone('gender')} AS for_gender FROM (SELECT x.*, ${sum(PRODUCT)} AS misses FROM (SELECT p.id, p.brand_id, p.gender, ${no(PRODUCT, f.product)} FROM products p WHERE ${base} OFFSET 0) x) y),
+    v AS (SELECT x.*, ${sum(VARIANT)} AS misses FROM (SELECT v.product_id, v.size_id, v.price_irr, v.compare_at_irr IS NOT NULL AS cut, z.min_age_months, z.max_age_months, c.family, ${available} AS available, ${no(VARIANT, f.variant)}
+      FROM product_variants v JOIN sizes z ON z.id = v.size_id JOIN colors c ON c.id = v.color_id JOIN stock_levels s ON s.variant_id = v.id WHERE v.is_active AND v.product_id IN (SELECT id FROM p WHERE p.misses <= 1) OFFSET 0) x),
     o AS MATERIALIZED (SELECT product_id, bool_or(misses = 0) AS fits, array_agg(DISTINCT size_id) FILTER (WHERE ${alone('size')}) AS sizes, array_agg(DISTINCT family) FILTER (WHERE ${alone('color')}) AS families,
         ARRAY[${Prisma.join(AGES.map((a) => { const [min, max] = a.split('-').map(Number); return sql`bool_or(${alone('age')} AND min_age_months < ${max} AND max_age_months > ${min})` }))}] AS ages,
         bool_or(available AND ${alone('stock')}) AS stock, bool_or(cut AND ${alone('discount')}) AS cut, min(price_irr) FILTER (WHERE ${alone('price')}) AS lowest, max(price_irr) FILTER (WHERE ${alone('price')}) AS highest FROM v GROUP BY product_id),
