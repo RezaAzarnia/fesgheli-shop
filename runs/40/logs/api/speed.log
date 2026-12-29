@@ -1,0 +1,27 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/home/runner/work/fesgheli-shop/fesgheli-shop/apps/api[39m
+
+all search texts: 712 ms
+questions to the database: 7.3 for each answer; busiest moment: 6 of 6 connections of the shop, 0 of the others; memory: 382 MB before, at most 659 MB; processor of this process: 0.6 cores
+first page: half 82 ms, 95 % 116 ms, 99 % 142 ms, slowest 189 ms
+next page: half 83 ms, 95 % 121 ms, 99 % 148 ms, slowest 188 ms
+first page with all counts: half 84 ms, 95 % 120 ms, 99 % 154 ms, slowest 184 ms
+every customer another wide question, with all counts: half 85 ms, 95 % 124 ms, 99 % 148 ms, slowest 158 ms
+search: half 90 ms, 95 % 133 ms, 99 % 148 ms, slowest 199 ms
+search that finds nothing: half 60 ms, 95 % 88 ms, 99 % 126 ms, slowest 148 ms
+search with all counts: half 108 ms, 95 % 145 ms, 99 % 180 ms, slowest 242 ms
+colour, size, price, stock: half 71 ms, 95 % 102 ms, 99 % 128 ms, slowest 140 ms
+many filters with all counts: half 111 ms, 95 % 155 ms, 99 % 184 ms, slowest 227 ms
+one product: half 48 ms, 95 % 81 ms, 99 % 121 ms, slowest 141 ms
+related goods: half 49 ms, 95 % 78 ms, 99 % 126 ms, slowest 144 ms
+categories: half 55 ms, 95 % 85 ms, 99 % 110 ms, slowest 142 ms
+all 3840 answers: half 75 ms, 95 % 128 ms, 99 % 155 ms, slowest 242 ms
+without the categories, as before they were added: half 78 ms, 95 % 130 ms, 99 % 156 ms, slowest 242 ms
+ [32m✓[39m test/speed/catalogue.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 45522[2mms[22m[39m
+   [33m[2m✓[22m[39m answers 95 % of all questions in less than 200 ms[33m 39528[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m   Start at [22m 08:07:37
+[2m   Duration [22m 46.96s[2m (tests 97%, import 1%, transform 1%)[22m
+
