@@ -1,0 +1,36 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/home/runner/work/fesgheli-shop/fesgheli-shop/apps/api[39m
+
+all search texts: 613 ms
+questions to the database: 7.4 for each answer; busiest moment: 6 of 6 connections of the shop, 0 of the others; memory: 402 MB before, at most 669 MB; processor of this process: 0.5 cores
+first page: half 86 ms, 95 % 125 ms, 99 % 159 ms, slowest 172 ms
+next page: half 88 ms, 95 % 134 ms, 99 % 158 ms, slowest 167 ms
+first page with all counts: half 87 ms, 95 % 127 ms, 99 % 166 ms, slowest 188 ms
+every customer another wide question, with all counts: half 88 ms, 95 % 125 ms, 99 % 140 ms, slowest 149 ms
+search: half 96 ms, 95 % 131 ms, 99 % 153 ms, slowest 207 ms
+search that finds nothing: half 63 ms, 95 % 104 ms, 99 % 134 ms, slowest 194 ms
+search with all counts: half 107 ms, 95 % 149 ms, 99 % 194 ms, slowest 219 ms
+colour, size, price, stock: half 70 ms, 95 % 107 ms, 99 % 123 ms, slowest 158 ms
+many filters with all counts: half 111 ms, 95 % 164 ms, 99 % 200 ms, slowest 222 ms
+one product: half 51 ms, 95 % 85 ms, 99 % 106 ms, slowest 129 ms
+related goods: half 52 ms, 95 % 86 ms, 99 % 109 ms, slowest 123 ms
+categories: half 54 ms, 95 % 84 ms, 99 % 99 ms, slowest 116 ms
+all 3840 answers: half 78 ms, 95 % 131 ms, 99 % 164 ms, slowest 222 ms
+without the categories, as before they were added: half 81 ms, 95 % 132 ms, 99 % 164 ms, slowest 222 ms
+1 address(es) with 120 at once, waits for the answers: done after 1148 ms; the other 330 answers: half 13 ms, 95 % 57 ms, slowest 142 ms
+1 address(es) with 120 at once, hangs up at once: done after 86 ms; the other 330 answers: half 12 ms, 95 % 20 ms, slowest 252 ms
+ [32m✓[39m test/speed/catalogue.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 85935[2mms[22m[39m
+   [33m[2m✓[22m[39m answers 95 % of all questions in less than 200 ms[33m 40902[2mms[22m[39m
+   [33m[2m✓[22m[39m customers hardly notice one address that spends its 120 questions at once and waits for the answers[33m 20057[2mms[22m[39m
+   [33m[2m✓[22m[39m customers hardly notice one address that spends its 120 questions at once and hangs up at once[33m 20062[2mms[22m[39m
+counts in memory, 5000 products: 0.74 MB, half of the counts in 0.7 ms
+counts in memory, 50000 products: 7.35 MB, half of the counts in 6.5 ms
+ [32m✓[39m test/speed/counts.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 558[2mms[22m[39m
+   [32m✓[39m size [2m(2)[22m
+     [33m[2m✓[22m[39m 50000 products: memory in a fixed measure for each variant, counted in a few milliseconds[33m 465[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m6 passed[39m[22m[90m (6)[39m
+[2m   Start at [22m 23:07:46
+[2m   Duration [22m 88.19s[2m (tests 98%, import 1%, transform 1%)[22m
+
