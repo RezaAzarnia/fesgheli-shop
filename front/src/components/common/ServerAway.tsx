@@ -29,3 +29,8 @@ export function ServerAwayPage({ retry }: { retry: () => void }) {
 export function CardsWaiting({ n, className }: { n: number; className: string }) {
   return Array.from({ length: n }, (_, i) => <div key={i} aria-hidden="true" className={`rounded-2xl bg-surface-sand/60 animate-pulse ${className}`} />)
 }
+
+/** The server answered, and nothing is published yet. */
+export function NoGoods() {
+  return <p className="col-span-full text-center py-space-xl font-body-sm text-body-sm text-text-cocoa">به‌زودی با محصولات تازه برمی‌گردیم.</p>
+}

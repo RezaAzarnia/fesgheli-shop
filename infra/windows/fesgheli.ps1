@@ -277,7 +277,7 @@ function Do-Setup {
 # written by infra/windows/fesgheli.ps1
 listen_addresses = '127.0.0.1'
 port = $($Ports.postgres)
-max_connections = 60
+max_connections = 100   # as in CI: four test workers beside a running API need more than 60
 shared_buffers = 128MB
 password_encryption = 'scram-sha-256'
 timezone = 'UTC'

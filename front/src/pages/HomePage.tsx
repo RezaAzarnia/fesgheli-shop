@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { Icon } from '../components/common/Icon'
 import type { IconName } from '../components/common/iconPaths'
 import { CuratedCard, NewArrivalCard } from '../components/products/HomeCards'
-import { CardsWaiting, ServerAway } from '../components/common/ServerAway'
+import { CardsWaiting, NoGoods, ServerAway } from '../components/common/ServerAway'
 import { useCategories } from '../hooks/useCategories'
 import { retryFailed, useApi, type ListDto } from '../lib/api'
 import { cardOf } from '../lib/catalog'
@@ -24,7 +24,6 @@ const TAB_QUESTION: Record<TabId, string | null> = {
   discounts: `/products?discount=true&sort=discount&pageSize=${IN_A_TAB}`,
   sleepwear: `/products?category=sleepwear&pageSize=${IN_A_TAB}`,
 }
-const NO_GOODS = <p className="col-span-full text-center py-space-xl font-body-sm text-body-sm text-text-cocoa">به‌زودی با محصولات تازه برمی‌گردیم.</p>
 
 const PILLARS: { icon: IconName; title: string; text: string }[] = [
   { icon: 'spa', title: '۱۰۰٪ پنبه ارگانیک', text: 'استفاده انحصاری از پنبه خالص بدون مواد شیمیایی و رنگ‌های حساسیت‌زا.' },
@@ -115,7 +114,7 @@ export function HomePage() {
         </section>
 
         {/* 2. Minimal Circular Categories Strip */}
-        <section id="categories" className="w-full max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-space-xl">
+        <section id="categories" hidden={categories.data?.length !== undefined && categories.tiles.length === 0} className="w-full max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-space-xl">
           <div className="flex items-center justify-between mb-space-lg">
             <div>
               <h2 className="font-headline-md text-headline-md text-text-espresso">دسته‌بندی‌های لطیف فسقلی</h2>
@@ -163,7 +162,7 @@ export function HomePage() {
               </div>
             )}
             {newest.loading && !newest.data && <CardsWaiting n={NEW_ARRIVALS} className="aspect-[4/6]" />}
-            {newest.data && goods.length === 0 && NO_GOODS}
+            {newest.data && goods.length === 0 && <NoGoods />}
             {goods.slice(0, NEW_ARRIVALS).map((p) => (
               <NewArrivalCard key={p.slug} product={p} />
             ))}
@@ -250,7 +249,7 @@ export function HomePage() {
               </div>
             )}
             {shown.loading && inTab.length === 0 && <CardsWaiting n={IN_A_TAB} className="aspect-[4/5]" />}
-            {!shown.loading && shown.data && inTab.length === 0 && NO_GOODS}
+            {!shown.loading && shown.data && inTab.length === 0 && <NoGoods />}
             {inTab.map((p) => (
               <CuratedCard key={p.slug} product={p} />
             ))}

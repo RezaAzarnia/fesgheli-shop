@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { Icon } from '../components/common/Icon'
-import { CardsWaiting, ServerAway } from '../components/common/ServerAway'
+import { CardsWaiting, NoGoods, ServerAway } from '../components/common/ServerAway'
 import { useCategories, useNewborn } from '../hooks/useCategories'
 import { retryFailed, useApi, type ListDto } from '../lib/api'
 import { cx, toFa } from '../lib/format'
@@ -51,6 +51,7 @@ export function CategoriesPage() {
           </div>
         )}
         {!data && !error && <CardsWaiting n={8} className="aspect-[4/5.5]" />}
+        {data && all.length === 0 && <NoGoods />}
         {data && all.map((cat, idx) => {
           const isHighlight = idx === 0 || idx === 1
 

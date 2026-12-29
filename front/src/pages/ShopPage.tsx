@@ -101,7 +101,7 @@ export function ShopPage({ scope, nothingFound }: { scope: ShopScope; nothingFou
   }
 
   const sort: SortId = isSortId(params.get('sort')) ? (params.get('sort') as SortId) : 'newest'
-  const page = Math.max(1, Number(params.get('page')) || 1)
+  const page = Math.min(1000, Math.max(1, Math.trunc(Number(params.get('page'))) || 1))
 
   const setParam = (key: string, value: string | null) => {
     const next = new URLSearchParams(params)
@@ -194,7 +194,10 @@ export function ShopPage({ scope, nothingFound }: { scope: ShopScope; nothingFou
   if (filters.inStockOnly) badges.push({ label: 'فقط کالاهای موجود', clear: () => update({ inStockOnly: false }) })
   if (filters.discountOnly) badges.push({ label: 'تخفیف جشنواره', clear: () => update({ discountOnly: false }), accent: true })
 
-  const clearAll = () => update({ ...EMPTY_FILTERS })
+  const clearAll = () => update({ ...EMPTY_FILTERS, categories: ownCategories })
+
+  // The category of the page alone is no wish that could be cleared.
+  const filtered = badges.length > ownCategories.filter((c) => filters.categories.includes(c)).length
 
   const title = scope.kind === 'category' ? (view0?.name ?? categoryName(scope.slug) ?? '…') : scope.kind === 'search' ? `نتایج جستجوی «${scope.query}»` : 'فروشگاه فسقلی'
   const minPct = ((priceMin - lowest) / (highest - lowest)) * 100
@@ -566,8 +569,8 @@ export function ShopPage({ scope, nothingFound }: { scope: ShopScope; nothingFou
             ) : (
               <div className="bg-surface-ivory rounded-2xl border border-border-warm/80 px-6 py-12 text-center flex flex-col items-center gap-3">
                 <Icon name="search" className="text-[32px] text-text-muted" />
-                <p className="text-sm font-bold text-text-espresso">محصولی با فیلترهای انتخابی پیدا نشد</p>
-                <button className="text-xs text-accent-terracotta hover:text-accent-terracotta-deep font-semibold underline transition-colors" type="button" onClick={clearAll}>
+                <p className="text-sm font-bold text-text-espresso">{filtered ? 'محصولی با فیلترهای انتخابی پیدا نشد' : 'به‌زودی با محصولات تازه برمی‌گردیم.'}</p>
+                <button hidden={!filtered} className="text-xs text-accent-terracotta hover:text-accent-terracotta-deep font-semibold underline transition-colors" type="button" onClick={clearAll}>
                   پاک کردن همه
                 </button>
               </div>

@@ -327,6 +327,25 @@ const suites = [
         await t.settled()
         t.expect((await page.locator('#shop-results h3').count()) === 11, 'the last page of 35 goods holds 11')
       }],
+      ['«clear all» on a category page keeps the category', async (t, page) => {
+        await t.goto('/category/accessories')
+        await t.settled()
+        const n = await page.locator('#shop-results h3').count()
+        await page.locator('aside label:has-text("بادی و زیردکمه") input').check()
+        await page.waitForFunction((x) => document.querySelectorAll('#shop-results h3').length !== x, n, { timeout: 5000 })
+        await page.locator('aside button:has-text("پاک کردن همه")').click()
+        await page.waitForFunction((x) => document.querySelectorAll('#shop-results h3').length === x, n, { timeout: 5000 })
+        t.expect(n > 0 && n < 12, `${n} accessories`)
+      }],
+      ['a shop without goods says so on every page', async (t, page) => {
+        await page.route('**/api/v1/**', (r) => r.fulfill({ json: r.request().url().includes('/products') ? { items: [], total: 0, facets: null } : [{ slug: 'rompers', name: 'سرهمی و رامپر', productCount: 0, children: [] }] }))
+        for (const route of ['/', '/shop', '/categories', '/category/rompers']) {
+          await t.goto(route)
+          await t.visible('main >> text=به‌زودی با محصولات تازه برمی‌گردیم.', `${route}: no word about the empty shop`)
+          t.expect((await page.locator('main >> text=محصولی با فیلترهای انتخابی پیدا نشد').count()) === 0, `${route}: speaks of filters`)
+        }
+        await page.unroute('**/api/v1/**')
+      }],
       ['a sold-out pair cannot be chosen, in the other colour it can', async (t, page) => {
         await t.goto('/product/wooden-button-waffle-romper')
         const size = page.locator('button.size-btn:has-text("۹ تا ۱۲ ماه")')
