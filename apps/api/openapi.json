@@ -164,6 +164,42 @@
         ]
       }
     },
+    "/api/v1/admin/dashboard": {
+      "get": {
+        "operationId": "DashboardController_get_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
     "/api/v1/meta": {
       "get": {
         "operationId": "MetaController_get_v1",
@@ -5233,6 +5269,125 @@
           "version"
         ]
       },
+      "GoodsDto": {
+        "type": "object",
+        "properties": {
+          "published": {
+            "type": "number"
+          },
+          "draft": {
+            "type": "number"
+          },
+          "archived": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "published",
+          "draft",
+          "archived"
+        ]
+      },
+      "StockDayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-12-29",
+            "description": "A day in Tehran"
+          },
+          "in": {
+            "type": "number"
+          },
+          "out": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "in",
+          "out"
+        ]
+      },
+      "StockShareDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "A main category"
+          },
+          "onHand": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "onHand"
+        ]
+      },
+      "StockNumbersDto": {
+        "type": "object",
+        "properties": {
+          "onHand": {
+            "type": "number",
+            "description": "Of all goods that are not archived"
+          },
+          "low": {
+            "type": "number",
+            "description": "Variants that are for sale, by the state of the store room"
+          },
+          "out": {
+            "type": "number"
+          },
+          "uncounted": {
+            "type": "number",
+            "description": "Of those that are out: nobody has entered a number yet"
+          },
+          "days": {
+            "description": "The last thirty days, the oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockDayDto"
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockShareDto"
+            }
+          }
+        },
+        "required": [
+          "onHand",
+          "low",
+          "out",
+          "uncounted",
+          "days",
+          "categories"
+        ]
+      },
+      "DashboardDto": {
+        "type": "object",
+        "properties": {
+          "products": {
+            "$ref": "#/components/schemas/GoodsDto"
+          },
+          "stock": {
+            "nullable": true,
+            "description": "Only with inventory.read",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockNumbersDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "products",
+          "stock"
+        ]
+      },
       "MetaDto": {
         "type": "object",
         "properties": {
@@ -6999,6 +7154,10 @@
             "example": "3900000",
             "description": "Rials, as text. Whole tomans only",
             "nullable": true
+          },
+          "onHand": {
+            "type": "number",
+            "description": "In the store room, all variants together. Only in the list of products, and with inventory.read"
           },
           "updatedAt": {
             "format": "date-time",

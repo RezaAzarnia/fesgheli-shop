@@ -18,7 +18,7 @@ export class ProductsController {
   constructor(private readonly products: ProductsService, private readonly variants: VariantsService) {}
 
   @Get('products') @Staff('catalog.read') @ApiOkResponse({ type: ProductPageDto })
-  list(@Query() q: ProductQueryDto): Promise<ProductPageDto> { return this.products.list(q) }
+  list(@MeStaff() me: StaffActor, @Query() q: ProductQueryDto): Promise<ProductPageDto> { return this.products.list(me, q) }
   @Post('products') @Staff('catalog.write') @ApiCreatedResponse({ type: ProductDto })
   create(@MeStaff() me: StaffActor, @Body() b: ProductCreateDto, @Info() info: RequestInfo): Promise<ProductDto> { return this.products.create(me, b, info) }
   @Get('products/:id') @Staff('catalog.read') @ApiOkResponse({ type: ProductDto })

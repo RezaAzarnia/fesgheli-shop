@@ -29,7 +29,7 @@ const routes = () => Object.entries(buildOpenApi(w.app).paths).flatMap(([path, o
 const PUBLIC = ['get /meta', 'get /products', 'get /products/{slug}', 'get /products/{slug}/related', 'get /categories', 'get /collections', 'get /collections/{slug}', 'get /redirects', 'get /shop-texts', `get /media/products/${ID}/{file}`, 'post /auth/otp/request', 'post /auth/otp/verify', 'get /auth/session', 'post /admin/auth/login', 'post /admin/auth/mfa', 'post /admin/auth/setup/info', 'post /admin/auth/setup/finish']
 const NEEDS: Record<string, Permission> = {
   'get /admin/staff': 'staff.manage', 'post /admin/staff': 'staff.manage', [`put /admin/staff/${ID}/role`]: 'staff.manage', [`post /admin/staff/${ID}/suspend`]: 'staff.manage', [`post /admin/staff/${ID}/reset-access`]: 'staff.manage',
-  'get /admin/shop-texts': 'settings.write', 'put /admin/shop-texts': 'settings.write',
+  'get /admin/dashboard': 'dashboard.read', 'get /admin/shop-texts': 'settings.write', 'put /admin/shop-texts': 'settings.write',
   'get /admin/roles': 'roles.manage', 'put /admin/roles/nobody/permissions': 'roles.manage', [`post /admin/customers/${ID}/block`]: 'customers.manage', [`post /admin/customers/${ID}/unblock`]: 'customers.manage',
   'get /admin/audit': 'audit.read', 'get /admin/security-events': 'audit.read',
   ...Object.fromEntries(['brands', 'colors', 'size-guides', 'size-systems', 'attributes', 'categories'].flatMap((l) => [[`get /admin/${l}`, 'catalog.read'], [`post /admin/${l}`, 'catalog.write'], [`put /admin/${l}/${ID}`, 'catalog.write']] as [string, Permission][])),
