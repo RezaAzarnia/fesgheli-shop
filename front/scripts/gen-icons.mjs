@@ -17,7 +17,7 @@ const extraDir = join(root, 'scripts/icons-extra')
 const outFile = join(srcDir, 'components/common/iconPaths.ts')
 
 // Icons referenced dynamically (e.g. from data files) rather than as literal JSX.
-const EXTRA = []
+const EXTRA = ['spa', 'content_cut', 'palette', 'lock_reset', 'local_shipping', 'verified_user', 'support_agent', 'favorite'] // components/common/shopPoints.ts
 
 function walk(dir, files = []) {
   for (const f of readdirSync(dir)) {

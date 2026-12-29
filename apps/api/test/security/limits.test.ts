@@ -41,6 +41,14 @@ describe('distributed rate limiting', () => {
     await request(url!).get('/nope').expect(429)
     await request(url!).get('/health/live').expect(200)
   }))
+  it('reading the goods has a budget of its own; using it up neither closes the rest nor opens it', () => withApps([{ RATE_LIMIT_PER_MINUTE: '3', SHOP_READS_PER_10_SECONDS: '8' }], async ([url]) => {
+    const paths = ['products', 'products/none', 'products/none/related', 'categories', 'collections', 'collections/none', 'redirects?from=/x', 'shop-texts']
+    const s = await statuses(16, (i) => request(url!).get(`/api/v1/${paths[i % 8]}`)); expect(count(s, 429)).toBe(8)
+    const r = await request(url!).get('/api/v1/products').expect(429); expect(Number(r.headers['retry-after'])).toBeLessThanOrEqual(10)
+    // Everything else counts together and small: other methods, the panel, sign-in, and paths that only look like the shop.
+    const others = [() => request(url!).post('/api/v1/products'), () => request(url!).get('/api/v1/admin/products'), () => request(url!).post('/api/v1/admin/auth/login'), () => request(url!).get('/api/v1/productsx'), () => request(url!).get('/api/v2/products'), () => request(url!).post('/api/v1/auth/otp/request')]
+    expect(count(await statuses(6, (i) => others[i]!()), 429)).toBe(3)
+  }))
   it('X-Forwarded-For is ignored unless a proxy is configured', async () => {
     await withApps([{ RATE_LIMIT_PER_MINUTE: '3' }], async ([url]) => expect(count(await statuses(6, (i) => request(url!).get('/api/v1/meta').set('X-Forwarded-For', `9.9.9.${i}`)), 429)).toBe(3))
     await withApps([{ RATE_LIMIT_PER_MINUTE: '3', TRUST_PROXY_HOPS: '1' }], async ([url]) => {

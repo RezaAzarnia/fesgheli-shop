@@ -297,7 +297,7 @@ export function ShippingPage() {
                 </div>
                 <div>
                   <h2 className="text-lg sm:text-xl font-bold text-brand-dark">شیوه و زمان ارسال سفارش</h2>
-                  <p className="text-xs text-brand-muted mt-0.5">کلیه مرسولات با پوشش محافظ رطوبت و گواهی سلامت پارچه بسته‌بندی می‌شوند.</p>
+                  <p className="text-xs text-brand-muted mt-0.5">روش و روز تحویل را انتخاب کنید.</p>
                 </div>
               </div>
             </div>
@@ -493,7 +493,7 @@ export function ShippingPage() {
                 <span>
                   با ثبت این سفارش،{' '}
                   <Link className="text-brand-terracotta underline" to="/contact">
-                    قوانین و ضمانت ۷ روزه فسقلی
+                    قوانین فروشگاه فسقلی
                   </Link>{' '}
                   را می‌پذیرم.
                 </span>
@@ -513,22 +513,6 @@ export function ShippingPage() {
                   {hasErrors ? 'لطفاً فیلدهای ستاره‌دار را کامل و صحیح وارد کنید (موبایل ۱۱ رقمی و کد پستی ۱۰ رقمی).' : 'برای ادامه، پذیرش قوانین لازم است.'}
                 </p>
               )}
-            </div>
-            <div className="mt-4 pt-3 flex items-center justify-around text-[11px] text-brand-muted border-t border-brand-border/50">
-              <span className="flex items-center gap-1">
-                <Icon name="verified_user" className="text-sm text-brand-sage" />
-                ضمانت بازگشت ۷ روزه
-              </span>
-              <span>•</span>
-              <span className="flex items-center gap-1">
-                <Icon name="spa" className="text-sm text-brand-sage" />
-                الیاف ۱۰۰٪ ارگانیک
-              </span>
-              <span>•</span>
-              <span className="flex items-center gap-1">
-                <Icon name="support_agent" className="text-sm text-brand-sage" />
-                پشتیبانی تلفنی
-              </span>
             </div>
           </div>
           <div className="p-3.5 rounded-2xl bg-surface-secondary border border-brand-border text-xs text-brand-muted flex items-center justify-between gap-2">

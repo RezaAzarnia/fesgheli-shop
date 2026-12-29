@@ -12,10 +12,17 @@ const suites = [
         t.expect((await t.badge('سبد خرید')) === '۳', 'cart badge should be ۳')
         t.expect((await t.badge('علاقه‌مندی‌ها')) === '۴', 'wishlist badge should be ۴')
       }],
-      ['quick add from curated grid -> badge 4 + toast', async (t, page) => {
+      ['a quick purchase never chooses the size: it leads to the product', async (t, page) => {
         await page.locator('main button:has-text("خرید")').first().click()
-        await t.visible('text=محصول به سبد خرید افزوده شد.')
+        await t.visible('text=رنگ و سایز را انتخاب کنید.')
+        await page.waitForURL(/\/product\//)
+        t.expect((await t.badge('سبد خرید')) === '۳', 'something was added without a choice')
+        await page.locator('main button.size-btn:enabled').first().click()
+        await page.locator('main button:has-text("افزودن به سبد خرید")').click()
+        await page.waitForFunction(() => document.querySelector('header')?.innerText.includes('۴'), null, { timeout: 3000 })
         t.expect((await t.badge('سبد خرید')) === '۴', 'cart badge should be ۴')
+        await t.goto('/')
+        await t.visible('main button:has-text("خرید")')
       }],
       ['curated tab switch changes products', async (t, page) => {
         const before = await page.locator('main h4').first().textContent()
@@ -70,6 +77,7 @@ const suites = [
       ['wishlist heart on card updates header', async (t, page) => {
         await t.settled()
         const heart = page.locator('#shop-results button[title="علاقه‌مندی"]').first()
+        await t.still(heart)
         const wasWished = (await heart.getAttribute('aria-pressed')) === 'true'
         const expected = wasWished ? '۳' : '۵'
         await heart.click()
@@ -128,9 +136,17 @@ const suites = [
       }],
       ['size guide modal opens and closes with Escape', async (t, page) => {
         await page.locator('main button:has-text("راهنمای سایزبندی")').click()
-        await t.visible('text=راهنمای سایزبندی استاندارد نوزادی فسقلی')
+        await t.visible('text=راهنمای سایز آزمایشی')
+        t.expect((await page.locator('[role=dialog] td').allTextContents()).includes('۶۱ آزمایشی'), 'the rows are not those of the server')
         await page.keyboard.press('Escape')
-        await page.locator('text=راهنمای سایزبندی استاندارد نوزادی فسقلی').waitFor({ state: 'hidden', timeout: 3000 })
+        await page.locator('text=راهنمای سایز آزمایشی').waitFor({ state: 'hidden', timeout: 3000 })
+      }],
+      ['without a size guide of its own a product offers none', async (t, page) => {
+        await t.goto('/product/hazelnut-bear-romper?size-guide=1')
+        await t.visible('button.size-btn')
+        t.expect((await page.locator('main >> text=راهنمای سایز').count()) === 0, 'a size guide that nobody recorded')
+        await t.goto('/product/mellow-bear-romper')
+        await t.visible('main img.cursor-zoom-in')
       }],
       ['zoom modal', async (t, page) => {
         await page.locator('main img.cursor-zoom-in').click()
@@ -140,7 +156,9 @@ const suites = [
       }],
       ['reviews tab', async (t, page) => {
         await page.locator('[role=tab]:has-text("نظرات خریداران")').click()
-        await t.visible('text=مریم شجاعی')
+        await t.visible('text=هنوز نظری برای این محصول ثبت نشده است.')
+        const words = await page.locator('main').innerText()
+        t.expect(!/خریدار تایید|از مجموع|ستاره|فاکتور رسمی/.test(words), 'invented reviews')
       }],
       ['wishlist toggle', async (t, page) => {
         await page.locator('button[title="افزودن به علاقه‌مندی‌ها"]').click()
@@ -156,6 +174,8 @@ const suites = [
         await t.visible('text=۴ محصول ذخیره‌شده')
         await page.locator('main button[title="حذف کالا"]').first().click()
         await t.visible('text=۳ محصول ذخیره‌شده')
+        // Goods with several sizes lead to their page, only a single variant goes straight into the cart.
+        t.expect((await page.locator('main article a:has-text("مشاهده جزئیات")').count()) === 3, 'each of the three leads to its page')
         await page.locator('main article button:has-text("افزودن به سبد خرید")').first().click()
         await t.visible('text=محصول به سبد خرید افزوده شد.') // the variant is asked for first
         t.expect((await t.badge('سبد خرید')) === '۴', 'cart badge should be ۴')
@@ -201,6 +221,7 @@ const suites = [
         await page.locator('label:has-text("درگاه به‌پرداخت ملت")').click()
         await page.locator('button:has-text("پرداخت و ثبت نهایی سفارش")').click()
         await page.waitForURL(/payment\/success\?order=/, { timeout: 6000 })
+        await page.locator('a:has-text("مشاهده و چاپ فاکتور")').waitFor() // the address changes before the page does, and the name of the gateway is on both
         await t.visible('main >> text=درگاه به‌پرداخت ملت')
         t.expect((await t.badge('سبد خرید')) === null, 'cart should be empty after order')
       }],
@@ -377,6 +398,36 @@ const suites = [
     ],
   },
   {
+    name: 'first-visit',
+    empty: true,
+    steps: [
+      ['nothing is in the cart or the wishlist that the visitor did not put there', async (t) => {
+        await t.goto('/')
+        await t.visible('main button:has-text("خرید")')
+        t.expect((await t.badge('سبد خرید')) === null && (await t.badge('علاقه‌مندی‌ها')) === null, 'a sample cart or wishlist')
+      }],
+      ['«popular» and «best selling» are not offered; an old address shows the newest', async (t, page) => {
+        for (const old of ['popular', 'bestselling']) {
+          await t.goto(`/shop?sort=${old}`)
+          await t.settled()
+          t.expect(!/محبوب‌ترین|پرفروش‌ترین/.test(await page.locator('body').textContent()), `${old} is offered`)
+          t.expect((await page.locator('.sort-chip[aria-pressed=true]').textContent()).trim() === 'جدیدترین', `${old} is not the newest`)
+        }
+      }],
+      ['every main category with goods is on the home page, a hidden one is not', async (t, page) => {
+        const said = (await (await page.request.get(`${t.BASE}/api/v1/categories`)).json()).filter((c) => c.productCount > 0)
+        await t.goto('/')
+        await page.locator('#categories a[href="/category/accessories"]').waitFor()
+        for (const c of said) t.expect((await page.locator(`#categories a[href="/category/${c.slug}"]`).count()) === 1, `${c.slug} is missing`)
+        await page.route('**/api/v1/categories', (r) => r.fulfill({ json: said.filter((c) => !['accessories', 'knitwear'].includes(c.slug)) }))
+        await t.goto('/')
+        await page.locator('#categories a[href="/category/rompers"]').waitFor()
+        t.expect((await page.locator('main a[href="/category/accessories"]:visible, main a[href="/category/knitwear"]:visible').count()) === 0, 'a hidden category has a link')
+        await page.unroute('**/api/v1/categories')
+      }],
+    ],
+  },
+  {
     name: 'goods-gone',
     expectsRefusals: true,
     steps: [
@@ -420,6 +471,15 @@ const suites = [
         await page.route('**/api/v1/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html>' }))
         await t.goto('/shop')
         await t.visible('[role=alert] >> text=ارتباط با فروشگاه برقرار نشد')
+      }],
+      ['a server that asks for a moment gets it, once, and the visitor sees no failure', async (t, page) => {
+        await page.unroute('**/api/v1/**')
+        let refused = 0, since = 0 // everything asked within half a second is refused: the development server asks each question twice
+        await page.route('**/api/v1/products?**', (r) => { since ||= Date.now(); if (Date.now() - since > 500) return r.fallback(); refused++; return r.fulfill({ status: 429, headers: { 'Retry-After': '1' }, contentType: 'application/problem+json', body: '{}' }) })
+        await t.goto('/shop')
+        await t.visible('#shop-results h3')
+        t.expect(refused > 0 && (await page.locator('[role=alert]').count()) === 0, `${refused} refused, and a failure is shown`)
+        await page.unroute('**/api/v1/products?**')
       }],
       ['a quick purchase that fails says so and adds nothing', async (t, page) => {
         await page.unroute('**/api/v1/**')

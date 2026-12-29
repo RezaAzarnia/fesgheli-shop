@@ -70,6 +70,8 @@ const schema = z
     BODY_LIMIT_KB: int(1, 1024, 100),
     REQUEST_TIMEOUT_MS: int(100, 60_000, 15_000),
     RATE_LIMIT_PER_MINUTE: int(1, 10_000, 120),
+    /** Reading the goods, for one address in 10 seconds: many phones of one operator share an address (docs/SECURITY_ARCHITECTURE.md, section 8). */
+    SHOP_READS_PER_10_SECONDS: int(1, 10_000, 120),
   })
   .superRefine((e, ctx) => {
     if (e.AUTH_SECRET === e.DATA_ENCRYPTION_KEY) ctx.addIssue({ code: 'custom', path: ['DATA_ENCRYPTION_KEY'], message: 'must differ from AUTH_SECRET' })

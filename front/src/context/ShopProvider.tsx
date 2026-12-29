@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 import { shownOf } from '../data/products'
 import { initialAddresses } from '../data/account'
 import { usePersistentState } from '../hooks/usePersistentState'
@@ -16,13 +17,6 @@ import {
   type ShopState,
 } from './shop'
 
-// Demo contents matching the approved cart (ui/v2) and wishlist (ui/_1) on first visit.
-const INITIAL_CART: CartLine[] = [
-  { id: 'l1', slug: 'wooden-button-waffle-romper', color: 'ماسه گرم', size: '۳ تا ۶ ماه', qty: 1 },
-  { id: 'l2', slug: 'hazelnut-bear-romper', color: 'کرم استخوانی', size: '۶ تا ۱۲ ماه', qty: 1 },
-  { id: 'l3', slug: 'velvet-bow-party-dress', color: 'صورتی ملایم', size: '۱۲ تا ۱۸ ماه', qty: 1 },
-]
-const INITIAL_WISHLIST = ['hazelnut-bear-romper', 'velvet-bow-party-dress', 'merino-milk-blanket', 'leather-lace-up-booties']
 
 const home = initialAddresses[0]
 const INITIAL_CHECKOUT: CheckoutInfo = {
@@ -45,8 +39,9 @@ const MAX_QTY = 10
 
 export function ShopProvider({ children }: { children: ReactNode }) {
   const { showToast } = useToast()
-  const [lines, setLines] = usePersistentState<CartLine[]>('cart', INITIAL_CART)
-  const [wishlist, setWishlist] = usePersistentState<string[]>('wishlist', INITIAL_WISHLIST)
+  const navigate = useNavigate()
+  const [lines, setLines] = usePersistentState<CartLine[]>('cart', [])
+  const [wishlist, setWishlist] = usePersistentState<string[]>('wishlist', [])
   const [promoCode, setPromoCode] = usePersistentState<string | null>('promo', null)
   const [checkout, setCheckout] = usePersistentState<CheckoutInfo>('checkout', INITIAL_CHECKOUT)
 
@@ -89,6 +84,11 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         const p = await api<ProductDto>(`/products/${slug}`)
         const v = firstToBuy(p)
         if (!v) return showToast('این محصول فعلاً ناموجود است.')
+        // The customer chooses colour and size, never the shop.
+        if (p.variants.length > 1) {
+          showToast('رنگ و سایز را انتخاب کنید.')
+          return void navigate(`/product/${p.slug}`)
+        }
         addToCart({ variantId: v.id, color: p.colors.find((c) => c.code === v.color)?.name ?? '', size: v.size, shown: variantCard(p, v) }, 1)
         showToast('محصول به سبد خرید افزوده شد.')
       } catch {
@@ -97,7 +97,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         asking.current.delete(slug)
       }
     },
-    [addToCart, showToast],
+    [addToCart, showToast, navigate],
   )
 
   const setQty = useCallback(

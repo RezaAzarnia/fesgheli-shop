@@ -138,6 +138,7 @@ export class ProductSummaryDto {
   @ApiProperty({ description: 'Active ones' }) variantCount!: number
   @ApiProperty({ ...MONEY_API, nullable: true }) minPriceIrr!: string | null
   @ApiProperty({ ...MONEY_API, nullable: true }) maxPriceIrr!: string | null
+  @ApiPropertyOptional({ description: 'In the store room, all variants together. Only in the list of products, and with inventory.read' }) onHand?: number
   @ApiProperty() updatedAt!: Date
   @ApiProperty() version!: number
 }

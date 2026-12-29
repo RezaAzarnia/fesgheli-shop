@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import { afterAll, beforeAll, expect, it } from 'vitest'
+import { parseEnv } from '../../src/config/env.js'
 import { renewAll } from '../../src/search/search-text.js'
 import { withDb } from '../helpers/app.js'
-import { World } from '../helpers/auth.js'
+import { type Client, World } from '../helpers/auth.js'
 
 // A-07: 5,000 published products with 25,000 variants; 95 % of the answers in less than 200 ms, through HTTP, for 8 customers at once who
 // never pause and mix lists, filters, search and products. No single kind of question may be slow behind the others: twice that is its end.
@@ -52,18 +53,40 @@ const KINDS: [string, string][] = [
   ['one product', `/sp-${u}-77`], ['related goods', `/sp-${u}-77/related`], ['categories', '//categories'],
 ]
 it('answers 95 % of all questions in less than 200 ms', async () => {
-  const times = KINDS.map((): number[] => []), shop = w.shop(); let asked = 0
-  const ask = async (k: number) => { const query = KINDS[k]![1].replace('#', String(++asked)), start = performance.now(), r = await shop.get(query.startsWith('//') ? query.slice(1) : query.startsWith('/') ? `/products${query}` : `/products?${query}`); if (r.status !== 200) throw new Error(`${KINDS[k]![0]}: ${r.status} ${r.text}`); return performance.now() - start }
+  const times = KINDS.map((): number[] => []), shops = Array.from({ length: CUSTOMERS }, () => w.shop()); let asked = 0
+  const ask = async (k: number, shop = shops[0]!) => { const query = KINDS[k]![1].replace('#', String(++asked)), start = performance.now(), r = await shop.get(query.startsWith('//') ? query.slice(1) : query.startsWith('/') ? `/products${query}` : `/products?${query}`); if (r.status !== 200) throw new Error(`${KINDS[k]![0]}: ${r.status} ${r.text}`); return performance.now() - start }
   for (const [k] of KINDS.entries()) await ask(k)
   // Beside the times: how many questions the database gets, the busiest moment of each pool, and the memory of this process, which is API and customers in one.
   const work = async () => (await w.db.$queryRaw<{ n: number }[]>`SELECT (xact_commit + xact_rollback)::int AS n FROM pg_stat_database WHERE datname = current_database()`)[0]!.n, mb = () => Math.round(process.memoryUsage().rss / 1e6)
   const busiest = { api: 0, shop: 0 }, before = { work: await work(), mb: mb(), cpu: process.cpuUsage(), at: performance.now() }; let most = before.mb
   let ended = false; const watch = withDb(process.env.DATABASE_URL!, async (c) => { while (!ended) { for (const { pool, n } of (await c.query(`SELECT split_part(application_name, '-', 2) AS pool, count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND state = 'active' AND application_name IN ('fesgheli-api-test', 'fesgheli-shop-test') GROUP BY 1`)).rows as { pool: 'api' | 'shop'; n: number }[]) busiest[pool] = Math.max(busiest[pool], n); most = Math.max(most, mb()); await new Promise((r) => setTimeout(r, 50)) } })
   // Each customer begins with another kind (5 has no factor in common with their number), so all kinds are always asked at the same time.
-  await Promise.all(Array.from({ length: CUSTOMERS }, async (_, c) => { for (let i = 0; i < ROUNDS * KINDS.length; i++) { const k = (i + c * 5) % KINDS.length; times[k]!.push(await ask(k)) } }))
+  await Promise.all(Array.from({ length: CUSTOMERS }, async (_, c) => { for (let i = 0; i < ROUNDS * KINDS.length; i++) { const k = (i + c * 5) % KINDS.length; times[k]!.push(await ask(k, shops[c])) } }))
   ended = true; await watch; const cpu = process.cpuUsage(before.cpu), seconds = (performance.now() - before.at) / 1000; await new Promise((r) => setTimeout(r, 1_500)) // PostgreSQL reports its numbers about once a second
   process.stdout.write(`questions to the database: ${((await work() - before.work) / times.flat().length).toFixed(1)} for each answer; busiest moment: ${busiest.shop} of 6 connections of the shop, ${busiest.api} of the others; memory: ${before.mb} MB before, at most ${most} MB; processor of this process: ${((cpu.user + cpu.system) / 1e6 / seconds).toFixed(1)} cores\n`)
   const at = (list: number[], p: number) => Math.round([...list].sort((a, b) => a - b)[Math.floor(list.length * p)]!), show = (name: string, l: number[]) => process.stdout.write(`${name}: half ${at(l, 0.5)} ms, 95 % ${at(l, 0.95)} ms, 99 % ${at(l, 0.99)} ms, slowest ${at(l, 0.9999)} ms\n`)
   KINDS.forEach(([name], k) => show(name, times[k]!)); show(`all ${times.flat().length} answers`, times.flat()); show('without the categories, as before they were added', times.slice(0, -1).flat())
   expect(at(times.flat(), 0.95)).toBeLessThan(LIMIT_MS); for (const [k, [name]] of KINDS.entries()) expect(at(times[k]!, 0.95), name).toBeLessThan(2 * LIMIT_MS)
+})
+
+// One address that uses its whole budget of reading (SHOP_READS_PER_10_SECONDS), all at once and with the heaviest questions, while others shop:
+// a new visitor every 60 ms, about 16 questions a second. The number of the setting comes from here (docs/SECURITY_ARCHITECTURE.md, section 8).
+// A-07 is about ordinary days; during such an attack no more is promised than the end of a slow kind of question above.
+const BUDGETS = (process.env.BUDGETS ?? String(parseEnv({ ...process.env, MIGRATE_DATABASE_URL: undefined, SHOP_READS_PER_10_SECONDS: undefined }).SHOP_READS_PER_10_SECONDS)).split(',').map(Number), ATTACKERS = Number(process.env.ATTACKERS ?? 1)
+it.each(BUDGETS.flatMap((n) => [[n, 'waits for the answers'], [n, 'hangs up at once']] as const))('customers hardly notice one address that spends its %i questions at once and %s', async (budget, how) => {
+  // The attacker has an address of its own, or it would wait in the same line as the others.
+  const bad = Array.from({ length: ATTACKERS }, () => w.shop()), heavy = KINDS.map(([, q]) => q).filter((q) => q.includes('#')); let asked = 1_000_000
+  const get = async (q: string, shop = w.shop()) => { const start = performance.now(), r = await shop.get(`/products?${q.replace('#', String(++asked))}`); if (r.status !== 200) throw new Error(`${r.status} ${r.text}`); return performance.now() - start }
+  // Whoever hangs up leaves the work to the server all the same.
+  const drop = async (q: string, from: Client) => { await fetch(`${w.url}/api/v1/products?${q.replace('#', String(++asked))}`, { headers: { 'X-Forwarded-For': from.ip }, signal: AbortSignal.timeout(15) }).then((r) => r.text(), () => '') }
+  const all: Promise<number>[] = []; let spent = 0
+  for (let round = 0; round < 2; round++) { // two windows one after the other: the end of one and the beginning of the next are the worst moment
+    const start = performance.now(); const left = bad.map(() => budget)
+    const flood = Promise.all(bad.flatMap((from, n) => Array.from({ length: Math.min(50, Math.ceil(100 / ATTACKERS)) }, async () => { while (left[n]!-- > 0) await (how === 'hangs up at once' ? drop : get)(heavy[left[n]! % heavy.length]!, from) }))).then(() => { spent = Math.max(spent, performance.now() - start) })
+    while (performance.now() - start < 10_000) { const [, q] = KINDS[all.length % 4]!; all.push(get(q)); await new Promise((r) => setTimeout(r, 60)) }
+    await flood
+  }
+  const times = (await Promise.all(all)).sort((a, b) => a - b), at = (p: number) => Math.round(times[Math.floor(times.length * p)]!)
+  process.stdout.write(`${ATTACKERS} address(es) with ${budget} at once, ${how}: done after ${Math.round(spent)} ms; the other ${times.length} answers: half ${at(0.5)} ms, 95 % ${at(0.95)} ms, slowest ${at(0.9999)} ms\n`)
+  expect(at(0.95)).toBeLessThan(2 * LIMIT_MS)
 })

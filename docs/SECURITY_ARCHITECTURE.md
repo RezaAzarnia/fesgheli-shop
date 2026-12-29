@@ -57,13 +57,24 @@ SVG is refused. Files are served from a separate path or host with `nosniff`. Cu
 
 | Group | Start value |
 |---|---|
-| Public read | 120 per minute per IP |
+| Reading the goods: `GET` of products, categories, collections, redirects and shop texts | 120 in 10 seconds per IP (`SHOP_READS_PER_10_SECONDS`) |
+| Everything else, the panel, sign-in and unknown paths too | 120 per minute per IP (`RATE_LIMIT_PER_MINUTE`); sensitive routes have their own lower limit besides |
 | OTP request, verify; staff sign-in | [AUTHENTICATION_ARCHITECTURE.md](AUTHENTICATION_ARCHITECTURE.md) |
 | Checkout | 10 per minute per customer |
 | Coupon attempts | 10 per 10 minutes per customer |
 | Map proxy | 30 per minute per session, plus a daily quota |
 
 Many Iranian mobile users share one IP, so per-IP limits stay generous and per-phone or per-session limits do the real work.
+
+**Why 120 in 10 seconds, and 4 at a time (2026-12-30).** One address spends its whole budget at once with the heaviest questions, 5,000 products are published, and others shop beside it (`test/speed/catalogue.test.ts`, on the development PC). The database has 6 connections for the shop. Without more, 50 questions of one address stood before everybody else's, and on the slower machine of CI 95 % of the others took 668 ms. Now each address has a line of its own and gets 4 answers at a time (`rate-limit/one-line.ts`):
+
+| Budget spent at once | The others, 95 %, one common line | The others, 95 %, a line for each address |
+|---|---|---|
+| 120 | 146 to 159 ms | 60 ms |
+| 200 | 272 ms | 78 ms |
+| 1200, the earlier proposal for a minute | 432 ms, for 8 seconds | 117 ms, for 12 seconds |
+
+120 in 10 seconds is 720 a minute, six times the old limit, and enough for the shop: whoever is refused waits at most 10 seconds, and the storefront waits for that by itself, once. A larger number would only help who asks without end. Five attacking addresses together still slow the others to 321 ms: a limit per address does not stop an attack from many, that is the work of the network in front of the server (phase 7). **Hanging up gains nothing.** The independent review of package 9 found that the first line let the next question in as soon as the visitor hung up, while the database still worked on the old one. A turn now ends when the work ends. Measured again with 120 at once: the others, 95 %, 59 ms when the visitor waits for the answers and 39 ms when it hangs up after 15 ms. At most 240 questions of one address wait; more get 429 at once. The line is kept in each process. To be measured again on the real server.
 If Redis is down, sign-in, OTP and checkout refuse requests; browsing continues.
 
 **Whose address is it?** The API believes `X-Forwarded-For` only over `TRUST_PROXY_HOPS` steps that all come from `TRUSTED_PROXIES`. Production does not start without both, nor with a network wider than /16 (IPv6 /48). A request that goes around the proxy, or that the proxy sends without the visitor's address, gets 403 `PROXY_REQUIRED` and a log line, so a wrong setting shows at once. Only `/health/*` answers directly. Model for the server: `infra/docker/compose.proxy.yml` and `nginx.conf`, checked behind a real Nginx in CI.

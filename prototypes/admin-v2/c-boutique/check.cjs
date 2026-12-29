@@ -3,7 +3,7 @@
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url')
 const { chromium } = require(path.join(__dirname, '../../../front/node_modules/playwright-core'))
 const OUT = path.join(__dirname, '../../screenshots/admin-v2/c'); fs.mkdirSync(OUT, { recursive: true })
-const U = pathToFileURL(path.join(__dirname, 'index.html')).href, only = process.argv.slice(2)
+const U = process.env.DESIGN_URL || pathToFileURL(path.join(__dirname, 'index.html')).href, only = process.argv.slice(2)
 const ALL = ['dashboard', 'collections', 'collections/0', 'collections/3', 'discounts', 'reports/sales', 'products', 'products/new', 'products/113', 'images', 'categories', 'colors', 'sizes', 'size-guide', 'brands', 'attributes', 'stock', 'movements', 'stocktake', 'excel', 'purchases', 'suppliers', 'orders', 'orders/10905', 'customers', 'shipping', 'returns', 'finance', 'expenses', 'users', 'settings', 'login']
 const R = only.length ? only : ALL
 let bad = 0, n = 0

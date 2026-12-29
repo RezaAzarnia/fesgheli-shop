@@ -1,0 +1,104 @@
+import { Component, lazy, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { Route, Routes, useLocation, useNavigate } from 'react-router'
+import { api, ApiError, events, loadMe, setCsrf, stopAll } from './lib/api'
+import { SessionContext } from './lib/session'
+import type { Me } from './lib/types'
+import { forget, useWork } from './lib/use'
+import { say } from './lib/messages'
+import Login, { Again, CodeField, codeOk } from './pages/Login'
+import Shell from './shell/Shell'
+import { mayLeave } from './ui/guard'
+import { Modal, Toasts } from './ui/layers'
+import { Btn, Empty, Loading } from './ui/parts'
+import Dashboard from './pages/Dashboard'
+
+const Setup = lazy(() => import('./pages/Setup')), Products = lazy(() => import('./pages/Products')), ProductNew = lazy(() => import('./pages/ProductNew')), ProductEdit = lazy(() => import('./pages/ProductEdit'))
+const Categories = lazy(() => import('./pages/Categories')), Collections = lazy(() => import('./pages/Collections')), Brands = lazy(() => import('./pages/Brands')), Colors = lazy(() => import('./pages/Colors')), Sizes = lazy(() => import('./pages/Sizes')), Attributes = lazy(() => import('./pages/Attributes'))
+const StockPage = lazy(() => import('./pages/Stock')), Moves = lazy(() => import('./pages/Moves')), Count = lazy(() => import('./pages/Count')), Excel = lazy(() => import('./pages/Excel'))
+const Settings = lazy(() => import('./pages/Settings')), StaffPage = lazy(() => import('./pages/Staff')), Audit = lazy(() => import('./pages/Audit')), Account = lazy(() => import('./pages/Account'))
+
+/** Asked for in the middle of something: the request waits, and what was typed stays. */
+function Confirm({ done }: { done: (ok: boolean) => void }) {
+  const [code, setCode] = useState(''), work = useWork()
+  const save = () => work.run(async () => {
+    // Quiet: a wrong code is no end of the session. If the session has ended meanwhile, signing in answers this question too.
+    try { setCsrf((await api<{ csrfToken: string }>('/admin/auth/reauth', { method: 'POST', body: { code }, quiet: true })).csrfToken) } catch (e) { if (e instanceof ApiError && e.code === 'UNAUTHENTICATED') void events.signedOut(); throw e }
+    done(true)
+  })
+  return <Modal plain title="تأیید دوباره" yes="تأیید" busy={work.busy} off={!codeOk(code)} error={work.text} save={() => save().then(() => {})} close={() => done(false)}><p>این کار حساس است. کد شش‌رقمی برنامه‌ی تأیید هویت را بنویسید.</p><CodeField value={code} set={setCode} /></Modal>
+}
+
+export default function App() {
+  return <Broken><Toasts><Inside /></Toasts></Broken>
+}
+/** One question to the person that several requests may wait for. */
+function useQuestion() {
+  const [open, setOpen] = useState(false), wait = useRef<{ answer: Promise<boolean>; done: (ok: boolean) => void } | null>(null)
+  const ask = useCallback(() => {
+    if (!wait.current) { let done!: (ok: boolean) => void; const answer = new Promise<boolean>((d) => { done = d }); wait.current = { answer, done }; setOpen(true) }
+    return wait.current.answer
+  }, [])
+  const end = useCallback((ok: boolean) => { wait.current?.done(ok); wait.current = null; setOpen(false) }, [])
+  return { open, ask, end }
+}
+function Inside() {
+  const [me, setMe] = useState<Me | null | undefined>(undefined), [fault, setFault] = useState<ApiError | null>(null), at = useLocation(), go = useNavigate(), who = useRef<string | null>(null), { open: codeOpen, ask: askCode, end: endCode } = useQuestion(), { open: loginOpen, ask: askLogin, end: endLogin } = useQuestion()
+  /** The answer: is it still the same person? Only then may a page that is open go on. */
+  const enter = useCallback((x: Me | null) => {
+    const same = !!x && x.id === who.current
+    const gone = !same && who.current
+    if (x && gone) {
+      // Another person: nothing of the one before may go on in their name, so the program itself starts anew.
+      stopAll(); flushSync(() => setMe(undefined)); location.replace('/')
+      return false
+    }
+    if (!same) forget()
+    who.current = x?.id ?? null
+    // At once: the pages of the one before are gone before the address changes, and none of them asks about its text.
+    flushSync(() => { setMe(x); setFault(null) })
+    if (gone) void go('/', { replace: true })
+    // A fresh sign-in has just shown a code.
+    endCode(same); endLogin(same)
+    return same
+  }, [go, endCode, endLogin])
+  const refresh = useCallback(async () => { try { enter(await loadMe()) } catch (e) { if (!(e instanceof ApiError)) throw e; if (e.status === 401) enter(null); else setFault(e) } }, [enter])
+  const setup = at.pathname === '/setup'
+  useEffect(() => {
+    // What is typed on an open page outlives the session: the sign-in stands over it.
+    events.signedOut = async () => { if (who.current) return askLogin(); enter(null); return false }
+    events.confirm = askCode
+    // Another window has confirmed with a code or signed in: the session has a new mark.
+    events.renew = () => loadMe().then((x) => x.id === who.current || enter(x), () => false)
+    if (setup) return
+    const stop = new AbortController()
+    loadMe(stop.signal).then((x) => { if (!stop.signal.aborted) enter(x) }, (e: ApiError) => { if (stop.signal.aborted) return; if (e.status === 401) enter(null); else setFault(e) })
+    return () => stop.abort()
+  }, [setup, enter, askCode, askLogin])
+  const signOut = useCallback(async (everywhere = false) => {
+    if (!mayLeave()) return
+    try { await api(`/admin/auth/${everywhere ? 'logout-all' : 'logout'}`, { method: 'POST', quiet: true }) } catch (e) { if (e instanceof ApiError && e.status !== 401) throw e }
+    setCsrf(''); enter(null)
+  }, [enter])
+  const session = useMemo(() => me ? { me, can: (p: string) => me.permissions.includes(p), signOut } : null, [me, signOut])
+  const again = useCallback(async () => { enter(await loadMe()) }, [enter]), leave = useCallback(() => { enter(null) }, [enter])
+  if (setup) return <Setup />
+  if (fault && !me) return <main className="page"><Empty i="warn" title={say(fault)} act={<Btn k="p" i="refresh" onClick={() => void refresh()}>دوباره</Btn>} /></main>
+  if (me === undefined) return <Loading />
+  if (!session) return <Login done={refresh} />
+  return <SessionContext key={session.me.id} value={session}><Routes><Route element={<Shell />}>
+    <Route index element={<Dashboard />} />
+    <Route path="products" element={<Products />} /><Route path="products/new" element={<ProductNew />} /><Route path="products/:id" element={<ProductEdit />} />
+    <Route path="categories" element={<Categories />} /><Route path="collections" element={<Collections />} /><Route path="brands" element={<Brands />} /><Route path="colors" element={<Colors />} /><Route path="sizes" element={<Sizes />} /><Route path="attributes" element={<Attributes />} />
+    <Route path="stock" element={<StockPage />} /><Route path="stock/moves" element={<Moves />} /><Route path="stock/count" element={<Count />} /><Route path="excel" element={<Excel />} />
+    <Route path="settings" element={<Settings />} /><Route path="staff" element={<StaffPage />} /><Route path="audit" element={<Audit />} /><Route path="account" element={<Account />} />
+    <Route path="*" element={<Empty i="search" title="این صفحه پیدا نشد">نشانی را بررسی کنید یا از منو بروید.</Empty>} /></Route></Routes>
+    {codeOpen && <Confirm done={endCode} />}{loginOpen && <Again done={again} leave={leave} />}</SessionContext>
+}
+
+/** A mistake in a page must not leave a white screen. */
+class Broken extends Component<{ children: ReactNode }, { bad: boolean }> {
+  override state = { bad: false }
+  static getDerivedStateFromError() { return { bad: true } }
+  override render() { return this.state.bad ? <main className="page"><Empty i="warn" title="این صفحه به خطا خورد" act={<Btn k="p" i="refresh" onClick={() => location.reload()}>باز کردن دوباره</Btn>}>چیزی که ذخیره کرده‌اید سر جایش است.</Empty></main> : this.props.children }
+}

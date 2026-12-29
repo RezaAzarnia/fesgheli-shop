@@ -40,9 +40,6 @@ export type Product = {
   /** Discount percentage exactly as printed in the designs. */
   discount?: number
   isNew?: boolean
-  rating: number
-  reviewCount: number
-  sales: number
   inStock: boolean
   fabric?: FabricId
   tone?: ToneId
@@ -56,11 +53,8 @@ export type Product = {
   note: string
   /** The approved long text of the flagship product (ui/v3_1), after the note. */
   details?: string[]
-  /** Shop-card CTA variant from ui/_7 ("مشاهده جزئیات" vs "انتخاب سایز"). */
-  shopCta?: 'details' | 'size'
   /** Secondary line on small related-product cards (ui/v3_1, ui/_1). */
   shortNote?: string
-  wishlist?: WishlistPresentation
 }
 
 /** What a card, a line of the cart or a row of an order shows of a product. */
@@ -77,7 +71,6 @@ export type Card = {
   /** Other variants cost more. */
   from?: boolean
   isNew?: boolean
-  rating?: number
   inStock: boolean
   shortNote?: string
 }

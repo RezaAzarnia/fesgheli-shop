@@ -5,6 +5,7 @@ import { shownOf } from '../data/products'
 import { itemVariant } from '../lib/account'
 import { formatPercent, formatPhone, formatPrice, toFa } from '../lib/format'
 import { toPersianWords } from '../lib/numberWords'
+import { useShopTexts } from '../hooks/useShopTexts'
 import { NotFoundPage } from './NotFoundPage'
 
 // Decorative barcode from ui/_5 (x position, width).
@@ -25,6 +26,7 @@ export function InvoicePage() {
   const { orderId } = useParams()
   const { pathname } = useLocation()
   const { getOrder, loggedIn } = useAccount()
+  const texts = useShopTexts()
   if (!loggedIn) return <Navigate to={`/auth/login?next=${encodeURIComponent(pathname)}`} replace />
   const order = getOrder(orderId)
   if (!order) return <NotFoundPage />
@@ -130,12 +132,12 @@ export function InvoicePage() {
                 <div className="grid grid-cols-3 gap-y-1.5 font-body-sm text-body-sm">
                   <span className="text-text-cocoa">نام واحد تجاری:</span>
                   <span className="col-span-2 text-text-espresso font-medium">بوتیک اینترنتی فسقلی</span>
-                  <span className="text-text-cocoa">نشانی:</span>
-                  <span className="col-span-2 text-text-espresso">تهران، خیابان ملاصدرا، پلاک ۱۸</span>
-                  <span className="text-text-cocoa">تلفن:</span>
-                  <span className="col-span-2 text-text-espresso font-mono">۰۲۱-۸۸۹۹۰۰۱۱ | info@fesgholi.ir</span>
-                  <span className="text-text-cocoa">استاندارد:</span>
-                  <span className="col-span-2 text-stock-sage font-medium">گواهی استاندارد الیاف طبیعی و لطیف کودک</span>
+                  {texts?.phone && (
+                    <>
+                      <span className="text-text-cocoa">تلفن:</span>
+                      <span className="col-span-2 text-text-espresso font-mono">{texts.phone}</span>
+                    </>
+                  )}
                 </div>
               </div>
               <div className="bg-surface-sand rounded-xl p-4 flex flex-col gap-2.5 border border-[#E6DDD0]/70">

@@ -171,9 +171,7 @@ export function OrderDetailsPage() {
                       <span className="px-space-xs py-[2px] rounded-full bg-surface-sand text-text-roasted font-label-sm text-[11px] font-medium">تعداد: {toFa(item.qty)} عدد</span>
                       {discounted ? (
                         <span className="px-space-xs py-[2px] rounded-full bg-badge-discount-bg text-badge-discount font-label-sm text-[11px] font-semibold">{formatPercent(percent)} تخفیف</span>
-                      ) : (
-                        <span className="px-space-xs py-[2px] rounded-full bg-stock-sage-bg text-stock-sage font-label-sm text-[11px] font-medium">تضمین سلامت پوست</span>
-                      )}
+                      ) : null}
                     </div>
                   </div>
                 </Link>

@@ -76,7 +76,7 @@ export function PaymentResultPage({ variant }: { variant: Variant }) {
                 <span className="inline-block px-3.5 py-1 rounded-full bg-surface-sand text-accent-terracotta font-caption text-caption font-medium tracking-wide">تأییدیه نهایی خرید</span>
                 <h1 className="font-headline-lg text-headline-lg text-text-espresso">سفارش شما با موفقیت ثبت شد!</h1>
                 <p className="font-body-md text-body-md text-text-cocoa max-w-lg mx-auto">
-                  از خرید و اعتمادتان به بوتیک کودک فسقلی صمیمانه سپاسگزاریم. بسته شما با عشق و در بسته‌بندی ارگانیک آماده‌سازی خواهد شد.
+                  از خرید و اعتمادتان به بوتیک کودک فسقلی صمیمانه سپاسگزاریم. بسته شما با عشق آماده‌سازی خواهد شد.
                 </p>
               </div>
             ) : (

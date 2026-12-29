@@ -30,15 +30,17 @@ export async function lockProduct(tx: Tx, id: string): Promise<Product> {
 export class ProductsService {
   constructor(private readonly db: PrismaService, private readonly audit: AuditService, private readonly media: MediaService) {}
 
-  async list(q: ProductQueryDto): Promise<ProductPageDto> {
+  async list(me: StaffActor, q: ProductQueryDto): Promise<ProductPageDto> {
     const size = q.pageSize ?? 25, where = Prisma.join([Prisma.sql`true`, ...asked(q.q, 'staff'),
       ...(q.status ? [Prisma.sql`p.status = ${q.status}`] : []), ...(q.gender ? [Prisma.sql`p.gender = ${q.gender}`] : []), ...(q.brandId ? [Prisma.sql`p.brand_id = ${q.brandId}::uuid`] : []),
       ...(q.categoryId ? [Prisma.sql`EXISTS (SELECT 1 FROM product_categories pc JOIN categories c ON c.id = pc.category_id WHERE pc.product_id = p.id AND ${q.categoryId}::uuid IN (c.id, c.parent_id))`] : []),
     ], ' AND ')
     const order = q.sort ? SORTS[q.sort] : Prisma.sql`(${inTheName(q.q)}) DESC, ${SORTS.newest}`
     const [[count], ids] = await Promise.all([this.db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM products p WHERE ${where}`, this.db.$queryRaw<{ id: string }[]>`SELECT p.id FROM products p WHERE ${where} ORDER BY ${order} LIMIT ${size} OFFSET ${((q.page ?? 1) - 1) * size}`])
-    const total = count!.n
-    return { items: await this.summaries(ids.map((r) => r.id)), total }
+    const list = ids.map((r) => r.id)
+    const [items, stock] = await Promise.all([this.summaries(list), me.permissions.has('inventory.read') ? this.db.$queryRaw<{ id: string; n: number }[]>`SELECT v.product_id AS id, sum(s.on_hand)::int AS n FROM stock_levels s JOIN product_variants v ON v.id = s.variant_id WHERE v.product_id = ANY(${list}::uuid[]) GROUP BY 1` : null])
+    const onHand = stock && new Map(stock.map((s) => [s.id, s.n]))
+    return { items: onHand ? items.map((p) => ({ ...p, onHand: onHand.get(p.id) ?? 0 })) : items, total: count!.n }
   }
 
   /** In the order of the ids. */

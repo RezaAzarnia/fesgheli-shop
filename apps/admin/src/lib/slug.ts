@@ -1,0 +1,3 @@
+const LETTERS: Record<string, string> = { ا: 'a', آ: 'a', أ: 'a', ب: 'b', پ: 'p', ت: 't', ث: 's', ج: 'j', چ: 'ch', ح: 'h', خ: 'kh', د: 'd', ذ: 'z', ر: 'r', ز: 'z', ژ: 'zh', س: 's', ش: 'sh', ص: 's', ض: 'z', ط: 't', ظ: 'z', ع: 'a', غ: 'gh', ف: 'f', ق: 'gh', ک: 'k', ك: 'k', گ: 'g', ل: 'l', م: 'm', ن: 'n', و: 'o', ه: 'h', ی: 'i', ي: 'i', ئ: 'e', ؤ: 'o' }
+/** A first proposal for an address in Latin letters; the person may write a better one. */
+export const propose = (name: string) => [...name.toLowerCase().replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))].map((c) => LETTERS[c] ?? (/[a-z0-9]/.test(c) ? c : ' ')).join('').trim().replace(/ +/g, '-').slice(0, 60).replace(/-+$/, '')

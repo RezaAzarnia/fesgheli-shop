@@ -1,0 +1,2 @@
+const smile = <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#9b513d" /><circle cx="32" cy="32" r="17.500" fill="none" stroke="#fff" strokeWidth="3" /><path d="M25 34.500a7 7 0 0 0 14 0" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" /><circle cx="26.500" cy="27.500" r="2.300" fill="#fff" /><circle cx="37.500" cy="27.500" r="2.300" fill="#fff" /></svg>
+export const Logo = () => <span className="logo">{smile}<span>فسقلی</span></span>

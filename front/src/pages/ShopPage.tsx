@@ -9,7 +9,6 @@ import { retryFailed, useApi, type ListDto, type TopCategoryDto } from '../lib/a
 import {
   AGES,
   EMPTY_FILTERS,
-  FABRIC_TAGS,
   PAGE_SIZE,
   PRICE_MAX,
   PRICE_MIN,
@@ -21,7 +20,6 @@ import {
   isSortId,
   listPath,
   queryOf,
-  serverSort,
   toggleIn,
   toman,
   type Filters,
@@ -124,7 +122,7 @@ export function ShopPage({ scope, nothingFound }: { scope: ShopScope; nothingFou
   const typed = useDelayed(`${filters.text}|${filters.priceMin ?? ''}|${filters.priceMax ?? ''}`, 300)
   const [text, min, max] = [typed.slice(0, typed.lastIndexOf('|', typed.lastIndexOf('|') - 1)), ...typed.split('|').slice(-2)]
   const query = queryOf(scope, { ...filters, text, priceMin: min ? Number(min) : null, priceMax: max ? Number(max) : null })
-  const list = useApi<ListDto>(listPath(query, { sort: serverSort(sort), page: String(page), pageSize: String(PAGE_SIZE) }))
+  const list = useApi<ListDto>(listPath(query, { sort: sort, page: String(page), pageSize: String(PAGE_SIZE) }))
   // The counts apart from the goods: another page or order needs no new ones. "base": what there is to choose from here at all.
   const basePath = listPath(queryOf(scope, { ...EMPTY_FILTERS, categories: ownCategories }), { pageSize: '1', facets: 'true' })
   const countPath = listPath(query, { pageSize: '1', facets: 'true' })
@@ -158,7 +156,7 @@ export function ShopPage({ scope, nothingFound }: { scope: ShopScope; nothingFou
   const sizes = [...SIZES, ...(base?.sizes ?? []).map((s) => s.label).filter((l) => isNumericSize(l) && !SIZES.includes(l))]
   const fabrics = (base?.attributes ?? [])
     .filter((a) => a.group === 'FABRIC')
-    .map((a) => ({ id: a.code, label: a.label, tag: FABRIC_TAGS[a.code] ?? numberOf(counts?.attributes.find((x) => x.group === 'FABRIC' && x.code === a.code)?.count) }))
+    .map((a) => ({ id: a.code, label: a.label, tag: numberOf(counts?.attributes.find((x) => x.group === 'FABRIC' && x.code === a.code)?.count) }))
   const tones = (base?.colors ?? []).map((c) => ({ id: c.family, label: c.family, swatch: c.hex }))
 
   // The slider runs over what the goods here cost.
@@ -305,7 +303,7 @@ export function ShopPage({ scope, nothingFound }: { scope: ShopScope; nothingFou
                 </div>
               </Accordion>
 
-              <Accordion title="سایزبندی استاندارد" open={open.size} onToggle={() => setOpen((o) => ({ ...o, size: !o.size }))} panelClass="pt-1">
+              <Accordion title="سایز" open={open.size} onToggle={() => setOpen((o) => ({ ...o, size: !o.size }))} panelClass="pt-1">
                 <div className="grid grid-cols-5 gap-1.5">
                   {sizes.map((s) => (
                     <button key={s} className={filters.sizes.includes(s) ? CHIP_ON_SIZE : CHIP_OFF_SIZE} type="button" aria-pressed={filters.sizes.includes(s)} onClick={() => update({ sizes: toggleIn(filters.sizes, s) })}>
@@ -334,7 +332,7 @@ export function ShopPage({ scope, nothingFound }: { scope: ShopScope; nothingFou
                 ))}
               </Accordion>
 
-              <Accordion title="رنگ‌های طبیعی و گیاهی" open={open.color} onToggle={() => setOpen((o) => ({ ...o, color: !o.color }))} panelClass="grid grid-cols-2 gap-2 pt-1">
+              <Accordion title="رنگ" open={open.color} onToggle={() => setOpen((o) => ({ ...o, color: !o.color }))} panelClass="grid grid-cols-2 gap-2 pt-1">
                 {tones.map((t) => {
                   const on = filters.tones.includes(t.id)
                   return (
@@ -693,7 +691,7 @@ export function ShopPage({ scope, nothingFound }: { scope: ShopScope; nothingFou
             </Accordion>
 
             {/* Standard Sizes */}
-            <Accordion title="سایزبندی استاندارد" open={open.size} onToggle={() => setOpen((o) => ({ ...o, size: !o.size }))} panelClass="pt-1">
+            <Accordion title="سایز" open={open.size} onToggle={() => setOpen((o) => ({ ...o, size: !o.size }))} panelClass="pt-1">
               <div className="grid grid-cols-5 gap-1.5">
                 {sizes.map((s) => (
                   <button key={s} className={filters.sizes.includes(s) ? CHIP_ON_SIZE : CHIP_OFF_SIZE} type="button" aria-pressed={filters.sizes.includes(s)} onClick={() => update({ sizes: toggleIn(filters.sizes, s) })}>
@@ -717,7 +715,7 @@ export function ShopPage({ scope, nothingFound }: { scope: ShopScope; nothingFou
             </Accordion>
 
             {/* Tones / Colors */}
-            <Accordion title="رنگ‌های طبیعی و گیاهی" open={open.color} onToggle={() => setOpen((o) => ({ ...o, color: !o.color }))} panelClass="grid grid-cols-2 gap-2 pt-1">
+            <Accordion title="رنگ" open={open.color} onToggle={() => setOpen((o) => ({ ...o, color: !o.color }))} panelClass="grid grid-cols-2 gap-2 pt-1">
               {tones.map((t) => {
                 const on = filters.tones.includes(t.id)
                 return (

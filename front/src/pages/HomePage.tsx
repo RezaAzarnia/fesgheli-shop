@@ -1,51 +1,51 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../components/common/Icon'
-import type { IconName } from '../components/common/iconPaths'
+import { POINT_COLUMNS, POINT_ICONS } from '../components/common/shopPoints'
 import { CuratedCard, NewArrivalCard } from '../components/products/HomeCards'
 import { CardsWaiting, NoGoods, ServerAway } from '../components/common/ServerAway'
+import { useShopTexts } from '../hooks/useShopTexts'
 import { useCategories } from '../hooks/useCategories'
 import { retryFailed, useApi, type ListDto } from '../lib/api'
 import { cardOf } from '../lib/catalog'
 import { cx, toFa } from '../lib/format'
 
-type TabId = 'bestsellers' | 'discounts' | 'sleepwear'
+type TabId = 'latest' | 'discounts' | 'sleepwear'
 const TABS: { id: TabId; label: string; more: string }[] = [
-  { id: 'bestsellers', label: 'پرفروش‌ترین‌ها', more: '/shop?sort=bestselling' },
+  { id: 'latest', label: 'تازه‌ترین‌ها', more: '/shop' },
   { id: 'discounts', label: 'تخفیف‌های ویژه', more: '/shop?discount=1' },
   { id: 'sleepwear', label: 'کالکشن خواب و نوزادی', more: '/category/sleepwear' },
 ]
 
 const NEW_ARRIVALS = 4
 const IN_A_TAB = 6
-/** The first tab has no question of its own: the server knows no sales yet, so it shows the goods that follow the new arrivals. */
+/** The first tab has no question of its own: it shows the goods that follow the new arrivals. */
 const TAB_QUESTION: Record<TabId, string | null> = {
-  bestsellers: null,
+  latest: null,
   discounts: `/products?discount=true&sort=discount&pageSize=${IN_A_TAB}`,
   sleepwear: `/products?category=sleepwear&pageSize=${IN_A_TAB}`,
 }
 
-const PILLARS: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'spa', title: '۱۰۰٪ پنبه ارگانیک', text: 'استفاده انحصاری از پنبه خالص بدون مواد شیمیایی و رنگ‌های حساسیت‌زا.' },
-  { icon: 'content_cut', title: 'دوخت بدون درز آزاردهنده', text: 'درزهای تخت و اتیکت‌های چاپی خارجی بدون کوچک‌ترین زبری برای پوست نوزاد.' },
-  { icon: 'recycling', title: 'رنگ‌های پایدار و گیاهی', text: 'طیف رنگی ملایم خاک و طبیعت که در شستشوهای مکرر تغییر رنگ نمی‌دهد.' },
-  { icon: 'lock_reset', title: '۷ روز مهلت تعویض', text: 'امکان تعویض بی‌دغدغه سایز با هماهنگی سریع واحد پشتیبانی فسقلی.' },
-]
-
 const COMMUNITY = [
-  { src: '/assets/images/home/community-1.jpg', alt: 'مادری که نوزاد چهارماهه‌اش را با رامپر وافل کرم در آغوش گرفته' },
+  { src: '/assets/images/home/community-1.jpg', alt: 'نوزادی با رامپر وافل کرم در آغوش مادر' },
   { src: '/assets/images/home/community-2.jpg', alt: 'کودک خندان با ژاکت بافت مریم‌گلی و اسباب‌بازی‌های چوبی' },
-  { src: '/assets/images/home/community-3.jpg', alt: 'نوزاد خوابیده در پتوی موسلین گیاهی' },
+  { src: '/assets/images/home/community-3.jpg', alt: 'نوزاد خوابیده در پتوی موسلین' },
   { src: '/assets/images/home/community-4.jpg', alt: 'دختر کوچک با پیراهن نخی گلدار در باغ' },
-  { src: '/assets/images/home/community-5.jpg', alt: 'پاهای کوچک نوزاد با پاپوش بافتنی دست‌دوز' },
+  { src: '/assets/images/home/community-5.jpg', alt: 'پاهای کوچک نوزاد با پاپوش بافتنی' },
 ]
 
 /** «/» — ui/index (main content). */
 export function HomePage() {
-  const [tab, setTab] = useState<TabId>('bestsellers')
-  const activeTab = TABS.find((t) => t.id === tab) ?? TABS[0]
+  const [tab, setTab] = useState<TabId>('latest')
+  const texts = useShopTexts()
   const newest = useApi<ListDto>(`/products?pageSize=${NEW_ARRIVALS + IN_A_TAB}&facets=true`)
   const categories = useCategories(newest.data?.facets?.genders)
+  // A link to a category that is hidden or has no goods is not shown. Before the answer nothing is taken away.
+  const hasGoods = (slug: string) => !categories.data || categories.data.some((c) => [c, ...c.children].some((x) => x.slug === slug && x.productCount > 0))
+  const tabs = TABS.filter((t) => t.id !== 'sleepwear' || hasGoods('sleepwear'))
+  const activeTab = tabs.find((t) => t.id === tab) ?? tabs[0]
+  const benefits = texts?.benefits ?? []
+  const banners = ['knitwear', 'hospital-set'].filter(hasGoods)
   const goods = newest.data?.items.map(cardOf) ?? []
   const question = TAB_QUESTION[tab]
   const asked = useApi<ListDto>(question)
@@ -60,16 +60,16 @@ export function HomePage() {
         <section className="w-full max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-space-xl lg:py-space-2xl">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-xl lg:gap-gutter-desktop items-center">
             <div className="lg:col-span-6 flex flex-col items-start gap-space-md order-2 lg:order-1">
-              <div className="inline-flex items-center gap-space-xs px-space-sm py-space-2xs rounded-full bg-stock-sage-bg text-stock-sage font-label-sm text-label-sm">
+              <div hidden={!texts?.heroBadge} className={cx(texts?.heroBadge && 'inline-flex', 'items-center gap-space-xs px-space-sm py-space-2xs rounded-full bg-stock-sage-bg text-stock-sage font-label-sm text-label-sm')}>
                 <Icon name="eco" className="text-[16px]" />
-                <span>کالکشن ارگانیک بهار و تابستان ۱۴۰۴</span>
+                <span>{texts?.heroBadge}</span>
               </div>
               <h1 className="font-display-hero text-display-hero text-text-espresso">
                 دنیای لطیف لباس‌های
                 <span className="text-accent-terracotta block mt-1">نوزادی و کودک</span>
               </h1>
               <p className="font-body-lg text-body-lg text-text-roasted max-w-xl leading-relaxed">
-                الیاف ۱۰۰٪ پنبه ارگانیک ضدحساسیت، دوخته‌شده با مهر و ظرافت برای لطیف‌ترین پوست‌ها.
+                {texts?.heroText ?? 'لباس‌های نوزاد و کودک برای روزهای خانه، مهمانی و خواب.'}
               </p>
               <div className="flex flex-wrap items-center gap-space-sm pt-space-xs w-full sm:w-auto">
                 <Link
@@ -80,22 +80,24 @@ export function HomePage() {
                 </Link>
                 <Link
                   className="w-full sm:w-auto px-space-lg py-space-sm rounded-full bg-surface-ivory text-text-espresso font-label-md text-label-md hover:bg-surface-container transition-colors text-center shadow-sm"
-                  to={goods[0] ? `/product/${goods[0].slug}?size-guide=1` : '/shop'}
+                  to="/categories"
                 >
-                  راهنمای سایزبندی
+                  دسته‌بندی‌ها
                 </Link>
               </div>
-              <div className="flex items-center gap-space-lg pt-space-md mt-space-xs">
-                <div className="flex items-center gap-space-xs text-text-roasted font-body-sm text-body-sm">
-                  <Icon name="check_circle" className="text-stock-sage text-[20px]" />
-                  <span>۱۰۰٪ الیاف طبیعی پنبه</span>
+              {benefits.length > 0 && (
+                <div className="flex flex-wrap items-center gap-x-space-lg gap-y-space-xs pt-space-md mt-space-xs">
+                  {benefits.slice(0, 2).map((b, i) => (
+                    <Fragment key={b.title}>
+                      {i > 0 && <div className="w-1.5 h-1.5 rounded-full bg-border-warm"></div>}
+                      <div className="flex items-center gap-space-xs text-text-roasted font-body-sm text-body-sm">
+                        <Icon name="check_circle" className="text-stock-sage text-[20px]" />
+                        <span>{b.title}</span>
+                      </div>
+                    </Fragment>
+                  ))}
                 </div>
-                <div className="w-1.5 h-1.5 rounded-full bg-border-warm"></div>
-                <div className="flex items-center gap-space-xs text-text-roasted font-body-sm text-body-sm">
-                  <Icon name="verified_user" className="text-stock-sage text-[20px]" />
-                  <span>تاییدیه الیاف ضد حساسیت</span>
-                </div>
-              </div>
+              )}
             </div>
             <div className="lg:col-span-6 order-1 lg:order-2 flex justify-center">
               <div className="relative w-full max-w-[34rem] aspect-[4/5] rounded-[2rem] overflow-hidden bg-surface-sand shadow-sm">
@@ -106,7 +108,7 @@ export function HomePage() {
                 />
                 <div className="absolute bottom-4 right-4 bg-surface-ivory/90 backdrop-blur-md px-space-md py-space-xs rounded-full shadow-sm flex items-center gap-space-xs text-text-espresso font-label-sm text-label-sm">
                   <span className="w-2 h-2 rounded-full bg-stock-sage"></span>
-                  <span>کالکشن دست‌دوز نوزادی</span>
+                  <span>کالکشن نوزادی</span>
                 </div>
               </div>
             </div>
@@ -125,9 +127,9 @@ export function HomePage() {
               <Icon name="arrow_back" className="text-[18px]" />
             </Link>
           </div>
-          <div className="grid grid-cols-4 md:grid-cols-8 gap-space-sm md:gap-space-md">
+          <div className={cx('grid grid-cols-4 gap-space-sm md:gap-space-md', categories.tiles.length > 8 ? 'md:grid-cols-6' : 'md:grid-cols-8')}>
             {!categories.data && !categories.error && <CardsWaiting n={8} className="aspect-square !rounded-full" />}
-            {categories.tiles.slice(0, 8).map((cat) => (
+            {categories.tiles.map((cat) => (
               <Link key={cat.slug} className="group flex flex-col items-center text-center gap-space-xs" to={`/category/${cat.slug}`}>
                 <div className="w-20 h-20 sm:w-24 sm:h-24 aspect-square rounded-full bg-surface-ivory p-1.5 border border-border-warm shadow-sm group-hover:shadow-md group-hover:scale-105 transition-all duration-300 flex items-center justify-center">
                   <div className="w-full h-full rounded-full overflow-hidden bg-surface-sand aspect-square">
@@ -170,9 +172,9 @@ export function HomePage() {
         </section>
 
         {/* 4. Editorial Split Banners */}
-        <section className="w-full max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-space-xl">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-space-lg">
-            <div className="relative rounded-3xl overflow-hidden bg-surface-sand p-space-lg md:p-space-xl flex flex-col justify-end min-h-[320px] shadow-sm">
+        <section hidden={banners.length === 0} className="w-full max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-space-xl">
+          <div className={cx('grid grid-cols-1 gap-space-lg', banners.length === 2 && 'md:grid-cols-2')}>
+            <div hidden={!banners.includes('knitwear')} className="relative rounded-3xl overflow-hidden bg-surface-sand p-space-lg md:p-space-xl [&:not([hidden])]:flex flex-col justify-end min-h-[320px] shadow-sm">
               <div className="absolute inset-0 z-0">
                 <img className="w-full h-full object-cover" alt="کودک با پلیور بافت خرسی در نور گرم" src="/assets/images/home/banner-bear-knits.jpg" />
                 <div className="absolute inset-0 bg-gradient-to-t from-text-espresso/80 via-text-espresso/30 to-transparent"></div>
@@ -180,7 +182,7 @@ export function HomePage() {
               <div className="relative z-10 flex flex-col items-start gap-space-xs text-on-primary">
                 <span className="px-space-xs py-0.5 rounded-full bg-surface-ivory/20 backdrop-blur-sm text-surface-bright font-caption text-caption">کالکشن فصلی</span>
                 <h3 className="font-headline-md text-headline-md font-bold">بافت‌های گرم خرسی</h3>
-                <p className="font-body-sm text-body-sm text-surface-bright/90 max-w-sm">نرم‌ترین کامواهای گیاهی بدون پرزدهی، محافظ کودکان در نسیم‌های خنک.</p>
+                <p className="font-body-sm text-body-sm text-surface-bright/90 max-w-sm">بافتنی‌هایی برای روزهای خنک سال.</p>
                 <Link
                   className="mt-space-xs px-space-md py-space-xs rounded-full bg-surface-ivory text-text-espresso hover:bg-surface-cream transition-colors font-label-md text-label-md flex items-center gap-1"
                   to="/category/knitwear"
@@ -190,7 +192,7 @@ export function HomePage() {
                 </Link>
               </div>
             </div>
-            <div className="relative rounded-3xl overflow-hidden bg-surface-container p-space-lg md:p-space-xl flex flex-col justify-end min-h-[320px] shadow-sm">
+            <div hidden={!banners.includes('hospital-set')} className="relative rounded-3xl overflow-hidden bg-surface-container p-space-lg md:p-space-xl [&:not([hidden])]:flex flex-col justify-end min-h-[320px] shadow-sm">
               <div className="absolute inset-0 z-0">
                 <img className="w-full h-full object-cover" alt="جعبه هدیه سیسمونی با قنداق، دندان‌گیر چوبی و پاپوش" src="/assets/images/home/banner-gift-sets.jpg" />
                 <div className="absolute inset-0 bg-gradient-to-t from-text-espresso/80 via-text-espresso/30 to-transparent"></div>
@@ -198,7 +200,7 @@ export function HomePage() {
               <div className="relative z-10 flex flex-col items-start gap-space-xs text-on-primary">
                 <span className="px-space-xs py-0.5 rounded-full bg-surface-ivory/20 backdrop-blur-sm text-surface-bright font-caption text-caption">هدیه ماندگار</span>
                 <h3 className="font-headline-md text-headline-md font-bold">پک‌های کادویی و سیسمونی</h3>
-                <p className="font-body-sm text-body-sm text-surface-bright/90 max-w-sm">بسته‌بندی نفیس و بهداشتی، هدیه‌ای سرشار از آرامش برای جشن تولد نوزاد.</p>
+                <p className="font-body-sm text-body-sm text-surface-bright/90 max-w-sm">ست‌هایی برای هدیه تولد نوزاد.</p>
                 <Link
                   className="mt-space-xs px-space-md py-space-xs rounded-full bg-surface-ivory text-text-espresso hover:bg-surface-cream transition-colors font-label-md text-label-md flex items-center gap-1"
                   to="/category/hospital-set"
@@ -216,11 +218,11 @@ export function HomePage() {
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-space-md mb-space-lg">
             <div>
               <h2 className="font-headline-md text-headline-md text-text-espresso">برگزیده‌های خانواده فسقلی</h2>
-              <p className="font-body-sm text-body-sm text-text-cocoa">محبوب‌ترین تن‌پوش‌ها به انتخاب مادران و پدران خوش‌سلیقه</p>
+              <p className="font-body-sm text-body-sm text-text-cocoa">چند پیشنهاد از فروشگاه، برای هر روز و هر مهمانی</p>
             </div>
             <div className="flex flex-wrap items-center gap-space-xs">
               <div className="inline-flex p-1 bg-surface-container rounded-full" role="tablist">
-                {TABS.map((t) => (
+                {tabs.map((t) => (
                   <button
                     key={t.id}
                     type="button"
@@ -230,7 +232,7 @@ export function HomePage() {
                     className={cx(
                       'px-space-md py-space-2xs rounded-full font-label-sm text-label-sm transition-all',
                       tab === t.id ? 'bg-accent-terracotta-deep text-on-primary' : 'text-text-roasted hover:text-text-espresso',
-                      tab === t.id && t.id !== 'bestsellers' && 'shadow-sm',
+                      tab === t.id && t.id !== 'latest' && 'shadow-sm',
                     )}
                   >
                     {t.label}
@@ -265,19 +267,19 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* 6. Why Fesgholi: 4 Minimal Pillars */}
-        <section className="w-full max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-space-xl">
+        {/* 6. Why Fesgholi: 4 Minimal Pillars, as recorded by the owner */}
+        <section hidden={benefits.length === 0} className="w-full max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-space-xl">
           <div className="bg-surface-secondary border border-border-warm rounded-3xl p-space-lg md:p-space-xl shadow-sm">
             <div className="text-center max-w-xl mx-auto mb-space-xl">
               <span className="font-label-sm text-label-sm text-accent-terracotta font-semibold">تعهد بوتیک فسقلی</span>
-              <h2 className="font-headline-md text-headline-md text-text-espresso mt-1">چرا مادران به فسقلی اعتماد می‌کنند؟</h2>
-              <p className="font-body-sm text-body-sm text-text-cocoa mt-2">توجه به جزئی‌ترین الگوهای دوخت برای آسایش و امنیت پوست فرشته‌های کوچک</p>
+              <h2 className="font-headline-md text-headline-md text-text-espresso mt-1">چرا فسقلی؟</h2>
+              <p className="font-body-sm text-body-sm text-text-cocoa mt-2">آنچه در خرید از فسقلی دریافت می‌کنید</p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md">
-              {PILLARS.map((pl) => (
+            <div className={cx('grid grid-cols-1 gap-space-md', benefits.length > 1 && 'sm:grid-cols-2', POINT_COLUMNS[benefits.length])}>
+              {benefits.map((pl) => (
                 <div key={pl.title} className="bg-surface-container-low rounded-2xl p-space-md flex flex-col items-start gap-space-xs">
                   <div className="w-12 h-12 rounded-full bg-stock-sage-bg text-stock-sage flex items-center justify-center">
-                    <Icon name={pl.icon} className="text-[24px]" />
+                    <Icon name={POINT_ICONS[pl.icon]} className="text-[24px]" />
                   </div>
                   <h4 className="font-title-card text-title-card text-text-espresso font-bold mt-1">{pl.title}</h4>
                   <p className="font-body-sm text-body-sm text-text-roasted leading-relaxed">{pl.text}</p>
@@ -291,10 +293,10 @@ export function HomePage() {
         <section className="w-full max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-space-xl">
           <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-space-xs mb-space-lg">
             <div>
-              <span className="font-label-sm text-label-sm text-accent-terracotta font-semibold">همراه با شما</span>
-              <h2 className="font-headline-md text-headline-md text-text-espresso">لبخندهای کوچک در لباس فسقلی</h2>
+              <span className="font-label-sm text-label-sm text-accent-terracotta font-semibold">قاب‌های فسقلی</span>
+              <h2 className="font-headline-md text-headline-md text-text-espresso">لحظه‌های کوچک کودکانه</h2>
             </div>
-            <span className="font-label-md text-label-md text-text-cocoa dir-ltr">@fesgholi_kids</span>
+            {texts?.instagram && <span className="font-label-md text-label-md text-text-cocoa" dir="ltr">@{texts.instagram}</span>}
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-space-sm">
             {COMMUNITY.map((img, i) => (

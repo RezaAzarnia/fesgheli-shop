@@ -38,7 +38,7 @@ In the tables below "Phase 5" and "Phase 6" of older decisions mean the running 
 | D-09 | Refunds with one manager | Second approval above a set amount | Phase 4 |
 | D-10 | Shipping methods, prices, slots, free limit (now 800,000 toman) | Needs your carrier data | Phase 4 |
 | D-11 | Return rules (site now says 7 days) | Confirm with a lawyer | Phase 4, 6 |
-| D-12 | Approve the admin pages of Phase 3 | The first look was refused on 2026-12-27. Three new designs are ready: [ADMIN_DESIGN_CHOICE_FA.md](ADMIN_DESIGN_CHOICE_FA.md); the work flows of [ADMIN_PANEL_REVIEW_FA.md](ADMIN_PANEL_REVIEW_FA.md) still hold. **No panel page is built before the owner approves** | Every panel page of Phase 3 |
+| D-12 | Approve the admin pages of Phase 3 | **Decided on 2026-12-29:** design B (glass) with the main menu as a sidebar on the right: [ADMIN_DESIGN_CHOICE_FA.md](ADMIN_DESIGN_CHOICE_FA.md). Built in `apps/admin`: [sheet](modules/admin-panel.md) | Every panel page of Phase 3 |
 | D-13 | Approve the homepage and shopping path prototypes | Approve or comment | Phase 6 |
 | D-14 | Search metadata approach | Server-provided metadata first | Phase 6 |
 | D-15 | Real product photos; replace 15 damaged ones | Start now, usually slow | Launch |

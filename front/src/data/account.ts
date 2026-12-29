@@ -60,8 +60,8 @@ export const initialOrders: Order[] = [
     time: '۱۴:۳۵',
     status: 'processing',
     items: [
-      { slug: 'hazelnut-bear-romper', color: 'کرم استخوانی', size: '۶ تا ۱۲ ماه', qty: 1, unitPrice: 340000, unitCompareAt: 425000, detail: '۱۰۰٪ پنبه ارگانیک' },
-      { slug: 'velvet-bow-party-dress', color: 'صورتی ملایم', size: '۱۲ تا ۱۸ ماه', qty: 1, unitPrice: 340000, unitCompareAt: 400000, detail: 'الیاف لطیف ضدحساسیت' },
+      { slug: 'hazelnut-bear-romper', color: 'کرم استخوانی', size: '۶ تا ۱۲ ماه', qty: 1, unitPrice: 340000, unitCompareAt: 425000 },
+      { slug: 'velvet-bow-party-dress', color: 'صورتی ملایم', size: '۱۲ تا ۱۸ ماه', qty: 1, unitPrice: 340000, unitCompareAt: 400000 },
       { slug: 'merino-milk-blanket', color: 'شیری عاجی', size: 'ابعاد ۸۰×۱۰۰ سانتیمتر', qty: 1, unitPrice: 485000, detail: 'پشم لطیف ضدخارش' },
     ],
     shippingMethod: 'ارسال اکسپرس ویژه تهران',

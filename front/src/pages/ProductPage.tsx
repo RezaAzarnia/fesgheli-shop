@@ -4,41 +4,15 @@ import { Icon } from '../components/common/Icon'
 import { Modal } from '../components/common/Modal'
 import { RelatedProductCard } from '../components/products/RelatedProductCard'
 import { CardsWaiting, ServerAwayPage } from '../components/common/ServerAway'
-import { demoRating } from '../data/demoRatings'
-import { demoReviews } from '../data/demoReviews'
 import { useShop } from '../context/shop'
+import { useShopTexts } from '../hooks/useShopTexts'
 import { useApi, type CardDto, type ProductDto } from '../lib/api'
 import { cardOf, pictureUrl, prices, variantCard } from '../lib/catalog'
 import { cx, formatPercent, formatPrice, toFa } from '../lib/format'
 import { NotFoundPage } from './NotFoundPage'
 
-/** For goods without a size guide of their own. */
-const SIZE_GUIDE = [
-  ['۰ تا ۳ ماه', '۵۰ سانتی‌متر', '۲۴ سانتی‌متر', '۳.۵ تا ۶ کیلو'],
-  ['۳ تا ۶ ماه', '۵۵ سانتی‌متر', '۲۶ سانتی‌متر', '۶ تا ۸ کیلو'],
-  ['۶ تا ۹ ماه', '۶۰ سانتی‌متر', '۲۸ سانتی‌متر', '۸ تا ۱۰ کیلو'],
-  ['۹ تا ۱۲ ماه', '۶۵ سانتی‌متر', '۳۰ سانتی‌متر', '۱۰ تا ۱۲ کیلو'],
-]
-
-const CARE = [
-  { icon: 'thermostat', text: 'شست‌وشو با آب ولرم حداکثر ۳۰ درجه سانتی‌گراد ترجیحاً به‌صورت دستی یا دور ملایم ماشین لباسشویی' },
-  { icon: 'soap', text: 'استفاده از شوینده‌های مایع ملایم و سازگار با پوست کودک فاقد سفیدکننده و آنزیم‌های شیمیایی تند' },
-  { icon: 'horizontal_distribute', text: 'خشک کردن افقی روی سطح صاف و دور از تابش مستقیم آفتاب جهت ماندگاری شکل و قواره بافت' },
-  { icon: 'iron', text: 'عدم استفاده از خشک‌کن حرارتی؛ اتوکشی تنها در صورت ضرورت با بخار ملایم و از فاصله' },
-] as const
-
-function Stars({ rating, size }: { rating: number; size: string }) {
-  const full = Math.floor(rating)
-  const half = rating - full > 0
-  return (
-    <>
-      {Array.from({ length: full }, (_, i) => (
-        <Icon key={i} name="star" className={size} />
-      ))}
-      {half && <Icon name="star_half" className={size} />}
-    </>
-  )
-}
+/** Lines of the specifications that belong into the box about washing. */
+const CARE = /شست|نگهداری|مراقبت|اتو|خشک/
 
 /** «/product/:slug» — ui/v3_1. */
 export function ProductPage() {
@@ -69,8 +43,7 @@ function ProductView({ product }: { product: ProductDto }) {
   const { addToCart, isWished, toggleWish } = useShop()
   const [params, setParams] = useSearchParams()
   const others = useApi<CardDto[]>(`/products/${product.slug}/related`)
-  const reviews = demoReviews[product.slug]
-  const rated = demoRating(product.slug)
+  const productNote = useShopTexts()?.productNote
   const gallery = product.pictures
 
   const pair = (color: string, size: string) => product.variants.find((v) => v.color === color && v.size === size)
@@ -87,7 +60,8 @@ function ProductView({ product }: { product: ProductDto }) {
   const [added, setAdded] = useState(false)
   const [tab, setTab] = useState<'desc' | 'specs' | 'reviews'>('desc')
   const [zoomOpen, setZoomOpen] = useState(false)
-  const sizeGuideOpen = params.get('size-guide') === '1'
+  const guide = product.sizeGuide
+  const sizeGuideOpen = guide !== null && params.get('size-guide') === '1'
   const addedTimer = useRef<number | undefined>(undefined)
   const touchStartXRef = useRef<number | null>(null)
   const touchEndXRef = useRef<number | null>(null)
@@ -148,14 +122,14 @@ function ProductView({ product }: { product: ProductDto }) {
     addedTimer.current = window.setTimeout(() => setAdded(false), 2000)
   }
 
+  const care = product.specs.filter((x) => CARE.test(x.label))
   const specs: [string, string][] = [
-    ...product.specs.map((x): [string, string] => [x.label, x.value]),
+    ...product.specs.filter((x) => !CARE.test(x.label)).map((x): [string, string] => [x.label, x.value]),
     ...(fabrics.length ? [['جنس الیاف و نخ:', fabrics.join('، ')] as [string, string]] : []),
     ['رنگ‌های موجود:', product.colors.map((c) => c.name).join('، ')],
     ['سایزبندی:', product.sizes.map((x) => x.label).join('، ')],
     ...(mainCat ? [['دسته‌بندی:', mainCat.name] as [string, string]] : []),
   ]
-  const guide = product.sizeGuide ?? { name: 'راهنمای سایزبندی استاندارد نوزادی فسقلی', columns: ['رده سنی', 'قد سرهمی', 'دور سینه', 'وزن تخمینی'], rows: SIZE_GUIDE, note: 'در صورت تردید میان دو سایز، انتخاب سایز بزرگ‌تر توصیه می‌شود.' }
 
   return (
     <main className="theme-product main-trim w-full pt-8 pb-20">
@@ -180,7 +154,7 @@ function ProductView({ product }: { product: ProductDto }) {
               <span className="bg-surface-secondary/70 px-2.5 py-1 rounded-full text-text-roasted text-[11px] font-medium">{mainCat?.name ?? product.subtitle}</span>
               <div className="flex items-center gap-1.5 text-[11px]">
                 <span className={cx('w-1.5 h-1.5 rounded-full', inStock ? 'bg-stock-in' : 'bg-badge-discount')}></span>
-                <span className={cx('font-medium', inStock ? 'text-stock-in' : 'text-badge-discount')}>{inStock ? 'موجود در انبار مرکزی' : 'ناموجود'}</span>
+                <span className={cx('font-medium', inStock ? 'text-stock-in' : 'text-badge-discount')}>{inStock ? 'موجود در انبار' : 'ناموجود'}</span>
               </div>
             </div>
             <h1 className="text-2xl md:text-3xl font-extrabold text-text-espresso leading-snug mb-3">{product.name}</h1>
@@ -199,9 +173,6 @@ function ProductView({ product }: { product: ProductDto }) {
                   </div>
                 )}
               </div>
-              <div className="hidden sm:flex items-center gap-1.5 text-xs text-stock-in font-medium">
-                <Icon name="verified" className="text-[16px]" /> <span>ضمانت اصالت بافت</span>
-              </div>
             </div>
 
             {/* Color Selection */}
@@ -211,7 +182,7 @@ function ProductView({ product }: { product: ProductDto }) {
                   <span className="text-text-muted">رنگ انتخابی:</span>
                   <span className="font-bold text-text-espresso">{color?.name}</span>
                 </div>
-                <span className="text-[11px] text-text-muted">{toFa(product.colors.length)} رنگ طبیعی</span>
+                <span className="text-[11px] text-text-muted">{toFa(product.colors.length)} رنگ</span>
               </div>
               <div className="flex items-center gap-3">
                 {product.colors.map((c) => (
@@ -241,14 +212,16 @@ function ProductView({ product }: { product: ProductDto }) {
                   <span className="text-text-muted">انتخاب سایز نوزاد:</span>
                   <span className="font-bold text-accent-terracotta">{size}</span>
                 </div>
-                <button
-                  className="inline-flex items-center gap-1 text-xs text-accent-terracotta hover:text-accent-terracotta-deep underline underline-offset-4 transition-colors font-medium"
-                  type="button"
-                  onClick={() => setSizeGuide(true)}
-                >
-                  <Icon name="straighten" className="text-[15px]" />
-                  <span>راهنمای سایزبندی</span>
-                </button>
+                {guide && (
+                  <button
+                    className="inline-flex items-center gap-1 text-xs text-accent-terracotta hover:text-accent-terracotta-deep underline underline-offset-4 transition-colors font-medium"
+                    type="button"
+                    onClick={() => setSizeGuide(true)}
+                  >
+                    <Icon name="straighten" className="text-[15px]" />
+                    <span>راهنمای سایزبندی</span>
+                  </button>
+                )}
               </div>
               <div className="grid grid-cols-4 gap-2">
                 {product.sizes.map(({ label: s }) => (
@@ -269,17 +242,19 @@ function ProductView({ product }: { product: ProductDto }) {
                   </button>
                 ))}
               </div>
-              <p className="text-[11px] text-text-muted mt-2 flex items-center gap-1">
-                <Icon name="check_circle" className="text-[14px] text-stock-in" />
-                <span>قالب استاندارد؛ برای انتخاب دقیق از راهنمای سایزبندی کمک بگیرید.</span>
-              </p>
+              {guide && (
+                <p className="text-[11px] text-text-muted mt-2 flex items-center gap-1">
+                  <Icon name="check_circle" className="text-[14px] text-stock-in" />
+                  <span>برای انتخاب دقیق از راهنمای سایزبندی این محصول کمک بگیرید.</span>
+                </p>
+              )}
             </div>
 
             {/* Purchase controls */}
             <div className="flex items-center gap-2.5 mb-5">
               <button
                 className={cx(
-                  'flex-1 h-12 rounded-xl text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm hover:shadow transition-all active:scale-[0.99] disabled:opacity-60',
+                  'flex-1 h-12 rounded-xl text-white text-xs sm:text-sm whitespace-nowrap font-bold flex items-center justify-center gap-2 shadow-sm hover:shadow transition-all active:scale-[0.99] disabled:opacity-60',
                   added ? 'bg-stock-in' : 'bg-accent-terracotta hover:bg-accent-terracotta-deep',
                 )}
                 type="button"
@@ -289,7 +264,7 @@ function ProductView({ product }: { product: ProductDto }) {
                 <Icon name="shopping_bag" className="text-[20px]" />
                 <span aria-live="polite">{added ? 'به سبد اضافه شد!' : 'افزودن به سبد خرید'}</span>
               </button>
-              <div className="flex items-center justify-between bg-surface-secondary/60 rounded-xl px-2 h-12 border border-border-subtle shrink-0 w-28">
+              <div className="flex items-center justify-between bg-surface-secondary/60 rounded-xl px-2 h-12 border border-border-subtle shrink-0 w-24 sm:w-28">
                 <button
                   className="w-7 h-7 rounded-lg hover:bg-surface-card text-text-espresso hover:text-accent-terracotta flex items-center justify-center transition-colors"
                   title="افزایش"
@@ -321,10 +296,12 @@ function ProductView({ product }: { product: ProductDto }) {
                 <Icon name="favorite_border" fill={wished} className="text-[20px]" />
               </button>
             </div>
-            <div className="flex items-center justify-center gap-1.5 py-2 text-xs text-text-muted">
-              <Icon name="local_shipping" className="text-accent-terracotta text-[16px]" />
-              <span>ارسال سریع سراسری • ۷ روز ضمانت تعویض و بازگشت کالا</span>
-            </div>
+            {productNote && (
+              <div className="flex items-center justify-center gap-1.5 py-2 text-xs text-text-muted">
+                <Icon name="local_shipping" className="text-accent-terracotta text-[16px]" />
+                <span>{productNote}</span>
+              </div>
+            )}
           </div>
 
           {/* Gallery */}
@@ -428,7 +405,7 @@ function ProductView({ product }: { product: ProductDto }) {
           <div className="mb-8 text-right">
             <h2 className="text-2xl md:text-3xl font-extrabold text-text-espresso mb-2 tracking-tight">درباره این محصول</h2>
             <p className="text-xs md:text-sm text-text-muted leading-relaxed max-w-2xl">
-              جزئیات بافت، الیاف طبیعی و تجربیات خانواده‌هایی که این ست نرم و لطیف را برای نوزاد خود انتخاب کرده‌اند.
+              توضیحات، مشخصات و نظرات این محصول.
             </p>
           </div>
           <div className="flex items-center gap-4 md:gap-8 border-b border-border-warm/70 mb-8 overflow-x-auto select-none" role="tablist">
@@ -453,7 +430,6 @@ function ProductView({ product }: { product: ProductDto }) {
               >
                 <Icon name={t.icon} className="text-[18px]" />
                 <span>{t.label}</span>
-                {t.id === 'reviews' && rated && <span className="bg-surface-secondary/80 text-text-muted px-2 py-0.5 rounded-full text-[11px] font-normal">{toFa(rated.reviewCount)}</span>}
               </button>
             ))}
           </div>
@@ -488,7 +464,7 @@ function ProductView({ product }: { product: ProductDto }) {
             )}
             {tab === 'specs' && (
               <div className="info-content-panel block">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-10">
+                <div className={cx('grid grid-cols-1 gap-6 lg:gap-10', care.length > 0 && 'md:grid-cols-2')}>
                   <div className="bg-surface-secondary/30 p-6 rounded-2xl border border-border-warm/60 shadow-xs">
                     <div className="flex items-center gap-2 mb-4 pb-3 border-b border-border-subtle">
                       <Icon name="tune" className="text-accent-terracotta text-[20px]" />
@@ -503,97 +479,30 @@ function ProductView({ product }: { product: ProductDto }) {
                       ))}
                     </div>
                   </div>
-                  <div className="bg-surface-secondary/30 p-6 rounded-2xl border border-border-warm/60 shadow-xs">
-                    <div className="flex items-center gap-2 mb-4 pb-3 border-b border-border-subtle">
-                      <Icon name="local_laundry_service" className="text-accent-terracotta text-[20px]" />
-                      <h3 className="text-sm md:text-base font-bold text-text-espresso">راهنمای شست‌وشو و مراقبت از بافت</h3>
+                  {care.length > 0 && (
+                    <div className="bg-surface-secondary/30 p-6 rounded-2xl border border-border-warm/60 shadow-xs">
+                      <div className="flex items-center gap-2 mb-4 pb-3 border-b border-border-subtle">
+                        <Icon name="local_laundry_service" className="text-accent-terracotta text-[20px]" />
+                        <h3 className="text-sm md:text-base font-bold text-text-espresso">راهنمای شست‌وشو و مراقبت از بافت</h3>
+                      </div>
+                      <ul className="space-y-3.5 text-xs md:text-sm text-text-roasted leading-relaxed">
+                        {care.map((c) => (
+                          <li key={c.label} className="flex items-start gap-2.5">
+                            <Icon name="soap" className="text-accent-terracotta text-[18px] mt-0.5 shrink-0" />
+                            <span>
+                              {c.label}: {c.value}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                    <ul className="space-y-3.5 text-xs md:text-sm text-text-roasted leading-relaxed">
-                      {CARE.map((c) => (
-                        <li key={c.icon} className="flex items-start gap-2.5">
-                          <Icon name={c.icon} className="text-accent-terracotta text-[18px] mt-0.5 shrink-0" />
-                          <span>{c.text}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                  )}
                 </div>
               </div>
             )}
-            {tab === 'reviews' && !rated && (
+            {tab === 'reviews' && (
               <div className="info-content-panel flex flex-col items-center gap-4 py-10 text-center">
                 <p className="text-sm text-text-muted">هنوز نظری برای این محصول ثبت نشده است.</p>
-              </div>
-            )}
-            {tab === 'reviews' && rated && (
-              <div className="info-content-panel block">
-                <div className="bg-surface-secondary/40 p-6 rounded-2xl border border-border-warm/70 shadow-xs mb-8 flex flex-col md:flex-row items-center justify-between gap-6">
-                  <div className="flex items-center gap-6 text-center md:text-right">
-                    <div>
-                      <div className="text-3xl md:text-4xl font-extrabold text-accent-terracotta price-num leading-none mb-1">{toFa(rated.rating.toFixed(1))}</div>
-                      <div className="flex items-center justify-center text-accent-caramel text-[15px] mb-1">
-                        <Stars rating={rated.rating} size="text-[18px]" />
-                      </div>
-                      <span className="text-[11px] text-text-muted">از مجموع {toFa(rated.reviewCount)} نظر ثبت‌شده</span>
-                    </div>
-                    {reviews && (
-                      <div className="hidden sm:flex flex-col gap-1.5 w-48 text-[11px] text-text-muted border-r border-border-subtle pr-5">
-                        {reviews.ratingBars.map((bar) => (
-                          <div key={bar.label} className="flex items-center gap-2">
-                            <span>{bar.label}</span>
-                            <div className="flex-1 h-1.5 bg-surface-secondary rounded-full overflow-hidden">
-                              <div className="h-full bg-accent-terracotta rounded-full" style={{ width: `${bar.percent}%` }}></div>
-                            </div>
-                            <span className="price-num">{toFa(bar.count)}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <Link
-                    className="px-5 py-2.5 rounded-xl bg-accent-terracotta hover:bg-accent-terracotta-deep text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2"
-                    to="/contact"
-                  >
-                    <Icon name="photo_camera" className="text-[16px]" />
-                    <span>ثبت تجربه و عکس محصول</span>
-                  </Link>
-                </div>
-                {reviews && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                    {reviews.reviews.map((r) => (
-                      <div key={r.name} className="bg-surface-secondary/30 p-5 rounded-2xl border border-border-warm/60 shadow-xs flex flex-col justify-between">
-                        <div>
-                          <div className="flex items-start justify-between mb-3">
-                            <div>
-                              <div className="flex items-center gap-2 mb-1">
-                                <span className="text-xs font-bold text-text-espresso">{r.name}</span>
-                                <span className="bg-stock-in/10 text-stock-in text-[10px] font-semibold px-2 py-0.5 rounded-full flex items-center gap-0.5">
-                                  <Icon name="check" className="text-[12px]" />
-                                  <span>خریدار تاییدشده</span>
-                                </span>
-                              </div>
-                              <span className="text-[11px] text-text-muted">{r.meta}</span>
-                            </div>
-                            <div className="flex text-accent-caramel text-[14px]">
-                              <Stars rating={5} size="text-[16px]" />
-                            </div>
-                          </div>
-                          <p className="text-xs text-text-roasted leading-relaxed mb-4">{r.text}</p>
-                        </div>
-                        {r.photo ? (
-                          <div className="flex items-center gap-2">
-                            <img alt="عکس نظر خریدار" className="w-14 h-14 rounded-xl object-cover border border-border-subtle" src={r.photo} />
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-2 text-xs text-text-muted">
-                            <Icon name="verified" className="text-[16px] text-stock-in" />
-                            <span>ثبت‌شده به همراه فاکتور رسمی خرید</span>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
               </div>
             )}
           </div>
@@ -604,7 +513,7 @@ function ProductView({ product }: { product: ProductDto }) {
           <div className="flex items-end justify-between mb-6 pb-2 border-b border-border-warm/60">
             <div>
               <h2 className="text-lg md:text-xl font-bold text-text-espresso">محصولات مشابه</h2>
-              <span className="text-xs text-text-muted block mt-0.5">ست‌های پیشنهادی هماهنگ با این محصول</span>
+              <span className="text-xs text-text-muted block mt-0.5">محصولات دیگری از همین دسته</span>
             </div>
             <Link className="text-xs text-accent-terracotta hover:text-accent-terracotta-deep font-semibold flex items-center gap-1 transition-colors" to={mainCat ? `/category/${mainCat.slug}` : '/shop'}>
               <span>مشاهده همه</span>
@@ -620,52 +529,53 @@ function ProductView({ product }: { product: ProductDto }) {
       </div>
 
       {/* SIZE GUIDE MODAL */}
-      <Modal open={sizeGuideOpen} onClose={() => setSizeGuide(false)} overlayClassName="bg-black/50 backdrop-blur-sm p-4 theme-product" label="راهنمای سایزبندی">
-        <div className="bg-surface-card rounded-2xl max-w-lg w-full p-6 border border-border-warm shadow-xl relative">
-          <div className="flex items-center justify-between pb-3 border-b border-border-warm/60 mb-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-accent-terracotta/15 text-accent-terracotta flex items-center justify-center">
-                <Icon name="straighten" className="text-[18px]" />
+      {guide && (
+        <Modal open={sizeGuideOpen} onClose={() => setSizeGuide(false)} overlayClassName="bg-black/50 backdrop-blur-sm p-4 theme-product" label="راهنمای سایزبندی">
+          <div className="bg-surface-card rounded-2xl max-w-lg w-full p-6 border border-border-warm shadow-xl relative">
+            <div className="flex items-center justify-between pb-3 border-b border-border-warm/60 mb-4">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-accent-terracotta/15 text-accent-terracotta flex items-center justify-center">
+                  <Icon name="straighten" className="text-[18px]" />
+                </div>
+                <h3 className="text-base font-bold text-text-espresso">{guide.name}</h3>
               </div>
-              <h3 className="text-base font-bold text-text-espresso">{guide.name}</h3>
+              <button className="w-8 h-8 rounded-full bg-surface-secondary/80 text-text-muted hover:text-text-espresso flex items-center justify-center transition-colors" type="button" aria-label="بستن" onClick={() => setSizeGuide(false)}>
+                <Icon name="close" className="text-[18px]" />
+              </button>
             </div>
-            <button className="w-8 h-8 rounded-full bg-surface-secondary/80 text-text-muted hover:text-text-espresso flex items-center justify-center transition-colors" type="button" aria-label="بستن" onClick={() => setSizeGuide(false)}>
-              <Icon name="close" className="text-[18px]" />
-            </button>
+            <div className="overflow-x-auto rounded-xl border border-border-subtle bg-surface-secondary/30 mb-4">
+              <table className="w-full text-center text-xs">
+                <thead>
+                  <tr className="bg-surface-secondary/80 text-text-espresso font-semibold border-b border-border-subtle">
+                    {guide.columns.map((c) => (
+                      <th key={c} className="py-2.5 px-3">{c}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-subtle text-text-roasted">
+                  {guide.rows.map((row) => {
+                    const current = row[0] === size
+                    return (
+                      <tr key={row[0]} className={current ? 'bg-surface-card/60 font-semibold text-text-espresso' : undefined}>
+                        <td className={cx('py-2 px-3 text-accent-terracotta', current ? 'font-bold' : 'font-semibold')}>{row[0]}</td>
+                        {row.slice(1).map((cell, i) => (
+                          <td key={i} className="py-2 px-3">{cell}</td>
+                        ))}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="text-[11px] text-text-muted flex items-center justify-between gap-3">
+              <span>{guide.note}</span>
+              <button className="px-4 py-1.5 rounded-full bg-accent-terracotta text-white font-medium hover:bg-accent-terracotta-deep transition-colors shrink-0" type="button" onClick={() => setSizeGuide(false)}>
+                متوجه شدم
+              </button>
+            </div>
           </div>
-          <p className={cx('text-xs text-text-muted mb-4', product.sizeGuide && 'hidden')}>اندازه‌ها بر اساس سانتی‌متر و در حالت استاندارد بدون کشش بافت محاسبه شده‌اند:</p>
-          <div className="overflow-x-auto rounded-xl border border-border-subtle bg-surface-secondary/30 mb-4">
-            <table className="w-full text-center text-xs">
-              <thead>
-                <tr className="bg-surface-secondary/80 text-text-espresso font-semibold border-b border-border-subtle">
-                  {guide.columns.map((c) => (
-                    <th key={c} className="py-2.5 px-3">{c}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-subtle text-text-roasted">
-                {guide.rows.map((row) => {
-                  const current = row[0] === size
-                  return (
-                    <tr key={row[0]} className={current ? 'bg-surface-card/60 font-semibold text-text-espresso' : undefined}>
-                      <td className={cx('py-2 px-3 text-accent-terracotta', current ? 'font-bold' : 'font-semibold')}>{row[0]}</td>
-                      {row.slice(1).map((cell, i) => (
-                        <td key={i} className="py-2 px-3">{cell}</td>
-                      ))}
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-          <div className="text-[11px] text-text-muted flex items-center justify-between gap-3">
-            <span>{guide.note}</span>
-            <button className="px-4 py-1.5 rounded-full bg-accent-terracotta text-white font-medium hover:bg-accent-terracotta-deep transition-colors shrink-0" type="button" onClick={() => setSizeGuide(false)}>
-              متوجه شدم
-            </button>
-          </div>
-        </div>
-      </Modal>
+        </Modal>
+      )}
 
       {/* CLEAN IMAGE PREVIEW MODAL */}
       <Modal open={zoomOpen} onClose={() => setZoomOpen(false)} overlayClassName="bg-black/85 backdrop-blur-md p-4 sm:p-6" label="بزرگ‌نمایی تصویر">

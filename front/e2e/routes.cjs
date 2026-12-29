@@ -35,6 +35,9 @@ const ROUTES = [
   ['/no/such/page', 'text=اوه! این صفحه پیدا نشد'],
 ]
 
+/** Said by nobody who may say it: invented in the design. Recorded texts of the owner: e2e/texts.cjs. */
+const INVENTED = /خریدار تایید|نظر ثبت‌شده|محبوب‌ترین|پرفروش|ضمانت|تضمین|گواهی|تاییدیه|رنگ‌های طبیعی و گیاهی|سایزبندی استاندارد|۸۸۹۹۰۰۱۱|fesgholi[._](com|ir|kids|boutique)/
+
 const suite = (name, viewport) => ({
   name,
   viewport,
@@ -45,6 +48,8 @@ const suite = (name, viewport) => ({
     async (t, page) => {
       await t.goto(route)
       await t.visible(sel, `${route}: expected ${sel}`)
+      const said = (await page.evaluate(() => document.body.innerText + [...document.images].map((i) => i.alt).join('\n'))).match(INVENTED)
+      t.expect(!said, `${route}: says «${said?.[0]}»`)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       t.expect(overflow <= 0, `${route}: horizontal overflow of ${overflow}px`)
       const offscreen = await page.evaluate(() => [...document.querySelectorAll('header *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -0.5 || r.right > document.documentElement.clientWidth + 0.5) }).length)
@@ -53,4 +58,4 @@ const suite = (name, viewport) => ({
   ]),
 })
 
-run([suite('desktop-1440', { width: 1440, height: 900 }), suite('mobile-390', { width: 390, height: 844 })], { hardLimitMs: 120000, stepTimeoutMs: 12000 })
+run([suite('desktop-1440', { width: 1440, height: 900 }), suite('mobile-390', { width: 390, height: 844 }), suite('mobile-360', { width: 360, height: 740 })], { hardLimitMs: 170000, stepTimeoutMs: 12000 })

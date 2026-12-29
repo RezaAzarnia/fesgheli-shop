@@ -16,7 +16,7 @@ The guard checks in this order: allowed origin → session → account status �
 - **Read each time**: role and permissions come from PostgreSQL on every request. No cache, so no stale right.
 - **Owner**: has everything by definition and has no list that could become wrong. `staff.manage` and `roles.manage` can never be given to another role; even a row planted in the database has no effect.
 - **Unknown code** in the database: gives nothing, and disappears when the role is next saved.
-- **Sensitive permissions** need a second factor from the last 10 minutes, for reading too, because an export is a read. Only the lists of staff and roles are exempt (`plainRead`).
+- **Sensitive permissions** need a second factor from the last 10 minutes, for reading too, because an export is a read. Only the lists of staff and roles, and the texts of the shop, which every visitor reads anyway, are exempt (`plainRead`).
 
 | Proposed in the request | Decision | Why |
 |---|---|---|

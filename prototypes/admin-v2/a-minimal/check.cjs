@@ -3,7 +3,7 @@
 const path = require('path'), fs = require('fs'), { pathToFileURL } = require('url')
 const { chromium } = require(path.join(__dirname, '../../../front/node_modules/playwright-core'))
 const OUT = path.join(__dirname, '../../screenshots/admin-v2/a'); fs.mkdirSync(OUT, { recursive: true })
-const U = pathToFileURL(path.join(__dirname, 'index.html')).href, only = process.argv[2]
+const U = process.env.DESIGN_URL || pathToFileURL(path.join(__dirname, 'index.html')).href, only = process.argv[2]
 const R = ['dashboard', 'products', 'products/113', 'products/new', 'products/113/edit', 'images', 'images/101', 'categories', 'categories/c1', 'collections', 'collections/k3', 'collections/k4', 'brands', 'colors', 'colors/ae6047', 'sizes', 'size-guide', 'attributes', 'stock', 'stock/132', 'movements', 'stocktaking', 'excel', 'excel/export', 'orders', 'orders/10905', 'customers', 'customers/FIRST', 'discounts', 'shipping', 'returns', 'purchases', 'suppliers', 'expenses', 'finance', 'sales', 'sales/products', 'sales/categories', 'sales/cities', 'users', 'settings', 'signin'].filter((r) => !only || r.includes(only))
 let bad = 0, n = 0
 const ok = (t, c, x = '') => { n++; if (!c) { bad++; console.log('FAIL', t, x) } }

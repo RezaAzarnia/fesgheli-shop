@@ -42,18 +42,39 @@ export type ProductDto = Named & {
   publishedAt: string
 }
 
+export type ShopPoint = { icon: 'leaf' | 'sewing' | 'colour' | 'exchange' | 'delivery' | 'shield' | 'support' | 'gift'; title: string; text: string }
+export type ShopTextsDto = Record<'announcement' | 'heroBadge' | 'heroText' | 'productNote' | 'footerAbout' | 'phone' | 'phoneHours' | 'email' | 'instagram', string | null> & { benefits: ShopPoint[]; services: ShopPoint[] }
+
 /** status 0: no usable answer at all (no connection, too slow, or something that is not from the API). */
 export class ApiError extends Error {
   readonly status: number
-  constructor(status: number) {
+  /** Retry-After of a 429, or 0. */
+  readonly waitSeconds: number
+  constructor(status: number, waitSeconds = 0) {
     super(`the server answered ${status}`)
     this.status = status
+    this.waitSeconds = waitSeconds
   }
 }
 
 const TIMEOUT_MS = 10_000
 
+/** Many phones share one address, so the server may ask one of them to wait a few seconds. That is waited for once; the page keeps loading meanwhile. */
 export async function api<T>(path: string, signal?: AbortSignal): Promise<T> {
+  try {
+    return await ask<T>(path, signal)
+  } catch (e) {
+    const wait = e instanceof ApiError && e.status === 429 ? e.waitSeconds : 0
+    if (!wait || wait > 10) throw e
+    await new Promise<void>((go) => {
+      const timer = window.setTimeout(go, wait * 1000 + Math.random() * 500) // not all at the same moment
+      signal?.addEventListener('abort', () => { window.clearTimeout(timer); go() })
+    })
+    return ask<T>(path, signal)
+  }
+}
+
+async function ask<T>(path: string, signal?: AbortSignal): Promise<T> {
   const stop = new AbortController()
   const abort = () => stop.abort()
   const timer = window.setTimeout(abort, TIMEOUT_MS)
@@ -61,7 +82,7 @@ export async function api<T>(path: string, signal?: AbortSignal): Promise<T> {
   signal?.addEventListener('abort', abort)
   try {
     const res = await fetch(`/api/v1${path}`, { signal: stop.signal, headers: { Accept: 'application/json' }, credentials: 'omit' })
-    if (!res.ok) throw new ApiError(res.status)
+    if (!res.ok) throw new ApiError(res.status, Number(res.headers.get('retry-after')) || 0)
     return (await res.json()) as T
   } catch (e) {
     throw e instanceof ApiError ? e : new ApiError(0)

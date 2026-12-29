@@ -1,0 +1,56 @@
+/* Design B, modern glass. Glass is for what floats; whatever carries figures stands on solid white. */
+:root{
+  --ink:#2c2328;--ink2:#665a60;--ink3:#756a70;--line:#ece6e6;--line2:#f5f1f1;--field:#f8f5f5;
+  --brand:#9b513d;--brand2:#b2583f;--brand-d:#7f3f2e;--blush:#fbeee9;--blush2:#f6ddd4;
+  --teal:#0a9a8c;--teal-d:#0b6c63;--mint:#e3f5f2;--honey:#c98412;--honey-d:#835300;--sun:#fdf2dc;--peri:#5b6fcb;--peri-d:#4353a6;--sky:#ebeefb;--rose:#b3304a;--rose-l:#fdebee;
+  --r1:10px;--r2:14px;--r3:20px;--r4:28px;
+  --sh1:0 1px 1px rgba(66,38,44,.04),0 2px 6px -2px rgba(66,38,44,.07);
+  --sh2:0 1px 1px rgba(66,38,44,.03),0 6px 14px -6px rgba(66,38,44,.08),0 22px 40px -26px rgba(66,38,44,.16);
+  --sh3:0 1px 2px rgba(66,38,44,.05),0 12px 28px -10px rgba(66,38,44,.16),0 40px 80px -34px rgba(66,38,44,.3);
+  --glass:rgba(255,255,255,.7);--glass2:rgba(255,255,255,.84);--edge:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.6);--rim:0 0 0 1px rgba(98,60,66,.075);
+  --blur:blur(22px) saturate(1.7);--fast:140ms;--mid:200ms;--ease:cubic-bezier(.2,.8,.3,1);--gut:28px;
+}
+*{box-sizing:border-box;margin:0}
+html{background:#fff;scroll-padding-top:170px;-webkit-text-size-adjust:100%}
+body{font:400 13.5px/1.75 Vazirmatn,Tahoma,sans-serif;color:var(--ink);min-height:100vh;min-width:320px;-webkit-font-smoothing:antialiased}
+body.locked{overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0;text-align:start}
+a{color:inherit;text-decoration:none}
+ul,ol{list-style:none;padding:0}
+h1{font-size:25px;font-weight:700;line-height:1.5}
+h2{font-size:15.5px;font-weight:700;line-height:1.6}
+h3{font-size:13.5px;font-weight:600}
+small{font-size:12px}
+b,strong{font-weight:700}
+table{border-collapse:collapse;width:100%}
+th{font-weight:500;color:var(--ink2);font-size:12px;text-align:start}
+.ic{flex:none;display:block}
+.ic path{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ic.fat path{stroke-width:2.8}
+:focus{outline:0}
+:focus-visible{outline:2px solid var(--brand2);outline-offset:2px;border-radius:var(--r1)}
+main:focus-visible{outline:0}
+.skip{position:fixed;inset-block-start:-60px;inset-inline-start:20px;background:var(--brand);color:#fff;padding:8px 16px;border-radius:12px;z-index:99}
+.skip:focus{inset-block-start:12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.mu{color:var(--ink2)}.sm{font-size:12px}.grow{flex:1;min-width:0}.nw{white-space:nowrap}
+.row{display:flex;align-items:center;gap:10px}.wrap{flex-wrap:wrap}.col{display:grid;gap:12px;align-content:start}.end{margin-inline-start:auto}.sp{justify-content:space-between}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.mo{white-space:nowrap}.mo small{font-size:.76em;color:var(--ink2);margin-inline-start:4px;font-weight:400}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.up{color:var(--teal-d)}.dn{color:var(--rose)}
+/* The light the glass refracts: three soft lamps, fixed behind a white page */
+.light{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#fff;pointer-events:none}
+.light i{position:absolute;border-radius:50%;filter:blur(70px)}
+.light i:nth-child(1){width:760px;height:460px;inset-block-start:-230px;inset-inline-start:-90px;background:#ffd9c9;opacity:.85}
+.light i:nth-child(2){width:700px;height:420px;inset-block-start:-220px;inset-inline-end:4%;background:#d3f1ec;opacity:.75}
+.light i:nth-child(3){width:560px;height:420px;inset-block-end:-260px;inset-inline-start:38%;background:#ffedd0;opacity:.4}
+.glass{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--edge),var(--rim),var(--sh3)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:rgba(255,255,255,.97)}}
+@media (prefers-reduced-transparency:reduce){.glass{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}.light{display:none}}
+@media (prefers-contrast:more){:root{--ink2:#45393f;--ink3:#45393f;--line:#a99da2}.glass{background:#fff}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media (forced-colors:active){.glass,.card{border:1px solid CanvasText}}
+@media (max-width:1000px){:root{--gut:20px}}
+@media (max-width:640px){:root{--gut:14px}h1{font-size:21px}html{scroll-padding-top:130px}}
