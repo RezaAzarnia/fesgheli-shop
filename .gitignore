@@ -46,6 +46,7 @@ garnet.conf
 # Tests: evidence of a run stays on the PC or in CI
 coverage/
 front/e2e/artifacts/
+apps/admin/e2e/artifacts/
 playwright-report/
 test-results/
 

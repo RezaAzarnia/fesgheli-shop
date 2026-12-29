@@ -19,7 +19,7 @@ const FIELDS: Record<string, string> = {
 export const say = (e: ApiError) => CODES[e.code] ?? (e.status >= 500 ? 'خطایی در سرور رخ داد.' : 'این کار انجام نشد.')
 /** The first fault of each field, by the name the server uses. */
 export const faults = (e: ApiError): Record<string, string> => Object.fromEntries([...e.fields].reverse().map((f) => [f.field, FIELDS[f.code] ?? 'درست نیست.']))
-export const NEEDS: Record<string, string> = { primaryCategoryId: 'دسته‌ی اصلی', media: 'دست‌کم یک عکس آماده', variants: 'رنگ، سایز و قیمت', sizeChecked: 'تأیید سایز با خود لباس' }
+export const NEEDS: Record<string, string> = { primaryCategoryId: 'دسته‌ی اصلی', media: 'دست‌کم یک عکس آماده', variants: 'رنگ، سایز و قیمت', sizeChecked: 'تأیید سایز' }
 export const REASONS: Record<string, string> = { INITIAL: 'موجودی اولیه', RECEIPT: 'رسیدن کالا', ADJUSTMENT: 'اصلاح', DAMAGE: 'آسیب یا گم‌شدن', SALE: 'فروش', RETURN: 'برگشت', COUNT: 'انبارگردانی' }
 export const GENDER = [['GIRLS', 'دخترانه'], ['BOYS', 'پسرانه'], ['UNISEX', 'یونی‌سکس']] as const
 export const GROUPS = [['FABRIC', 'پارچه'], ['SEASON', 'فصل'], ['OCCASION', 'مناسبت']] as const

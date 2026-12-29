@@ -23,7 +23,7 @@ export class ShopTextsController {
 export class SettingsController {
   constructor(private readonly texts: ShopTexts) {}
 
-  @Get('shop-texts') @Staff('settings.write') @ApiOkResponse({ type: AdminShopTextsDto })
+  @Get('shop-texts') @Staff('settings.write', { plainRead: true }) @ApiOkResponse({ type: AdminShopTextsDto })
   shopTexts(): Promise<AdminShopTextsDto> { return this.texts.forPanel() }
   @Put('shop-texts') @Staff('settings.write') @ApiOkResponse({ type: AdminShopTextsDto })
   saveShopTexts(@MeStaff() me: StaffActor, @Body() b: ShopTextsUpdateDto, @Info() info: RequestInfo): Promise<AdminShopTextsDto> { return this.texts.save(me, b, info) }

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { asApp, asMigrator } from '../helpers/app.js'
-import { type Client, type Person, World } from '../helpers/auth.js'
+import { age, type Client, type Person, World } from '../helpers/auth.js'
 
 let w: World, owner: Person, me: Client
 const P = '/admin/shop-texts', NOTHING = { announcement: null, heroBadge: null, heroText: null, benefits: [], services: [], productNote: null, footerAbout: null, phone: null, phoneHours: null, email: null, instagram: null }
@@ -33,6 +33,12 @@ describe('texts of the shop (docs/modules/shop-texts.md)', () => {
     expect((await w.shop().get('/shop-texts')).body).toEqual({ ...NOTHING, announcement: 'ارسال تا کرج', benefits: [point] })
     expect((await asApp(async (c) => (await c.query(`SELECT updated_by FROM store_settings WHERE key = 'shop.texts'`)).rows))[0].updated_by).toBe(owner.id)
     expect((await me.put(P, { benefits: [], services: [], version: saved.body.version })).status).toBe(200)
+    expect((await w.shop().get('/shop-texts')).body).toEqual(NOTHING)
+  })
+  it('after ten minutes the page still opens, for its texts are public, but a change needs the second factor', async () => {
+    const p = await w.staff('owner'); await age('staff_sessions', 'mfa_verified_at', p.id, '11 minutes')
+    const r = await p.client.get(P); expect(r.status).toBe(200)
+    expect((await p.client.put(P, { ...NOTHING, announcement: 'بی‌تأیید', version: r.body.version })).body.code).toBe('REAUTH_REQUIRED')
     expect((await w.shop().get('/shop-texts')).body).toEqual(NOTHING)
   })
   it('wrong input changes nothing', async () => {

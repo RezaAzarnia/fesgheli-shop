@@ -10,7 +10,7 @@ import { Info, Modal } from '../ui/layers'
 import { useTitle, useUnsaved } from '../ui/guard'
 import { Area, Btn, Chip, Chips, Failed, Head, Ib, Icon, Inp, Loading, Note, Ring, Sel, State } from '../ui/parts'
 import { useToast } from '../ui/toast'
-import { bodyOf, flip, type Form, formOf, type Write } from './product-form'
+import { bodyOf, clashes, edited, flip, type Form, formOf, NONE, open, rebased, without, type Write } from './product-form'
 import { Pictures } from './product-pictures'
 import { Prices, StockPart, Variants } from './product-variants'
 import { categoryOptions, offered, treeOf, Trouble } from './shared'
@@ -48,28 +48,35 @@ function Work({ p, path, set }: { p: Product; path: string; set: (p: Product) =>
     return next
   }, [path, set])
 
-  const server = formOf(p), mark = JSON.stringify(server), [draft, setDraft] = useState<{ of: string; v: Form } | null>(null), v = draft?.v ?? server
-  const dirty = !!draft && JSON.stringify(draft.v) !== mark, clash = dirty && draft.of !== mark, [busyPics, setBusyPics] = useState(false)
+  const server = formOf(p), [draft, setDraft] = useState(NONE), v: Form = { ...server, ...draft.v }, dirty = open(draft, server).length > 0, clash = clashes(draft, server).length > 0, [busyPics, setBusyPics] = useState(false)
   useUnsaved(dirty || busyPics)
-  const edit = (x: Partial<Form>) => setDraft({ of: draft && dirty ? draft.of : mark, v: { ...v, ...x } })
-  const put = (n: Form) => write((now) => api<Product>(path, { method: 'PUT', body: bodyOf(n, now.version) }))
-  const saveDetails = async () => { await put(v); setDraft(null) }
+  const edit = (x: Partial<Form>) => setDraft((d) => edited(d, server, x))
+  const send = (x: Partial<Form>) => write((now) => api<Product>(path, { method: 'PUT', body: bodyOf({ ...formOf(now), ...x }, now.version) }))
+  const saveDetails = async () => {
+    const sent = draft.v
+    try { await send(sent) } catch (e) {
+      // Changed by somebody else, but nothing that was changed here: both can stand.
+      if (!(e instanceof ApiError && e.code === 'VERSION_CONFLICT') || clashes(draft, formOf(latest.current)).length) throw e
+      await send(sent)
+    }
+    setDraft((d) => without(d, sent))
+  }
   /** One choice that is written at once; whatever else is typed stays unsaved. */
-  const patch = async (x: Partial<Form>) => { const n = await write((now) => api<Product>(path, { method: 'PUT', body: bodyOf({ ...formOf(now), ...x }, now.version) })); setDraft((d) => d && { of: JSON.stringify(formOf(n)), v: { ...d.v, ...x } }) }
+  const patch = async (x: Partial<Form>) => { await send(x) }
 
   const [missing, setMissing] = useState<string[] | null>(null), [archive, setArchive] = useState(false)
   const move = (to: Status) => state.run(async () => {
     try {
       if (dirty && to === 'PUBLISHED') await saveDetails()
       await write((now) => api<Product>(`${path}/status`, { method: 'PUT', body: { status: to, version: now.version } }))
-      setArchive(false); tell({ PUBLISHED: 'محصول منتشر شد', DRAFT: 'محصول پیش‌نویس شد', ARCHIVED: 'محصول بایگانی شد' }[to])
+      setArchive(false); tell({ PUBLISHED: 'محصول منتشر شد', DRAFT: p.status === 'PUBLISHED' ? 'محصول پیش‌نویس شد؛ حداکثر تا یک دقیقه‌ی دیگر از دید همه برداشته می‌شود' : 'محصول پیش‌نویس شد', ARCHIVED: 'محصول بایگانی شد' }[to])
     } catch (e) { if (e instanceof ApiError && e.code === 'INCOMPLETE') setMissing(e.fields.map((f) => f.field)); else throw e }
   })
   const ro = !can('catalog.write') || p.status === 'ARCHIVED', bad = !v.name.trim() || !slugOk(v.slug) || v.specs.some((s) => !s.label.trim() !== !s.value.trim()), needs = Object.keys(NEEDS), done = needs.length - p.missing.length, full = !p.missing.length
   const f = (k: 'name' | 'slug' | 'subtitle' | 'seoTitle' | 'seoDescription' | 'searchExtra' | 'description') => ({ value: v[k], set: (x: string) => edit({ [k]: x }), error: work.faults[k] })
   return <><Head title={<>{p.name} <State s={p.status} /></>} up={{ to: '/products', name: 'محصولات' }} text={`شناسه ${fa(p.number)}`} />
     {p.status === 'ARCHIVED' && <Note k="w" i="archive">این محصول بایگانی است و ویرایش نمی‌شود. اول آن را به پیش‌نویس برگردانید.</Note>}
-    {clash && <div className="note w" role="alert"><Icon n="warn" /><span>هم‌زمان کس دیگری معرفی این محصول را عوض کرده است. نوشته‌ی شما هنوز این‌جاست.</span><Btn k="s" onClick={() => setDraft(null)}>دیدن نسخه‌ی تازه</Btn><Btn k="s t" onClick={() => setDraft({ of: mark, v })}>نوشته‌ی من بماند</Btn></div>}
+    {clash && <div className="note w" role="alert"><Icon n="warn" /><span>هم‌زمان کس دیگری معرفی این محصول را عوض کرده است. نوشته‌ی شما هنوز این‌جاست.</span><Btn k="s" onClick={() => setDraft(NONE)}>دیدن نسخه‌ی تازه</Btn><Btn k="s t" onClick={() => setDraft(rebased(draft, server))}>نوشته‌ی من بماند</Btn></div>}
     <div className="pform"><div className="col fmain">
       <fieldset className="card fs" id="s1" disabled={ro}><h2>۱. معرفی</h2><Inp label="نام محصول" maxLength={120} {...f('name')} />
         <div className="g2"><Sel label="دسته‌ی اصلی" value={v.primaryCategoryId} set={(x) => edit({ primaryCategoryId: x, categoryIds: [...v.categoryIds.filter((c) => c !== v.primaryCategoryId && c !== x), ...(x ? [x] : [])].sort() })} empty="انتخاب کنید" options={categoryOptions(cats.data)} error={work.faults['primaryCategoryId']} /><Chips label="مناسبِ">{GENDER.map(([k, t]) => <Chip key={k} on={v.gender === k} set={() => edit({ gender: v.gender === k ? null : k })}>{t}</Chip>)}</Chips></div>
@@ -81,7 +88,7 @@ function Work({ p, path, set }: { p: Product; path: string; set: (p: Product) =>
           <div className="fld"><span>مشخصات</span><div className="col">{v.specs.map((s, i) => { const at = (x: Partial<typeof s>) => edit({ specs: v.specs.map((y, k) => k === i ? { ...y, ...x } : y) }); return <div className="spec" key={i}><input className="inp s" maxLength={60} aria-label={`نام مشخصه‌ی ${fa(i + 1)}`} placeholder="مثلاً شست‌وشو" value={s.label} onChange={(e) => at({ label: e.target.value })} /><input className="inp s" maxLength={200} aria-label={`مقدار مشخصه‌ی ${fa(i + 1)}`} placeholder="مثلاً با آب سرد" value={s.value} onChange={(e) => at({ value: e.target.value })} /><Ib name="برداشتن مشخصه" i="x" onClick={() => edit({ specs: v.specs.filter((_, k) => k !== i) })} /></div> })}<div><Btn k="s soft" i="plus" disabled={ro || v.specs.length >= 30} onClick={() => edit({ specs: [...v.specs, { label: '', value: '' }] })}>مشخصه‌ی تازه</Btn></div></div></div>
           <Inp label="نشانی صفحه در فروشگاه" dir="ltr" maxLength={100} {...f('slug')} set={(x) => edit({ slug: x.trim().toLowerCase() })} error={work.faults['slug'] ?? (slugOk(v.slug) ? undefined : 'فقط حروف کوچک انگلیسی، عدد و خط تیره.')} hint={p.publishedAt ? 'نشانی قبلی هم کار می‌کند و به نشانی تازه می‌رسد.' : undefined} />
           <Inp label="عنوان در گوگل" maxLength={120} placeholder={v.name} {...f('seoTitle')} /><Area label="توضیح در گوگل" rows={2} maxLength={300} {...f('seoDescription')} /><Inp label="کلمه‌های دیگر برای جست‌وجو" maxLength={300} hint="نام‌های دیگری که مشتری ممکن است بنویسد. در صفحه دیده نمی‌شود." {...f('searchExtra')} /></div></details>
-        <Trouble work={work} />{!ro && <footer><Btn k={dirty ? 'p' : ''} busy={work.busy} disabled={!dirty || clash || bad} onClick={() => void work.run(saveDetails, 'معرفی محصول ذخیره شد')}>ذخیره‌ی معرفی</Btn>{dirty && !clash && <><Btn k="t" onClick={() => { setDraft(null); work.clear() }}>برگرداندن</Btn><span className="mu sm">ذخیره نشده</span></>}</footer>}</fieldset>
+        <Trouble work={work} />{!ro && <footer><Btn k={dirty ? 'p' : ''} busy={work.busy} disabled={!dirty || clash || bad} onClick={() => void work.run(saveDetails, 'معرفی محصول ذخیره شد')}>ذخیره‌ی معرفی</Btn>{dirty && !clash && <><Btn k="t" onClick={() => { setDraft(NONE); work.clear() }}>برگرداندن</Btn><span className="mu sm">ذخیره نشده</span></>}</footer>}</fieldset>
       <Pictures p={p} write={write} ro={ro} waiting={setBusyPics} />
       <Variants p={p} write={write} ro={ro} form={v} patch={patch} />
       <Prices p={p} write={write} ro={p.status === 'ARCHIVED'} />

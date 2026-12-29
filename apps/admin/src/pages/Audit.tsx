@@ -7,15 +7,9 @@ import { useApi, useWork } from '../lib/use'
 import { Drawer } from '../ui/layers'
 import { useTitle } from '../ui/guard'
 import { Btn, Empty, Failed, Head, Loading, Sel, Tag } from '../ui/parts'
+import { actName as say } from '../lib/audit-names'
 import { Trouble } from './shared'
 
-const THINGS: Record<string, string> = { product: 'محصول', variant: 'تنوع', category: 'دسته', brand: 'برند', color: 'رنگ', size: 'سایز', sizeSystem: 'نظام سایز', size_system: 'نظام سایز', sizeGuide: 'راهنمای سایز', size_guide: 'راهنمای سایز', attribute: 'ویژگی', filterValue: 'ویژگی', collection: 'کالکشن', media: 'عکس', inventory: 'موجودی', staff: 'کاربر', role: 'نقش', customer: 'مشتری', settings: 'تنظیمات', shop_texts: 'متن‌های فروشگاه' }
-const ACTS: Record<string, string> = {
-  'staff.login': 'ورود به پنل', 'staff.logout': 'خروج', 'staff.logout_all': 'خروج از همه‌ی دستگاه‌ها', 'staff.reauth': 'تأیید دوباره', 'staff.password_change': 'تغییر گذرواژه', 'staff.recovery_codes_renewed': 'ساختن کدهای بازیابی تازه', 'staff.setup_finished': 'ساختن حساب', 'staff.invite': 'دعوت همکار', 'staff.role_change': 'تغییر نقش', 'staff.suspend': 'بستن حساب', 'staff.access_reset': 'پیوند تازه برای ورود', 'role.permissions_change': 'تغییر دسترسی نقش', 'access.denied': 'درخواست بدون دسترسی',
-  'inventory.adjust': 'اصلاح موجودی', 'inventory.count': 'انبارگردانی', 'inventory.thresholds': 'تغییر حد هشدار', 'product.excel': 'ورود اکسل', 'product.import': 'ورود گروهی محصول', 'product.media': 'تغییر عکس‌های محصول', 'product.size_system': 'تغییر نظام سایز', 'variant.prices': 'تغییر قیمت فروش', 'variant.costs': 'تغییر قیمت خرید', 'media.upload': 'فرستادن عکس', 'settings.shop_texts.update': 'تغییر متن‌های فروشگاه',
-}
-const VERBS: Record<string, string> = { create: 'ساختن', update: 'ویرایش', status: 'تغییر وضعیت', reorder: 'تغییر ترتیب', order: 'تغییر ترتیب', products: 'تغییر محصول‌های' }
-const say = (a: string) => { const [t = '', v = ''] = a.replace(/^catalog\./, '').split('.'); return ACTS[a] ?? (VERBS[v] && THINGS[t] ? `${VERBS[v]} ${THINGS[t]}` : a) }
 type Log = { items: AuditEntry[]; nextCursor: string | null }
 export default function Audit() {
   useTitle('سابقه‌ی کارها')
