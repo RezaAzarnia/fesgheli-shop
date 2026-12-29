@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "test:smoke": "node e2e/smoke.cjs",
     "test:routes": "node e2e/routes.cjs",
-    "test:e2e": "node e2e/flows.cjs"
+    "test:e2e": "node e2e/flows.cjs",
+    "test:browser": "node e2e/with-api.mjs"
   },
   "dependencies": {
     "@fontsource/vazirmatn": "^5.3.0",

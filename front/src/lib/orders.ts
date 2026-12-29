@@ -35,6 +35,7 @@ export function buildOrder(cart: CartRow[], totals: CartTotals, checkout: Checko
       // A promo code is spread evenly over the pieces so item totals still add up.
       unitPrice: Math.round(r.product.price - promoShare),
       unitCompareAt: r.product.compareAt ?? r.product.price,
+      shown: r.shown,
     })),
     shippingMethod: NEW_ORDER_SHIPPING_METHOD,
     shippingNote: 'سفیر اختصاصی و پست پیشتاز',

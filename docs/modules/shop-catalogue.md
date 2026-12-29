@@ -1,7 +1,7 @@
 # Module sheet: the catalogue the shop shows, and the search
 
 Code: `apps/api/src/shop/` (public routes), `apps/api/src/search/` (search text). Decisions: [ADR 0013](../adr/0013-persian-search.md), [ADR 0014](../adr/0014-counts-from-memory.md), D-39.
-The storefront is not connected yet; it waits for the owner's choice of design.
+The storefront reads it: [storefront-connection.md](storefront-connection.md).
 
 ## Life
 

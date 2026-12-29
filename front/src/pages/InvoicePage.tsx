@@ -1,7 +1,7 @@
 import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { useAccount } from '../context/account'
 import { orderTotals } from '../data/account'
-import { getProduct } from '../data/products'
+import { shownOf } from '../data/products'
 import { itemVariant } from '../lib/account'
 import { formatPercent, formatPhone, formatPrice, toFa } from '../lib/format'
 import { toPersianWords } from '../lib/numberWords'
@@ -178,7 +178,7 @@ export function InvoicePage() {
                 </thead>
                 <tbody className="divide-y divide-border-subtle font-body-sm text-body-sm bg-white">
                   {order.items.map((item, i) => {
-                    const p = getProduct(item.slug)
+                    const p = shownOf(item)
                     const unit = item.unitCompareAt ?? item.unitPrice
                     const off = (unit - item.unitPrice) * item.qty
                     const percent = Math.round((1 - item.unitPrice / unit) * 100)

@@ -16,8 +16,9 @@ npm run icons        # regenerate src/components/common/iconPaths.ts (also runs 
 
 # QA — needs the dev server running and Google Chrome installed
 npm run test:smoke   # 2 steps, hard limit 45 s
+npm run test:browser # all three below against the real API and an empty test database (FESGHELI_TEST_ENV)
 npm run test:routes  # every route at 1440 px and 390 px: heading, overflow, console errors
-npm run test:e2e     # interaction flows (cart, checkout, account, auth, …), hard limit 120 s
+npm run test:e2e     # interaction flows (cart, checkout, account, auth, …), hard limit 180 s
 ```
 
 Test options: `BASE=http://127.0.0.1:5173` (default) and `CHROME_PATH=…` (default:

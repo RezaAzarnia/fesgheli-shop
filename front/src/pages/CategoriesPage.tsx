@@ -1,26 +1,17 @@
 import { Link } from 'react-router'
-import { categories } from '../data/categories'
-import { products } from '../data/products'
 import { Icon } from '../components/common/Icon'
+import { CardsWaiting, ServerAway } from '../components/common/ServerAway'
+import { useCategories, useNewborn } from '../hooks/useCategories'
+import { retryFailed, useApi, type ListDto } from '../lib/api'
 import { cx, toFa } from '../lib/format'
 
-// High-resolution authentic boutique photographs for each approved category
-const CATEGORY_IMAGE_MAP: Record<string, string> = {
-  rompers: '/assets/images/categories/rompers.jpg',
-  girls: '/assets/images/categories/girls.jpg',
-  boys: '/assets/images/categories/boys.jpg',
-  'hospital-set': '/assets/images/categories/hospital-set.jpg',
-  bodysuits: '/assets/images/categories/bodysuits.jpg',
-  knitwear: '/assets/images/categories/knitwear.jpg',
-  pants: '/assets/images/categories/pants.jpg',
-  accessories: '/assets/images/categories/accessories.jpg',
-  dresses: '/assets/images/products/velvet-bow-party-dress.jpg',
-  blankets: '/assets/images/products/merino-milk-blanket.jpg',
-  newborn: '/assets/images/products/wooden-button-waffle-romper.jpg',
-  sleepwear: '/assets/images/products/beige-footed-sleepsuit.jpg',
-}
-
 export function CategoriesPage() {
+  const counts = useApi<ListDto>('/products?pageSize=1&facets=true')
+  const categories = useCategories(counts.data?.facets?.genders)
+  const { tiles, data, error } = categories
+  const newborn = useNewborn()
+  const all = newborn.tile ? [...tiles, newborn.tile] : tiles
+
   return (
     <main className="theme-shop main-trim max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-20 w-full select-none">
       {/* Breadcrumb Navigation */}
@@ -54,9 +45,13 @@ export function CategoriesPage() {
 
       {/* Categories Grid (2-cols on mobile, 3-cols on tablet, 4-cols on desktop) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
-        {categories.map((cat, idx) => {
-          const count = products.filter((p) => p.categories.includes(cat.slug)).length
-          const imageUrl = cat.image || CATEGORY_IMAGE_MAP[cat.slug] || '/assets/images/categories/rompers.jpg'
+        {error && (
+          <div className="col-span-full">
+            <ServerAway retry={() => retryFailed(categories, counts, newborn)} />
+          </div>
+        )}
+        {!data && !error && <CardsWaiting n={8} className="aspect-[4/5.5]" />}
+        {data && all.map((cat, idx) => {
           const isHighlight = idx === 0 || idx === 1
 
           return (
@@ -71,7 +66,7 @@ export function CategoriesPage() {
               {/* Category Image Card */}
               <div className="relative w-full aspect-[4/4.5] overflow-hidden bg-surface-container-low">
                 <img
-                  src={imageUrl}
+                  src={cat.image}
                   alt={cat.name}
                   loading="lazy"
                   className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-108"
@@ -80,8 +75,8 @@ export function CategoriesPage() {
 
                 {/* Model Count Badge */}
                 <div className="absolute bottom-2.5 right-2.5 bg-surface-card/95 backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-text-espresso shadow-xs flex items-center gap-1 border border-border-warm/60">
-                  <span className="text-accent-terracotta font-black">{toFa(count)}</span>
-                  <span className="text-[10px] text-text-muted font-normal">{cat.unit || 'مدل'}</span>
+                  <span className="text-accent-terracotta font-black">{toFa(cat.count)}</span>
+                  <span className="text-[10px] text-text-muted font-normal">مدل</span>
                 </div>
               </div>
 
@@ -92,7 +87,7 @@ export function CategoriesPage() {
                     {cat.name}
                   </h2>
                   <span className="text-[10px] sm:text-[11px] text-text-muted block mt-0.5 truncate">
-                    {cat.shopLabel || 'مشاهده کالکشن'}
+                    مشاهده کالکشن
                   </span>
                 </div>
                 <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-surface-container text-text-muted group-hover:bg-accent-terracotta group-hover:text-white flex items-center justify-center shrink-0 transition-all duration-200 shadow-xs">

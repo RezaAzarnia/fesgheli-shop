@@ -8,6 +8,7 @@
 | Stop, restart | `stop.cmd`, `restart.cmd` in the same folder |
 | What runs, is it healthy | `status.cmd`, `health.cmd` |
 | All tests | `test.cmd`; with the storefront: `test.cmd -Frontend` |
+| The shop with the 35 sample goods | `reset-test-db`, then `$env:FESGHELI_TEST_ENV='D:\fesgheli-dev\config\api.test.env'; node front/e2e/with-api.mjs --stay`: http://127.0.0.1:3112 until Ctrl+C. It uses the test database; the shop on 3102 shows only goods that were really published |
 | Backup, restore | `backup.cmd` (encrypted); `restore.cmd` restores the newest one into a **separate** database. Copies elsewhere, the key, cleaning up: [BACKUP_AND_DISASTER_RECOVERY.md](BACKUP_AND_DISASTER_RECOVERY.md) |
 | Copy of the backup key | `backup-key.cmd -File <path on a USB disk>`. **Do this once**, or a lost PC means lost backups |
 | New password for Garnet | `rotate-redis.cmd`: changes it in every file, restarts Garnet, API and worker, proves that the old one is refused and the data is still there |

@@ -15,7 +15,7 @@ export function toEn(value: string): string {
 /** Prices as the designs print them: Persian digits, Latin comma grouping — e.g. ۳۴۰,۰۰۰ */
 export function formatPrice(amount: number): string {
   const sign = amount < 0 ? '-' : ''
-  return sign + toFa(Math.abs(Math.round(amount)).toLocaleString('en-US'))
+  return sign + toFa(Math.abs(amount).toLocaleString('en-US', { maximumFractionDigits: 1 }))
 }
 
 /** ۲۰٪ */

@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { getCategory } from '../data/categories'
-import { getProduct } from '../data/products'
+import { CardsWaiting, ServerAway } from '../components/common/ServerAway'
 import { useShop } from '../context/shop'
 import { cx, formatPercent, formatPrice, toFa } from '../lib/format'
-import type { Product, WishlistPresentation } from '../types'
+import { ApiError, api, type ProductDto } from '../lib/api'
+import { demoRating } from '../data/demoRatings'
+import { firstToBuy, variantCard } from '../lib/catalog'
+import type { Card, WishlistPresentation } from '../types'
 
 type FilterId = 'all' | 'in-stock' | 'discounted'
 type SortId = 'newest' | 'discount' | 'price-asc' | 'popular'
@@ -17,35 +19,70 @@ const BAG =
   'M19 6h-2c0-2.76-2.24-5-5-5S7 3.24 7 6H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-7-3c1.66 0 3 1.34 3 3H9c0-1.66 1.34-3 3-3zm7 17H5V8h14v12zm-7-8c-1.66 0-3-1.34-3-3H7c0 2.76 2.24 5 5 5s5-2.24 5-5h-2c0 1.66-1.34 3-3 3z'
 
 const FABRIC_BADGE: Record<string, string> = {
-  organic: '۱۰۰٪ پنبه ارگانیک',
-  merino: '۱۰۰٪ پشم مرینوس',
+  cotton: 'پنبه',
+  merino: 'پشم مرینوس',
   waffle: 'بافت وافل تنفس‌پذیر',
-  linen: 'کتان شسته‌شده',
+  linen: 'کتان و لنین',
 }
 
-/** Card details: the approved per-product copy from ui/_1, or the same fields derived from the catalogue. */
-function presentation(p: Product): WishlistPresentation {
-  if (p.wishlist) return p.wishlist
-  const cat = getCategory(p.categories.find((c) => c !== 'newborn') ?? p.categories[0])
+type Wish = Card & { info: WishlistPresentation }
+
+/** By the variant that a tap on «add to cart» would take. */
+function wishOf(p: ProductDto): Wish | null {
+  const v = firstToBuy(p) ?? p.variants[0]
+  if (!v) return null
+  const card = variantCard(p, v)
+  const fabric = p.attributes.find((a) => a.group === 'FABRIC')
   return {
-    typeLabel: cat?.name ?? p.caption,
-    stockLabel: p.inStock ? 'موجود در انبار' : 'ناموجود',
-    detailLine: `رنگ: ${p.colors[0]?.name ?? '—'} | سایز: ${p.sizeOptions[0] ?? 'تک‌سایز'}`,
-    badge: p.discount ? { label: `${formatPercent(p.discount)} تخفیف`, style: 'discount' } : p.isNew ? { label: 'جدید', style: 'collection' } : undefined,
-    material: p.fabric ? { label: FABRIC_BADGE[p.fabric], icon: 'leaf' } : undefined,
+    ...card,
+    info: {
+      typeLabel: p.path.at(-1)?.name ?? card.caption,
+      stockLabel: card.inStock ? 'موجود در انبار' : 'ناموجود',
+      detailLine: `رنگ: ${p.colors.find((c) => c.code === v.color)?.name ?? '—'} | سایز: ${v.size}`,
+      badge: card.discount ? { label: `${formatPercent(card.discount)} تخفیف`, style: 'discount' } : undefined,
+      material: fabric ? { label: FABRIC_BADGE[fabric.code] ?? fabric.label, icon: 'leaf' } : undefined,
+    },
   }
 }
 
-function WishlistCard({ product }: { product: Product }) {
-  const { removeWish, addToCart } = useShop()
-  const info = presentation(product)
+/** One question for each address. null: this product is not in the shop at the moment. */
+function useWishes(slugs: string[]) {
+  const [known, setKnown] = useState<Record<string, Wish | null>>({})
+  const [failed, setFailed] = useState(false)
+  const [turn, setTurn] = useState(0)
+  const missing = slugs.filter((s) => !(s in known)).join(' ')
+  useEffect(() => {
+    if (!missing) return
+    const stop = new AbortController()
+    Promise.all(
+      missing.split(' ').map((slug) =>
+        api<ProductDto>(`/products/${encodeURIComponent(slug)}`, stop.signal).then(
+          (p) => [slug, wishOf(p)] as const,
+          (e: ApiError) => {
+            if (e.status !== 404) throw e
+            return [slug, null] as const
+          },
+        ),
+      ),
+    ).then(
+      (found) => !stop.signal.aborted && setKnown((k) => ({ ...k, ...Object.fromEntries(found) })),
+      () => !stop.signal.aborted && setFailed(true),
+    )
+    return () => stop.abort()
+  }, [missing, turn])
+  return { known, waiting: missing !== '', failed: failed && missing !== '', retry: () => { setFailed(false); setTurn((n) => n + 1) } }
+}
+
+function WishlistCard({ product }: { product: Wish }) {
+  const { removeWish, quickAdd } = useShop()
+  const { info } = product
   const href = `/product/${product.slug}`
   return (
     <article className="wishlist-item group flex flex-col justify-between bg-surface-ivory rounded-xl sm:rounded-2xl p-2 sm:p-space-sm shadow-[0_2px_14px_rgba(56,37,30,0.04)] hover:shadow-[0_12px_30px_rgba(56,37,30,0.09)] hover:-translate-y-1 transition-all duration-300 border border-border-subtle">
       <div className="flex flex-col">
         <div className="relative w-full aspect-[4/5] rounded-lg sm:rounded-xl overflow-hidden bg-surface-sand mb-2 sm:mb-space-sm">
           <Link to={href} className="block w-full h-full">
-            <img alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out" src={product.image} loading="lazy" />
+            <img alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out" src={product.image} srcSet={product.srcSet} sizes="(min-width: 1024px) 25vw, 50vw" loading="lazy" />
           </Link>
           <div className="absolute inset-x-1 sm:inset-x-space-xs top-1 sm:top-space-xs flex items-center justify-between z-10 pointer-events-none">
             {info.badge ? (
@@ -125,7 +162,7 @@ function WishlistCard({ product }: { product: Product }) {
           className="w-full py-1.5 sm:py-2.5 px-2 sm:px-space-md rounded-lg sm:rounded-full bg-accent-terracotta hover:bg-accent-terracotta-deep text-surface-ivory font-semibold text-[11px] sm:text-label-md text-center transition-all duration-200 flex items-center justify-center gap-1 shadow-sm hover:shadow active:scale-98 disabled:opacity-60"
           type="button"
           disabled={!product.inStock}
-          onClick={() => addToCart(product.slug)}
+          onClick={() => quickAdd(product.slug)}
         >
           <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" viewBox="0 0 24 24">
             <path d={BAG}></path>
@@ -154,18 +191,21 @@ function WishlistCard({ product }: { product: Product }) {
 
 /** «/wishlist» — ui/_1 (standalone page, not part of the account sidebar). */
 export function WishlistPage() {
-  const { wishlist } = useShop()
+  const { wishlist, removeWish } = useShop()
+  const { known, waiting, failed, retry } = useWishes(wishlist)
   const [filter, setFilter] = useState<FilterId>('all')
   const [sort, setSort] = useState<SortId>('newest')
 
   const items = useMemo(() => {
-    const list = wishlist.map(getProduct).filter((p): p is Product => Boolean(p))
+    const list = wishlist.flatMap((slug) => known[slug] ?? [])
     const filtered = list.filter((p) => (filter === 'in-stock' ? p.inStock : filter === 'discounted' ? Boolean(p.discount) : true))
     if (sort === 'discount') return [...filtered].sort((a, b) => (b.discount ?? 0) - (a.discount ?? 0))
     if (sort === 'price-asc') return [...filtered].sort((a, b) => a.price - b.price)
-    if (sort === 'popular') return [...filtered].sort((a, b) => b.rating - a.rating)
+    if (sort === 'popular') return [...filtered].sort((a, b) => (demoRating(b.slug)?.rating ?? 0) - (demoRating(a.slug)?.rating ?? 0))
     return filtered
-  }, [wishlist, filter, sort])
+  }, [wishlist, known, filter, sort])
+
+  const gone = wishlist.filter((slug) => known[slug] === null)
 
   const pill = (id: FilterId, label: string) => (
     <button
@@ -233,7 +273,22 @@ export function WishlistPage() {
             </div>
           )}
 
-          {items.length > 0 ? (
+          {gone.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-space-lg px-4 py-3 rounded-2xl bg-surface-ivory border border-border-warm text-body-sm text-text-cocoa">
+              <span>{toFa(gone.length)} محصول از این لیست فعلاً در فروشگاه نیست.</span>
+              <button className="text-accent-terracotta font-semibold hover:underline" type="button" onClick={() => gone.forEach(removeWish)}>
+                حذف از لیست
+              </button>
+            </div>
+          )}
+
+          {failed ? (
+            <ServerAway retry={retry} />
+          ) : waiting && items.length === 0 ? (
+            <div aria-busy="true" className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-space-lg">
+              <CardsWaiting n={Math.min(wishlist.length, 8)} className="aspect-[4/7]" />
+            </div>
+          ) : items.length > 0 ? (
             <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-space-lg transition-all duration-500">
               {items.map((p) => (
                 <WishlistCard key={p.slug} product={p} />

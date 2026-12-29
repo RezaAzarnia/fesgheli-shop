@@ -71,7 +71,8 @@ async function run(suites, { hardLimitMs = 120000, stepTimeoutMs = 15000 } = {})
       page.setDefaultTimeout(5000)
       page.setDefaultNavigationTimeout(10000)
       const consoleErrors = []
-      page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()))
+      // The browser itself reports every 404 and every cut connection. A suite that causes them allows that one message and nothing else.
+      page.on('console', (m) => m.type() === 'error' && !(suite.expectsRefusals && /Failed to load resource/.test(m.text())) && consoleErrors.push(m.text()))
       page.on('pageerror', (e) => consoleErrors.push(String(e)))
       const t = makeHelpers(page)
       let aborted = false
@@ -125,6 +126,8 @@ function makeHelpers(page) {
         throw new AssertionFailed(msg ?? `expected visible: ${sel}`)
       })
     },
+    /** The goods on the page are those of the latest question, not the ones before it. */
+    settled: () => page.locator('#shop-results [aria-busy="false"]').waitFor({ timeout: 6000 }),
     badge: (title) => page.locator(`header a[title="${title}"] span.absolute`).textContent({ timeout: 1500 }).catch(() => null),
     num: (s) => Number(String(s).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[^\d]/g, '')),
   }
