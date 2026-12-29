@@ -1,0 +1,17 @@
+
+> fesgholi-front@0.0.0 lint
+> oxlint
+
+Found 0 warnings and 0 errors.
+Finished in 353ms on 77 files with 116 rules using 2 threads.
+
+> fesgholi-front@0.0.0 prebuild
+> node scripts/gen-icons.mjs
+
+icons: 90 written
+
+> fesgholi-front@0.0.0 build
+> tsc -b && vite build
+
+src/components/common/shopPoints.ts(5,16): error TS2322: Type '"content_cut"' is not assignable to type '"home" | "close" | "error" | "search" | "sort" | "map" | "menu" | "badge" | "add" | "add_location_alt" | "alternate_email" | "arrow_back" | "arrow_forward" | "arrow_left" | "arrow_left_alt" | ... 74 more ... | "zoom_in"'.
+src/components/common/shopPoints.ts(5,58): error TS2322: Type '"lock_reset"' is not assignable to type '"home" | "close" | "error" | "search" | "sort" | "map" | "menu" | "badge" | "add" | "add_location_alt" | "alternate_email" | "arrow_back" | "arrow_forward" | "arrow_left" | "arrow_left_alt" | ... 74 more ... | "zoom_in"'.
