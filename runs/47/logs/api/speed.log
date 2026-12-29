@@ -1,0 +1,47 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/home/runner/work/fesgheli-shop/fesgheli-shop/apps/api[39m
+
+all search texts: 964 ms
+questions to the database: 7.4 for each answer; busiest moment: 6 of 6 connections of the shop, 0 of the others; memory: 394 MB before, at most 664 MB; processor of this process: 0.5 cores
+first page: half 113 ms, 95 % 165 ms, 99 % 208 ms, slowest 236 ms
+next page: half 116 ms, 95 % 171 ms, 99 % 206 ms, slowest 234 ms
+first page with all counts: half 117 ms, 95 % 178 ms, 99 % 199 ms, slowest 234 ms
+every customer another wide question, with all counts: half 120 ms, 95 % 175 ms, 99 % 195 ms, slowest 232 ms
+search: half 115 ms, 95 % 192 ms, 99 % 219 ms, slowest 310 ms
+search that finds nothing: half 81 ms, 95 % 134 ms, 99 % 171 ms, slowest 223 ms
+search with all counts: half 155 ms, 95 % 218 ms, 99 % 262 ms, slowest 299 ms
+colour, size, price, stock: half 91 ms, 95 % 135 ms, 99 % 164 ms, slowest 223 ms
+many filters with all counts: half 149 ms, 95 % 206 ms, 99 % 246 ms, slowest 277 ms
+one product: half 63 ms, 95 % 112 ms, 99 % 159 ms, slowest 202 ms
+related goods: half 66 ms, 95 % 108 ms, 99 % 144 ms, slowest 196 ms
+categories: half 72 ms, 95 % 112 ms, 99 % 143 ms, slowest 190 ms
+all 3840 answers: half 104 ms, 95 % 180 ms, 99 % 215 ms, slowest 310 ms
+without the categories, as before they were added: half 108 ms, 95 % 182 ms, 99 % 218 ms, slowest 310 ms
+1 address(es) with 120 at once: done after 1628 ms; the other 331 answers: half 16 ms, 95 % 668 ms, slowest 842 ms
+ [31m❯[39m test/speed/catalogue.test.ts [2m([22m[2m3 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 81734[2mms[22m[39m
+   [32m✓[39m writes the search text of 5,000 products in a few seconds[32m 2[2mms[22m[39m
+   [33m[2m✓[22m[39m answers 95 % of all questions in less than 200 ms[33m 53931[2mms[22m[39m
+[31m   [31m×[31m customers hardly notice one address that spends its 120 questions at once[39m[33m 20046[2mms[22m[39m
+counts in memory, 5000 products: 0.74 MB, half of the counts in 2.0 ms
+counts in memory, 50000 products: 7.35 MB, half of the counts in 12.1 ms
+ [32m✓[39m test/speed/counts.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 974[2mms[22m[39m
+   [32m✓[39m size [2m(2)[22m
+     [33m[2m✓[22m[39m 50000 products: memory in a fixed measure for each variant, counted in a few milliseconds[33m 769[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m test/speed/catalogue.test.ts[2m > [22mcustomers hardly notice one address that spends its 120 questions at once
+[31m[1mAssertionError[22m: expected 668 to be less than 400[39m
+[36m [2m❯[22m test/speed/catalogue.test.ts:[2m88:20[22m[39m
+
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m4 passed[39m[22m[90m (5)[39m
+[2m   Start at [22m 20:51:21
+[2m   Duration [22m 85.10s[2m (tests 98%, import 1%, transform 1%)[22m
+
+
+::error file=/home/runner/work/fesgheli-shop/fesgheli-shop/apps/api/test/speed/catalogue.test.ts,title=test/speed/catalogue.test.ts > customers hardly notice one address that spends its 120 questions at once,line=88,column=20::AssertionError: expected 668 to be less than 400%0A ❯ test/speed/catalogue.test.ts:88:20%0A%0A

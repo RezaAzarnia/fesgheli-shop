@@ -1,0 +1,128 @@
+PASS planted faults are found
+running 121 rules from 116 configs
+Rules:
+<SKIPPED DATA (too many entries; use --max-log-list-entries)>
+               
+               
+┌─────────────┐
+│ Scan Status │
+└─────────────┘
+  Scanning 290 files tracked by git with 121 Code rules:
+                                                                                                                        
+  Language      Rules   Files          Origin   Rules                                                                   
+ ─────────────────────────────        ────────────────                                                                  
+  <multilang>      36     290          Custom     121                                                                   
+  ts               74     227                                                                                           
+  js               68       9                                                                                           
+  yaml              1       2                                                                                           
+                                                                                                                        
+SCA findings adjustment: No SCA rules to adjust
+
+========================================
+Files skipped:
+========================================
+
+  Always skipped by Semgrep:
+
+   • <none>
+
+  Skipped by .gitignore:
+  (Disable by passing --no-git-ignore)
+
+   • <all files not listed by `git ls-files` were skipped>
+
+  Skipped by .semgrepignore:
+  - https://semgrep.dev/docs/ignoring-files-folders-code/#understand-semgrep-defaults
+
+   • apps/admin/test/audit-names.test.ts
+   • apps/admin/test/format.test.ts
+   • apps/admin/test/product-form.test.ts
+   • apps/api/test/auth/access.test.ts
+   • apps/api/test/auth/catalog.test.ts
+   • apps/api/test/auth/customer.test.ts
+   • apps/api/test/auth/dashboard.test.ts
+   • apps/api/test/auth/database.test.ts
+   • apps/api/test/auth/excel.test.ts
+   • apps/api/test/auth/inventory.test.ts
+   • apps/api/test/auth/media.test.ts
+   • apps/api/test/auth/products.test.ts
+   • apps/api/test/auth/shop-counts.test.ts
+   • apps/api/test/auth/shop-texts.test.ts
+   • apps/api/test/auth/shop.test.ts
+   • apps/api/test/auth/sms-abuse.test.ts
+   • apps/api/test/auth/staff.test.ts
+   • apps/api/test/gate/fails.test.ts
+   • apps/api/test/gate/vitest.config.ts
+   • apps/api/test/helpers/app.ts
+   • apps/api/test/helpers/auth.ts
+   • apps/api/test/helpers/crashing-worker.mjs
+   • apps/api/test/helpers/env.ts
+   • apps/api/test/helpers/jobs.ts
+   • apps/api/test/helpers/lab.module.ts
+   • apps/api/test/helpers/one-run.ts
+   • apps/api/test/integration/database.test.ts
+   • apps/api/test/integration/http.test.ts
+   • apps/api/test/integration/startup.test.ts
+   • apps/api/test/jobs/failure.test.ts
+   • apps/api/test/jobs/jobs.test.ts
+   • apps/api/test/redis/contract.test.ts
+   • apps/api/test/redis/probe.mjs
+   • apps/api/test/schema-drift.mjs
+   • apps/api/test/security/http.test.ts
+   • apps/api/test/security/limits.test.ts
+   • apps/api/test/security/proxy.test.ts
+   • apps/api/test/speed/catalogue.test.ts
+   • apps/api/test/speed/counts.test.ts
+   • apps/api/test/speed/vitest.config.ts
+   • apps/api/test/storefront-goods.mjs
+   • apps/api/test/storefront-texts.mjs
+   • apps/api/test/unit/auth.test.ts
+   • apps/api/test/unit/env.test.ts
+   • apps/api/test/unit/ip.test.ts
+   • apps/api/test/unit/logger.test.ts
+   • apps/api/test/unit/modules.test.ts
+   • apps/api/test/unit/otp-give-back.test.ts
+   • apps/api/test/unit/permission-matrix.test.ts
+   • apps/api/test/unit/persian.test.ts
+   • apps/api/test/unit/proof.test.ts
+   • apps/api/test/unit/redact.test.ts
+   • apps/api/test/unit/sms.test.ts
+   • apps/api/test/unit/workbook.test.ts
+
+  Skipped by --include patterns:
+
+   • <none>
+
+  Skipped by --exclude patterns:
+
+   • <none>
+
+  Files that couldn't be accessed:
+
+   • <none>
+
+  Skipped by limiting to files smaller than 1000000 bytes:
+  (Adjust with the --max-target-bytes flag)
+
+   • <none>
+
+  Partially analyzed due to parsing or internal Semgrep errors
+
+   • <none>
+
+                
+                
+┌──────────────┐
+│ Scan Summary │
+└──────────────┘
+✅ Scan completed successfully.
+ • Findings: 0 (0 blocking)
+ • Rules run: 111
+ • Targets scanned: 290
+ • Parsed lines: ~100.0%
+ • Scan skipped: 
+   ◦ Files matching .semgrepignore patterns: 54
+ • Scan was limited to files tracked by git
+Ran 111 rules on 290 files: 0 findings.
+Not sending pseudonymous metrics since metrics are configured to OFF, registry usage is False, and login status is False
+rules of commit bcee624f7732fd29d7fea9a3256a4aa9d3a9bbe3
