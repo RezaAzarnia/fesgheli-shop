@@ -7,7 +7,8 @@
 | Start everything | `D:\fesgheli-dev\scripts\start.cmd` |
 | Stop, restart | `stop.cmd`, `restart.cmd` in the same folder |
 | What runs, is it healthy | `status.cmd`, `health.cmd` |
-| All tests | `test.cmd`; with the storefront: `test.cmd -Frontend` |
+| All tests | `test.cmd`; with the storefront and the panel: `test.cmd -Frontend` |
+| Account of the owner | `owner.cmd`: asks for e-mail and name, then opens the page that sets the password. Password or phone lost: `owner.cmd -Reset` |
 | The shop with the 35 sample goods | `reset-test-db`, then `$env:FESGHELI_TEST_ENV='D:\fesgheli-dev\config\api.test.env'; node front/e2e/with-api.mjs --stay`: http://127.0.0.1:3112 until Ctrl+C. It uses the test database; the shop on 3102 shows only goods that were really published |
 | Backup, restore | `backup.cmd` (encrypted); `restore.cmd` restores the newest one into a **separate** database. Copies elsewhere, the key, cleaning up: [BACKUP_AND_DISASTER_RECOVERY.md](BACKUP_AND_DISASTER_RECOVERY.md) |
 | Copy of the backup key | `backup-key.cmd -File <path on a USB disk>`. **Do this once**, or a lost PC means lost backups |
@@ -15,7 +16,7 @@
 | Which settings exist | `settings.cmd`: names only. **Never print the files in `config` themselves**, not even filtered: on 2026-12-27 a filter for `NAME=value` let the password in `garnet.conf`, a JSON file, through |
 | Self-test of all commands | `powershell -ExecutionPolicy Bypass -File infra\windows\test-environment.ps1`, in an environment of its own under `D:\fesgheli-dev\selftest`. With `-ApiTests`: the test suites there. One runs at a time on this PC: a second one says so and waits. Every command, its time and its answer are in `commands.log` of the run |
 | Runs left behind | The same script with `-List`, then `-Remove <run id>`. A failed run is kept as evidence |
-| One service only | add `-Only postgres`, `redis`, `api`, `worker`, `storefront` or `infra` |
+| One service only | add `-Only postgres`, `redis`, `api`, `worker`, `storefront`, `admin` or `infra` |
 
 `restore.cmd -File <backup> -IntoDev` replaces the development database. Stop the API first. It takes a backup and keeps the old database under another name.
 First setup, or after a clean clone: `powershell -ExecutionPolicy Bypass -File infra\windows\fesgheli.ps1 setup`. It is safe to repeat.
@@ -26,7 +27,7 @@ First setup, or after a clean clone: `powershell -ExecutionPolicy Bypass -File i
 | Garnet (Redis protocol) | `127.0.0.1:6381` |
 | API; Swagger in development | http://127.0.0.1:3100, `/docs` |
 | Worker (background jobs) | no port; `status` and `health` show it |
-| Admin, from Phase 5 | 3101 |
+| Panel | http://localhost:3101. Write `localhost`, not the number: only there does a browser keep the sign-in without TLS |
 | Storefront | http://127.0.0.1:3102 |
 
 If a port is taken, the script refuses and names the process; it never stops it. Change the number in `D:\fesgheli-dev\config\ports.json` and run `setup` again.
@@ -53,7 +54,7 @@ Fingerprints: `D:\fesgheli-dev\downloads\SHA256SUMS`. PostgreSQL and Garnet limi
 In `apps/api`: `npm run lint`, `typecheck`, `build`, `test`, `openapi` (rewrites `openapi.json`), `probe:redis` (which Redis commands the running server supports; Garnet lacks some).
 Tests use only `fesgheli_test`, with a role that cannot open the development database.
 
-**Signing in locally.** `SMS_PROVIDER=sandbox` sends nothing: codes are written to `D:\fesgheli-dev\config\sms-sandbox.log`. First owner: `node --env-file=D:\fesgheli-dev\config\api.dev.env dist/staff/create-owner-cli.js --email you@example.com --name "Your Name"` in `apps/api`. The configuration refuses the sandbox in production.
+**Signing in locally.** `SMS_PROVIDER=sandbox` sends nothing: codes are written to `D:\fesgheli-dev\config\sms-sandbox.log`. First owner: `owner.cmd`. The configuration refuses the sandbox in production.
 
 **The sample goods.** Only on request, and only as drafts: `node scripts/storefront-products.mjs > products.json` in the repository, then in `apps/api` `node --env-file=D:\fesgheli-dev\config\api.dev.env dist/products/import-cli.js --file <products.json> --pictures ..\..\front\public\assets\images\products`. Needs the starter data (`dist/catalog/starter-cli.js`) and a running worker for the pictures. A second run changes nothing.
 **Starter data.** Categories, colours, sizes and attributes for an empty shop, once: `node --env-file=D:\fesgheli-dev\config\api.dev.env dist/catalog/starter-cli.js` in `apps/api`. A second run changes nothing.

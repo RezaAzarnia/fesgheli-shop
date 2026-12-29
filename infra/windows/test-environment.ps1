@@ -54,7 +54,7 @@ $others = Others
 # What a self-test must never change: backups, settings and running services of the development environment.
 function DevState {
   $f = foreach ($d in 'backups','config') { if (Test-Path (Join-Path $Dev $d)) { Get-ChildItem -LiteralPath (Join-Path $Dev $d) -Recurse -File | Where-Object Name -ne 'sms-sandbox.log' | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" } } }
-  $p = foreach ($x in 'postgres\data\postmaster.pid','redis\garnet.pid','logs\api.pid','logs\worker.pid','logs\storefront.pid') { $y = Join-Path $Dev $x; if (Test-Path $y) { "$x=$(([IO.File]::ReadAllLines($y))[0])" } }
+  $p = foreach ($x in 'postgres\data\postmaster.pid','redis\garnet.pid','logs\api.pid','logs\worker.pid','logs\storefront.pid','logs\admin.pid') { $y = Join-Path $Dev $x; if (Test-Path $y) { "$x=$(([IO.File]::ReadAllLines($y))[0])" } }
   $k = Join-Path $env:LOCALAPPDATA 'Fesgheli'; $q = if (Test-Path $k) { Get-ChildItem -LiteralPath $k -Recurse -File | ForEach-Object { "$($_.FullName)|$($_.Length)|$($_.LastWriteTimeUtc.Ticks)" } }
   (@($f) + @($p) + @($q) | Sort-Object) -join "`n"
 }
@@ -86,6 +86,12 @@ Check 'the worker starts and registers' ($code -eq 0)
 Check 'start' ($code -eq 0 -and (Http '/health/ready') -eq 200)
 Check 'start again is harmless' ((Run start -Only api) -match 'already running' -and $code -eq 0)
 $h = Run health -Only infra; Check 'health of the infrastructure' ($code -eq 0)
+Run start -Only admin | Out-Null; Check 'the panel is built and reaches its own API' ($code -eq 0 -and (Invoke-WebRequest "http://127.0.0.1:$($Ports.admin)/api/v1/categories" -UseBasicParsing -TimeoutSec 6).StatusCode -eq 200)
+# The answers of a person, and no browser. The link itself must not be in the answer: it opens the shop to whoever has it.
+$env:FESGHELI_NO_BROWSER = '1'; $at = Get-Date; $w = [Diagnostics.Stopwatch]::StartNew()
+$o = "owner@selftest.example`nSelf Test`n" | & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Script owner | Out-String; $code = $LASTEXITCODE; Write-Command $at $w 'owner' $o
+Check 'owner makes the first account and does not show the link' ($code -eq 0 -and $o -match 'open in the browser' -and $o -notmatch 'setup#' -and (Sql 'fesgheli_dev' "SELECT count(*) FROM staff_users WHERE email = 'owner@selftest.example'") -eq '1')
+Run stop -Only storefront | Out-Null; Run stop -Only admin | Out-Null; Check 'the panel stops' ($code -eq 0)
 Check 'status names the running services' (([regex]::Matches((Run status), ' running ')).Count -ge 3)
 
 # failure and recovery while the API keeps running

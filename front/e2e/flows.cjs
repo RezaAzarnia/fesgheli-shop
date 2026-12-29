@@ -470,6 +470,15 @@ const suites = [
         await t.goto('/shop')
         await t.visible('[role=alert] >> text=ارتباط با فروشگاه برقرار نشد')
       }],
+      ['a server that asks for a moment gets it, once, and the visitor sees no failure', async (t, page) => {
+        await page.unroute('**/api/v1/**')
+        let refused = 0, since = 0 // everything asked within half a second is refused: the development server asks each question twice
+        await page.route('**/api/v1/products?**', (r) => { since ||= Date.now(); if (Date.now() - since > 500) return r.fallback(); refused++; return r.fulfill({ status: 429, headers: { 'Retry-After': '1' }, contentType: 'application/problem+json', body: '{}' }) })
+        await t.goto('/shop')
+        await t.visible('#shop-results h3')
+        t.expect(refused > 0 && (await page.locator('[role=alert]').count()) === 0, `${refused} refused, and a failure is shown`)
+        await page.unroute('**/api/v1/products?**')
+      }],
       ['a quick purchase that fails says so and adds nothing', async (t, page) => {
         await page.unroute('**/api/v1/**')
         await t.goto('/')

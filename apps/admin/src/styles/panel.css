@@ -62,3 +62,4 @@ a.sitem:hover,button.sitem:hover{background:rgba(255,255,255,.85);color:var(--in
 @media (max-width:760px){.who{display:none}.bar .find{width:42px}.mlogo .logo{margin:0}.fside,.xfoot{inset-block-end:12px}#view{padding-bottom:40px}#bulk{inset-block-end:16px}.points>div{grid-template-columns:1fr}.keybox{grid-template-columns:1fr;justify-items:center}.keybox>div{width:100%}.strip.even{display:flex}.tool select.inp{max-width:none;flex:1}.head h1{line-height:1.7}}
 fieldset.card{padding:22px 24px;gap:15px;min-inline-size:0}.spec{display:grid;grid-template-columns:1fr 2fr auto;gap:8px;align-items:center}
 .vtools{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:end}.vtools>.fld{flex:1 1 150px}
+@media (max-height:820px){.sitem{height:39px}.ssub a{height:31px}}

@@ -1,12 +1,12 @@
 # Fesgheli local development environment for Windows. No admin rights, no services, no PATH changes.
-# Usage: fesgheli.ps1 <setup|start|stop|restart|status|health|backup|restore|backup-key|settings|rotate-redis|test|reset-test-db> [options]
+# Usage: fesgheli.ps1 <setup|start|stop|restart|status|health|backup|restore|backup-key|settings|rotate-redis|owner|test|reset-test-db> [options]
 # Runtime lives in D:\fesgheli-dev (override: FESGHELI_DEV_ROOT). This file is ASCII only: Windows PowerShell 5.1.
 #
 # Safety rule: a process is touched only if its executable AND command line prove that it belongs to Fesgheli.
 # Nothing here ever stops processes by name.
 param(
-  [Parameter(Position = 0)][ValidateSet('setup','start','stop','restart','status','health','backup','restore','backup-key','settings','rotate-redis','test','reset-test-db')][string]$Command = 'status',
-  [ValidateSet('all','infra','postgres','redis','api','worker','storefront')][string]$Only = 'all',
+  [Parameter(Position = 0)][ValidateSet('setup','start','stop','restart','status','health','backup','restore','backup-key','settings','rotate-redis','owner','test','reset-test-db')][string]$Command = 'status',
+  [ValidateSet('all','infra','postgres','redis','api','worker','storefront','admin')][string]$Only = 'all',
   [string]$File,          # restore: backup to use (default: newest). backup-key: where to write the copy of the key
   [string]$KeyFile,       # restore: use this copy of the key, for example on a new PC
   [string]$CopyTo,        # backup: also copy it to this folder, such as a USB disk
@@ -14,13 +14,14 @@ param(
   [switch]$Unsigned,      # restore: accept a file from before the encryption, .dump with .sha256. Anyone can make such a file
   [switch]$IntoDev,       # restore: replace the development database (a safety backup is taken first)
   [switch]$WithoutPictures, # restore -IntoDev: also when no pictures lie beside the backup. Those that only newer goods use are then deleted a day later
-  [switch]$Frontend,      # test: also run the storefront suites
+  [switch]$Reset,         # owner: the owner lost the password and the codes. Everything open is signed out
+  [switch]$Frontend,      # test: also run the suites of the storefront and the panel
   [switch]$Prune          # backup: afterwards remove automatic backups beyond the newest 14. Nothing is removed without it
 )
 $ErrorActionPreference = 'Stop'
 $Root = if ($env:FESGHELI_DEV_ROOT) { $env:FESGHELI_DEV_ROOT } else { 'D:\fesgheli-dev' }
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$Api = Join-Path $Repo 'apps\api'; $Front = Join-Path $Repo 'front'
+$Api = Join-Path $Repo 'apps\api'; $Front = Join-Path $Repo 'front'; $Admin = Join-Path $Repo 'apps\admin'
 $Age = Join-Path $Root 'tools\age\age.exe'; $BackupTool = Join-Path $Repo 'infra\backup\backup.mjs'
 $Cfg = Join-Path $Root 'config'; $PgBin = Join-Path $Root 'postgres\bin'; $PgData = Join-Path $Root 'postgres\data'
 $RedisExe = Join-Path $Root 'redis\bin\GarnetServer.exe'
@@ -89,8 +90,8 @@ function Get-Owned([int]$id, [string]$exeUnder, [string]$cmdContains) {
 }
 function Read-Pid($path) { if (Test-Path $path) { $n = 0; if ([int]::TryParse(([IO.File]::ReadAllLines($path) | Select-Object -First 1), [ref]$n)) { return $n } }; 0 }
 $NodeExe = (Get-Command node.exe).Source
-$PidOf = @{ redis = (Join-Path $Root 'redis\garnet.pid'); api = (Join-Path $Root 'logs\api.pid'); worker = (Join-Path $Root 'logs\worker.pid'); storefront = (Join-Path $Root 'logs\storefront.pid') }
-$ViteJs = Join-Path $Front 'node_modules\vite\bin\vite.js'; $ApiJs = Join-Path $Api 'dist\main.js'; $WorkerJs = Join-Path $Api 'dist\worker.js'
+$PidOf = @{ redis = (Join-Path $Root 'redis\garnet.pid'); api = (Join-Path $Root 'logs\api.pid'); worker = (Join-Path $Root 'logs\worker.pid'); storefront = (Join-Path $Root 'logs\storefront.pid'); admin = (Join-Path $Root 'logs\admin.pid') }
+$ViteJs = Join-Path $Front 'node_modules\vite\bin\vite.js'; $AdminVite = Join-Path $Admin 'node_modules\vite\bin\vite.js'; $ApiJs = Join-Path $Api 'dist\main.js'; $WorkerJs = Join-Path $Api 'dist\worker.js'
 function Get-Svc($n) {
   switch ($n) {
     'postgres'   { Get-Owned (Read-Pid (Join-Path $PgData 'postmaster.pid')) $PgBin $PgData }
@@ -98,6 +99,7 @@ function Get-Svc($n) {
     'api'        { Get-Owned (Read-Pid $PidOf.api) $NodeExe "$Cfg\api.dev.env`" `"$ApiJs" }   # the settings file tells two environments of one repository apart
     'worker'     { Get-Owned (Read-Pid $PidOf.worker) $NodeExe "$Cfg\api.dev.env`" `"$WorkerJs" }
     'storefront' { Get-Owned (Read-Pid $PidOf.storefront) $NodeExe "$ViteJs`" --host 127.0.0.1 --port $($Ports.storefront) " }
+    'admin'      { Get-Owned (Read-Pid $PidOf.admin) $NodeExe "$AdminVite`" preview --port $($Ports.admin) " }
   }
 }
 # Get-NetTCPConnection takes about 3 s per call, so it is used only to name the owner of a taken port.
@@ -320,7 +322,7 @@ host all              all                                              ::/0     
   $dbs = (Invoke-Sql 'postgres' 'SELECT datname FROM pg_database') -split "`r?`n"
   foreach ($w in 'dev','test') { if ($dbs -notcontains "fesgheli_$w") { New-Db "fesgheli_$w" "fesgheli_$w"; Say "created database fesgheli_$w" } else { Grant-Db "fesgheli_$w" "fesgheli_$w"; Add-JobSchema "fesgheli_$w" "fesgheli_$w" } }
 
-  foreach ($n in 'setup','start','stop','restart','status','health','backup','restore','backup-key','settings','rotate-redis','test') {
+  foreach ($n in 'setup','start','stop','restart','status','health','backup','restore','backup-key','settings','rotate-redis','owner','test') {
     [IO.File]::WriteAllText((Join-Path $Root "scripts\$n.cmd"), "@echo off`r`nrem generated by fesgheli.ps1 setup`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\fesgheli.ps1`" $n %*`r`n", $Utf8)
   }
   Start-Svc 'redis'
@@ -366,6 +368,16 @@ function Start-Svc($n) {
       [IO.File]::WriteAllText($PidOf.storefront, "$($p.Id)", $Utf8)
       Wait-Ready $p { (Get-Http "http://127.0.0.1:$($Ports.storefront)/").Code -eq 200 } 30 'the storefront' "$Root\logs\storefront.err.log"
     }
+    # --bypass-lock: Vite allows one preview of a project; here each environment has its own folder and its own port, which --strictPort holds.
+    'admin' {   # built anew at every start, in the folder of this environment, and given out with the same rules for the browser as on a server
+      if (-not (Test-Path $AdminVite)) { Die 'the packages of the panel are missing. Run: npm --prefix apps/admin ci' }
+      $dist = Join-Path $Root 'cache\admin'
+      $b = Invoke-Native $NodeExe @($AdminVite,'build','--outDir',$dist,'--emptyOutDir','--logLevel','warn') @{} $Admin -Capture
+      if ($b.Code) { Die "the panel could not be built: $($b.Err)" }
+      $p = Start-Detached $NodeExe "`"$AdminVite`" preview --port $($Ports.admin) --strictPort --bypass-lock --outDir `"$dist`"" $Admin @{ API_URL = "http://127.0.0.1:$($Ports.api)" } "$Root\logs\admin"
+      [IO.File]::WriteAllText($PidOf.admin, "$($p.Id)", $Utf8)
+      Wait-Ready $p { (Get-Http "http://127.0.0.1:$($Ports.admin)/").Code -eq 200 } 30 'the panel' "$Root\logs\admin.err.log"
+    }
   }
   Say "$n started$(if ($Ports.$n) { " on 127.0.0.1:$($Ports.$n)" })"
 }
@@ -385,7 +397,7 @@ function Stop-Svc($n) {
   }
   Say "$n stopped"
 }
-function Get-Names { switch ($Only) { 'all' { 'postgres','redis','api','worker','storefront' } 'infra' { 'postgres','redis' } default { $Only } } }
+function Get-Names { switch ($Only) { 'all' { 'postgres','redis','api','worker','storefront','admin' } 'infra' { 'postgres','redis' } default { $Only } } }
 
 # ---- status / health ----
 function Get-Http($url) {
@@ -393,12 +405,11 @@ function Get-Http($url) {
   catch { $c = 0; if ($_.Exception.Response) { $c = [int]$_.Exception.Response.StatusCode }; [pscustomobject]@{ Code = $c; Body = '' } }
 }
 function Do-Status {
-  foreach ($n in 'postgres','redis','api','worker','storefront') {
+  foreach ($n in 'postgres','redis','api','worker','storefront','admin') {
     $p = Get-Svc $n; $l = @(if ($Ports.$n) { Get-Addresses $Ports.$n })
     $state = if ($p) { "running  pid $($p.ProcessId)  $([math]::Round($p.WorkingSetSize/1MB)) MB  $(if ($Ports.$n) { "listens on $($l -join ',')" })" } elseif ($l) { "stopped  (port taken by process $(Get-PortOwner $Ports.$n), not ours)" } else { 'stopped' }
     Say ('{0,-11}{1,-6}{2}' -f $n, $Ports.$n, $state)
   }
-  Say ('{0,-11}{1,-6}{2}' -f 'admin', $Ports.admin, 'reserved for Phase 5')
 }
 function Do-Health {
   $bad = 0
@@ -414,9 +425,10 @@ function Do-Health {
     & $check 'api ready' ((Get-Http "http://127.0.0.1:$($Ports.api)/health/ready").Code -eq 200) ''
     $w = Get-Svc 'worker'; & $check 'worker reports itself alive' ($r.Code -eq 0 -and $w -and (Test-Worker $w.ProcessId)) ''
     if ($r.Code -eq 0) { $d = Invoke-Sql 'fesgheli_dev' "SELECT count(*) FROM pgboss.job WHERE name='dead-letter' AND state < 'active'"; & $check 'no job has failed for good' ($d -eq '0') "waiting for a person: $d" }
+    & $check 'panel reaches the api' ((Get-Http "http://127.0.0.1:$($Ports.admin)/api/v1/categories").Code -eq 200) ''
     & $check 'storefront' ((Get-Http "http://127.0.0.1:$($Ports.storefront)/").Code -eq 200) ''
   }
-  foreach ($n in 'postgres','redis','api','storefront') { $l = @(Get-Addresses $Ports.$n | Where-Object { $_ -notin '127.0.0.1','::1' }); if ($l) { & $check "$n is local only" $false "listens on $($l[0])" } }
+  foreach ($n in 'postgres','redis','api','storefront','admin') { $l = @(Get-Addresses $Ports.$n | Where-Object { $_ -notin '127.0.0.1','::1' }); if ($l) { & $check "$n is local only" $false "listens on $($l[0])" } }
   if ($script:bad) { exit 1 }
 }
 
@@ -669,8 +681,24 @@ function Do-Test {
   if ($Frontend) {
     Reset-TestDb; $env:FESGHELI_TMP = Join-Path $Root 'tmp'   # the browser tests bring their own goods, API and storefront
     foreach ($s in 'lint','test:browser') { Say "== storefront $s"; & npm.cmd --prefix $Front run -s $s; if ($LASTEXITCODE) { $fail++; Say "FAILED: $s" } }
+    Reset-TestDb
+    foreach ($s in 'lint','build','test:unit','test:browser') { Say "== panel $s"; & npm.cmd --prefix $Admin run -s $s; if ($LASTEXITCODE) { $fail++; Say "FAILED: $s" } }
   }
   if ($fail) { Die "$fail step(s) failed" }; Say 'all tests passed'
+}
+
+# ---- the account of the owner ----
+# Asks in this window, and opens the link that sets the password in the browser. The link is not written anywhere: it works once, for 48 hours.
+function Do-Owner {
+  foreach ($n in 'postgres','redis','api','worker','storefront','admin') { Start-Svc $n }
+  $mail = (Read-Host 'E-mail').Trim(); $argv = @("--env-file=$Cfg\api.dev.env", (Join-Path $Api 'dist\staff\create-owner-cli.js'), '--email', $mail)
+  if ($Reset) { $argv += '--reset' } else { $argv += @('--name', (Read-Host 'Your name, as colleagues will see it').Trim()) }
+  $r = Invoke-Native $NodeExe $argv @{} $Api -Capture
+  if ($r.Code) { Die "no account was made: $(([string]$r.Err).Trim())" }
+  $link = $r.Out -split "`r?`n" | Where-Object { $_ -match '^http://localhost:\d+/setup#' } | Select-Object -First 1
+  if (-not $link) { Die 'the answer has no link for this PC. Run setup, then: owner -Reset' }
+  if (-not $env:FESGHELI_NO_BROWSER) { Start-Process $link }   # the self-test has nobody to look at it
+  Say "the page that sets your password is open in the browser. Close it before you are done, and only 'owner -Reset' makes a new one"
 }
 
 if ($Command -notin 'status','health','settings') { Enter-Lock }
@@ -686,6 +714,7 @@ switch ($Command) {
   'backup-key'    { Do-BackupKey }
   'settings'      { Do-Settings }
   'rotate-redis'  { Do-RotateRedis }
+  'owner'         { Do-Owner }
   'test'          { Do-Test }
   'reset-test-db' { Assert-NoTestRun; Build-Api; Reset-TestDb }
 }

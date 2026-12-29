@@ -22,7 +22,7 @@ select.inp{appearance:none;padding-inline-end:34px;background:#fff url("data:ima
 .inp:hover{border-color:#cdbfbf}.inp:focus{outline:0;border-color:var(--brand2);box-shadow:0 0 0 3px rgba(178,88,63,.16)}.inp::placeholder{color:#72666c}
 .inp.s{height:36px;border-radius:11px;font-size:13px}.inp.bad{border-color:var(--rose);background:#fff;color:inherit}.err{color:var(--rose);font-size:12.5px;font-weight:500}
 .unit{position:relative}.unit em{position:absolute;inset-inline-end:13px;inset-block-start:10px;font-style:normal;color:var(--ink2);font-size:12px;pointer-events:none}
-.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .ck{appearance:none;width:20px;height:20px;border-radius:7px;border:1.5px solid #bfb2b4;background:#fff;display:inline-grid;place-items:center;cursor:pointer;flex:none;margin:0;vertical-align:middle}
 .ck:checked,.ck:indeterminate{background:var(--brand);border-color:var(--brand)}
 .ck:checked::after{content:"";width:10px;height:5px;border:solid #fff;border-width:0 0 2px 2px;transform:rotate(-45deg) translate(1px,-1px)}.ck:indeterminate::after{content:"";width:9px;height:2px;background:#fff}

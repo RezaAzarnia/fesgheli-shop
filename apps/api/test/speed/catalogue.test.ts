@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { afterAll, beforeAll, expect, it } from 'vitest'
+import { parseEnv } from '../../src/config/env.js'
 import { renewAll } from '../../src/search/search-text.js'
 import { withDb } from '../helpers/app.js'
 import { World } from '../helpers/auth.js'
@@ -66,4 +67,23 @@ it('answers 95 % of all questions in less than 200 ms', async () => {
   const at = (list: number[], p: number) => Math.round([...list].sort((a, b) => a - b)[Math.floor(list.length * p)]!), show = (name: string, l: number[]) => process.stdout.write(`${name}: half ${at(l, 0.5)} ms, 95 % ${at(l, 0.95)} ms, 99 % ${at(l, 0.99)} ms, slowest ${at(l, 0.9999)} ms\n`)
   KINDS.forEach(([name], k) => show(name, times[k]!)); show(`all ${times.flat().length} answers`, times.flat()); show('without the categories, as before they were added', times.slice(0, -1).flat())
   expect(at(times.flat(), 0.95)).toBeLessThan(LIMIT_MS); for (const [k, [name]] of KINDS.entries()) expect(at(times[k]!, 0.95), name).toBeLessThan(2 * LIMIT_MS)
+})
+
+// One address that uses its whole budget of reading (SHOP_READS_PER_10_SECONDS), all at once and with the heaviest questions, while others shop:
+// a new visitor every 60 ms, about 16 questions a second. The number of the setting comes from here (docs/SECURITY_ARCHITECTURE.md, section 8).
+// A-07 is about ordinary days; during such an attack no more is promised than the end of a slow kind of question above.
+const BUDGETS = (process.env.BUDGETS ?? String(parseEnv({ ...process.env, MIGRATE_DATABASE_URL: undefined, SHOP_READS_PER_10_SECONDS: undefined }).SHOP_READS_PER_10_SECONDS)).split(',').map(Number), ATTACKERS = Number(process.env.ATTACKERS ?? 1)
+it.each(BUDGETS)('customers hardly notice one address that spends its %i questions at once', async (budget) => {
+  const shop = w.shop(), heavy = KINDS.map(([, q]) => q).filter((q) => q.includes('#')); let asked = 1_000_000
+  const get = async (q: string) => { const start = performance.now(), r = await shop.get(`/products?${q.replace('#', String(++asked))}`); if (r.status !== 200) throw new Error(`${r.status} ${r.text}`); return performance.now() - start }
+  const all: Promise<number>[] = []; let spent = 0
+  for (let round = 0; round < 2; round++) { // two windows one after the other: the end of one and the beginning of the next are the worst moment
+    const start = performance.now(); let left = budget * ATTACKERS
+    const flood = Promise.all(Array.from({ length: 50 }, async () => { while (left-- > 0) await get(heavy[left % heavy.length]!) })).then(() => { spent = Math.max(spent, performance.now() - start) })
+    while (performance.now() - start < 10_000) { const [, q] = KINDS[all.length % 4]!; all.push(get(q)); await new Promise((r) => setTimeout(r, 60)) }
+    await flood
+  }
+  const times = (await Promise.all(all)).sort((a, b) => a - b), at = (p: number) => Math.round(times[Math.floor(times.length * p)]!)
+  process.stdout.write(`${ATTACKERS} address(es) with ${budget} at once: done after ${Math.round(spent)} ms; the other ${times.length} answers: half ${at(0.5)} ms, 95 % ${at(0.95)} ms, slowest ${at(0.9999)} ms\n`)
+  expect(at(0.95)).toBeLessThan(2 * LIMIT_MS)
 })

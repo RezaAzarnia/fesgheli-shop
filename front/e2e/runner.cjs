@@ -82,9 +82,10 @@ async function run(suites, { hardLimitMs = 120000, stepTimeoutMs = 15000 } = {})
       page.setDefaultTimeout(5000)
       page.setDefaultNavigationTimeout(10000)
       const consoleErrors = []
+      let now = '' // the step and the moment: a message without them cannot be explained later
       // The browser itself reports every 404 and every cut connection. A suite that causes them allows that one message and nothing else.
-      page.on('console', (m) => m.type() === 'error' && !(suite.expectsRefusals && /Failed to load resource/.test(m.text())) && consoleErrors.push(m.text()))
-      page.on('pageerror', (e) => consoleErrors.push(String(e)))
+      page.on('console', (m) => m.type() === 'error' && !(suite.expectsRefusals && /Failed to load resource/.test(m.text())) && consoleErrors.push(`${now} ${new Date().toISOString().slice(14, 23)} at ${page.url()}: ${m.text()}`))
+      page.on('pageerror', (e) => consoleErrors.push(`${now}: ${e}`))
       const t = makeHelpers(page)
       let aborted = false
       log(`SUITE ${suite.name}`)
@@ -94,6 +95,7 @@ async function run(suites, { hardLimitMs = 120000, stepTimeoutMs = 15000 } = {})
           continue
         }
         const s0 = Date.now()
+        now = `«${name}»`
         log(`  → ${name}`)
         try {
           await withTimeout(Promise.resolve().then(() => fn(t, page)), stepTimeoutMs, name)

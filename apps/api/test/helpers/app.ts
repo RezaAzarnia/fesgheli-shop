@@ -10,7 +10,7 @@ import { parseEnv } from '../../src/config/env.js'
 export const testEnv = (over: Record<string, string> = {}) => {
   const { MIGRATE_DATABASE_URL: _drop, ...rest } = process.env
   // A prefix per app: parallel files must not share rate-limit counters.
-  return parseEnv({ ...rest, REDIS_KEY_PREFIX: `fes:test:${randomUUID().slice(0, 8)}:`, RATE_LIMIT_PER_MINUTE: '5000', LOG_LEVEL: 'info', ...over })
+  return parseEnv({ ...rest, REDIS_KEY_PREFIX: `fes:test:${randomUUID().slice(0, 8)}:`, RATE_LIMIT_PER_MINUTE: '5000', SHOP_READS_PER_10_SECONDS: '10000', LOG_LEVEL: 'info', ...over })
 }
 
 export function capture() {

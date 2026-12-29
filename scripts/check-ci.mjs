@@ -17,6 +17,7 @@ const REQUIRED = {
   'static-analysis': ['bash infra/semgrep/scan.sh 2>&1 | tee', '(node scripts/check-ci.mjs --self-test && node scripts/check-ci.mjs) 2>&1 | tee', 'rhysd/actionlint:', 'config --exit-code 1 --severity HIGH,CRITICAL'],
   api: ['(npm run build && npm run lint && npm run typecheck) 2>&1 | tee', '(npm run migrate && npm run migrate) 2>&1 | tee', 'run: npm run check:schema 2>&1 | tee', 'run: npm run probe:redis -- --strict 2>&1 | tee', 'run: npx vitest run --reporter=verbose 2>&1 | tee', "grep -E '^ *Tests .*(skipped|todo)'", 'run: bash infra/backup/check.sh 2>&1 | tee', 'run: npx vitest run --config test/speed/vitest.config.ts 2>&1 | tee', 'npm run openapi && git diff --exit-code openapi.json', '          npm audit --audit-level=high 2>&1 | tee'],
   storefront: ['(npm run lint && npm run build && npm audit --audit-level=high) 2>&1 | tee', '(npm ci --no-fund && npm run build && npm run migrate) 2>&1 | tee', 'run: npm run test:browser 2>&1 | tee'],
+  panel: ['(npm run lint && npm run build && npm run test:unit && npm audit --audit-level=high) 2>&1 | tee', '(npm ci --no-fund && npm run build && npm run migrate) 2>&1 | tee', 'run: npm run test:browser 2>&1 | tee'],
   docker: ['run: bash infra/docker/check.sh 2>&1 | tee', '--severity HIGH,CRITICAL --ignore-unfixed --exit-code 1'],
   'windows-scripts': ['-File infra/windows/test-run-scope.ps1 2>&1 | tee', 'exit $bad'],
 }
@@ -55,7 +56,7 @@ export function scriptProblems(name, source) {
 const CONDITIONS = {
   'always()': /uses: actions\/upload-artifact@/,
   "github.ref != 'refs/heads/master' && contains(github.event.head_commit.message, '[gate-proof]')": /name: Proof on request/,
-  "always() && github.event_name == 'push'": /needs: \[secrets, static-analysis, api, storefront, docker, windows-scripts\]/,
+  "always() && github.event_name == 'push'": /needs: \[secrets, static-analysis, api, storefront, panel, docker, windows-scripts\]/,
 }
 
 export function problems(source) {

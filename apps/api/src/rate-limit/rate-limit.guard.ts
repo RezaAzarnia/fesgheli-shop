@@ -44,14 +44,20 @@ export class RateLimitGuard implements CanActivate {
   }
 }
 
-/** Baseline for every path, including unknown ones, before the body is read. Browsing continues if Redis is down. */
-export function baselineLimit(limiter: RateLimiter, perMinute: number) {
+/** What every visitor reads and nobody signs in for. Written out: a new route has the small budget until it is added here. */
+const SHOP_READ = /^\/api\/v1\/(?:products|categories|collections|redirects|shop-texts)(?:\/|$)/i
+
+/**
+ * Baseline for every path, including unknown ones, before the body is read. Browsing continues if Redis is down.
+ * Reading the goods has a budget of its own, in a short window: nobody can spend a whole minute at once, and whoever is refused waits seconds.
+ */
+export function baselineLimit(limiter: RateLimiter, perMinute: number, readsPer10s: number) {
   const log = new Logger('RateLimit')
   let lastWarning = 0
   return async (req: Request, res: Response, next: NextFunction) => {
     if (req.path === '/health/live') return next()
     try {
-      const v = await limiter.consume('all', ipSubject(req.ip), perMinute, 60_000)
+      const v = (req.method === 'GET' || req.method === 'HEAD') && SHOP_READ.test(req.path) ? await limiter.consume('shop', ipSubject(req.ip), readsPer10s, 10_000) : await limiter.consume('all', ipSubject(req.ip), perMinute, 60_000)
       setHeaders(res, v)
       if (!v.allowed) return sendProblem(res, 429, 'RATE_LIMITED', 'Too many requests')
     } catch {

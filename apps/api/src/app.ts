@@ -66,7 +66,7 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<Nes
     credentials: true, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowedHeaders: ['Content-Type', 'Idempotency-Key', 'X-CSRF-Token'],
     exposedHeaders: ['X-Request-Id', 'Retry-After', 'RateLimit-Remaining', 'RateLimit-Reset'], maxAge: 600,
   }))
-  app.use(baselineLimit(app.get(RateLimiter), env.RATE_LIMIT_PER_MINUTE))
+  app.use(baselineLimit(app.get(RateLimiter), env.RATE_LIMIT_PER_MINUTE, env.SHOP_READS_PER_10_SECONDS))
   app.use((req: Request, res: Response, next: NextFunction) => {
     const hasBody = req.headers['transfer-encoding'] !== undefined || Number(req.headers['content-length'] ?? 0) > 0
     // The only routes that take a file. They read the body themselves, after the guard.

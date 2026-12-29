@@ -62,19 +62,19 @@ All of it: `node front/e2e/with-api.mjs`. It needs an **empty** test database an
 | 1 | Names and descriptions of the 35 sample goods claim things nobody has proved (organic, hypoallergenic). They are drafts; the owner corrects each before publishing it | first publication |
 | 2 | Cart, checkout, orders, account and invoice are still a demonstration, with its prices for delivery and its free delivery above 800,000 toman | phase 4 |
 | 3 | The sizes 30 to 50 are offered always (D-28), and none of the 35 sample goods has them | the sizes are read from the garments |
-| 4 | The limit of requests, see below | the server is set up (phase 6) |
+| 4 | The limit of requests, measured on the real server | the server is set up |
 | 5 | Safari on a real iPhone has not been tried | before the launch |
 
-## Limit of requests for one address, measured on 2026-12-29
+## Limit of requests for one address, measured on 2026-12-30
 
-Built storefront, real API with the default of 120 a minute, pictures not counted. A page asks 2 to 5 times.
+Built storefront, real API with the defaults, pictures not counted. A page asks 1 to 4 times.
 
 | Case | Result |
 |---|---|
-| One quick customer, 23 pages in 31 seconds | 81 requests, none refused; at this pace a whole minute would pass the limit |
-| 12 customers behind one address, 4 pages each within a few seconds | 144 requests, 24 refused. They see «no answer, try again», never an empty shop |
+| One quick customer, 24 pages in 31 seconds | 84 requests, none refused, and none at this pace for as long as they like |
+| 12 customers behind one address, 4 pages each within a few seconds | 144 requests, 24 of them asked to wait up to 10 seconds. The shop waits and asks again by itself, once |
 
-Phones of one operator often share an address, so 120 is too low for a launch. Proposal: `RATE_LIMIT_PER_MINUTE=1200` on the server, which needs no code. Sign-in, SMS and other sensitive routes keep their own low limits, which this number does not touch. Not changed yet: it is a setting of the production server. The address itself is believed only from `TRUSTED_PROXIES` (`security/proxy.test.ts`).
+Reading the goods has its own budget of 120 in 10 seconds; why that number, and why not 1200 a minute: [SECURITY_ARCHITECTURE.md](../SECURITY_ARCHITECTURE.md), section 8. Sign-in, SMS, the panel and everything else keep their low limits (`security/limits.test.ts`). The address itself is believed only from `TRUSTED_PROXIES` (`security/proxy.test.ts`).
 
 ## Browsers, on 2026-12-29
 
