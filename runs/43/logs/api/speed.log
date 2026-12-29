@@ -1,0 +1,32 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/home/runner/work/fesgheli-shop/fesgheli-shop/apps/api[39m
+
+all search texts: 1047 ms
+questions to the database: 7.4 for each answer; busiest moment: 6 of 6 connections of the shop, 0 of the others; memory: 385 MB before, at most 663 MB; processor of this process: 0.5 cores
+first page: half 109 ms, 95 % 157 ms, 99 % 191 ms, slowest 226 ms
+next page: half 114 ms, 95 % 179 ms, 99 % 217 ms, slowest 273 ms
+first page with all counts: half 112 ms, 95 % 166 ms, 99 % 247 ms, slowest 282 ms
+every customer another wide question, with all counts: half 124 ms, 95 % 170 ms, 99 % 219 ms, slowest 266 ms
+search: half 104 ms, 95 % 179 ms, 99 % 214 ms, slowest 315 ms
+search that finds nothing: half 86 ms, 95 % 125 ms, 99 % 172 ms, slowest 272 ms
+search with all counts: half 162 ms, 95 % 215 ms, 99 % 233 ms, slowest 260 ms
+colour, size, price, stock: half 95 ms, 95 % 136 ms, 99 % 182 ms, slowest 270 ms
+many filters with all counts: half 151 ms, 95 % 231 ms, 99 % 293 ms, slowest 400 ms
+one product: half 61 ms, 95 % 102 ms, 99 % 135 ms, slowest 226 ms
+related goods: half 62 ms, 95 % 102 ms, 99 % 123 ms, slowest 232 ms
+categories: half 77 ms, 95 % 113 ms, 99 % 144 ms, slowest 187 ms
+all 3840 answers: half 100 ms, 95 % 184 ms, 99 % 230 ms, slowest 400 ms
+without the categories, as before they were added: half 104 ms, 95 % 185 ms, 99 % 231 ms, slowest 400 ms
+ [32m✓[39m test/speed/catalogue.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 61236[2mms[22m[39m
+   [33m[2m✓[22m[39m answers 95 % of all questions in less than 200 ms[33m 53403[2mms[22m[39m
+counts in memory, 5000 products: 0.74 MB, half of the counts in 1.2 ms
+counts in memory, 50000 products: 7.35 MB, half of the counts in 11.7 ms
+ [32m✓[39m test/speed/counts.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 867[2mms[22m[39m
+   [32m✓[39m size [2m(2)[22m
+     [33m[2m✓[22m[39m 50000 products: memory in a fixed measure for each variant, counted in a few milliseconds[33m 721[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m2 passed[39m[22m[90m (2)[39m
+[2m      Tests [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m   Start at [22m 09:09:21
+[2m   Duration [22m 64.54s[2m (tests 97%, import 2%, transform 1%)[22m
+
