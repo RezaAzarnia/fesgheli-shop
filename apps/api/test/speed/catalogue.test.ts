@@ -53,15 +53,15 @@ const KINDS: [string, string][] = [
   ['one product', `/sp-${u}-77`], ['related goods', `/sp-${u}-77/related`], ['categories', '//categories'],
 ]
 it('answers 95 % of all questions in less than 200 ms', async () => {
-  const times = KINDS.map((): number[] => []), shop = w.shop(); let asked = 0
-  const ask = async (k: number) => { const query = KINDS[k]![1].replace('#', String(++asked)), start = performance.now(), r = await shop.get(query.startsWith('//') ? query.slice(1) : query.startsWith('/') ? `/products${query}` : `/products?${query}`); if (r.status !== 200) throw new Error(`${KINDS[k]![0]}: ${r.status} ${r.text}`); return performance.now() - start }
+  const times = KINDS.map((): number[] => []), shops = Array.from({ length: CUSTOMERS }, () => w.shop()); let asked = 0
+  const ask = async (k: number, shop = shops[0]!) => { const query = KINDS[k]![1].replace('#', String(++asked)), start = performance.now(), r = await shop.get(query.startsWith('//') ? query.slice(1) : query.startsWith('/') ? `/products${query}` : `/products?${query}`); if (r.status !== 200) throw new Error(`${KINDS[k]![0]}: ${r.status} ${r.text}`); return performance.now() - start }
   for (const [k] of KINDS.entries()) await ask(k)
   // Beside the times: how many questions the database gets, the busiest moment of each pool, and the memory of this process, which is API and customers in one.
   const work = async () => (await w.db.$queryRaw<{ n: number }[]>`SELECT (xact_commit + xact_rollback)::int AS n FROM pg_stat_database WHERE datname = current_database()`)[0]!.n, mb = () => Math.round(process.memoryUsage().rss / 1e6)
   const busiest = { api: 0, shop: 0 }, before = { work: await work(), mb: mb(), cpu: process.cpuUsage(), at: performance.now() }; let most = before.mb
   let ended = false; const watch = withDb(process.env.DATABASE_URL!, async (c) => { while (!ended) { for (const { pool, n } of (await c.query(`SELECT split_part(application_name, '-', 2) AS pool, count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND state = 'active' AND application_name IN ('fesgheli-api-test', 'fesgheli-shop-test') GROUP BY 1`)).rows as { pool: 'api' | 'shop'; n: number }[]) busiest[pool] = Math.max(busiest[pool], n); most = Math.max(most, mb()); await new Promise((r) => setTimeout(r, 50)) } })
   // Each customer begins with another kind (5 has no factor in common with their number), so all kinds are always asked at the same time.
-  await Promise.all(Array.from({ length: CUSTOMERS }, async (_, c) => { for (let i = 0; i < ROUNDS * KINDS.length; i++) { const k = (i + c * 5) % KINDS.length; times[k]!.push(await ask(k)) } }))
+  await Promise.all(Array.from({ length: CUSTOMERS }, async (_, c) => { for (let i = 0; i < ROUNDS * KINDS.length; i++) { const k = (i + c * 5) % KINDS.length; times[k]!.push(await ask(k, shops[c])) } }))
   ended = true; await watch; const cpu = process.cpuUsage(before.cpu), seconds = (performance.now() - before.at) / 1000; await new Promise((r) => setTimeout(r, 1_500)) // PostgreSQL reports its numbers about once a second
   process.stdout.write(`questions to the database: ${((await work() - before.work) / times.flat().length).toFixed(1)} for each answer; busiest moment: ${busiest.shop} of 6 connections of the shop, ${busiest.api} of the others; memory: ${before.mb} MB before, at most ${most} MB; processor of this process: ${((cpu.user + cpu.system) / 1e6 / seconds).toFixed(1)} cores\n`)
   const at = (list: number[], p: number) => Math.round([...list].sort((a, b) => a - b)[Math.floor(list.length * p)]!), show = (name: string, l: number[]) => process.stdout.write(`${name}: half ${at(l, 0.5)} ms, 95 % ${at(l, 0.95)} ms, 99 % ${at(l, 0.99)} ms, slowest ${at(l, 0.9999)} ms\n`)
@@ -74,12 +74,13 @@ it('answers 95 % of all questions in less than 200 ms', async () => {
 // A-07 is about ordinary days; during such an attack no more is promised than the end of a slow kind of question above.
 const BUDGETS = (process.env.BUDGETS ?? String(parseEnv({ ...process.env, MIGRATE_DATABASE_URL: undefined, SHOP_READS_PER_10_SECONDS: undefined }).SHOP_READS_PER_10_SECONDS)).split(',').map(Number), ATTACKERS = Number(process.env.ATTACKERS ?? 1)
 it.each(BUDGETS)('customers hardly notice one address that spends its %i questions at once', async (budget) => {
-  const shop = w.shop(), heavy = KINDS.map(([, q]) => q).filter((q) => q.includes('#')); let asked = 1_000_000
-  const get = async (q: string) => { const start = performance.now(), r = await shop.get(`/products?${q.replace('#', String(++asked))}`); if (r.status !== 200) throw new Error(`${r.status} ${r.text}`); return performance.now() - start }
+  // The attacker has an address of its own, or it would wait in the same line as the others.
+  const bad = Array.from({ length: ATTACKERS }, () => w.shop()), heavy = KINDS.map(([, q]) => q).filter((q) => q.includes('#')); let asked = 1_000_000
+  const get = async (q: string, shop = w.shop()) => { const start = performance.now(), r = await shop.get(`/products?${q.replace('#', String(++asked))}`); if (r.status !== 200) throw new Error(`${r.status} ${r.text}`); return performance.now() - start }
   const all: Promise<number>[] = []; let spent = 0
   for (let round = 0; round < 2; round++) { // two windows one after the other: the end of one and the beginning of the next are the worst moment
-    const start = performance.now(); let left = budget * ATTACKERS
-    const flood = Promise.all(Array.from({ length: 50 }, async () => { while (left-- > 0) await get(heavy[left % heavy.length]!) })).then(() => { spent = Math.max(spent, performance.now() - start) })
+    const start = performance.now(); const left = bad.map(() => budget)
+    const flood = Promise.all(bad.flatMap((from, n) => Array.from({ length: Math.min(50, Math.ceil(100 / ATTACKERS)) }, async () => { while (left[n]!-- > 0) await get(heavy[left[n]! % heavy.length]!, from) }))).then(() => { spent = Math.max(spent, performance.now() - start) })
     while (performance.now() - start < 10_000) { const [, q] = KINDS[all.length % 4]!; all.push(get(q)); await new Promise((r) => setTimeout(r, 60)) }
     await flood
   }

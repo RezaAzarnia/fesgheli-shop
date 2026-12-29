@@ -66,18 +66,15 @@ SVG is refused. Files are served from a separate path or host with `nosniff`. Cu
 
 Many Iranian mobile users share one IP, so per-IP limits stay generous and per-phone or per-session limits do the real work.
 
-**Why 120 in 10 seconds (2026-12-30).** One address spends its whole budget at once with the heaviest questions, 5,000 products are published, and others shop beside it (`test/speed/catalogue.test.ts`, on the development PC):
+**Why 120 in 10 seconds, and 4 at a time (2026-12-30).** One address spends its whole budget at once with the heaviest questions, 5,000 products are published, and others shop beside it (`test/speed/catalogue.test.ts`, on the development PC). The database has 6 connections for the shop. Without more, 50 questions of one address stood before everybody else's, and on the slower machine of CI 95 % of the others took 668 ms. Now each address has a line of its own and gets 4 answers at a time (`oneLinePerAddress`):
 
-| Budget spent at once | Server busy for | The others, 95 % |
+| Budget spent at once | The others, 95 %, one common line | The others, 95 %, a line for each address |
 |---|---|---|
-| 100 | 0.4 s | 36 ms |
-| 120 | 0.7 s | 146 and 159 ms |
-| 150 | 0.8 to 1.0 s | 236 and 305 ms |
-| 200 | 1.0 s | 272 ms |
-| 400 | 2.4 s | 332 ms |
-| 1200, the earlier proposal for a minute | 8.3 s | 432 ms |
+| 120 | 146 to 159 ms | 60 ms |
+| 200 | 272 ms | 78 ms |
+| 1200, the earlier proposal for a minute | 432 ms, for 8 seconds | 117 ms, for 12 seconds |
 
-So 1200 a minute was refused: it could be spent in one moment. A short window allows 720 a minute, six times the old limit, and whoever is refused waits at most 10 seconds; the shop waits for that by itself, once. Five addresses together at 120: 319 ms for the others. An attack from many addresses is not stopped by a limit per address; that is the work of the network in front of the server (phase 7). To be measured again on the real server.
+120 in 10 seconds is 720 a minute, six times the old limit, and enough for the shop: whoever is refused waits at most 10 seconds, and the storefront waits for that by itself, once. A larger number would only help who asks without end. Five attacking addresses together still slow the others to 321 ms: a limit per address does not stop an attack from many, that is the work of the network in front of the server (phase 7). The line is kept in each process. To be measured again on the real server.
 If Redis is down, sign-in, OTP and checkout refuse requests; browsing continues.
 
 **Whose address is it?** The API believes `X-Forwarded-For` only over `TRUST_PROXY_HOPS` steps that all come from `TRUSTED_PROXIES`. Production does not start without both, nor with a network wider than /16 (IPv6 /48). A request that goes around the proxy, or that the proxy sends without the visitor's address, gets 403 `PROXY_REQUIRED` and a log line, so a wrong setting shows at once. Only `/health/*` answers directly. Model for the server: `infra/docker/compose.proxy.yml` and `nginx.conf`, checked behind a real Nginx in CI.

@@ -48,6 +48,6 @@ The panel decides nothing. It hides what a person may not do, and the server ref
 | 1 | From the link of the first owner to a product with picture, price and stock that a customer sees in the shop; taken back, it is gone | `apps/admin/e2e/flow.cjs` |
 | 2 | Somebody without `costs.read` sees no buying price and no page they may not open | same |
 | 3 | A sensitive change asks for the code and is then done; a conflict loses nothing | same |
-| 4 | Every page at 1440, 1366, 1000 and 390 pixels: nothing wider than the screen, no error in the console, no invented figure | `apps/admin/e2e/pages.cjs` |
+| 4 | Every page at 1440, 1366, 1280, 1000 and 390 pixels: nothing wider than the screen, no error in the console, no invented figure | `apps/admin/e2e/pages.cjs` |
 | 5 | Folded menu, submenus, keyboard and drawer on a phone | same |
 | 6 | Money, digits, dates | `apps/admin/test/*.test.ts` |

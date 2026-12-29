@@ -83,6 +83,10 @@ Reading the goods has its own budget of 120 in 10 seconds; why that number, and 
 | Chrome | passed, also in CI |
 | Edge 159 | passed |
 | Firefox (Playwright build 1465) | passed |
-| WebKit 18, the engine of Safari, on Windows | passed against the built storefront. In one of four runs of `flows` the browser wrote «access control checks» for one question about the shop texts; nothing on the page was wrong, and three attempts to provoke it failed. **Cause not proven** |
+| WebKit 18, the engine of Safari, on Windows | passed against the built storefront. The message «access control checks» is explained below |
+
+**«Fetch API cannot load … due to access control checks» in WebKit.** It writes this for every question that begins in the moment its page is being left, also for its own address, where access control has no say. Proven on 2026-12-30 with a page of three lines that asks on `pagehide`: 6 of 6 times in WebKit, never in Chrome; a question that is already on its way gives nothing. In the shop it hits whichever question begins just then (seen for the shop texts and for a list). The page is gone, the storefront catches the failure, no customer sees anything: no change of the shop. The browser tests name it as a note and accept it only in WebKit and only for the shop's own address.
+
+Two steps of `flows` failed now and then in WebKit (4 of 18 runs), both because a program is quicker than a hand: it pressed the heart while the folding menu still moved the page by 48 px, and it read the basket before the page after the payment was there. Both wait for the page now.
 
 Once more: `BROWSER=firefox` or `webkit` with `PLAYWRIGHT_BROWSERS_PATH`, or `CHROME_PATH` for Edge. Before that `npx playwright-core install firefox webkit`. WebKit wants the built storefront: from the development server, which gives 65 files a page, it is too slow beside other browsers.

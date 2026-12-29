@@ -77,6 +77,7 @@ const suites = [
       ['wishlist heart on card updates header', async (t, page) => {
         await t.settled()
         const heart = page.locator('#shop-results button[title="علاقه‌مندی"]').first()
+        await t.still(heart)
         const wasWished = (await heart.getAttribute('aria-pressed')) === 'true'
         const expected = wasWished ? '۳' : '۵'
         await heart.click()
@@ -220,6 +221,7 @@ const suites = [
         await page.locator('label:has-text("درگاه به‌پرداخت ملت")').click()
         await page.locator('button:has-text("پرداخت و ثبت نهایی سفارش")').click()
         await page.waitForURL(/payment\/success\?order=/, { timeout: 6000 })
+        await page.locator('a:has-text("مشاهده و چاپ فاکتور")').waitFor() // the address changes before the page does, and the name of the gateway is on both
         await t.visible('main >> text=درگاه به‌پرداخت ملت')
         t.expect((await t.badge('سبد خرید')) === null, 'cart should be empty after order')
       }],

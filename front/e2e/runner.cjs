@@ -85,7 +85,10 @@ async function run(suites, { hardLimitMs = 120000, stepTimeoutMs = 15000 } = {})
       let now = '' // the step and the moment: a message without them cannot be explained later
       // The browser itself reports every 404 and every cut connection. A suite that causes them allows that one message and nothing else.
       page.on('console', (m) => m.type() === 'error' && !(suite.expectsRefusals && /Failed to load resource/.test(m.text())) && consoleErrors.push(`${now} ${new Date().toISOString().slice(14, 23)} at ${page.url()}: ${m.text()}`))
-      page.on('pageerror', (e) => consoleErrors.push(`${now}: ${e}`))
+      // WebKit writes "due to access control checks" for every question that begins while its page is being left, proven with a page of three lines
+      // (docs/modules/storefront-connection.md). For the shop's own address it can mean nothing else: access control is about other addresses. It is said, not hidden.
+      const left = (e) => process.env.BROWSER === 'webkit' && String(e).replace('http: /', 'http://').includes(`Fetch API cannot load ${BASE}/api/v1/`) && /due to access control checks\.?$/.test(String(e))
+      page.on('pageerror', (e) => left(e) ? log(`  note: ${now} a question began while its page was being left`) : consoleErrors.push(`${now}: ${e}`))
       const t = makeHelpers(page)
       let aborted = false
       log(`SUITE ${suite.name}`)
@@ -141,6 +144,11 @@ function makeHelpers(page) {
     },
     /** The goods on the page are those of the latest question, not the ones before it. */
     settled: () => page.locator('#shop-results [aria-busy="false"]').waitFor({ timeout: 6000 }),
+    // The menu under the header folds while the page scrolls and moves everything by 48 px. A hand presses when the page stands still; a program must wait for it.
+    still: async (l) => {
+      await l.scrollIntoViewIfNeeded()
+      await l.evaluate((e) => new Promise((done) => { let y = NaN, n = 0; const look = () => { const now = e.getBoundingClientRect().y; n = now === y ? n + 1 : 0; y = now; if (n > 15) done(); else requestAnimationFrame(look) }; look() }))
+    },
     badge: (title) => page.locator(`header a[title="${title}"] span.absolute`).textContent({ timeout: 1500 }).catch(() => null),
     num: (s) => Number(String(s).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[^\d]/g, '')),
   }
