@@ -1,0 +1,5 @@
+
+> fesgheli-api@0.1.0 check:schema
+> node test/schema-drift.mjs
+
+the database matches schema.prisma; a changed schema is noticed
