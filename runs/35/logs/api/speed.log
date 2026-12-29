@@ -1,0 +1,40 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/home/runner/work/fesgheli-shop/fesgheli-shop/apps/api[39m
+
+all search texts: 966 ms
+questions to the database: 7.5 for each answer; busiest moment: 6 of 6 connections of the shop, 0 of the others; memory: 385 MB before, at most 660 MB; processor of this process: 0.4 cores
+first page: half 132 ms, 95 % 200 ms, 99 % 256 ms, slowest 370 ms
+next page: half 135 ms, 95 % 206 ms, 99 % 263 ms, slowest 335 ms
+first page with all counts: half 135 ms, 95 % 201 ms, 99 % 245 ms, slowest 329 ms
+every customer another wide question, with all counts: half 209 ms, 95 % 287 ms, 99 % 355 ms, slowest 376 ms
+search: half 138 ms, 95 % 195 ms, 99 % 222 ms, slowest 269 ms
+search that finds nothing: half 87 ms, 95 % 149 ms, 99 % 191 ms, slowest 222 ms
+search with all counts: half 233 ms, 95 % 315 ms, 99 % 337 ms, slowest 412 ms
+colour, size, price, stock: half 99 ms, 95 % 149 ms, 99 % 210 ms, slowest 246 ms
+many filters with all counts: half 154 ms, 95 % 228 ms, 99 % 265 ms, slowest 386 ms
+one product: half 73 ms, 95 % 127 ms, 99 % 163 ms, slowest 253 ms
+related goods: half 158 ms, 95 % 227 ms, 99 % 265 ms, slowest 343 ms
+categories: half 139 ms, 95 % 207 ms, 99 % 247 ms, slowest 264 ms
+all 3840 answers: half 136 ms, 95 % 251 ms, 99 % 307 ms, slowest 412 ms
+without the categories, as before they were added: half 136 ms, 95 % 254 ms, 99 % 311 ms, slowest 412 ms
+ [31m❯[39m test/speed/catalogue.test.ts [2m([22m[2m2 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 79161[2mms[22m[39m
+   [32m✓[39m writes the search text of 5,000 products in a few seconds[32m 2[2mms[22m[39m
+[31m   [31m×[31m answers 95 % of all questions in less than 200 ms[39m[33m 71509[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m test/speed/catalogue.test.ts[2m > [22manswers 95 % of all questions in less than 200 ms
+[31m[1mAssertionError[22m: expected 251 to be less than 200[39m
+[36m [2m❯[22m test/speed/catalogue.test.ts:[2m68:34[22m[39m
+
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (2)[39m
+[2m   Start at [22m 06:23:26
+[2m   Duration [22m 81.03s[2m (tests 98%, import 1%, transform 1%)[22m
+
+
+::error file=/home/runner/work/fesgheli-shop/fesgheli-shop/apps/api/test/speed/catalogue.test.ts,title=test/speed/catalogue.test.ts > answers 95 %25 of all questions in less than 200 ms,line=68,column=34::AssertionError: expected 251 to be less than 200%0A ❯ test/speed/catalogue.test.ts:68:34%0A%0A

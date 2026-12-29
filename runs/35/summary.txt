@@ -1,0 +1,8 @@
+https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/52463183064
+phase-3/package-5-search 05367fde14a60325ef84101dfad6d9b062964778
+secrets: success
+static-analysis: success
+api: failure
+storefront: success
+docker: success
+windows-scripts: success
