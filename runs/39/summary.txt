@@ -1,0 +1,8 @@
+https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/52477139689
+phase-3/package-6-excel 9d82032d92bb8af681a39aa38affa8bf5677d6a1
+secrets: success
+static-analysis: success
+api: success
+storefront: success
+docker: success
+windows-scripts: success
