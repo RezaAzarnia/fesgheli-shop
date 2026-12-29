@@ -1,8 +1,9 @@
-import { Controller, Get, Header, Param, Query, Res } from '@nestjs/common'
+import { Controller, Get, Header, Param, Query, Res, UseInterceptors } from '@nestjs/common'
 import { ApiDefaultResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import type { Response } from 'express'
 import { Public } from '../access/access.js'
 import { ProblemDto } from '../common/problem.dto.js'
+import { OneLine } from '../rate-limit/one-line.js'
 import { CardDto, RedirectDto, RedirectQueryDto, ShopCollectionDto, ShopPageDto, ShopProductDto, ShopQueryDto, ShopTopCategoryDto } from './shop.dto.js'
 import { ShopService } from './shop.service.js'
 
@@ -13,6 +14,7 @@ const Brief = () => Header('Cache-Control', 'public, max-age=60')
 @ApiTags('shop')
 @ApiDefaultResponse({ type: ProblemDto })
 @Controller({ version: '1' })
+@UseInterceptors(OneLine)
 export class ShopController {
   constructor(private readonly shop: ShopService) {}
 

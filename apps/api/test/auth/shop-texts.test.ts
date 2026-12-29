@@ -43,7 +43,7 @@ describe('texts of the shop (docs/modules/shop-texts.md)', () => {
   })
   it('wrong input changes nothing', async () => {
     const v = await version()
-    for (const [bad, field] of [[{ announcement: 'ا'.repeat(121) }, 'announcement'], [{ benefits: Array(5).fill(point) }, 'benefits'], [{ benefits: null }, 'benefits'], [{ services: [{ ...point, icon: 'star' }] }, 'services'], [{ services: [{ ...point, text: '' }] }, 'services'], [{ benefits: ['x'] }, 'benefits'], [{ rating: 5 }, 'rating'], [{ footerAbout: { a: 1 } }, 'footerAbout'], [{ version: -1 }, 'version'], [{ phone: 'javascript:1' }, 'phone'], [{ email: 'a' }, 'email'], [{ instagram: 'a/../b' }, 'instagram']] as [object, string][]) {
+    for (const [bad, field] of [[{ announcement: 'ا'.repeat(121) }, 'announcement'], [{ benefits: Array(5).fill(point) }, 'benefits'], [{ benefits: null }, 'benefits'], [{ services: [[]] }, 'services'], [{ services: [[point, point]] }, 'services'], [{ version: 2 ** 31 }, 'version'], [{ services: [{ ...point, icon: 'star' }] }, 'services'], [{ services: [{ ...point, text: '' }] }, 'services'], [{ benefits: ['x'] }, 'benefits'], [{ rating: 5 }, 'rating'], [{ footerAbout: { a: 1 } }, 'footerAbout'], [{ version: -1 }, 'version'], [{ phone: 'javascript:1' }, 'phone'], [{ email: 'a' }, 'email'], [{ instagram: 'a/../b' }, 'instagram']] as [object, string][]) {
       const r = await me.put(P, { ...NOTHING, version: v, ...bad }); expect(r.status, `${field}: ${r.text}`).toBe(422); expect(JSON.stringify(r.body.errors)).toContain(field)
     }
     expect(await version()).toBe(v)

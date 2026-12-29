@@ -38,6 +38,7 @@ export class ThresholdsDto { @ApiProperty({ type: [ThresholdItemDto] }) @items @
 export class StockQueryDto extends PageQueryDto {
   @Question() q?: string
   @ApiPropertyOptional({ enum: STATES }) @IsOptional() @IsIn(STATES) state?: (typeof STATES)[number]
+  @ApiPropertyOptional({ enum: ['true'], description: 'Only what customers can see: a published product, an offered variant' }) @IsOptional() @IsIn(['true']) forSale?: 'true'
   @ApiPropertyOptional({ format: 'uuid' }) @IsOptional() @Small() @IsUUID() productId?: string
   @ApiPropertyOptional({ format: 'uuid', description: 'With its subcategories' }) @IsOptional() @Small() @IsUUID() categoryId?: string
   @ApiPropertyOptional({ description: 'A whole SKU or barcode, as a scanner sends it' }) @IsOptional() @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? latinDigits(value).trim().toUpperCase() : value)) @IsString() @MaxLength(40) code?: string

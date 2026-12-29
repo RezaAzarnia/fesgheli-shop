@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service.js'
 import { stale } from '../catalog/base-lists.js'
 import type { Prisma } from '../generated/prisma/client.js'
 import { PrismaService } from '../infra/prisma.service.js'
+import { ShopDb } from '../shop/shop-db.js'
 import type { AdminShopTextsDto, ShopTextsDto, ShopTextsUpdateDto } from './shop-texts.dto.js'
 
 const KEY = 'shop.texts'
@@ -12,9 +13,9 @@ const NOTHING: ShopTextsDto = { announcement: null, heroBadge: null, heroText: n
 
 @Injectable()
 export class ShopTexts {
-  constructor(private readonly db: PrismaService, private readonly audit: AuditService) {}
+  constructor(private readonly db: PrismaService, private readonly shop: ShopDb, private readonly audit: AuditService) {}
 
-  async forShop(): Promise<ShopTextsDto> { const { version: _version, ...texts } = await this.forPanel(); return texts }
+  async forShop(): Promise<ShopTextsDto> { const { version: _version, ...texts } = await read(this.shop); return texts } // of the connections for everybody, not of those for sign-in and staff
   forPanel(): Promise<AdminShopTextsDto> { return read(this.db) }
 
   save(me: StaffActor, { version, ...b }: ShopTextsUpdateDto, info: RequestInfo): Promise<AdminShopTextsDto> {

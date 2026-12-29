@@ -527,5 +527,6 @@ model InventoryMovement {
 
   @@unique([operationId, variantId], map: "once_per_operation")
   @@index([variantId, id(sort: Desc)])
+  @@index([createdAt])
   @@map("inventory_movements")
 }

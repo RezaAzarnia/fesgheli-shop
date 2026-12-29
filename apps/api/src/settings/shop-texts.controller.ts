@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Header, Put } from '@nestjs/common'
+import { Body, Controller, Get, Header, Put, UseInterceptors } from '@nestjs/common'
 import { ApiCookieAuth, ApiDefaultResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import { Info, MeStaff, Public, type RequestInfo, Staff, type StaffActor } from '../access/access.js'
 import { ProblemDto } from '../common/problem.dto.js'
+import { OneLine } from '../rate-limit/one-line.js'
 import { AdminShopTextsDto, ShopTextsDto, ShopTextsUpdateDto } from './shop-texts.dto.js'
 import { ShopTexts } from './shop-texts.service.js'
 
@@ -9,6 +10,7 @@ import { ShopTexts } from './shop-texts.service.js'
 @ApiTags('shop')
 @ApiDefaultResponse({ type: ProblemDto })
 @Controller({ version: '1' })
+@UseInterceptors(OneLine)
 export class ShopTextsController {
   constructor(private readonly texts: ShopTexts) {}
 

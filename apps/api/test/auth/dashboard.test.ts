@@ -20,8 +20,8 @@ const TRUTH = `SELECT (SELECT count(*)::int FROM products WHERE status='DRAFT') 
 const truth = () => asApp(async (c) => (await c.query(TRUTH)).rows[0])
 async function atRest() {
   for (let i = 0; i < 100; i++) {
-    const a = await truth(), body = await numbers(store)
-    if (JSON.stringify(a) === JSON.stringify(await truth())) return { a, body }
+    const a = await truth(), body = await numbers(store), total = async (state: string) => (await store.get(`/admin/inventory?state=${state}&forSale=true&pageSize=1`)).body.total, lists = { low: await total('LOW'), out: await total('OUT') }
+    if (JSON.stringify(a) === JSON.stringify(await truth())) return { a, body, lists }
   }
   throw new Error('the tables never stood still')
 }
@@ -35,12 +35,14 @@ describe('the first page of the panel', () => {
     const [v] = await make(`/products/${p.id}/variants`, { colorIds: [color.id], sizeIds: [size.id], priceIrr: '1000' })
     const move = (delta: number, reason: string, note: string | null) => store.post('/admin/inventory/adjustments', { reason, note, items: [{ variantId: v.id, delta }] }, { 'Idempotency-Key': randomUUID() })
     expect((await move(50_000, 'INITIAL', null)).status).toBe(200); expect((await move(-20, 'DAMAGE', 'آب‌دیده')).status).toBe(200)
-    const { a, body } = await atRest(), days = body.stock.days
+    const { a, body, lists } = await atRest(), days = body.stock.days
     expect(body.products).toEqual({ published: a.published, draft: a.draft, archived: a.archived }); expect(a.draft).toBeGreaterThan(0)
     expect(body.stock).toMatchObject({ onHand: a.onHand, low: a.low, out: a.out }); expect(a.onHand).toBeGreaterThanOrEqual(49_980); expect(body.stock.uncounted).toBeLessThanOrEqual(a.out)
+    expect(lists, 'the list behind a figure has as many lines as the figure says').toEqual({ low: a.low, out: a.out })
     expect(days).toHaveLength(30); expect(new Set(days.map((d: { date: string }) => d.date)).size).toBe(30); expect(days.at(-1).date).toBe(new Date(Date.now() + 3.5 * 3_600_000).toISOString().slice(0, 10))
     expect([days.at(-1).in, days.at(-1).out]).toEqual([a.came, a.went]); expect(a.came).toBeGreaterThanOrEqual(50_000)
     expect(body.stock.categories.find((c: { name: string }) => c.name === top.name), 'a subcategory counts for its main category').toEqual({ name: top.name, onHand: 49_980 })
+    expect(body.stock.categories.reduce((n: number, c: { onHand: number }) => n + c.onHand, 0), 'the parts are the whole').toBe(a.onHand)
   })
   it('tells stock only to those who may see it, here and in the list of products', async () => {
     const mine = `/admin/products?q=${encodeURIComponent(name)}`

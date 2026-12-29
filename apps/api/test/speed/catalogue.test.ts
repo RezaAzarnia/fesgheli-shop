@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 import { parseEnv } from '../../src/config/env.js'
 import { renewAll } from '../../src/search/search-text.js'
 import { withDb } from '../helpers/app.js'
-import { World } from '../helpers/auth.js'
+import { type Client, World } from '../helpers/auth.js'
 
 // A-07: 5,000 published products with 25,000 variants; 95 % of the answers in less than 200 ms, through HTTP, for 8 customers at once who
 // never pause and mix lists, filters, search and products. No single kind of question may be slow behind the others: twice that is its end.
@@ -73,18 +73,20 @@ it('answers 95 % of all questions in less than 200 ms', async () => {
 // a new visitor every 60 ms, about 16 questions a second. The number of the setting comes from here (docs/SECURITY_ARCHITECTURE.md, section 8).
 // A-07 is about ordinary days; during such an attack no more is promised than the end of a slow kind of question above.
 const BUDGETS = (process.env.BUDGETS ?? String(parseEnv({ ...process.env, MIGRATE_DATABASE_URL: undefined, SHOP_READS_PER_10_SECONDS: undefined }).SHOP_READS_PER_10_SECONDS)).split(',').map(Number), ATTACKERS = Number(process.env.ATTACKERS ?? 1)
-it.each(BUDGETS)('customers hardly notice one address that spends its %i questions at once', async (budget) => {
+it.each(BUDGETS.flatMap((n) => [[n, 'waits for the answers'], [n, 'hangs up at once']] as const))('customers hardly notice one address that spends its %i questions at once and %s', async (budget, how) => {
   // The attacker has an address of its own, or it would wait in the same line as the others.
   const bad = Array.from({ length: ATTACKERS }, () => w.shop()), heavy = KINDS.map(([, q]) => q).filter((q) => q.includes('#')); let asked = 1_000_000
   const get = async (q: string, shop = w.shop()) => { const start = performance.now(), r = await shop.get(`/products?${q.replace('#', String(++asked))}`); if (r.status !== 200) throw new Error(`${r.status} ${r.text}`); return performance.now() - start }
+  // Whoever hangs up leaves the work to the server all the same.
+  const drop = async (q: string, from: Client) => { await fetch(`${w.url}/api/v1/products?${q.replace('#', String(++asked))}`, { headers: { 'X-Forwarded-For': from.ip }, signal: AbortSignal.timeout(15) }).then((r) => r.text(), () => '') }
   const all: Promise<number>[] = []; let spent = 0
   for (let round = 0; round < 2; round++) { // two windows one after the other: the end of one and the beginning of the next are the worst moment
     const start = performance.now(); const left = bad.map(() => budget)
-    const flood = Promise.all(bad.flatMap((from, n) => Array.from({ length: Math.min(50, Math.ceil(100 / ATTACKERS)) }, async () => { while (left[n]!-- > 0) await get(heavy[left[n]! % heavy.length]!, from) }))).then(() => { spent = Math.max(spent, performance.now() - start) })
+    const flood = Promise.all(bad.flatMap((from, n) => Array.from({ length: Math.min(50, Math.ceil(100 / ATTACKERS)) }, async () => { while (left[n]!-- > 0) await (how === 'hangs up at once' ? drop : get)(heavy[left[n]! % heavy.length]!, from) }))).then(() => { spent = Math.max(spent, performance.now() - start) })
     while (performance.now() - start < 10_000) { const [, q] = KINDS[all.length % 4]!; all.push(get(q)); await new Promise((r) => setTimeout(r, 60)) }
     await flood
   }
   const times = (await Promise.all(all)).sort((a, b) => a - b), at = (p: number) => Math.round(times[Math.floor(times.length * p)]!)
-  process.stdout.write(`${ATTACKERS} address(es) with ${budget} at once: done after ${Math.round(spent)} ms; the other ${times.length} answers: half ${at(0.5)} ms, 95 % ${at(0.95)} ms, slowest ${at(0.9999)} ms\n`)
+  process.stdout.write(`${ATTACKERS} address(es) with ${budget} at once, ${how}: done after ${Math.round(spent)} ms; the other ${times.length} answers: half ${at(0.5)} ms, 95 % ${at(0.95)} ms, slowest ${at(0.9999)} ms\n`)
   expect(at(0.95)).toBeLessThan(2 * LIMIT_MS)
 })

@@ -3940,6 +3940,18 @@
             }
           },
           {
+            "name": "forSale",
+            "required": false,
+            "in": "query",
+            "description": "Only what customers can see: a published product, an offered variant",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "productId",
             "required": false,
             "in": "query",
@@ -5314,7 +5326,8 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "A main category"
+            "nullable": true,
+            "description": "A main category; null: goods without one"
           },
           "onHand": {
             "type": "number"

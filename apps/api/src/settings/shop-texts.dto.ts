@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
-import { ArrayMaxSize, IsArray, IsEmail, IsIn, IsInt, IsOptional, IsString, Length, Matches, MaxLength, Min, ValidateNested } from 'class-validator'
+import { ArrayMaxSize, IsArray, IsEmail, IsIn, IsInt, IsObject, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator'
 import { Clean, CleanOrNull } from '../catalog/catalog.dto.js'
 
 /** Pictures the storefront can draw beside a sentence. */
@@ -16,7 +16,7 @@ const Line = (max: number, description: string): PropertyDecorator => (target, k
   for (const d of [ApiPropertyOptional({ type: String, nullable: true, maxLength: max, description }), IsOptional(), CleanOrNull(), IsString(), MaxLength(max)]) d(target, key as string)
 }
 const Points = (description: string): PropertyDecorator => (target, key) => {
-  for (const d of [ApiProperty({ type: [ShopPointDto], maxItems: 4, description }), IsArray(), ArrayMaxSize(4), ValidateNested({ each: true }), Type(() => ShopPointDto)]) d(target, key as string)
+  for (const d of [ApiProperty({ type: [ShopPointDto], maxItems: 4, description }), IsArray(), ArrayMaxSize(4), IsObject({ each: true }), ValidateNested({ each: true }), Type(() => ShopPointDto)]) d(target, key as string)
 }
 
 export class ShopTextsUpdateDto {
@@ -31,7 +31,7 @@ export class ShopTextsUpdateDto {
   @Line(80, 'When the telephone is answered') phoneHours?: string | null
   @Line(100, 'E-mail of the shop') @IsEmail() email?: string | null
   @Line(30, 'Instagram name, without @') @Matches(/^[A-Za-z0-9._]+$/) instagram?: string | null
-  @ApiProperty({ description: 'The version that was being looked at; 0 when nothing was recorded yet' }) @IsInt() @Min(0) version!: number
+  @ApiProperty({ description: 'The version that was being looked at; 0 when nothing was recorded yet' }) @IsInt() @Min(0) @Max(2_147_483_647) version!: number
 }
 export class AdminShopTextsDto extends ShopTextsUpdateDto {
   @ApiProperty({ type: String, nullable: true }) declare announcement: string | null

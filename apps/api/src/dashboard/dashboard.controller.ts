@@ -16,7 +16,7 @@ class StockDayDto {
   @ApiProperty() out!: number
 }
 class StockShareDto {
-  @ApiProperty({ description: 'A main category' }) name!: string
+  @ApiProperty({ type: String, nullable: true, description: 'A main category; null: goods without one' }) name!: string | null
   @ApiProperty() onHand!: number
 }
 class StockNumbersDto {
@@ -55,7 +55,7 @@ export class DashboardService {
         LEFT JOIN inventory_movements m ON m.created_at >= d::timestamp AT TIME ZONE 'Asia/Tehran' AND m.created_at < (d + interval '1 day')::timestamp AT TIME ZONE 'Asia/Tehran' GROUP BY d ORDER BY d`,
       this.db.$queryRaw<StockShareDto[]>`
         SELECT coalesce(top.name, c.name) AS name, sum(s.on_hand)::int AS "onHand" FROM stock_levels s JOIN product_variants v ON v.id = s.variant_id JOIN products p ON p.id = v.product_id
-        JOIN categories c ON c.id = p.primary_category_id LEFT JOIN categories top ON top.id = c.parent_id WHERE p.status <> 'ARCHIVED' GROUP BY 1 HAVING sum(s.on_hand) > 0 ORDER BY 2 DESC, 1 LIMIT 8`,
+        LEFT JOIN categories c ON c.id = p.primary_category_id LEFT JOIN categories top ON top.id = c.parent_id WHERE p.status <> 'ARCHIVED' GROUP BY 1 HAVING sum(s.on_hand) > 0 ORDER BY 2 DESC, 1`,
     ])
     return { ...sum!, days, categories }
   }

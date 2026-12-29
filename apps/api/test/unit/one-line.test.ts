@@ -1,15 +1,17 @@
-import { EventEmitter } from 'node:events'
 import { expect, it } from 'vitest'
-import { oneLinePerAddress } from '../../src/rate-limit/rate-limit.guard.js'
+import { Lines } from '../../src/rate-limit/one-line.js'
 
-class Answer extends EventEmitter { closed = false; end() { this.closed = true; this.emit('close') } }
+const soon = () => new Promise((r) => setImmediate(r))
 
-it('one address gets two answers at a time in the order it asked; another address does not wait for it, and who left holds no place', () => {
-  const line = oneLinePerAddress(2), begun: string[] = [], ask = (from: string, name: string) => { const a = new Answer(); line(from, a as never, () => begun.push(name)); return a }
-  const [a1, a2, a3, a4, a5] = ['a1', 'a2', 'a3', 'a4', 'a5'].map((n) => ask('a', n)) as [Answer, Answer, Answer, Answer, Answer]
-  ask('b', 'b1'); expect(begun).toEqual(['a1', 'a2', 'b1'])
-  a3.end(); expect(begun).toHaveLength(3) // left while waiting: it frees nothing that it did not hold
-  a1.end(); expect(begun).toEqual(['a1', 'a2', 'b1', 'a4'])
-  a2.end(); a4.end(); expect(begun.at(-1)).toBe('a5'); a5.end()
-  const more = [ask('a', 'c1'), ask('a', 'c2'), ask('a', 'c3')]; expect(begun.slice(-2)).toEqual(['c1', 'c2']); more[0]!.end(); expect(begun.at(-1)).toBe('c3')
+it('one address gets two turns at a time in the order it asked; another does not wait for it; a line that is too long takes nobody', async () => {
+  const lines = new Lines(2, 3), begun: string[] = [], end: Record<string, () => void> = {}
+  const ask = (from: string, name: string) => void lines.enter(from).then((leave) => { begun.push(leave ? name : `${name} refused`); if (leave) end[name] = leave })
+  for (const n of ['a1', 'a2', 'a3', 'a4', 'a5', 'a6']) ask('a', n); ask('b', 'b1'); await soon()
+  expect(begun.sort()).toEqual(['a1', 'a2', 'a6 refused', 'b1'])
+  end.a1!(); await soon(); expect(begun.at(-1)).toBe('a3'); end.a2!(); end.a3!(); await soon(); expect(begun.slice(-2)).toEqual(['a4', 'a5'])
+  end.a4!(); end.a5!(); end.b1!(); expect((lines as unknown as { lines: Map<string, unknown> }).lines.size, 'nothing is kept about who is gone').toBe(0)
+})
+it('a very long line empties without filling the stack', async () => {
+  const lines = new Lines(1, 50_000), all = Array.from({ length: 20_000 }, () => lines.enter('a').then((leave) => leave!()))
+  await Promise.all(all); expect((lines as unknown as { lines: Map<string, unknown> }).lines.size).toBe(0)
 })

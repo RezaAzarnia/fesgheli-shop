@@ -47,30 +47,12 @@ export class RateLimitGuard implements CanActivate {
 /** What every visitor reads and nobody signs in for. Written out: a new route has the small budget until it is added here. */
 const SHOP_READ = /^\/api\/v1\/(?:products|categories|collections|redirects|shop-texts)(?:\/|$)/i
 
-/** So many answers of the shop at one time for one address, in each process. The database has 6 connections for them: the rest stay free for others. */
-const AT_ONCE = 4
-
-/** A line for each address: who sends many questions at once waits for the own ones, not everybody else. As short as the budget allows. */
-export function oneLinePerAddress(atOnce: number) {
-  const lines = new Map<string, { busy: number; waiting: (() => void)[] }>()
-  return (subject: string, res: Pick<Response, 'once' | 'closed'>, go: () => void) => {
-    const line = lines.get(subject) ?? { busy: 0, waiting: [] }; lines.set(subject, line)
-    const start = () => {
-      if (res.closed) return leave() // gone while waiting
-      res.once('close', leave); go()
-    }
-    const leave = () => { const next = line.waiting.shift(); if (next) next(); else if (--line.busy === 0) lines.delete(subject) }
-    if (line.busy < atOnce) { line.busy++; start() } else line.waiting.push(start)
-  }
-}
-
 /**
  * Baseline for every path, including unknown ones, before the body is read. Browsing continues if Redis is down.
  * Reading the goods has a budget of its own, in a short window: nobody can spend a whole minute at once, and whoever is refused waits seconds.
  */
 export function baselineLimit(limiter: RateLimiter, perMinute: number, readsPer10s: number) {
   const log = new Logger('RateLimit')
-  const inLine = oneLinePerAddress(AT_ONCE)
   let lastWarning = 0
   return async (req: Request, res: Response, next: NextFunction) => {
     if (req.path === '/health/live') return next()
@@ -82,6 +64,6 @@ export function baselineLimit(limiter: RateLimiter, perMinute: number, readsPer1
     } catch {
       if (Date.now() - lastWarning > 60_000) { lastWarning = Date.now(); log.warn('redis is down: the baseline limit is not applied') }
     }
-    if (read) inLine(ipSubject(req.ip), res, next); else next()
+    next()
   }
 }

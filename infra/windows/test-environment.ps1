@@ -91,7 +91,7 @@ Run start -Only admin | Out-Null; Check 'the panel is built and reaches its own 
 $env:FESGHELI_NO_BROWSER = '1'; $at = Get-Date; $w = [Diagnostics.Stopwatch]::StartNew()
 $o = "owner@selftest.example`nSelf Test`n" | & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Script owner | Out-String; $code = $LASTEXITCODE; Write-Command $at $w 'owner' $o
 Check 'owner makes the first account and does not show the link' ($code -eq 0 -and $o -match 'open in the browser' -and $o -notmatch 'setup#' -and (Sql 'fesgheli_dev' "SELECT count(*) FROM staff_users WHERE email = 'owner@selftest.example'") -eq '1')
-Run stop -Only storefront | Out-Null; Run stop -Only admin | Out-Null; Check 'the panel stops' ($code -eq 0)
+Run stop -Only storefront | Out-Null; Run stop -Only admin | Out-Null; Check 'the panel stops' ($code -eq 0 -and -not @([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners() | Where-Object Port -eq $Ports.admin).Count)
 Check 'status names the running services' (([regex]::Matches((Run status), ' running ')).Count -ge 3)
 
 # failure and recovery while the API keeps running
