@@ -4,12 +4,11 @@ import { CardsWaiting, ServerAway } from '../components/common/ServerAway'
 import { useShop } from '../context/shop'
 import { cx, formatPercent, formatPrice, toFa } from '../lib/format'
 import { ApiError, api, type ProductDto } from '../lib/api'
-import { demoRating } from '../data/demoRatings'
 import { firstToBuy, variantCard } from '../lib/catalog'
 import type { Card, WishlistPresentation } from '../types'
 
 type FilterId = 'all' | 'in-stock' | 'discounted'
-type SortId = 'newest' | 'discount' | 'price-asc' | 'popular'
+type SortId = 'newest' | 'discount' | 'price-asc'
 
 const HEART = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'
 const LEAF = 'M17 8C8 10 5.9 16.17 3.82 21.34L5.71 22l1-2.3C12.8 17.5 19 12 19 8c0-4.42-3.58-8-8-8-3.13 0-5.84 1.8-7.14 4.42l1.79.89C6.46 3.65 8.55 2.2 11 2.2c3.2 0 5.8 2.6 5.8 5.8H17z'
@@ -21,11 +20,15 @@ const BAG =
 const FABRIC_BADGE: Record<string, string> = {
   cotton: 'پنبه',
   merino: 'پشم مرینوس',
-  waffle: 'بافت وافل تنفس‌پذیر',
+  waffle: 'بافت وافل',
   linen: 'کتان و لنین',
 }
 
-type Wish = Card & { info: WishlistPresentation }
+const BUY =
+  'w-full py-1.5 sm:py-2.5 px-2 sm:px-space-md rounded-lg sm:rounded-full bg-accent-terracotta hover:bg-accent-terracotta-deep text-surface-ivory font-semibold text-[11px] sm:text-label-md text-center transition-all duration-200 flex items-center justify-center gap-1 shadow-sm hover:shadow active:scale-98 disabled:opacity-60'
+
+/** "several": colour or size must be chosen, which is done on the page of the product. */
+type Wish = Card & { info: WishlistPresentation; several: boolean }
 
 /** By the variant that a tap on «add to cart» would take. */
 function wishOf(p: ProductDto): Wish | null {
@@ -35,6 +38,7 @@ function wishOf(p: ProductDto): Wish | null {
   const fabric = p.attributes.find((a) => a.group === 'FABRIC')
   return {
     ...card,
+    several: p.variants.length > 1,
     info: {
       typeLabel: p.path.at(-1)?.name ?? card.caption,
       stockLabel: card.inStock ? 'موجود در انبار' : 'ناموجود',
@@ -158,24 +162,27 @@ function WishlistCard({ product }: { product: Wish }) {
             <span className="text-[10px] sm:text-body-sm text-stock-sage font-medium">{product.inStock ? 'موجود' : 'ناموجود'}</span>
           )}
         </div>
-        <button
-          className="w-full py-1.5 sm:py-2.5 px-2 sm:px-space-md rounded-lg sm:rounded-full bg-accent-terracotta hover:bg-accent-terracotta-deep text-surface-ivory font-semibold text-[11px] sm:text-label-md text-center transition-all duration-200 flex items-center justify-center gap-1 shadow-sm hover:shadow active:scale-98 disabled:opacity-60"
-          type="button"
-          disabled={!product.inStock}
-          onClick={() => quickAdd(product.slug)}
-        >
-          <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" viewBox="0 0 24 24">
-            <path d={BAG}></path>
-          </svg>
-          <span>افزودن به سبد خرید</span>
-        </button>
-        <div className="flex items-center justify-between pt-1">
-          <Link className="text-text-cocoa hover:text-accent-terracotta text-[10px] sm:text-body-sm transition-colors flex items-center gap-0.5" to={href}>
+        {product.several ? (
+          <Link className={BUY} to={href}>
             <span>مشاهده جزئیات</span>
-            <svg className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-current fill-none rotate-180" strokeWidth="2" viewBox="0 0 24 24">
-              <path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round"></path>
-            </svg>
           </Link>
+        ) : (
+          <button className={BUY} type="button" disabled={!product.inStock} onClick={() => quickAdd(product.slug)}>
+            <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" viewBox="0 0 24 24">
+              <path d={BAG}></path>
+            </svg>
+            <span>افزودن به سبد خرید</span>
+          </button>
+        )}
+        <div className="flex items-center justify-between pt-1">
+          {product.several ? <span /> : (
+            <Link className="text-text-cocoa hover:text-accent-terracotta text-[10px] sm:text-body-sm transition-colors flex items-center gap-0.5" to={href}>
+              <span>مشاهده جزئیات</span>
+              <svg className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-current fill-none rotate-180" strokeWidth="2" viewBox="0 0 24 24">
+                <path d="M5 12h14M12 5l7 7-7 7" strokeLinecap="round" strokeLinejoin="round"></path>
+              </svg>
+            </Link>
+          )}
           <button className="text-text-cocoa/60 hover:text-error transition-colors p-1" title="حذف کالا" aria-label="حذف کالا" type="button" onClick={() => removeWish(product.slug)}>
             <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-current fill-none" strokeWidth="2" viewBox="0 0 24 24">
               <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" strokeLinecap="round" strokeLinejoin="round"></path>
@@ -201,7 +208,6 @@ export function WishlistPage() {
     const filtered = list.filter((p) => (filter === 'in-stock' ? p.inStock : filter === 'discounted' ? Boolean(p.discount) : true))
     if (sort === 'discount') return [...filtered].sort((a, b) => (b.discount ?? 0) - (a.discount ?? 0))
     if (sort === 'price-asc') return [...filtered].sort((a, b) => a.price - b.price)
-    if (sort === 'popular') return [...filtered].sort((a, b) => (demoRating(b.slug)?.rating ?? 0) - (demoRating(a.slug)?.rating ?? 0))
     return filtered
   }, [wishlist, known, filter, sort])
 
@@ -264,7 +270,6 @@ export function WishlistPage() {
                   <option value="newest">مرتب‌سازی: جدیدترین</option>
                   <option value="discount">بیشترین تخفیف</option>
                   <option value="price-asc">ارزان‌ترین</option>
-                  <option value="popular">محبوب‌ترین</option>
                 </select>
                 <svg className="w-3.5 h-3.5 text-text-cocoa pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <path d="M19 9l-7 7-7-7" strokeLinecap="round" strokeLinejoin="round"></path>

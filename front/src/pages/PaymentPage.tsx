@@ -13,7 +13,7 @@ const BANKS: { id: Method; title: string; subtitle: string; text: string; recomm
     id: 'pasargad',
     title: 'درگاه بانک پاسارگاد',
     subtitle: 'پرداخت امن پاسارگاد (پپکو)',
-    text: 'پرداخت آنلاین مستقیم و سریع کلیه کارت‌های شتاب',
+    text: 'پرداخت آنلاین با کارت‌های شتاب',
     recommended: true,
     logo: (
       <div className="w-10 h-10 rounded-xl bg-white/95 border border-border-warm/70 p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
@@ -30,7 +30,7 @@ const BANKS: { id: Method; title: string; subtitle: string; text: string; recomm
     id: 'melli',
     title: 'درگاه پرداخت سداد (بانک ملی)',
     subtitle: 'پرداخت الکترونیک سداد ملی',
-    text: 'پرداخت با تضمین پایداری شبکه شاپرک و سداد',
+    text: 'پرداخت آنلاین با کارت‌های شتاب',
     logo: (
       <div className="w-10 h-10 rounded-xl bg-white/95 border border-border-warm/70 p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
         <img
@@ -45,8 +45,8 @@ const BANKS: { id: Method; title: string; subtitle: string; text: string; recomm
   {
     id: 'mellat',
     title: 'درگاه به‌پرداخت ملت',
-    subtitle: 'به‌پرداخت ملت (رتبه نخست شاپرک)',
-    text: 'بالاترین سرعت تأیید تراکنش در شبکه بانکی کشور',
+    subtitle: 'پرداخت الکترونیک به‌پرداخت ملت',
+    text: 'پرداخت آنلاین با کارت‌های شتاب',
     logo: (
       <div className="w-10 h-10 rounded-xl bg-white/95 border border-border-warm/70 p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
         <img

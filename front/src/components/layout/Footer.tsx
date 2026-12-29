@@ -2,16 +2,12 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../common/Icon'
 import type { IconName } from '../common/iconPaths'
+import { POINT_COLUMNS, POINT_ICONS } from '../common/shopPoints'
+import { useShopTexts } from '../../hooks/useShopTexts'
+import { cx } from '../../lib/format'
 import { useToast } from '../../context/toast'
 
-const SERVICES: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'spa', title: '۱۰۰٪ پنبه ارگانیک', text: 'لطیف برای پوست حساس کودک' },
-  { icon: 'local_shipping', title: 'ارسال سریع سراسری', text: 'بسته‌بندی بهداشتی و ایمن' },
-  { icon: 'verified_user', title: 'ضمانت اصالت و سلامت', text: '۷ روز فرصت بازگشت بی‌قیدوشرط' },
-  { icon: 'support_agent', title: 'پشتیبانی تلفنی و واتساپ', text: 'پاسخگویی ۹ صبح تا ۹ شب' },
-]
-
-// FAQ, size-guide and policy pages have no approved UI source yet; they route to the
+// FAQ and policy pages have no approved UI source yet; they route to the
 // contact page (see docs/archive/routes-map.md).
 const QUICK_LINKS = [
   { label: 'جدیدترین محصولات', to: '/shop' },
@@ -21,7 +17,6 @@ const QUICK_LINKS = [
 ]
 const SERVICE_LINKS = [
   { label: 'پرسش‌های متداول', to: '/contact' },
-  { label: 'راهنمای سایزبندی استاندارد', to: '/contact' },
   { label: 'رویه‌های ارسال و رهگیری', to: '/contact' },
   { label: 'شرایط تعویض و مرجوعی', to: '/contact' },
 ]
@@ -34,6 +29,8 @@ const SOCIAL: { icon: IconName; label: string }[] = [
 /** Global storefront footer — reproduced from ui/index/code.html. */
 export function Footer() {
   const { showToast } = useToast()
+  const texts = useShopTexts()
+  const services = texts?.services ?? []
   const [contact, setContact] = useState('')
 
   const subscribe = (e: FormEvent) => {
@@ -46,12 +43,12 @@ export function Footer() {
   return (
     <footer className="w-full bg-surface-footer border-t border-border-warm">
       <div className="max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-space-xl">
-        <div className="bg-surface-secondary border border-border-warm rounded-2xl p-space-md md:p-space-lg mb-space-xl">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-lg">
-            {SERVICES.map((s) => (
+        <div hidden={services.length === 0} className="bg-surface-secondary border border-border-warm rounded-2xl p-space-md md:p-space-lg mb-space-xl">
+          <div className={cx('grid grid-cols-1 gap-space-lg', services.length > 1 && 'sm:grid-cols-2', POINT_COLUMNS[services.length])}>
+            {services.map((s) => (
               <div key={s.title} className="flex flex-col items-center text-center gap-2">
                 <div className="w-12 h-12 rounded-full bg-surface-card border border-border-warm flex items-center justify-center text-accent-terracotta shadow-sm">
-                  <Icon name={s.icon} className="text-[24px]" />
+                  <Icon name={POINT_ICONS[s.icon]} className="text-[24px]" />
                 </div>
                 <h4 className="font-title-card text-title-card text-text-espresso font-bold">{s.title}</h4>
                 <p className="font-caption text-caption text-text-cocoa">{s.text}</p>
@@ -68,7 +65,7 @@ export function Footer() {
               <span className="font-headline-md text-headline-md text-text-espresso font-bold">فسقلی</span>
             </div>
             <p className="font-body-sm text-body-sm text-text-roasted leading-relaxed">
-              فروشگاه تخصصی پوشاک دست‌دوز و ارگانیک نوزاد و کودک؛ خلق تجربه‌ای آرام، طبیعی و ماندگار با الهام از الیاف پنبه‌ای خالص و طراحی مینیمال برای آسایش فرزندان ایران‌زمین.
+              {texts?.footerAbout ?? 'فروشگاه پوشاک نوزاد و کودک'}
             </p>
             <div className="flex items-center gap-3 pt-2">
               {SOCIAL.map((s) => (
@@ -105,7 +102,7 @@ export function Footer() {
           </div>
           <div className="md:col-span-3 flex flex-col gap-space-sm">
             <h5 className="font-title-card text-title-card text-text-espresso font-bold">خبرنامه فسقلی</h5>
-            <p className="font-body-sm text-body-sm text-text-roasted leading-relaxed">با عضویت در خبرنامه از آغاز جشنواره‌ها و کد تخفیف‌های هفتگی مطلع شوید.</p>
+            <p className="font-body-sm text-body-sm text-text-roasted leading-relaxed">عضویت در خبرنامه به‌زودی فعال می‌شود.</p>
             <form className="flex items-center gap-2 mt-2" onSubmit={subscribe}>
               <input
                 type="text"

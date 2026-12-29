@@ -53,6 +53,117 @@
         ]
       }
     },
+    "/api/v1/shop-texts": {
+      "get": {
+        "operationId": "ShopTextsController_shown_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopTextsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shop"
+        ]
+      }
+    },
+    "/api/v1/admin/shop-texts": {
+      "get": {
+        "operationId": "SettingsController_shopTexts_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminShopTextsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "operationId": "SettingsController_saveShopTexts_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShopTextsUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminShopTextsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/api/v1/meta": {
       "get": {
         "operationId": "MetaController_get_v1",
@@ -4771,23 +4882,6 @@
           "redis"
         ]
       },
-      "MetaDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "example": "fesgheli-api"
-          },
-          "apiVersion": {
-            "type": "string",
-            "example": "1"
-          }
-        },
-        "required": [
-          "name",
-          "apiVersion"
-        ]
-      },
       "FieldErrorDto": {
         "type": "object",
         "properties": {
@@ -4843,6 +4937,317 @@
           "code",
           "title",
           "requestId"
+        ]
+      },
+      "ShopPointDto": {
+        "type": "object",
+        "properties": {
+          "icon": {
+            "type": "string",
+            "enum": [
+              "leaf",
+              "sewing",
+              "colour",
+              "exchange",
+              "delivery",
+              "shield",
+              "support",
+              "gift"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "icon",
+          "title",
+          "text"
+        ]
+      },
+      "ShopTextsDto": {
+        "type": "object",
+        "properties": {
+          "announcement": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "The bar above every page"
+          },
+          "heroBadge": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60,
+            "description": "The small label above the title of the home page"
+          },
+          "heroText": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 240,
+            "description": "The sentence under the title of the home page"
+          },
+          "benefits": {
+            "maxItems": 4,
+            "description": "Why this shop: home page",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopPointDto"
+            }
+          },
+          "services": {
+            "maxItems": 4,
+            "description": "Services: above the footer of every page",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopPointDto"
+            }
+          },
+          "productNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "Under the buy button of every product"
+          },
+          "footerAbout": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 300,
+            "description": "About the shop, in the footer"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 20,
+            "description": "Telephone of the shop"
+          },
+          "phoneHours": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80,
+            "description": "When the telephone is answered"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100,
+            "description": "E-mail of the shop"
+          },
+          "instagram": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 30,
+            "description": "Instagram name, without @"
+          }
+        },
+        "required": [
+          "announcement",
+          "heroBadge",
+          "heroText",
+          "benefits",
+          "services",
+          "productNote",
+          "footerAbout",
+          "phone",
+          "phoneHours",
+          "email",
+          "instagram"
+        ]
+      },
+      "AdminShopTextsDto": {
+        "type": "object",
+        "properties": {
+          "announcement": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "The bar above every page"
+          },
+          "heroBadge": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60,
+            "description": "The small label above the title of the home page"
+          },
+          "heroText": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 240,
+            "description": "The sentence under the title of the home page"
+          },
+          "benefits": {
+            "maxItems": 4,
+            "description": "Why this shop: home page",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopPointDto"
+            }
+          },
+          "services": {
+            "maxItems": 4,
+            "description": "Services: above the footer of every page",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopPointDto"
+            }
+          },
+          "productNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "Under the buy button of every product"
+          },
+          "footerAbout": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 300,
+            "description": "About the shop, in the footer"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 20,
+            "description": "Telephone of the shop"
+          },
+          "phoneHours": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80,
+            "description": "When the telephone is answered"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100,
+            "description": "E-mail of the shop"
+          },
+          "instagram": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 30,
+            "description": "Instagram name, without @"
+          },
+          "version": {
+            "type": "number",
+            "description": "The version that was being looked at; 0 when nothing was recorded yet"
+          }
+        },
+        "required": [
+          "announcement",
+          "heroBadge",
+          "heroText",
+          "benefits",
+          "services",
+          "productNote",
+          "footerAbout",
+          "phone",
+          "phoneHours",
+          "email",
+          "instagram",
+          "version"
+        ]
+      },
+      "ShopTextsUpdateDto": {
+        "type": "object",
+        "properties": {
+          "announcement": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "The bar above every page"
+          },
+          "heroBadge": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60,
+            "description": "The small label above the title of the home page"
+          },
+          "heroText": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 240,
+            "description": "The sentence under the title of the home page"
+          },
+          "benefits": {
+            "maxItems": 4,
+            "description": "Why this shop: home page",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopPointDto"
+            }
+          },
+          "services": {
+            "maxItems": 4,
+            "description": "Services: above the footer of every page",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopPointDto"
+            }
+          },
+          "productNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "Under the buy button of every product"
+          },
+          "footerAbout": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 300,
+            "description": "About the shop, in the footer"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 20,
+            "description": "Telephone of the shop"
+          },
+          "phoneHours": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80,
+            "description": "When the telephone is answered"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100,
+            "description": "E-mail of the shop"
+          },
+          "instagram": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 30,
+            "description": "Instagram name, without @"
+          },
+          "version": {
+            "type": "number",
+            "description": "The version that was being looked at; 0 when nothing was recorded yet"
+          }
+        },
+        "required": [
+          "benefits",
+          "services",
+          "version"
+        ]
+      },
+      "MetaDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "fesgheli-api"
+          },
+          "apiVersion": {
+            "type": "string",
+            "example": "1"
+          }
+        },
+        "required": [
+          "name",
+          "apiVersion"
         ]
       },
       "OtpRequestDto": {

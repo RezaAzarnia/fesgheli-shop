@@ -1,5 +1,5 @@
 // The browser tests against the real server:  node front/e2e/with-api.mjs [--stay]
-// Fills the test database, starts an API and a storefront of its own beside those of development, runs the three suites, and stops what it started.
+// Fills the test database, starts an API and a storefront of its own beside those of development, runs the suites, and stops what it started.
 // --stay: runs no test and leaves both open, to look at the shop with goods in it. Ctrl+C ends it.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs'
@@ -35,7 +35,11 @@ try {
   await ready(`http://127.0.0.1:${API}/health/ready`, start(api, 'api', 'dist/main.js'))
   await ready(`http://127.0.0.1:${SHOP}/`, start(front, 'shop', 'node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(SHOP), '--strictPort'))
   if (stay) { process.stdout.write(`the shop with test goods: http://127.0.0.1:${SHOP}\n`); await new Promise((r) => { process.once('SIGINT', r); process.once('SIGTERM', r) }); ok = true }
-  else ok = ['smoke', 'routes', 'flows'].map((s) => step(front, `e2e/${s}.cjs`)).every(Boolean)
+  else {
+    ok = ['smoke', 'routes', 'flows'].map((s) => step(front, `e2e/${s}.cjs`)).every(Boolean)
+    // First a shop that recorded nothing about itself, then one that did.
+    ok = step(api, 'test/storefront-texts.mjs') && step(front, 'e2e/texts.cjs') && ok
+  }
 } catch (e) { process.stderr.write(`${e.message}\n`) } finally {
   for (const { p, log, name } of started) {
     if (!ok) process.stderr.write(`--- ${name}\n${readFileSync(log, 'utf8').slice(-3000)}\n`)

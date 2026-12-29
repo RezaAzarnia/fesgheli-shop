@@ -1,6 +1,6 @@
 // The products of the storefront's sample catalogue, in the form that apps/api/src/products/import-cli.ts takes:
 //   node scripts/storefront-products.mjs > products.json
-// Left out on purpose: ratings, reviews, sales and "new" are invented; the numbers 30 to 50 only repeat the age filter (docs/PRODUCT_SIZE_REVIEW_FA.md).
+// Left out on purpose: "new" is invented; the numbers 30 to 50 only repeat the age filter (docs/PRODUCT_SIZE_REVIEW_FA.md).
 import { products } from '../front/src/data/products.ts'
 
 /** The narrowest category that the address of the product proves. Otherwise its first category that the shop has. */

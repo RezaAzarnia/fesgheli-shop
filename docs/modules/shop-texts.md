@@ -1,6 +1,6 @@
 # Module sheet: texts of the shop
 
-The sentences about the shop itself: the announcement bar, the opening of the home page, its benefits, the services in the footer, the line under the buy button, the shop's description.
+The sentences about the shop itself: the announcement bar, the opening of the home page, its benefits, the services in the footer, the line under the buy button, the shop's description, its telephone, e-mail and Instagram.
 They were invented in the design. Now each one is shown only when somebody with the right has recorded it. Code: `apps/api/src/settings/`. Table: `store_settings`, key `shop.texts` (it exists since phase 1, no migration).
 
 ## Life
@@ -36,4 +36,4 @@ A wrong claim is the responsibility of the person who records it; the audit trai
 | 3 | Of two saves at one moment exactly one wins, at the first save too | same |
 | 4 | Wrong input changes nothing | same |
 | 5 | Every other role is refused | `access.test.ts` |
-| 6 | On the pages: empty shows no claim, recorded shows the text | `front/e2e/flows.cjs`, suites `no-invented-data` and `shop-texts` |
+| 6 | On the pages: empty shows no claim, recorded shows the text | `front/e2e/routes.cjs`, `front/e2e/texts.cjs` |

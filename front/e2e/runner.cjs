@@ -4,13 +4,24 @@
 //  - failures record the step, the Playwright error (incl. selector) and a screenshot
 //  - a hard wall-clock limit kills the whole run; the browser is always closed and the
 //    process always exits
-const { chromium } = require('playwright-core')
+const browsers = require('playwright-core')
 const path = require('path')
 const fs = require('fs')
 
 const BASE = process.env.BASE || 'http://127.0.0.1:5173'
 const SHOTS = path.join(__dirname, 'artifacts')
+// BROWSER=firefox or webkit: Playwright's own build (PLAYWRIGHT_BROWSERS_PATH). Otherwise Chrome, or the program in CHROME_PATH, such as Edge.
+const OTHER = { firefox: browsers.firefox, webkit: browsers.webkit }[process.env.BROWSER]
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+/** A cart and a wishlist to work with. A real visitor starts with neither (suite "first-visit"). */
+const SAMPLE = {
+  'fesgholi:cart': JSON.stringify([
+    { id: 'l1', slug: 'wooden-button-waffle-romper', color: 'ماسه گرم', size: '۳ تا ۶ ماه', qty: 1 },
+    { id: 'l2', slug: 'hazelnut-bear-romper', color: 'کرم استخوانی', size: '۶ تا ۱۲ ماه', qty: 1 },
+    { id: 'l3', slug: 'velvet-bow-party-dress', color: 'صورتی ملایم', size: '۱۲ تا ۱۸ ماه', qty: 1 },
+  ]),
+  'fesgholi:wishlist': JSON.stringify(['hazelnut-bear-romper', 'velvet-bow-party-dress', 'merino-milk-blanket', 'leather-lace-up-booties']),
+}
 fs.mkdirSync(SHOTS, { recursive: true })
 
 const log = (...a) => console.log(`[${new Date().toISOString().slice(11, 19)}]`, ...a)
@@ -62,11 +73,11 @@ async function run(suites, { hardLimitMs = 120000, stepTimeoutMs = 15000 } = {})
   }, hardLimitMs)
 
   try {
-    browser = await withTimeout(chromium.launch({ executablePath: CHROME }), 20000, 'launch browser')
+    browser = await withTimeout(OTHER ? OTHER.launch() : browsers.chromium.launch({ executablePath: CHROME }), 20000, 'launch browser')
     for (const suite of suites) {
       const ctx = await browser.newContext({ viewport: suite.viewport ?? { width: 1440, height: 900 } })
-      if (suite.storage) await ctx.addInitScript((s) => { if (!sessionStorage.getItem('__seeded')) { localStorage.clear(); for (const k in s) localStorage.setItem(k, s[k]); sessionStorage.setItem('__seeded', '1') } }, suite.storage)
-      else await ctx.addInitScript(() => { if (!sessionStorage.getItem('__seeded')) { localStorage.clear(); sessionStorage.setItem('__seeded', '1') } })
+      const storage = suite.empty ? {} : { ...SAMPLE, ...suite.storage }
+      await ctx.addInitScript((s) => { if (!sessionStorage.getItem('__seeded')) { localStorage.clear(); for (const k in s) localStorage.setItem(k, s[k]); sessionStorage.setItem('__seeded', '1') } }, storage)
       const page = await ctx.newPage()
       page.setDefaultTimeout(5000)
       page.setDefaultNavigationTimeout(10000)

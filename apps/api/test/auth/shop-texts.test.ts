@@ -3,7 +3,7 @@ import { asApp, asMigrator } from '../helpers/app.js'
 import { type Client, type Person, World } from '../helpers/auth.js'
 
 let w: World, owner: Person, me: Client
-const P = '/admin/shop-texts', NOTHING = { announcement: null, heroBadge: null, heroText: null, benefits: [], services: [], productNote: null, footerAbout: null }
+const P = '/admin/shop-texts', NOTHING = { announcement: null, heroBadge: null, heroText: null, benefits: [], services: [], productNote: null, footerAbout: null, phone: null, phoneHours: null, email: null, instagram: null }
 const point = { icon: 'exchange', title: 'تعویض', text: 'سه روز پس از تحویل' }
 const forget = () => asMigrator((c) => c.query(`DELETE FROM store_settings WHERE key = 'shop.texts'`))
 const version = async () => (await me.get(P)).body.version as number
@@ -37,7 +37,7 @@ describe('texts of the shop (docs/modules/shop-texts.md)', () => {
   })
   it('wrong input changes nothing', async () => {
     const v = await version()
-    for (const [bad, field] of [[{ announcement: 'ا'.repeat(121) }, 'announcement'], [{ benefits: Array(5).fill(point) }, 'benefits'], [{ benefits: null }, 'benefits'], [{ services: [{ ...point, icon: 'star' }] }, 'services'], [{ services: [{ ...point, text: '' }] }, 'services'], [{ benefits: ['x'] }, 'benefits'], [{ rating: 5 }, 'rating'], [{ footerAbout: { a: 1 } }, 'footerAbout'], [{ version: -1 }, 'version']] as [object, string][]) {
+    for (const [bad, field] of [[{ announcement: 'ا'.repeat(121) }, 'announcement'], [{ benefits: Array(5).fill(point) }, 'benefits'], [{ benefits: null }, 'benefits'], [{ services: [{ ...point, icon: 'star' }] }, 'services'], [{ services: [{ ...point, text: '' }] }, 'services'], [{ benefits: ['x'] }, 'benefits'], [{ rating: 5 }, 'rating'], [{ footerAbout: { a: 1 } }, 'footerAbout'], [{ version: -1 }, 'version'], [{ phone: 'javascript:1' }, 'phone'], [{ email: 'a' }, 'email'], [{ instagram: 'a/../b' }, 'instagram']] as [object, string][]) {
       const r = await me.put(P, { ...NOTHING, version: v, ...bad }); expect(r.status, `${field}: ${r.text}`).toBe(422); expect(JSON.stringify(r.body.errors)).toContain(field)
     }
     expect(await version()).toBe(v)

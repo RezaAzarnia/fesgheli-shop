@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { Icon } from '../common/Icon'
 import { From } from './From'
 import { useShop } from '../../context/shop'
-import { cx, formatPrice, formatPercent, toFa } from '../../lib/format'
+import { cx, formatPrice, formatPercent } from '../../lib/format'
 import type { Card } from '../../types'
 
 const CARD_SIZES = '(min-width: 1024px) 25vw, 50vw'
@@ -66,7 +66,7 @@ export function NewArrivalCard({ product }: { product: Card }) {
   )
 }
 
-/** ui/index — «برگزیده‌های خانواده فسقلی» card (square image, rating or discount pill, «خرید» button). */
+/** ui/index — «برگزیده‌های خانواده فسقلی» card (square image, discount pill, «خرید» button). */
 export function CuratedCard({ product }: { product: Card }) {
   const { isWished, toggleWish, quickAdd } = useShop()
   const wished = isWished(product.slug)
@@ -79,11 +79,6 @@ export function CuratedCard({ product }: { product: Card }) {
         </Link>
         {product.discount ? (
           <div className="absolute top-2 right-2 bg-badge-discount-bg text-badge-discount font-caption text-caption px-2 py-0.5 rounded-full font-bold">{formatPercent(product.discount)}</div>
-        ) : product.rating ? (
-          <div className="absolute top-2 right-2 bg-surface-ivory/90 backdrop-blur-sm px-2 py-0.5 rounded-full flex items-center gap-1 text-accent-caramel font-caption text-caption">
-            <Icon name="star" fill className="text-[14px]" />
-            <span>{toFa(product.rating.toFixed(1))}</span>
-          </div>
         ) : null}
         <button
           type="button"

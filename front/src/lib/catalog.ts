@@ -1,5 +1,4 @@
 import { VIEWS } from '../data/categories'
-import { demoRating } from '../data/demoRatings'
 import type { Card } from '../types'
 import type { CardDto, PictureDto, ProductDto, VariantDto } from './api'
 
@@ -10,18 +9,15 @@ export const PRICE_STEP = 10000
 export const PAGE_SIZE = 12
 const NEW_DAYS = 30
 
-export type SortId = 'newest' | 'popular' | 'bestselling' | 'discount' | 'cheap' | 'expensive'
+export type SortId = 'newest' | 'discount' | 'cheap' | 'expensive'
 
+/** «Most popular» and «best selling» come back when the server knows real sales and ratings. An old address with them shows the newest. */
 export const SORTS: { id: SortId; label: string }[] = [
   { id: 'newest', label: 'جدیدترین' },
-  { id: 'popular', label: 'محبوب‌ترین' },
-  { id: 'bestselling', label: 'پرفروش‌ترین' },
   { id: 'discount', label: 'بیشترین تخفیف' },
   { id: 'cheap', label: 'ارزان‌ترین' },
   { id: 'expensive', label: 'گران‌ترین' },
 ]
-/** The server knows no ratings and no sales yet, so these two show the newest until the owner decides about them. */
-const NOT_KNOWN: SortId[] = ['popular', 'bestselling']
 
 export const AGES: { id: string; label: string }[] = [
   { id: '0-3', label: '۰ تا ۳ ماه' },
@@ -35,9 +31,6 @@ export const AGES: { id: string; label: string }[] = [
 /** Always offered (D-28); other sizes in numbers follow when goods have them. */
 export const SIZES = ['۳۰', '۳۵', '۴۰', '۴۵', '۵۰']
 export const isNumericSize = (label: string) => /^[۰-۹]+$/.test(label)
-
-/** The short words beside a fabric. A fabric without one shows its number of goods. */
-export const FABRIC_TAGS: Record<string, string> = { cotton: 'خالص', waffle: 'ضد تعریق', linen: 'خنک', merino: 'ضد خارش' }
 
 export type Filters = {
   categories: string[]
@@ -84,7 +77,6 @@ export function listPath(query: URLSearchParams, more: Record<string, string>): 
   for (const [k, v] of Object.entries(more)) q.set(k, v)
   return `/products?${q}`
 }
-export const serverSort = (sort: SortId) => (NOT_KNOWN.includes(sort) ? 'newest' : sort)
 
 export function isSortId(v: string | null): v is SortId {
   return SORTS.some((s) => s.id === v)
@@ -119,7 +111,6 @@ export function cardOf(d: CardDto): Card {
     ...prices(d),
     from: d.severalPrices || undefined,
     isNew: Date.now() - Date.parse(d.publishedAt) < NEW_DAYS * 86_400_000,
-    rating: demoRating(d.slug)?.rating,
     inStock: d.stock !== 'OUT',
   }
 }

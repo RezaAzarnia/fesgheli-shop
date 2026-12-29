@@ -260,7 +260,7 @@ export function CartPage() {
               <Icon name="shopping_bag" className="text-[36px] text-accent-caramel" />
             </div>
             <h2 className="text-xl font-bold text-text-espresso mb-2">سبد خرید شما در حال حاضر خالی است</h2>
-            <p className="text-xs text-text-muted leading-relaxed mb-6">می‌توانید از کالکشن‌های دست‌دوز و لطیف نوزادی و کودک دیدن کنید و لباس‌های مورد علاقه نوزاد را برگزینید.</p>
+            <p className="text-xs text-text-muted leading-relaxed mb-6">می‌توانید از کالکشن‌های نوزادی و کودک دیدن کنید و لباس‌های مورد علاقه نوزاد را برگزینید.</p>
             <Link className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-accent-terracotta text-white text-xs font-bold hover:bg-accent-terracotta-deep shadow-sm transition-all" to="/shop">
               <Icon name="storefront" className="text-[18px]" />
               <span>مشاهده محصولات فروشگاه</span>

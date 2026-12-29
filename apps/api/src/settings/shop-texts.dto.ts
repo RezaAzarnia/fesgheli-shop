@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, Length, MaxLength, Min, ValidateNested } from 'class-validator'
+import { ArrayMaxSize, IsArray, IsEmail, IsIn, IsInt, IsOptional, IsString, Length, Matches, MaxLength, Min, ValidateNested } from 'class-validator'
 import { Clean, CleanOrNull } from '../catalog/catalog.dto.js'
 
 /** Pictures the storefront can draw beside a sentence. */
@@ -27,6 +27,10 @@ export class ShopTextsUpdateDto {
   @Points('Services: above the footer of every page') services!: ShopPointDto[]
   @Line(120, 'Under the buy button of every product') productNote?: string | null
   @Line(300, 'About the shop, in the footer') footerAbout?: string | null
+  @Line(20, 'Telephone of the shop') @Matches(/^\+?[0-9۰-۹][0-9۰-۹ -]{3,18}$/) phone?: string | null
+  @Line(80, 'When the telephone is answered') phoneHours?: string | null
+  @Line(100, 'E-mail of the shop') @IsEmail() email?: string | null
+  @Line(30, 'Instagram name, without @') @Matches(/^[A-Za-z0-9._]+$/) instagram?: string | null
   @ApiProperty({ description: 'The version that was being looked at; 0 when nothing was recorded yet' }) @IsInt() @Min(0) version!: number
 }
 export class AdminShopTextsDto extends ShopTextsUpdateDto {
@@ -35,5 +39,9 @@ export class AdminShopTextsDto extends ShopTextsUpdateDto {
   @ApiProperty({ type: String, nullable: true }) declare heroText: string | null
   @ApiProperty({ type: String, nullable: true }) declare productNote: string | null
   @ApiProperty({ type: String, nullable: true }) declare footerAbout: string | null
+  @ApiProperty({ type: String, nullable: true }) declare phone: string | null
+  @ApiProperty({ type: String, nullable: true }) declare phoneHours: string | null
+  @ApiProperty({ type: String, nullable: true }) declare email: string | null
+  @ApiProperty({ type: String, nullable: true }) declare instagram: string | null
 }
 export class ShopTextsDto extends OmitType(AdminShopTextsDto, ['version']) {}

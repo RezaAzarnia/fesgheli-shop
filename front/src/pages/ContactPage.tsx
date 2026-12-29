@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../components/common/Icon'
+import { useShopTexts } from '../hooks/useShopTexts'
 import { cx } from '../lib/format'
 
 const FIELD =
   'w-full bg-surface-cream rounded-2xl py-3 px-4 pr-11 font-body-sm text-body-sm text-text-espresso placeholder-text-cocoa focus:outline-none focus:ring-2 focus:ring-accent-terracotta transition-all shadow-[inset_0_1px_3px_rgba(56,37,30,0.05)]'
 
+const latin = (phone: string) => phone.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[ -]/g, '')
+
 /** «/contact» — ui/_18. The form is a local demo: nothing is sent anywhere. */
 export function ContactPage() {
+  const texts = useShopTexts()
   const [sending, setSending] = useState(false)
   const [toast, setToast] = useState(false)
   const [form, setForm] = useState({ name: '', contact: '', subject: '', message: '' })
@@ -57,7 +61,7 @@ export function ContactPage() {
             </nav>
             <div className="flex items-center gap-space-xs text-caption font-caption text-stock-sage bg-stock-sage-bg px-3.5 py-1 rounded-full">
               <span className="w-2 h-2 rounded-full bg-stock-sage animate-pulse"></span>
-              <span>پاسخگویی فعال در روزهای کاری</span>
+              <span>پیام شما را می‌خوانیم</span>
             </div>
           </div>
 
@@ -175,13 +179,13 @@ export function ContactPage() {
                 </div>
                 <div className="lg:col-span-5 flex">
                   <div className="relative rounded-2xl overflow-hidden bg-surface-sand shadow-md w-full h-full min-h-[420px] group">
-                    <img alt="پوشاک ارگانیک کودک فسقلی" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" src="/assets/images/pages/contact-basket.jpg" />
+                    <img alt="پوشاک کودک فسقلی" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" src="/assets/images/pages/contact-basket.jpg" />
                     <div className="absolute bottom-4 right-4 left-4 bg-surface-ivory/95 backdrop-blur-md rounded-xl p-3 shadow-sm flex items-center justify-between">
                       <div className="flex items-center gap-space-xs">
                         <Icon name="spa" className="text-accent-terracotta text-[20px]" />
                         <div className="flex flex-col">
-                          <span className="font-label-sm text-label-sm text-text-espresso font-semibold">بافت لطیف و دوستدار کودک</span>
-                          <span className="font-caption text-caption text-text-cocoa">طراحی شده برای محافظت از پوست نوزاد</span>
+                          <span className="font-label-sm text-label-sm text-text-espresso font-semibold">پوشاک نوزاد و کودک</span>
+                          <span className="font-caption text-caption text-text-cocoa">فروشگاه فسقلی</span>
                         </div>
                       </div>
                       <Icon name="verified_user" className="text-text-roasted text-[18px]" />
@@ -192,39 +196,44 @@ export function ContactPage() {
             </div>
           </section>
 
-          <section className="mb-space-xl">
+          <section hidden={!texts?.phone && !texts?.email && !texts?.instagram} className="mb-space-xl">
             <div className="bg-surface-ivory rounded-2xl p-space-md md:p-space-lg shadow-sm">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-space-md lg:gap-space-lg">
-                <a className="flex items-center gap-space-md p-space-md rounded-xl hover:bg-surface-cream transition-colors group" href="tel:02188990011">
-                  <div className="w-12 h-12 rounded-full bg-surface-cream group-hover:bg-primary group-hover:text-on-primary text-primary flex items-center justify-center transition-all flex-shrink-0 shadow-sm">
-                    <Icon name="phone_enabled" className="text-[22px]" />
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="font-caption text-caption text-text-cocoa">تماس تلفنی با پشتیبانی</span>
-                    <span className="font-title-card text-title-card text-text-espresso font-bold tracking-tight" dir="ltr">۰۲۱-۸۸۹۹۰۰۱۱</span>
-                    <span className="font-caption text-caption text-text-roasted mt-0.5">شنبه تا پنج‌شنبه ۹ تا ۱۸</span>
-                  </div>
-                </a>
-                <a className="flex items-center gap-space-md p-space-md rounded-xl hover:bg-surface-cream transition-colors group" href="mailto:hello@fesgholi.com">
-                  <div className="w-12 h-12 rounded-full bg-surface-cream group-hover:bg-primary group-hover:text-on-primary text-primary flex items-center justify-center transition-all flex-shrink-0 shadow-sm">
-                    <Icon name="mail" className="text-[22px]" />
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="font-caption text-caption text-text-cocoa">ایمیل پشتیبانی و راهنمایی</span>
-                    <span className="font-title-card text-title-card text-text-espresso font-bold" dir="ltr">hello@fesgholi.com</span>
-                    <span className="font-caption text-caption text-text-roasted mt-0.5">پاسخ‌گویی حداکثر ظرف ۲۴ ساعت</span>
-                  </div>
-                </a>
-                <a className="flex items-center gap-space-md p-space-md rounded-xl hover:bg-surface-cream transition-colors group" href="https://instagram.com" rel="noopener noreferrer" target="_blank">
-                  <div className="w-12 h-12 rounded-full bg-surface-cream group-hover:bg-primary group-hover:text-on-primary text-primary flex items-center justify-center transition-all flex-shrink-0 shadow-sm">
-                    <Icon name="photo_camera" className="text-[22px]" />
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="font-caption text-caption text-text-cocoa">اینستاگرام فسقلی</span>
-                    <span className="font-title-card text-title-card text-text-espresso font-bold" dir="ltr">@fesgholi_boutique</span>
-                    <span className="font-caption text-caption text-text-roasted mt-0.5">مشاهده عکس‌های روز و استوری‌ها</span>
-                  </div>
-                </a>
+              <div className="grid grid-cols-1 md:auto-cols-fr md:grid-flow-col gap-space-md lg:gap-space-lg">
+                {texts?.phone && (
+                  <a className="flex items-center gap-space-md p-space-md rounded-xl hover:bg-surface-cream transition-colors group" href={`tel:${latin(texts.phone)}`}>
+                    <div className="w-12 h-12 rounded-full bg-surface-cream group-hover:bg-primary group-hover:text-on-primary text-primary flex items-center justify-center transition-all flex-shrink-0 shadow-sm">
+                      <Icon name="phone_enabled" className="text-[22px]" />
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="font-caption text-caption text-text-cocoa">تماس تلفنی با پشتیبانی</span>
+                      <span className="font-title-card text-title-card text-text-espresso font-bold tracking-tight" dir="ltr">{texts.phone}</span>
+                      {texts.phoneHours && <span className="font-caption text-caption text-text-roasted mt-0.5">{texts.phoneHours}</span>}
+                    </div>
+                  </a>
+                )}
+                {texts?.email && (
+                  <a className="flex items-center gap-space-md p-space-md rounded-xl hover:bg-surface-cream transition-colors group" href={`mailto:${texts.email}`}>
+                    <div className="w-12 h-12 rounded-full bg-surface-cream group-hover:bg-primary group-hover:text-on-primary text-primary flex items-center justify-center transition-all flex-shrink-0 shadow-sm">
+                      <Icon name="mail" className="text-[22px]" />
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="font-caption text-caption text-text-cocoa">ایمیل پشتیبانی و راهنمایی</span>
+                      <span className="font-title-card text-title-card text-text-espresso font-bold" dir="ltr">{texts.email}</span>
+                    </div>
+                  </a>
+                )}
+                {texts?.instagram && (
+                  <a className="flex items-center gap-space-md p-space-md rounded-xl hover:bg-surface-cream transition-colors group" href={`https://instagram.com/${texts.instagram}`} rel="noopener noreferrer" target="_blank">
+                    <div className="w-12 h-12 rounded-full bg-surface-cream group-hover:bg-primary group-hover:text-on-primary text-primary flex items-center justify-center transition-all flex-shrink-0 shadow-sm">
+                      <Icon name="photo_camera" className="text-[22px]" />
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="font-caption text-caption text-text-cocoa">اینستاگرام فسقلی</span>
+                      <span className="font-title-card text-title-card text-text-espresso font-bold" dir="ltr">@{texts.instagram}</span>
+                      <span className="font-caption text-caption text-text-roasted mt-0.5">مشاهده عکس‌های روز و استوری‌ها</span>
+                    </div>
+                  </a>
+                )}
               </div>
             </div>
           </section>

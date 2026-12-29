@@ -72,7 +72,7 @@ export function AboutPage() {
                   <div className="hidden sm:block absolute -bottom-5 -left-4 bg-surface-sand/90 backdrop-blur-sm p-4 rounded-xl shadow-sm text-text-roasted max-w-[200px]">
                     <span className="font-caption text-caption block text-text-cocoa">بافت و متریال</span>
                     {' '}
-                    <span className="font-label-sm text-label-sm font-semibold">لمس تنفس‌پذیر الیاف سبک و پاک</span>
+                    <span className="font-label-sm text-label-sm font-semibold">نگاه نزدیک به بافت پارچه</span>
                   </div>
                 </div>
                 {/* Story Editorial Content */}
@@ -104,7 +104,7 @@ export function AboutPage() {
           {/* SECTION 3: WHAT MAKES FESGHOLI SPECIAL — TWO LARGE PHOTOGRAPHIC PANELS */}
           <section className="w-full py-space-xl lg:py-space-2xl px-margin md:px-margin-tablet lg:px-margin-desktop max-w-7xl mx-auto">
             <div className="flex flex-col gap-space-xs mb-space-lg">
-              <span className="font-label-md text-label-md text-accent-terracotta font-semibold">تمایز و اصالت</span>
+              <span className="font-label-md text-label-md text-accent-terracotta font-semibold">نگاه فسقلی</span>
               <h2 className="font-headline-lg text-headline-lg text-text-espresso">آنچه فسقلی را ویژه می‌سازد</h2>
             </div>
             {/* Strictly TWO Wide High-Impact Photographic Feature Panels */}

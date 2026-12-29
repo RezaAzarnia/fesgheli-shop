@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { Icon } from '../common/Icon'
 import { useShop } from '../../context/shop'
+import { useShopTexts } from '../../hooks/useShopTexts'
 import { useAccount } from '../../context/account'
 import { ThemeSelector } from './ThemeSelector'
 import { cx, toFa } from '../../lib/format'
@@ -38,6 +39,7 @@ export function Header() {
   const navigate = useNavigate()
   const { totals, wishlist } = useShop()
   const { loggedIn } = useAccount()
+  const announcement = useShopTexts()?.announcement
   const [query, setQuery] = useState(() => (pathname === '/search' ? (params.get('q') ?? '') : ''))
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -206,11 +208,11 @@ export function Header() {
         className={cx(
           'bg-primary text-on-primary text-xs font-medium text-center flex items-center justify-center gap-2 overflow-hidden transition-all',
           prefersReducedMotion ? 'duration-0' : 'duration-300',
-          isCompact || isRetracted ? 'max-h-0 py-0 opacity-0 pointer-events-none' : 'max-h-10 py-1.5 px-4 opacity-100',
+          isCompact || isRetracted || !announcement ? 'max-h-0 py-0 opacity-0 pointer-events-none' : 'max-h-10 py-1.5 px-4 opacity-100',
         )}
       >
         <Icon name="local_shipping" className="text-[16px]" />
-        <span>ارسال رایگان برای خریدهای بالای ۸۰۰ هزار تومان • ضمانت ۷ روزه بازگشت کالا</span>
+        <span>{announcement}</span>
       </div>
 
       {/* 2. SECTION A — MAIN HEADER (Stays visible at the top, becomes glass-like when scrolled) */}
