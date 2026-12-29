@@ -140,6 +140,17 @@ jobs:
   storefront:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18.7-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0
+        env: { POSTGRES_PASSWORD: ci-only-admin-password }
+        ports: ["127.0.0.1:5434:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+      # The real Redis: this is where compatibility with production is proved. Development uses Garnet.
+      redis:
+        image: redis:8-bookworm@sha256:af882a19a8c1a631440473ac3442aa399d0c3440a8f2634e74f3e8926d8038a8
+        ports: ["127.0.0.1:6381:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
     defaults: { run: { shell: bash, working-directory: front } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -150,16 +161,29 @@ jobs:
       - name: A failure behind "| tee" stops this job
         run: test "${{ steps.canary.outcome }}" = failure
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24, cache: npm, cache-dependency-path: front/package-lock.json }
+        with: { node-version: 24, cache: npm, cache-dependency-path: "front/package-lock.json\napps/api/package-lock.json" }
       - run: mkdir -p "$GITHUB_WORKSPACE/out" && npm ci --no-fund
       - run: (npm run lint && npm run build && npm audit --audit-level=high) 2>&1 | tee "$GITHUB_WORKSPACE/out/build.log"
       - run: npm sbom --sbom-format cyclonedx --omit dev > "$GITHUB_WORKSPACE/out/sbom-storefront.cdx.json"
-      - name: Browser tests
-        env: { BASE: "http://127.0.0.1:3102", CHROME_PATH: /usr/bin/google-chrome }
+      - name: The API and an empty database for the browser tests
         run: |
-          npx vite --host 127.0.0.1 --port 3102 --strictPort > vite.log 2>&1 &
-          timeout 60 sh -c 'until curl -sf http://127.0.0.1:3102/ >/dev/null; do sleep 1; done'
-          (npm run test:smoke && npm run test:routes && npm run test:e2e) 2>&1 | tee "$GITHUB_WORKSPACE/out/browser.log"
+          app=$(openssl rand -hex 32); mig=$(openssl rand -hex 32); red=$(openssl rand -hex 32)
+          for s in "$app" "$mig" "$red"; do echo "::add-mask::$s"; done
+          PGPASSWORD=ci-only-admin-password psql -h 127.0.0.1 -p 5434 -U postgres -d postgres -v db=fesgheli_test -v app_password="$app" -v migrator_password="$mig" -f ../infra/postgres/init-roles.sql
+          docker exec "${{ job.services.redis.id }}" redis-cli CONFIG SET requirepass "$red"
+          {
+            echo NODE_ENV=test
+            echo "DATABASE_URL=postgresql://fesgheli_test_app:$app@127.0.0.1:5434/fesgheli_test"
+            echo "MIGRATE_DATABASE_URL=postgresql://fesgheli_test_migrator:$mig@127.0.0.1:5434/fesgheli_test"
+            echo "REDIS_URL=redis://:$red@127.0.0.1:6381/0"
+            echo REDIS_KEY_PREFIX=fes:ci:
+            for k in AUTH_SECRET DATA_ENCRYPTION_KEY; do v=$(openssl rand -hex 32); echo "::add-mask::$v" >&2; echo "$k=$v"; done
+          } >> "$GITHUB_ENV"
+      - run: (npm ci --no-fund && npm run build && npm run migrate) 2>&1 | tee "$GITHUB_WORKSPACE/out/api.log"
+        working-directory: apps/api
+      - name: Browser tests against the real API
+        env: { CHROME_PATH: /usr/bin/google-chrome }
+        run: npm run test:browser 2>&1 | tee "$GITHUB_WORKSPACE/out/browser.log"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: storefront, path: out, retention-days: 30 }

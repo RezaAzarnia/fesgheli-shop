@@ -1,7 +1,7 @@
 # Module sheet: the catalogue the shop shows, and the search
 
 Code: `apps/api/src/shop/` (public routes), `apps/api/src/search/` (search text). Decisions: [ADR 0013](../adr/0013-persian-search.md), [ADR 0014](../adr/0014-counts-from-memory.md), D-39.
-The storefront is not connected yet; it waits for the owner's choice of design.
+The storefront reads it: [storefront-connection.md](storefront-connection.md).
 
 ## Life
 
@@ -71,7 +71,8 @@ The storefront is not connected yet; it waits for the owner's choice of design.
 | 5 | Nothing internal is in an answer; drafts are nowhere | same |
 | 6 | Renames during saves leave no old text | same |
 | 7 | Exactly these routes are public | `auth/access.test.ts` |
-| 8 | Memory of the counts: cold, warm, a hundred at once, renewal, failure, database gone, publication and withdrawal, two processes, a rush, 50,000 products | `auth/shop-counts.test.ts` |
+| 8 | Memory of the counts: cold, warm, a hundred at once, renewal, failure, database gone, publication and withdrawal, two processes, a rush | `auth/shop-counts.test.ts` |
+| 9 | One count takes less than 20 ms for 5,000 goods and 200 ms for 50,000, in a memory of fixed size | `speed/counts.test.ts`, with the machine to itself: among the other tests it failed once in CI (run 42, 21.1 ms) though the code was that of runs 34 to 41 (4 to 10 ms) |
 
 **Measured** on 2026-12-27 on the development PC, 3,520 mixed answers through HTTP, program and database on the same machine: half in 63 ms, 95 % in 182 ms, the slowest 272 ms. The dearest kind, many filters with all counts and never the same question twice, 216 ms for 95 %.
 

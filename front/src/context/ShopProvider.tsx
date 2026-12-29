@@ -1,8 +1,10 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
-import { defaultVariant, getProduct } from '../data/products'
+import { useCallback, useMemo, useRef, type ReactNode } from 'react'
+import { shownOf } from '../data/products'
 import { initialAddresses } from '../data/account'
 import { usePersistentState } from '../hooks/usePersistentState'
 import { useToast } from './toast'
+import { api, type ProductDto } from '../lib/api'
+import { firstToBuy, variantCard } from '../lib/catalog'
 import type { CartLine } from '../types'
 import {
   FREE_SHIPPING_THRESHOLD,
@@ -51,7 +53,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const cart = useMemo<CartRow[]>(
     () =>
       lines.flatMap((l) => {
-        const product = getProduct(l.slug)
+        const product = shownOf(l)
         return product ? [{ ...l, product }] : []
       }),
     [lines],
@@ -68,21 +70,34 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   }, [cart, promoCode])
 
   const addToCart = useCallback<ShopState['addToCart']>(
-    (slug, opts = {}) => {
-      const product = getProduct(slug)
-      if (!product) return
-      const def = defaultVariant(product)
-      const size = opts.size ?? def.size
-      const color = opts.color ?? def.color
-      const qty = opts.qty ?? 1
+    ({ variantId, color, size, shown }, qty) =>
       setLines((prev) => {
-        const existing = prev.find((l) => l.slug === slug && l.size === size && l.color === color)
-        if (existing) return prev.map((l) => (l === existing ? { ...l, qty: Math.min(MAX_QTY, l.qty + qty) } : l))
-        return [...prev, { id: `l${Date.now().toString(36)}`, slug, size, color, qty }]
-      })
-      if (!opts.silent) showToast('محصول به سبد خرید افزوده شد.')
+        // The sample lines know no variant, but they are the same goods.
+        const same = (l: CartLine) => l.variantId === variantId || (!l.variantId && l.slug === shown.slug && l.size === size && l.color === color)
+        if (prev.some(same)) return prev.map((l) => (same(l) ? { ...l, variantId, shown, qty: Math.min(MAX_QTY, l.qty + qty) } : l))
+        return [...prev, { id: `l${Date.now().toString(36)}`, slug: shown.slug, size, color, qty, variantId, shown }]
+      }),
+    [setLines],
+  )
+
+  const asking = useRef(new Set<string>())
+  const quickAdd = useCallback(
+    async (slug: string) => {
+      if (asking.current.has(slug)) return // a second tap while the first one waits
+      asking.current.add(slug)
+      try {
+        const p = await api<ProductDto>(`/products/${slug}`)
+        const v = firstToBuy(p)
+        if (!v) return showToast('این محصول فعلاً ناموجود است.')
+        addToCart({ variantId: v.id, color: p.colors.find((c) => c.code === v.color)?.name ?? '', size: v.size, shown: variantCard(p, v) }, 1)
+        showToast('محصول به سبد خرید افزوده شد.')
+      } catch {
+        showToast('افزودن به سبد انجام نشد. لطفاً دوباره تلاش کنید.')
+      } finally {
+        asking.current.delete(slug)
+      }
     },
-    [setLines, showToast],
+    [addToCart, showToast],
   )
 
   const setQty = useCallback(
@@ -119,6 +134,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       cart,
       totals,
       addToCart,
+      quickAdd,
       setQty,
       removeLine,
       clearCart,
@@ -131,7 +147,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       checkout,
       updateCheckout,
     }),
-    [cart, totals, addToCart, setQty, removeLine, clearCart, promoCode, applyPromo, wishlist, isWished, toggleWish, removeWish, checkout, updateCheckout],
+    [cart, totals, addToCart, quickAdd, setQty, removeLine, clearCart, promoCode, applyPromo, wishlist, isWished, toggleWish, removeWish, checkout, updateCheckout],
   )
 
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>

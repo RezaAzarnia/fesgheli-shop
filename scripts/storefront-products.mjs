@@ -12,7 +12,7 @@ const SIZE = { 'ابعاد ۸۰×۱۰۰ سانتیمتر': '۸۰×۱۰۰ سان�
 process.stdout.write(`${JSON.stringify(products.map((p) => {
   const own = BY_WORD.find(([word]) => word.test(p.slug))?.[1], rest = p.categories.filter((c) => !NOT_CATEGORIES.includes(c) && !(own && ['blankets', 'accessories', 'pants', 'sleepwear', 'knitwear', 'dresses', 'rompers', 'bodysuits'].includes(c)))
   return {
-    slug: p.slug, name: p.name, subtitle: p.caption, description: p.note, gender: p.categories.includes('girls') ? 'GIRLS' : p.categories.includes('boys') ? 'BOYS' : null,
+    slug: p.slug, name: p.name, subtitle: p.caption, description: [p.note, ...(p.details ?? [])].join('\n\n'), gender: p.categories.includes('girls') ? 'GIRLS' : p.categories.includes('boys') ? 'BOYS' : null,
     categories: [...new Set([...(own ? [own] : []), ...rest])], attributes: p.fabric ? [ATTRIBUTE[p.fabric]] : [],
     priceToman: p.price, compareAtToman: p.compareAt ?? null, colors: p.colors.map((c) => c.swatch), sizes: p.sizeOptions.map((s) => SIZE[s] ?? s), pictures: [...new Set([p.image, ...(p.gallery ?? [])])].map((f) => f.split('/').at(-1)),
   }

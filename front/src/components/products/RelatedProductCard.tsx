@@ -1,17 +1,18 @@
 import { Link } from 'react-router'
 import { Icon } from '../common/Icon'
+import { From } from './From'
 import { formatPercent, formatPrice } from '../../lib/format'
-import type { Product } from '../../types'
+import type { Card } from '../../types'
 
 /** «محصولات مشابه» card from ui/v3_1 (details link only, no direct add-to-cart). */
-export function RelatedProductCard({ product }: { product: Product }) {
+export function RelatedProductCard({ product }: { product: Card }) {
   const href = `/product/${product.slug}`
   return (
     <div className="bg-surface-card rounded-2xl p-2.5 sm:p-3.5 border border-border-warm/60 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between group">
       <div>
         <div className="relative aspect-square rounded-xl overflow-hidden bg-surface-secondary/60 mb-2 sm:mb-3">
           <Link to={href} className="block w-full h-full">
-            <img alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src={product.image} />
+            <img alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" src={product.image} srcSet={product.srcSet} sizes="(min-width: 768px) 25vw, 50vw" />
           </Link>
           {product.discount ? (
             <span className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 bg-badge-discount-bg text-badge-discount text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full">{formatPercent(product.discount)} تخفیف</span>
@@ -25,6 +26,7 @@ export function RelatedProductCard({ product }: { product: Product }) {
       <div className="pt-2 border-t border-border-subtle/80 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
         <div className="flex flex-col">
           <div className="flex items-baseline gap-1">
+            {product.from && <From />}
             <span className="text-xs md:text-sm font-bold text-accent-terracotta price-num">{formatPrice(product.price)}</span>
             <span className="text-[10px] text-text-espresso">تومان</span>
           </div>

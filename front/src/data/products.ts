@@ -1,4 +1,4 @@
-import type { Product } from '../types'
+import type { Card, Product } from '../types'
 
 const p = (f: string) => `/assets/images/products/${f}`
 
@@ -25,8 +25,8 @@ const toddlerSizes = ['۶ تا ۱۲ ماه', '۱۲ تا ۱۸ ماه', '۱۸ تا
 const oneSize = ['تک‌سایز']
 
 /**
- * Central catalogue. Every page reads names, photos and prices from here, so a product
- * looks identical in Shop, Product, Wishlist, Cart, Checkout, Orders and Invoice.
+ * The sample goods. The shop itself reads the server; these are left for the demonstration cart, orders and account
+ * (until phase 4), for the test database, and as the file from which the goods are imported (scripts/storefront-products.mjs).
  *
  * Array order = "جدیدترین" sort order; the first twelve are the twelve cards of the
  * approved shop grid (ui/_7) in their original order.
@@ -326,6 +326,10 @@ export const products: Product[] = [
       { name: 'صورتی کالباسی خاکی (Dusty Rose)', swatch: '#DEC4BC' },
     ],
     note: 'الیاف ۱۰۰٪ پنبه ارگانیک لطیف و ضد حساسیت، همراه با دکمه‌های طبیعی چوب نارگیل صیقلی برای راحتی پوست نوزاد.',
+    details: [
+      'سرهمی بافت ملو با الهام از خطوط آرام و مألوف طراحی اسکاندیناوی، توازن دل‌نشینی میان گرمای ملایم و سبکی بدون وزن پدید آورده است. ریزبافت‌های یکدست نخ‌پنبه ارگانیک امکان تنفس پیوسته پوست را فراهم ساخته و مانع از احساس گرمازدگی یا التهاب در ساعات طولانی خواب و استراحت نوزاد می‌شوند.',
+      'فرم آزاد در ناحیه فاق و پای لباس، فضای کافی برای پوشک فراهم کرده و هیچ‌گونه محدودیتی در حرکات آزادانه و کشش دست و پای کودک ایجاد نمی‌کند. دکمه‌های طبیعی تراش‌خورده از چوب نارگیل بدون گوشه‌های تیز تعبیه شده‌اند تا عمل تعویض لباس با آرامش و بدون کوچک‌ترین احساس ناخوشایند انجام پذیرد.',
+    ],
   },
   {
     slug: 'mellow-lace-up-booties',
@@ -809,27 +813,7 @@ export function getProduct(slug: string | undefined): Product | undefined {
   return slug ? bySlug.get(slug) : undefined
 }
 
-/** For data that is known to reference catalogue entries. */
-export function product(slug: string): Product {
-  const found = bySlug.get(slug)
-  if (!found) throw new Error(`Unknown product: ${slug}`)
-  return found
-}
-
-/** Default (first) colour and size of a product, for one-tap "add to cart" buttons. */
-export function defaultVariant(prod: Product) {
-  return { color: prod.colors[0]?.name ?? '', size: prod.sizeOptions[0] ?? '' }
-}
-
-/** ui/index — «ورودی‌های تازه کالکشن» */
-export const newArrivalSlugs = ['caramel-waffle-romper', 'linen-blouse-bloomer-set', 'orange-blossom-pinafore', 'bear-hooded-cardigan']
-
-/** ui/index — «برگزیده‌های خانواده فسقلی» tab contents (first tab = the approved six). */
-export const curatedTabs = {
-  bestsellers: ['silky-zip-sleepsuit', 'sage-tee-shorts-set', 'sleeveless-sleeping-bag', 'brick-cotton-bodysuit', 'spring-muslin-swaddle', 'sunhat-bib-set'],
-} as const
-
-/** ui/v3_1 — «محصولات مشابه» for the flagship product. */
-export const relatedOverrides: Record<string, string[]> = {
-  'mellow-bear-romper': ['mellow-lace-up-booties', 'cable-knit-swaddle-blanket', 'muslin-reversible-bib', 'beech-bear-teether'],
+/** Goods of a demonstration order or cart: real ones bring what they show with them. */
+export function shownOf(item: { slug: string; shown?: Card }): Card | undefined {
+  return item.shown ?? getProduct(item.slug)
 }

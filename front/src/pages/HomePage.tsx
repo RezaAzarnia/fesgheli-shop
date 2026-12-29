@@ -3,8 +3,10 @@ import { Link } from 'react-router'
 import { Icon } from '../components/common/Icon'
 import type { IconName } from '../components/common/iconPaths'
 import { CuratedCard, NewArrivalCard } from '../components/products/HomeCards'
-import { homeCategories } from '../data/categories'
-import { curatedTabs, newArrivalSlugs, product, products } from '../data/products'
+import { CardsWaiting, NoGoods, ServerAway } from '../components/common/ServerAway'
+import { useCategories } from '../hooks/useCategories'
+import { retryFailed, useApi, type ListDto } from '../lib/api'
+import { cardOf } from '../lib/catalog'
 import { cx, toFa } from '../lib/format'
 
 type TabId = 'bestsellers' | 'discounts' | 'sleepwear'
@@ -14,10 +16,13 @@ const TABS: { id: TabId; label: string; more: string }[] = [
   { id: 'sleepwear', label: 'کالکشن خواب و نوزادی', more: '/category/sleepwear' },
 ]
 
-function tabProducts(tab: TabId) {
-  if (tab === 'bestsellers') return curatedTabs.bestsellers.map(product)
-  if (tab === 'discounts') return [...products].filter((p) => p.discount).sort((a, b) => (b.discount ?? 0) - (a.discount ?? 0)).slice(0, 6)
-  return products.filter((p) => p.categories.includes('sleepwear')).slice(0, 6)
+const NEW_ARRIVALS = 4
+const IN_A_TAB = 6
+/** The first tab has no question of its own: the server knows no sales yet, so it shows the goods that follow the new arrivals. */
+const TAB_QUESTION: Record<TabId, string | null> = {
+  bestsellers: null,
+  discounts: `/products?discount=true&sort=discount&pageSize=${IN_A_TAB}`,
+  sleepwear: `/products?category=sleepwear&pageSize=${IN_A_TAB}`,
 }
 
 const PILLARS: { icon: IconName; title: string; text: string }[] = [
@@ -39,7 +44,14 @@ const COMMUNITY = [
 export function HomePage() {
   const [tab, setTab] = useState<TabId>('bestsellers')
   const activeTab = TABS.find((t) => t.id === tab) ?? TABS[0]
-  const countFor = (slug: string) => products.filter((p) => p.categories.includes(slug as never)).length
+  const newest = useApi<ListDto>(`/products?pageSize=${NEW_ARRIVALS + IN_A_TAB}&facets=true`)
+  const categories = useCategories(newest.data?.facets?.genders)
+  const goods = newest.data?.items.map(cardOf) ?? []
+  const question = TAB_QUESTION[tab]
+  const asked = useApi<ListDto>(question)
+  const shown = question ? asked : newest
+  const retry = () => retryFailed(newest, categories, asked)
+  const inTab = question ? (asked.data?.items.map(cardOf) ?? []) : goods.length > NEW_ARRIVALS ? goods.slice(NEW_ARRIVALS) : goods
 
   return (
     <main className="main-trim w-full pt-28 bg-bg-canvas min-h-[calc(100vh-28rem)]">
@@ -68,7 +80,7 @@ export function HomePage() {
                 </Link>
                 <Link
                   className="w-full sm:w-auto px-space-lg py-space-sm rounded-full bg-surface-ivory text-text-espresso font-label-md text-label-md hover:bg-surface-container transition-colors text-center shadow-sm"
-                  to="/product/mellow-bear-romper?size-guide=1"
+                  to={goods[0] ? `/product/${goods[0].slug}?size-guide=1` : '/shop'}
                 >
                   راهنمای سایزبندی
                 </Link>
@@ -102,7 +114,7 @@ export function HomePage() {
         </section>
 
         {/* 2. Minimal Circular Categories Strip */}
-        <section id="categories" className="w-full max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-space-xl">
+        <section id="categories" hidden={categories.data?.length !== undefined && categories.tiles.length === 0} className="w-full max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-space-xl">
           <div className="flex items-center justify-between mb-space-lg">
             <div>
               <h2 className="font-headline-md text-headline-md text-text-espresso">دسته‌بندی‌های لطیف فسقلی</h2>
@@ -114,7 +126,8 @@ export function HomePage() {
             </Link>
           </div>
           <div className="grid grid-cols-4 md:grid-cols-8 gap-space-sm md:gap-space-md">
-            {homeCategories.map((cat) => (
+            {!categories.data && !categories.error && <CardsWaiting n={8} className="aspect-square !rounded-full" />}
+            {categories.tiles.slice(0, 8).map((cat) => (
               <Link key={cat.slug} className="group flex flex-col items-center text-center gap-space-xs" to={`/category/${cat.slug}`}>
                 <div className="w-20 h-20 sm:w-24 sm:h-24 aspect-square rounded-full bg-surface-ivory p-1.5 border border-border-warm shadow-sm group-hover:shadow-md group-hover:scale-105 transition-all duration-300 flex items-center justify-center">
                   <div className="w-full h-full rounded-full overflow-hidden bg-surface-sand aspect-square">
@@ -123,7 +136,7 @@ export function HomePage() {
                 </div>
                 <span className="font-label-sm text-label-sm text-text-espresso group-hover:text-accent-terracotta transition-colors font-medium mt-1">{cat.name}</span>
                 <span className="font-caption text-caption text-text-cocoa -mt-1">
-                  {toFa(countFor(cat.slug))} {cat.unit}
+                  {toFa(cat.count)} مدل
                 </span>
               </Link>
             ))}
@@ -143,8 +156,15 @@ export function HomePage() {
             </Link>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-space-md lg:gap-gutter-desktop">
-            {newArrivalSlugs.map((slug) => (
-              <NewArrivalCard key={slug} product={product(slug)} />
+            {newest.error && (
+              <div className="col-span-full">
+                <ServerAway retry={retry} />
+              </div>
+            )}
+            {newest.loading && !newest.data && <CardsWaiting n={NEW_ARRIVALS} className="aspect-[4/6]" />}
+            {newest.data && goods.length === 0 && <NoGoods />}
+            {goods.slice(0, NEW_ARRIVALS).map((p) => (
+              <NewArrivalCard key={p.slug} product={p} />
             ))}
           </div>
         </section>
@@ -223,7 +243,14 @@ export function HomePage() {
             </div>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-space-md lg:gap-gutter-desktop">
-            {tabProducts(tab).map((p) => (
+            {question && shown.error && (
+              <div className="col-span-full">
+                <ServerAway retry={retry} />
+              </div>
+            )}
+            {shown.loading && inTab.length === 0 && <CardsWaiting n={IN_A_TAB} className="aspect-[4/5]" />}
+            {!shown.loading && shown.data && inTab.length === 0 && <NoGoods />}
+            {inTab.map((p) => (
               <CuratedCard key={p.slug} product={p} />
             ))}
           </div>

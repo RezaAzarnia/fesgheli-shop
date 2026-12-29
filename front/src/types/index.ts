@@ -12,17 +12,6 @@ export type CategorySlug =
   | 'newborn'
   | 'sleepwear'
 
-export type Category = {
-  slug: CategorySlug
-  name: string
-  /** Label used in the shop filter sidebar (ui/_7), when the category appears there. */
-  shopLabel?: string
-  /** Circular thumbnail on the homepage category strip (ui/index). */
-  image?: string
-  /** "مدل" or "پک" — the unit the homepage strip prints after the count. */
-  unit?: string
-}
-
 export type AgeId = '0-3' | '3-6' | '6-12' | '12-18' | '18-24' | '2-3y'
 export type FabricId = 'organic' | 'waffle' | 'linen' | 'merino'
 export type ToneId = 'cream' | 'terracotta' | 'latte' | 'sand'
@@ -65,11 +54,32 @@ export type Product = {
   colors: ProductColor[]
   /** One-sentence note under the title on the product page. */
   note: string
+  /** The approved long text of the flagship product (ui/v3_1), after the note. */
+  details?: string[]
   /** Shop-card CTA variant from ui/_7 ("مشاهده جزئیات" vs "انتخاب سایز"). */
   shopCta?: 'details' | 'size'
   /** Secondary line on small related-product cards (ui/v3_1, ui/_1). */
   shortNote?: string
   wishlist?: WishlistPresentation
+}
+
+/** What a card, a line of the cart or a row of an order shows of a product. */
+export type Card = {
+  slug: string
+  name: string
+  caption: string
+  image: string
+  srcSet?: string
+  /** In toman. */
+  price: number
+  compareAt?: number
+  discount?: number
+  /** Other variants cost more. */
+  from?: boolean
+  isNew?: boolean
+  rating?: number
+  inStock: boolean
+  shortNote?: string
 }
 
 export type CartLine = {
@@ -78,6 +88,9 @@ export type CartLine = {
   size: string
   color: string
   qty: number
+  /** Of real goods: the variant, and what to show of it. The lines of the demonstration have neither. */
+  variantId?: string
+  shown?: Card
 }
 
 export type OrderStatus = 'processing' | 'delivered' | 'shipped' | 'awaiting-payment'
@@ -92,6 +105,8 @@ export type OrderItem = {
   unitCompareAt?: number
   /** Extra descriptive line shown on order/invoice rows. */
   detail?: string
+  /** Real goods: what to show of them. Those of the demonstration are looked up by their address. */
+  shown?: Card
 }
 
 export type Address = {

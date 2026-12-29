@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { Icon } from '../components/common/Icon'
-import { products } from '../data/products'
-import { matchesText } from '../lib/catalog'
 import { ShopPage } from './ShopPage'
 
 const POPULAR = ['سرهمی پنبه‌ای', 'بادی آستین بلند', 'پتوی کتان']
@@ -18,8 +16,7 @@ export function SearchPage() {
   const [params] = useSearchParams()
   const query = (params.get('q') ?? '').trim()
   if (!query) return <Navigate to="/shop" replace />
-  const hasResults = products.some((p) => matchesText(p, query))
-  return hasResults ? <ShopPage scope={{ kind: 'search', query }} /> : <NoResults key={query} query={query} />
+  return <ShopPage key={query} scope={{ kind: 'search', query }} nothingFound={<NoResults key={query} query={query} />} />
 }
 
 function NoResults({ query }: { query: string }) {

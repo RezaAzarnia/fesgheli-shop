@@ -3,7 +3,6 @@ import { Navigate, Route, Routes, useParams } from 'react-router'
 import { AccountLayout } from '../components/account/AccountLayout'
 import { AuthLayout } from '../components/layout/AuthLayout'
 import { StoreLayout } from '../components/layout/StoreLayout'
-import { getCategory } from '../data/categories'
 import { HomePage } from '../pages/HomePage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 
@@ -34,9 +33,8 @@ function Page({ children }: { children: ReactNode }) {
 }
 
 function CategoryRoute() {
-  const { slug } = useParams()
-  const category = getCategory(slug)
-  return category ? <ShopPage scope={{ kind: 'category', slug: category.slug }} /> : <NotFoundPage />
+  const { slug = '' } = useParams()
+  return <ShopPage key={slug} scope={{ kind: 'category', slug }} />
 }
 
 export function AppRoutes() {

@@ -228,6 +228,8 @@ function Update-ApiEnv($w) {
   }
   foreach ($k in 'AUTH_SECRET','DATA_ENCRYPTION_KEY') { if (-not $have.$k) { $lines.Add("$k=$(New-Secret)") } }
   if (-not $have.SMS_PROVIDER) { $lines.Add('SMS_PROVIDER=sandbox'); if ($w -eq 'dev') { $lines.Add("SMS_SANDBOX_FILE=$(Join-Path $Cfg 'sms-sandbox.log')") } }
+  # Here the pictures come from the API too, and all browsers of this PC are one address: 120 a minute would be eight pages.
+  if ($w -eq 'dev' -and -not $have.RATE_LIMIT_PER_MINUTE) { $lines.Add('RATE_LIMIT_PER_MINUTE=1200') }
   if ($w -eq 'dev' -and -not $have.MEDIA_ROOT) { $lines.Add("MEDIA_ROOT=$Media") }   # tests make a folder of their own
   [IO.File]::WriteAllText($path, (($lines | Where-Object { $_ }) -join "`n") + "`n", $Utf8)
 }
@@ -275,7 +277,7 @@ function Do-Setup {
 # written by infra/windows/fesgheli.ps1
 listen_addresses = '127.0.0.1'
 port = $($Ports.postgres)
-max_connections = 60
+max_connections = 100   # as in CI: four test workers beside a running API need more than 60
 shared_buffers = 128MB
 password_encryption = 'scram-sha-256'
 timezone = 'UTC'
@@ -665,8 +667,8 @@ function Do-Test {
   foreach ($s in 'lint','typecheck','test') { Say "== api $s"; & npm.cmd --prefix $Api run -s $s; if ($LASTEXITCODE) { $fail++; Say "FAILED: $s" } }
   if ((Invoke-Sql 'fesgheli_dev' $CountSql) -ne $before) { $fail++; Say 'FAILED: the development database changed during tests' } else { Say 'OK   development database unchanged by tests' }
   if ($Frontend) {
-    Start-Svc 'storefront'; $env:BASE = "http://127.0.0.1:$($Ports.storefront)"
-    foreach ($s in 'lint','test:smoke','test:routes','test:e2e') { Say "== storefront $s"; & npm.cmd --prefix $Front run -s $s | Select-Object -Last 1; if ($LASTEXITCODE) { $fail++; Say "FAILED: $s" } }
+    Reset-TestDb; $env:FESGHELI_TMP = Join-Path $Root 'tmp'   # the browser tests bring their own goods, API and storefront
+    foreach ($s in 'lint','test:browser') { Say "== storefront $s"; & npm.cmd --prefix $Front run -s $s; if ($LASTEXITCODE) { $fail++; Say "FAILED: $s" } }
   }
   if ($fail) { Die "$fail step(s) failed" }; Say 'all tests passed'
 }

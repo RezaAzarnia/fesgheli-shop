@@ -1,12 +1,12 @@
 import { createContext, useContext } from 'react'
-import type { CartLine, Product } from '../types'
+import type { Card, CartLine } from '../types'
 
 export const FREE_SHIPPING_THRESHOLD = 800000
 export const STANDARD_SHIPPING_COST = 42000
 /** Codes accepted by the demo discount field (GHAN1403 appears in the cart reference, NOOR1403 in ui/v3_2). */
 export const PROMO_CODES: Record<string, number> = { GHAN1403: 50000, NOOR1403: 50000 }
 
-export type CartRow = CartLine & { product: Product }
+export type CartRow = CartLine & { product: Card }
 
 export type CartTotals = {
   /** Number of pieces (sum of quantities). */
@@ -43,8 +43,10 @@ export type CheckoutInfo = {
 export type ShopState = {
   cart: CartRow[]
   totals: CartTotals
-  /** `silent` skips the global toast (for screens with their own inline feedback). */
-  addToCart: (slug: string, opts?: { size?: string; color?: string; qty?: number; silent?: boolean }) => void
+  /** Without a message: the product page shows its own. */
+  addToCart: (line: { variantId: string; color: string; size: string; shown: Card }, qty: number) => void
+  /** One tap on a card: asks the server for the first variant that can be bought now, and says how it went. */
+  quickAdd: (slug: string) => void
   setQty: (lineId: string, qty: number) => void
   removeLine: (lineId: string) => void
   clearCart: () => void

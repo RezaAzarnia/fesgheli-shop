@@ -2,7 +2,7 @@ import { Link, useParams } from 'react-router'
 import { Icon } from '../../components/common/Icon'
 import { useAccount } from '../../context/account'
 import { orderStatusLabel, orderTotals } from '../../data/account'
-import { getProduct } from '../../data/products'
+import { shownOf } from '../../data/products'
 import { cx, formatPercent, formatPhone, formatPrice, toFa } from '../../lib/format'
 import type { Order, OrderItem } from '../../types'
 
@@ -154,7 +154,7 @@ export function OrderDetailsPage() {
         </div>
         <div className="flex flex-col gap-space-md">
           {order.items.map((item) => {
-            const p = getProduct(item.slug)
+            const p = shownOf(item)
             const discounted = item.unitCompareAt !== undefined && item.unitCompareAt > item.unitPrice
             const percent = p?.discount ?? (discounted ? Math.round((1 - item.unitPrice / item.unitCompareAt!) * 100) : 0)
             return (

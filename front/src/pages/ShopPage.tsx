@@ -1,41 +1,43 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Icon } from '../components/common/Icon'
+import { CardsWaiting, ServerAway, ServerAwayPage } from '../components/common/ServerAway'
 import { ShopProductCard } from '../components/products/ShopProductCard'
-import { getCategory, shopCategorySlugs } from '../data/categories'
-import { products } from '../data/products'
+import { VIEWS } from '../data/categories'
+import { useDelayed } from '../hooks/useDelayed'
+import { retryFailed, useApi, type ListDto, type TopCategoryDto } from '../lib/api'
 import {
   AGES,
   EMPTY_FILTERS,
-  FABRICS,
+  FABRIC_TAGS,
   PAGE_SIZE,
   PRICE_MAX,
   PRICE_MIN,
   PRICE_STEP,
   SIZES,
   SORTS,
-  TONES,
-  applyFilters,
+  cardOf,
+  isNumericSize,
   isSortId,
-  matchesText,
-  sortProducts,
+  listPath,
+  queryOf,
+  serverSort,
   toggleIn,
+  toman,
   type Filters,
+  type ShopScope,
   type SortId,
 } from '../lib/catalog'
 import { cx, formatPrice, toFa } from '../lib/format'
-import type { CategorySlug, Product } from '../types'
-
-export type ShopScope =
-  | { kind: 'shop' }
-  | { kind: 'category'; slug: CategorySlug }
-  | { kind: 'search'; query: string }
+import { NotFoundPage } from './NotFoundPage'
 
 const CHECKBOX = 'w-4 h-4 rounded text-accent-terracotta accent-accent-terracotta focus:ring-0 cursor-pointer'
 const CHIP_ON_AGE = 'age-filter-chip px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent-terracotta text-on-primary transition-all'
 const CHIP_OFF_AGE = 'age-filter-chip px-3 py-1.5 rounded-lg text-xs font-medium bg-surface-ivory border border-border-warm text-text-espresso hover:border-accent-terracotta transition-all'
 const CHIP_ON_SIZE = 'size-filter-chip py-1.5 rounded-lg text-xs font-bold bg-accent-terracotta text-on-primary transition-colors text-center'
 const CHIP_OFF_SIZE = 'size-filter-chip py-1.5 rounded-lg text-xs font-medium bg-surface-ivory border border-border-warm text-text-espresso hover:border-accent-terracotta transition-colors text-center'
+
+const isDark = (hex: string) => [1, 3, 5].reduce((sum, i) => sum + parseInt(hex.slice(i, i + 2), 16), 0) < 450
 
 function Accordion({ title, open, onToggle, children, panelClass }: { title: string; open: boolean; onToggle: () => void; children: ReactNode; panelClass: string }) {
   return (
@@ -51,26 +53,15 @@ function Accordion({ title, open, onToggle, children, panelClass }: { title: str
 
 /**
  * «/shop», «/category/:slug» and «/search?q=» (with results) — ui/_7.
- * Category and search views reuse the approved shop layout with a scoped product set.
+ * Category and search views reuse the approved shop layout. "nothingFound" replaces the page when a search alone finds nothing.
  */
-export function ShopPage({ scope }: { scope: ShopScope }) {
+export function ShopPage({ scope, nothingFound }: { scope: ShopScope; nothingFound?: ReactNode }) {
   const [params, setParams] = useSearchParams()
-  const category = scope.kind === 'category' ? getCategory(scope.slug) : undefined
-  const isShopCategory = category && shopCategorySlugs.includes(category.slug)
+  const view0 = scope.kind === 'category' ? VIEWS[scope.slug] : undefined
 
-  // Products in scope before user filters (category pages outside the sidebar list and
-  // search results are pre-scoped; sidebar categories are pre-ticked instead).
-  const scoped = useMemo<Product[]>(() => {
-    if (scope.kind === 'category' && !isShopCategory) return products.filter((p) => p.categories.includes(scope.slug))
-    if (scope.kind === 'search') return products.filter((p) => matchesText(p, scope.query))
-    return products
-  }, [scope, isShopCategory])
-
-  const initialFilters = (): Filters => ({
-    ...EMPTY_FILTERS,
-    categories: scope.kind === 'category' && isShopCategory ? [scope.slug] : [],
-    discountOnly: params.get('discount') === '1',
-  })
+  // The category of the page is itself a ticked choice, so the customer sees why these goods are here.
+  const ownCategories = scope.kind === 'category' && !view0 ? [scope.slug] : []
+  const initialFilters = (): Filters => ({ ...EMPTY_FILTERS, categories: ownCategories, discountOnly: params.get('discount') === '1' })
 
   const [filters, setFilters] = useState<Filters>(initialFilters)
   const [open, setOpen] = useState({ cat: true, age: true, size: true, fabric: true, color: true, price: true })
@@ -110,7 +101,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
   }
 
   const sort: SortId = isSortId(params.get('sort')) ? (params.get('sort') as SortId) : 'newest'
-  const page = Math.max(1, Number(params.get('page')) || 1)
+  const page = Math.min(1000, Math.max(1, Math.trunc(Number(params.get('page'))) || 1))
 
   const setParam = (key: string, value: string | null) => {
     const next = new URLSearchParams(params)
@@ -125,48 +116,105 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
     if (page !== 1) setParam('page', null)
   }
 
-  const results = useMemo(() => sortProducts(applyFilters(scoped, filters), sort, products), [scoped, filters, sort])
-  const pageCount = Math.max(1, Math.ceil(results.length / PAGE_SIZE))
-  const currentPage = Math.min(page, pageCount)
-  const pageItems = results.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+  const categories = useApi<TopCategoryDto[]>('/categories')
+  const tree = categories.data?.flatMap((c) => [c, ...c.children]) ?? []
+  const categoryName = (slug: string) => tree.find((c) => c.slug === slug)?.name
 
-  const countIn = (slug: CategorySlug) => scoped.filter((p) => p.categories.includes(slug)).length
+  // Letters and the slider are asked for when the hand rests.
+  const typed = useDelayed(`${filters.text}|${filters.priceMin ?? ''}|${filters.priceMax ?? ''}`, 300)
+  const [text, min, max] = [typed.slice(0, typed.lastIndexOf('|', typed.lastIndexOf('|') - 1)), ...typed.split('|').slice(-2)]
+  const query = queryOf(scope, { ...filters, text, priceMin: min ? Number(min) : null, priceMax: max ? Number(max) : null })
+  const list = useApi<ListDto>(listPath(query, { sort: serverSort(sort), page: String(page), pageSize: String(PAGE_SIZE) }))
+  // The counts apart from the goods: another page or order needs no new ones. "base": what there is to choose from here at all.
+  const basePath = listPath(queryOf(scope, { ...EMPTY_FILTERS, categories: ownCategories }), { pageSize: '1', facets: 'true' })
+  const countPath = listPath(query, { pageSize: '1', facets: 'true' })
+  const baseAnswer = useApi<ListDto>(basePath)
+  const countAnswer = useApi<ListDto>(countPath === basePath ? null : countPath)
+  const base = baseAnswer.data?.facets ?? null
+  const counts = countPath === basePath ? base : (countAnswer.data?.facets ?? null)
+
+  const retry = () => retryFailed(categories, list, baseAnswer, countAnswer)
+
+  const total = list.data?.total ?? 0
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount)
+  const pageItems = list.data?.items.map(cardOf) ?? []
+  const beyond = !list.loading && list.data !== null && page > pageCount
+  useEffect(() => {
+    if (!beyond) return
+    const next = new URLSearchParams(params)
+    next.delete('page')
+    if (pageCount > 1) next.set('page', String(pageCount))
+    setParams(next, { replace: true })
+  }, [beyond, pageCount, params, setParams])
+
+  const numberOf = (n: number | undefined) => (counts ? toFa(n ?? 0) : '…')
+  // The main categories that have goods here, and whatever is ticked.
+  const categoryChoices = [
+    ...(categories.data ?? []).filter((c) => base?.categories.some((x) => x.slug === c.slug) || filters.categories.includes(c.slug)),
+    ...tree.filter((c) => filters.categories.includes(c.slug) && !categories.data!.some((x) => x.slug === c.slug)),
+  ].map((c) => ({ ...c, count: numberOf(counts?.categories.find((x) => x.slug === c.slug)?.count) }))
+  const ages = AGES.filter((a) => !view0?.ages || view0.ages.includes(a.id))
+  const sizes = [...SIZES, ...(base?.sizes ?? []).map((s) => s.label).filter((l) => isNumericSize(l) && !SIZES.includes(l))]
+  const fabrics = (base?.attributes ?? [])
+    .filter((a) => a.group === 'FABRIC')
+    .map((a) => ({ id: a.code, label: a.label, tag: FABRIC_TAGS[a.code] ?? numberOf(counts?.attributes.find((x) => x.group === 'FABRIC' && x.code === a.code)?.count) }))
+  const tones = (base?.colors ?? []).map((c) => ({ id: c.family, label: c.family, swatch: c.hex }))
+
+  // The slider runs over what the goods here cost.
+  const limits = base?.minPriceIrr && base.maxPriceIrr ? [toman(base.minPriceIrr), toman(base.maxPriceIrr)] : [PRICE_MIN, PRICE_MAX]
+  const lowest = Math.floor(limits[0] / PRICE_STEP) * PRICE_STEP
+  const highest = Math.max(Math.ceil(limits[1] / PRICE_STEP) * PRICE_STEP, lowest + PRICE_STEP)
+  const priceMin = Math.max(lowest, Math.min(filters.priceMin ?? lowest, highest - PRICE_STEP))
+  const priceMax = Math.min(highest, Math.max(filters.priceMax ?? highest, lowest + PRICE_STEP))
+  const setMin = (v: number) => update({ priceMin: v <= lowest ? null : Math.min(v, priceMax - PRICE_STEP) })
+  const setMax = (v: number) => update({ priceMax: v >= highest ? null : Math.max(v, priceMin + PRICE_STEP) })
 
   // Active-filter badges (bar under the toolbar).
   const badges: { label: string; clear: () => void; accent?: boolean }[] = []
   for (const slug of filters.categories) {
-    badges.push({ label: getCategory(slug)?.shopLabel ?? getCategory(slug)?.name ?? slug, clear: () => update({ categories: filters.categories.filter((c) => c !== slug) }) })
+    badges.push({ label: categoryName(slug) ?? '…', clear: () => update({ categories: filters.categories.filter((c) => c !== slug) }) })
   }
   if (filters.ages.length) {
     badges.push({ label: `رده سنی: ${AGES.filter((a) => filters.ages.includes(a.id)).map((a) => a.label).join('، ')}`, clear: () => update({ ages: [] }) })
   }
   if (filters.sizes.length) {
-    badges.push({ label: `سایز: ${toFa([...filters.sizes].sort((a, b) => a - b).join(' و '))}`, clear: () => update({ sizes: [] }) })
+    badges.push({ label: `سایز: ${sizes.filter((x) => filters.sizes.includes(x)).join(' و ')}`, clear: () => update({ sizes: [] }) })
   }
   for (const fabric of filters.fabrics) {
-    badges.push({ label: FABRICS.find((x) => x.id === fabric)!.label, clear: () => update({ fabrics: filters.fabrics.filter((x) => x !== fabric) }) })
+    badges.push({ label: fabrics.find((x) => x.id === fabric)?.label ?? '…', clear: () => update({ fabrics: filters.fabrics.filter((x) => x !== fabric) }) })
   }
   for (const tone of filters.tones) {
-    badges.push({ label: `رنگ: ${TONES.find((x) => x.id === tone)!.label}`, clear: () => update({ tones: filters.tones.filter((x) => x !== tone) }) })
+    badges.push({ label: `رنگ: ${tone}`, clear: () => update({ tones: filters.tones.filter((x) => x !== tone) }) })
   }
-  if (filters.priceMin !== PRICE_MIN || filters.priceMax !== PRICE_MAX) {
-    badges.push({ label: `قیمت: ${formatPrice(filters.priceMin)} تا ${formatPrice(filters.priceMax)}`, clear: () => update({ priceMin: PRICE_MIN, priceMax: PRICE_MAX }) })
+  if (filters.priceMin !== null || filters.priceMax !== null) {
+    badges.push({ label: `قیمت: ${formatPrice(priceMin)} تا ${formatPrice(priceMax)}`, clear: () => update({ priceMin: null, priceMax: null }) })
   }
   if (filters.text.trim()) badges.push({ label: `جستجو: ${filters.text.trim()}`, clear: () => update({ text: '' }) })
   if (filters.inStockOnly) badges.push({ label: 'فقط کالاهای موجود', clear: () => update({ inStockOnly: false }) })
   if (filters.discountOnly) badges.push({ label: 'تخفیف جشنواره', clear: () => update({ discountOnly: false }), accent: true })
 
-  const clearAll = () => update({ ...EMPTY_FILTERS })
+  const clearAll = () => update({ ...EMPTY_FILTERS, categories: ownCategories })
 
-  const title = scope.kind === 'category' ? (category?.name ?? 'فروشگاه فسقلی') : scope.kind === 'search' ? `نتایج جستجوی «${scope.query}»` : 'فروشگاه فسقلی'
-  const minPct = ((filters.priceMin - PRICE_MIN) / (PRICE_MAX - PRICE_MIN)) * 100
-  const maxPct = ((PRICE_MAX - filters.priceMax) / (PRICE_MAX - PRICE_MIN)) * 100
+  // The category of the page alone is no wish that could be cleared.
+  const filtered = badges.length > ownCategories.filter((c) => filters.categories.includes(c)).length
+
+  const title = scope.kind === 'category' ? (view0?.name ?? categoryName(scope.slug) ?? '…') : scope.kind === 'search' ? `نتایج جستجوی «${scope.query}»` : 'فروشگاه فسقلی'
+  const minPct = ((priceMin - lowest) / (highest - lowest)) * 100
+  const maxPct = ((highest - priceMax) / (highest - lowest)) * 100
 
   const pages: (number | '…')[] = []
   for (let i = 1; i <= pageCount; i++) {
     if (i <= 3 || i === pageCount || Math.abs(i - currentPage) <= 1) pages.push(i)
     else if (pages[pages.length - 1] !== '…') pages.push('…')
   }
+
+  if (scope.kind === 'category' && !view0) {
+    if (categories.error) return <ServerAwayPage retry={retry} />
+    if (categories.data && !categoryName(scope.slug)) return <NotFoundPage />
+  }
+  if (nothingFound && !list.loading && list.data?.total === 0 && badges.length === 0 && page === 1) return nothingFound
+  const number = list.data ? toFa(total) : '…'
 
   return (
     <main className="theme-shop w-full flex-1 pb-16 pt-2">
@@ -184,7 +232,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
                   <>
                     <Link className="hover:text-accent-terracotta transition-colors" to="/shop">فروشگاه فسقلی</Link>
                     <span>/</span>
-                    <span className="text-text-espresso font-semibold">{scope.kind === 'search' ? 'نتایج جستجو' : category?.name}</span>
+                    <span className="text-text-espresso font-semibold">{scope.kind === 'search' ? 'نتایج جستجو' : title}</span>
                   </>
                 )}
               </nav>
@@ -192,7 +240,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
                 <h1 className="text-2xl md:text-3xl font-extrabold text-text-espresso tracking-tight">{title}</h1>
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-secondary border border-border-warm text-xs text-text-roasted font-medium shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-stock-in"></span>
-                  <span>{toFa(results.length)} محصول منتخب</span>
+                  <span>{number} محصول منتخب</span>
                 </span>
               </div>
             </div>
@@ -236,20 +284,20 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
               </div>
 
               <Accordion title="دسته‌بندی لباس" open={open.cat} onToggle={() => setOpen((o) => ({ ...o, cat: !o.cat }))} panelClass="space-y-2 text-xs text-text-espresso/90 pt-1">
-                {shopCategorySlugs.map((slug) => (
+                {categoryChoices.map(({ slug, name, count }) => (
                   <label key={slug} className="flex items-center justify-between cursor-pointer group hover:text-accent-terracotta transition-colors py-1">
                     <span className="flex items-center gap-2.5">
                       <input className={CHECKBOX} type="checkbox" checked={filters.categories.includes(slug)} onChange={() => update({ categories: toggleIn(filters.categories, slug) })} />
-                      <span className="font-medium">{getCategory(slug)?.shopLabel}</span>
+                      <span className="font-medium">{name}</span>
                     </span>
-                    <span className="text-[11px] text-text-muted bg-surface-secondary px-2.5 py-0.5 rounded-full">{toFa(countIn(slug))}</span>
+                    <span className="text-[11px] text-text-muted bg-surface-secondary px-2.5 py-0.5 rounded-full">{count}</span>
                   </label>
                 ))}
               </Accordion>
 
               <Accordion title="رده سنی نوزاد تا کودک" open={open.age} onToggle={() => setOpen((o) => ({ ...o, age: !o.age }))} panelClass="pt-1">
                 <div className="flex flex-wrap gap-1.5">
-                  {AGES.map((a) => (
+                  {ages.map((a) => (
                     <button key={a.id} className={filters.ages.includes(a.id) ? CHIP_ON_AGE : CHIP_OFF_AGE} type="button" aria-pressed={filters.ages.includes(a.id)} onClick={() => update({ ages: toggleIn(filters.ages, a.id) })}>
                       {a.label}
                     </button>
@@ -259,22 +307,22 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
 
               <Accordion title="سایزبندی استاندارد" open={open.size} onToggle={() => setOpen((o) => ({ ...o, size: !o.size }))} panelClass="pt-1">
                 <div className="grid grid-cols-5 gap-1.5">
-                  {SIZES.map((s) => (
+                  {sizes.map((s) => (
                     <button key={s} className={filters.sizes.includes(s) ? CHIP_ON_SIZE : CHIP_OFF_SIZE} type="button" aria-pressed={filters.sizes.includes(s)} onClick={() => update({ sizes: toggleIn(filters.sizes, s) })}>
-                      {toFa(s)}
+                      {s}
                     </button>
                   ))}
                 </div>
               </Accordion>
 
               <Accordion title="جنس و بافت پارچه" open={open.fabric} onToggle={() => setOpen((o) => ({ ...o, fabric: !o.fabric }))} panelClass="space-y-2 text-xs text-text-espresso/90 pt-1">
-                {FABRICS.map((fab) => (
+                {fabrics.map((fab) => (
                   <label key={fab.id} className="flex items-center justify-between cursor-pointer group hover:text-accent-terracotta transition-colors py-1">
                     <span className="flex items-center gap-2.5">
                       <input className={CHECKBOX} type="checkbox" checked={filters.fabrics.includes(fab.id)} onChange={() => update({ fabrics: toggleIn(filters.fabrics, fab.id) })} />
                       <span className="font-medium">{fab.label}</span>
                     </span>
-                    {fab.id === 'organic' ? (
+                    {fab.id === 'cotton' ? (
                       <span className="text-[11px] text-stock-in font-medium flex items-center gap-0.5 bg-stock-in/10 px-2 py-0.5 rounded-full">
                         <Icon name="eco" className="text-[13px]" />
                         {fab.tag}
@@ -287,7 +335,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
               </Accordion>
 
               <Accordion title="رنگ‌های طبیعی و گیاهی" open={open.color} onToggle={() => setOpen((o) => ({ ...o, color: !o.color }))} panelClass="grid grid-cols-2 gap-2 pt-1">
-                {TONES.map((t) => {
+                {tones.map((t) => {
                   const on = filters.tones.includes(t.id)
                   return (
                     <button
@@ -301,7 +349,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
                       onClick={() => update({ tones: toggleIn(filters.tones, t.id) })}
                     >
                       {on ? (
-                        <span className="w-4 h-4 rounded-full shadow-inner shrink-0 flex items-center justify-center text-white" style={{ backgroundColor: t.swatch, color: t.id === 'terracotta' ? '#fff' : '#38251E' }}>
+                        <span className="w-4 h-4 rounded-full shadow-inner shrink-0 flex items-center justify-center text-white" style={{ backgroundColor: t.swatch, color: isDark(t.swatch) ? '#fff' : '#38251E' }}>
                           <Icon name="check" className="text-[10px] font-bold" />
                         </span>
                       ) : (
@@ -323,33 +371,33 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
                   <input
                     type="range"
                     className="dual-range"
-                    min={PRICE_MIN}
-                    max={PRICE_MAX}
+                    min={lowest}
+                    max={highest}
                     step={PRICE_STEP}
-                    value={filters.priceMin}
+                    value={priceMin}
                     aria-label="حداقل قیمت"
-                    onChange={(e) => update({ priceMin: Math.min(Number(e.target.value), filters.priceMax - PRICE_STEP) })}
+                    onChange={(e) => setMin(Number(e.target.value))}
                   />
                   <input
                     type="range"
                     className="dual-range"
-                    min={PRICE_MIN}
-                    max={PRICE_MAX}
+                    min={lowest}
+                    max={highest}
                     step={PRICE_STEP}
-                    value={filters.priceMax}
+                    value={priceMax}
                     aria-label="حداکثر قیمت"
-                    onChange={(e) => update({ priceMax: Math.max(Number(e.target.value), filters.priceMin + PRICE_STEP) })}
+                    onChange={(e) => setMax(Number(e.target.value))}
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <div className="flex-1 bg-surface-ivory p-2 rounded-xl text-center border border-border-warm">
                     <span className="text-[10px] text-text-muted block text-right">از:</span>
-                    <span className="font-bold text-text-espresso">{formatPrice(filters.priceMin)}</span>
+                    <span className="font-bold text-text-espresso">{formatPrice(priceMin)}</span>
                   </div>
                   <span className="text-text-muted text-xs">تا</span>
                   <div className="flex-1 bg-surface-ivory p-2 rounded-xl text-center border border-border-warm">
                     <span className="text-[10px] text-text-muted block text-right">تا:</span>
-                    <span className="font-bold text-text-espresso">{formatPrice(filters.priceMax)}</span>
+                    <span className="font-bold text-text-espresso">{formatPrice(priceMax)}</span>
                   </div>
                 </div>
               </Accordion>
@@ -369,7 +417,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
                 type="button"
                 onClick={() => document.getElementById('shop-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
               >
-                اعمال فیلترها ({toFa(results.length)} محصول)
+                اعمال فیلترها ({number} محصول)
               </button>
             </div>
           </aside>
@@ -509,8 +557,11 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
             </div>
 
             {/* PRODUCT GRID — 2 columns on mobile (320px - 600px), 2-3 on tablet, 3 on desktop */}
-            {pageItems.length > 0 ? (
-              <div className={cx('grid', view === 'grid' ? 'grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-3 gap-2.5 sm:gap-4 lg:gap-5' : 'grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5')}>
+            {list.error ? (
+              <ServerAway retry={retry} />
+            ) : pageItems.length > 0 || !list.data ? (
+              <div aria-busy={list.loading} className={cx('grid', view === 'grid' ? 'grid-cols-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-3 gap-2.5 sm:gap-4 lg:gap-5' : 'grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5', list.loading && list.data && 'opacity-60 transition-opacity')}>
+                {!list.data && <CardsWaiting n={6} className="aspect-[4/6]" />}
                 {pageItems.map((p) => (
                   <ShopProductCard key={p.slug} product={p} />
                 ))}
@@ -518,15 +569,15 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
             ) : (
               <div className="bg-surface-ivory rounded-2xl border border-border-warm/80 px-6 py-12 text-center flex flex-col items-center gap-3">
                 <Icon name="search" className="text-[32px] text-text-muted" />
-                <p className="text-sm font-bold text-text-espresso">محصولی با فیلترهای انتخابی پیدا نشد</p>
-                <button className="text-xs text-accent-terracotta hover:text-accent-terracotta-deep font-semibold underline transition-colors" type="button" onClick={clearAll}>
+                <p className="text-sm font-bold text-text-espresso">{filtered ? 'محصولی با فیلترهای انتخابی پیدا نشد' : 'به‌زودی با محصولات تازه برمی‌گردیم.'}</p>
+                <button hidden={!filtered} className="text-xs text-accent-terracotta hover:text-accent-terracotta-deep font-semibold underline transition-colors" type="button" onClick={clearAll}>
                   پاک کردن همه
                 </button>
               </div>
             )}
 
             {/* Pagination */}
-            {pageCount > 1 && (
+            {pageCount > 1 && !list.error && (
               <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-surface-card px-5 py-3 rounded-2xl border border-border-warm mt-2">
                 <button
                   className="w-full sm:w-auto px-4 py-2 bg-surface-ivory hover:bg-surface-cream text-text-espresso text-xs font-medium rounded-xl border border-border-warm/70 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -598,7 +649,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
           </div>
 
           <div className="px-4 py-2.5 bg-surface-secondary/40 border-b border-border-warm/60 flex items-center justify-between text-xs">
-            <span className="text-text-muted">{toFa(results.length)} محصول مطابق انتخاب شما</span>
+            <span className="text-text-muted">{number} محصول مطابق انتخاب شما</span>
             <button className="text-accent-terracotta font-semibold hover:underline" type="button" onClick={clearAll}>پاک کردن همه</button>
           </div>
 
@@ -619,13 +670,13 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
 
             {/* Categories */}
             <Accordion title="دسته‌بندی لباس" open={open.cat} onToggle={() => setOpen((o) => ({ ...o, cat: !o.cat }))} panelClass="space-y-2 text-xs text-text-espresso/90 pt-1">
-              {shopCategorySlugs.map((slug) => (
+              {categoryChoices.map(({ slug, name, count }) => (
                 <label key={slug} className="flex items-center justify-between cursor-pointer group hover:text-accent-terracotta transition-colors py-1">
                   <span className="flex items-center gap-2.5">
                     <input className={CHECKBOX} type="checkbox" checked={filters.categories.includes(slug)} onChange={() => update({ categories: toggleIn(filters.categories, slug) })} />
-                    <span className="font-medium">{getCategory(slug)?.shopLabel}</span>
+                    <span className="font-medium">{name}</span>
                   </span>
-                  <span className="text-[11px] text-text-muted bg-surface-secondary px-2.5 py-0.5 rounded-full">{toFa(countIn(slug))}</span>
+                  <span className="text-[11px] text-text-muted bg-surface-secondary px-2.5 py-0.5 rounded-full">{count}</span>
                 </label>
               ))}
             </Accordion>
@@ -633,7 +684,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
             {/* Age Range */}
             <Accordion title="رده سنی نوزاد تا کودک" open={open.age} onToggle={() => setOpen((o) => ({ ...o, age: !o.age }))} panelClass="pt-1">
               <div className="flex flex-wrap gap-1.5">
-                {AGES.map((a) => (
+                {ages.map((a) => (
                   <button key={a.id} className={filters.ages.includes(a.id) ? CHIP_ON_AGE : CHIP_OFF_AGE} type="button" aria-pressed={filters.ages.includes(a.id)} onClick={() => update({ ages: toggleIn(filters.ages, a.id) })}>
                     {a.label}
                   </button>
@@ -644,9 +695,9 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
             {/* Standard Sizes */}
             <Accordion title="سایزبندی استاندارد" open={open.size} onToggle={() => setOpen((o) => ({ ...o, size: !o.size }))} panelClass="pt-1">
               <div className="grid grid-cols-5 gap-1.5">
-                {SIZES.map((s) => (
+                {sizes.map((s) => (
                   <button key={s} className={filters.sizes.includes(s) ? CHIP_ON_SIZE : CHIP_OFF_SIZE} type="button" aria-pressed={filters.sizes.includes(s)} onClick={() => update({ sizes: toggleIn(filters.sizes, s) })}>
-                    {toFa(s)}
+                    {s}
                   </button>
                 ))}
               </div>
@@ -654,7 +705,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
 
             {/* Fabrics */}
             <Accordion title="جنس و بافت پارچه" open={open.fabric} onToggle={() => setOpen((o) => ({ ...o, fabric: !o.fabric }))} panelClass="space-y-2 text-xs text-text-espresso/90 pt-1">
-              {FABRICS.map((fab) => (
+              {fabrics.map((fab) => (
                 <label key={fab.id} className="flex items-center justify-between cursor-pointer group hover:text-accent-terracotta transition-colors py-1">
                   <span className="flex items-center gap-2.5">
                     <input className={CHECKBOX} type="checkbox" checked={filters.fabrics.includes(fab.id)} onChange={() => update({ fabrics: toggleIn(filters.fabrics, fab.id) })} />
@@ -667,7 +718,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
 
             {/* Tones / Colors */}
             <Accordion title="رنگ‌های طبیعی و گیاهی" open={open.color} onToggle={() => setOpen((o) => ({ ...o, color: !o.color }))} panelClass="grid grid-cols-2 gap-2 pt-1">
-              {TONES.map((t) => {
+              {tones.map((t) => {
                 const on = filters.tones.includes(t.id)
                 return (
                   <button
@@ -681,7 +732,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
                     onClick={() => update({ tones: toggleIn(filters.tones, t.id) })}
                   >
                     {on ? (
-                      <span className="w-4 h-4 rounded-full shadow-inner shrink-0 flex items-center justify-center text-white" style={{ backgroundColor: t.swatch, color: t.id === 'terracotta' ? '#fff' : '#38251E' }}>
+                      <span className="w-4 h-4 rounded-full shadow-inner shrink-0 flex items-center justify-center text-white" style={{ backgroundColor: t.swatch, color: isDark(t.swatch) ? '#fff' : '#38251E' }}>
                         <Icon name="check" className="text-[10px] font-bold" />
                       </span>
                     ) : (
@@ -704,33 +755,33 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
                 <input
                   type="range"
                   className="dual-range"
-                  min={PRICE_MIN}
-                  max={PRICE_MAX}
+                  min={lowest}
+                  max={highest}
                   step={PRICE_STEP}
-                  value={filters.priceMin}
+                  value={priceMin}
                   aria-label="حداقل قیمت"
-                  onChange={(e) => update({ priceMin: Math.min(Number(e.target.value), filters.priceMax - PRICE_STEP) })}
+                  onChange={(e) => setMin(Number(e.target.value))}
                 />
                 <input
                   type="range"
                   className="dual-range"
-                  min={PRICE_MIN}
-                  max={PRICE_MAX}
+                  min={lowest}
+                  max={highest}
                   step={PRICE_STEP}
-                  value={filters.priceMax}
+                  value={priceMax}
                   aria-label="حداکثر قیمت"
-                  onChange={(e) => update({ priceMax: Math.max(Number(e.target.value), filters.priceMin + PRICE_STEP) })}
+                  onChange={(e) => setMax(Number(e.target.value))}
                 />
               </div>
               <div className="flex items-center justify-between gap-2 text-xs">
                 <div className="flex-1 bg-surface-card p-2 rounded-xl text-center border border-border-warm">
                   <span className="text-[10px] text-text-muted block text-right">از:</span>
-                  <span className="font-bold text-text-espresso price-num">{formatPrice(filters.priceMin)}</span>
+                  <span className="font-bold text-text-espresso price-num">{formatPrice(priceMin)}</span>
                 </div>
                 <span className="text-text-muted text-xs">تا</span>
                 <div className="flex-1 bg-surface-card p-2 rounded-xl text-center border border-border-warm">
                   <span className="text-[10px] text-text-muted block text-right">تا:</span>
-                  <span className="font-bold text-text-espresso price-num">{formatPrice(filters.priceMax)}</span>
+                  <span className="font-bold text-text-espresso price-num">{formatPrice(priceMax)}</span>
                 </div>
               </div>
             </Accordion>
@@ -758,7 +809,7 @@ export function ShopPage({ scope }: { scope: ShopScope }) {
                 document.getElementById('shop-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
               }}
             >
-              مشاهده نتایج ({toFa(results.length)} محصول)
+              مشاهده نتایج ({number} محصول)
             </button>
           </div>
         </div>

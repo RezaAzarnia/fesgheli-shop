@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAccount } from '../../context/account'
 import { orderStatusLabel, orderTotals } from '../../data/account'
-import { getProduct } from '../../data/products'
+import { shownOf } from '../../data/products'
 import { itemVariant, orderDestination } from '../../lib/account'
 import { cx, formatPrice, toFa } from '../../lib/format'
 import type { Order, OrderStatus } from '../../types'
@@ -65,7 +65,7 @@ function OrderCard({ order }: { order: Order }) {
         <span className="text-[11px] text-text-cocoa font-medium">اقلام سفارش ({toFa(count)} قلم کالا):</span>
         <div className={count >= 3 ? 'grid grid-cols-1 md:grid-cols-3 gap-3' : count === 2 ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'max-w-md'}>
           {order.items.map((item) => {
-            const p = getProduct(item.slug)
+            const p = shownOf(item)
             return (
               <Link
                 key={item.slug + item.size + item.color}

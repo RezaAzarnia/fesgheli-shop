@@ -56,6 +56,7 @@ const suites = [
         const before = await page.locator('#shop-results h3').count()
         await page.locator('aside label:has-text("پیراهن و سارافون") input').check()
         await t.visible('text=فیلترهای فعال:')
+        await t.settled()
         const after = await page.locator('#shop-results h3').count()
         t.expect(after > 0 && after < before, `count ${before} -> ${after}`)
       }],
@@ -67,6 +68,7 @@ const suites = [
         await page.locator('#shop-results button[aria-current="page"]:has-text("۲")').waitFor({ timeout: 4000 })
       }],
       ['wishlist heart on card updates header', async (t, page) => {
+        await t.settled()
         const heart = page.locator('#shop-results button[title="علاقه‌مندی"]').first()
         const wasWished = (await heart.getAttribute('aria-pressed')) === 'true'
         const expected = wasWished ? '۳' : '۵'
@@ -155,6 +157,7 @@ const suites = [
         await page.locator('main button[title="حذف کالا"]').first().click()
         await t.visible('text=۳ محصول ذخیره‌شده')
         await page.locator('main article button:has-text("افزودن به سبد خرید")').first().click()
+        await t.visible('text=محصول به سبد خرید افزوده شد.') // the variant is asked for first
         t.expect((await t.badge('سبد خرید')) === '۴', 'cart badge should be ۴')
       }],
       ['discount filter pill', async (t, page) => {
@@ -303,6 +306,133 @@ const suites = [
     ],
   },
   {
+    name: 'real-data',
+    steps: [
+      ['the shop shows what the server says: number, names, prices', async (t, page) => {
+        const said = await (await page.request.get(`${t.BASE}/api/v1/products?pageSize=12&sort=expensive&minPriceIrr=5000000`)).json()
+        t.expect(said.total > 0 && said.total < 35, `the server names ${said.total} goods`)
+        await t.goto('/shop?sort=expensive')
+        await t.settled()
+        await page.locator('aside input[aria-label="حداقل قیمت"]').evaluate((e) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '500000'); e.dispatchEvent(new Event('input', { bubbles: true })) })
+        await page.waitForFunction((n) => document.querySelector('main h1 + span')?.textContent.replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).startsWith(`${n} `), said.total, { timeout: 5000 })
+        await t.settled()
+        const names = await page.locator('#shop-results h3').allTextContents()
+        const prices = (await page.locator('#shop-results .grid span.text-\\[17px\\]').allTextContents()).map(t.num)
+        t.expect(JSON.stringify(names) === JSON.stringify(said.items.map((i) => i.name)), `names: ${names}`)
+        t.expect(JSON.stringify(prices) === JSON.stringify(said.items.map((i) => i.priceIrr / 10)), `prices: ${prices}`)
+      }],
+      ['a page beyond the last one leads to the last one', async (t, page) => {
+        await t.goto('/shop?page=99')
+        await page.waitForURL(/page=3$/)
+        await t.settled()
+        t.expect((await page.locator('#shop-results h3').count()) === 11, 'the last page of 35 goods holds 11')
+      }],
+      ['«clear all» on a category page keeps the category', async (t, page) => {
+        await t.goto('/category/accessories')
+        await t.settled()
+        const n = await page.locator('#shop-results h3').count()
+        await page.locator('aside label:has-text("بادی و زیردکمه") input').check()
+        await page.waitForFunction((x) => document.querySelectorAll('#shop-results h3').length !== x, n, { timeout: 5000 })
+        await page.locator('aside button:has-text("پاک کردن همه")').click()
+        await page.waitForFunction((x) => document.querySelectorAll('#shop-results h3').length === x, n, { timeout: 5000 })
+        t.expect(n > 0 && n < 12, `${n} accessories`)
+      }],
+      ['a shop without goods says so on every page', async (t, page) => {
+        await page.route('**/api/v1/**', (r) => r.fulfill({ json: r.request().url().includes('/products') ? { items: [], total: 0, facets: null } : [{ slug: 'rompers', name: 'سرهمی و رامپر', productCount: 0, children: [] }] }))
+        for (const route of ['/', '/shop', '/categories', '/category/rompers']) {
+          await t.goto(route)
+          await t.visible('main >> text=به‌زودی با محصولات تازه برمی‌گردیم.', `${route}: no word about the empty shop`)
+          t.expect((await page.locator('main >> text=محصولی با فیلترهای انتخابی پیدا نشد').count()) === 0, `${route}: speaks of filters`)
+        }
+        await page.unroute('**/api/v1/**')
+      }],
+      ['a sold-out pair cannot be chosen, in the other colour it can', async (t, page) => {
+        await t.goto('/product/wooden-button-waffle-romper')
+        const size = page.locator('button.size-btn:has-text("۹ تا ۱۲ ماه")')
+        await page.locator('button.color-swatch[title="ماسه گرم"]').click()
+        t.expect(await size.isDisabled(), 'the sold-out size can be chosen')
+        await page.locator('button.color-swatch[title="کرم شیری"]').click()
+        t.expect(await size.isEnabled(), 'the size is there in the other colour')
+        await size.click()
+        await page.locator('button.color-swatch[title="ماسه گرم"]').click()
+        t.expect((await size.getAttribute('aria-pressed')) === 'false', 'the sold-out pair is chosen')
+        t.expect(await page.locator('main button:has-text("افزودن به سبد خرید")').isEnabled(), 'another size is taken')
+      }],
+      ['the price follows the size, up to the cart', async (t, page) => {
+        await t.goto('/shop?sort=expensive')
+        await t.goto('/product/hazelnut-bear-romper')
+        const price = async () => t.num(await page.locator('main span.price-num.text-2xl').first().textContent())
+        await page.locator('button.size-btn:has-text("۳ تا ۶ ماه")').click()
+        const low = await price()
+        await page.locator('button.size-btn:has-text("۶ تا ۱۲ ماه")').click()
+        const high = await price()
+        t.expect(high === low + 10000, `${low} and ${high}`)
+        await page.locator('button.color-swatch[title="فندقی"]').click()
+        await page.locator('main button:has-text("افزودن به سبد خرید")').click()
+        await t.goto('/cart')
+        const row = page.locator('main', { hasText: 'فندقی' })
+        await row.waitFor()
+        t.expect((await row.textContent()).includes(high.toLocaleString('en-US').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d])), 'the cart shows another price')
+      }],
+    ],
+  },
+  {
+    name: 'goods-gone',
+    expectsRefusals: true,
+    steps: [
+      ['the old address of a renamed product leads to the new one', async (t, page) => {
+        await t.goto('/product/old-mellow-romper')
+        await page.waitForURL(/\/product\/mellow-bear-romper$/)
+        await t.visible('h1:has-text("سرهمی بافت ملو")')
+      }],
+      ['goods outside the shop: not found, and gone from the wishlist only when wanted', async (t, page) => {
+        await t.goto('/product/no-such-product')
+        await t.visible('text=اوه! این صفحه پیدا نشد')
+        await page.evaluate(() => localStorage.setItem('fesgholi:wishlist', JSON.stringify(['no-such-product', 'hazelnut-bear-romper'])))
+        await t.goto('/wishlist')
+        await t.visible('text=۱ محصول از این لیست فعلاً در فروشگاه نیست.')
+        await page.locator('button:has-text("حذف از لیست")').click()
+        await t.visible('text=۱ محصول ذخیره‌شده')
+        await t.visible('main article')
+      }],
+    ],
+  },
+  {
+    name: 'server-away',
+    expectsRefusals: true,
+    steps: [
+      ...[['/', 'h1:has-text("دنیای لطیف لباس‌های")', 'main h3 a'], ['/shop', 'h1:has-text("فروشگاه فسقلی")', '#shop-results h3'], ['/category/rompers', 'header', '#shop-results h3'], ['/search?q=%D8%B3%D8%B1%D9%87%D9%85%DB%8C', 'h1:has-text("نتایج جستجوی")', '#shop-results h3'],
+        ['/categories', 'h1:has-text("دسته‌بندی‌های فسقلی")', 'main h2'], ['/product/mellow-bear-romper', 'header', 'h1:has-text("سرهمی بافت ملو")'], ['/wishlist', 'h1:has-text("علاقه‌مندی‌های من")', 'main article']].map(([route, frame, goods], i) => [
+        `${route}: a message, then the goods after «try again»`, async (t, page) => {
+          // By turns: no connection, and a proxy that answers with a page of its own.
+          await page.route('**/api/v1/**', (r) => (i % 2 ? r.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad Gateway</h1>' }) : r.abort()))
+          await t.goto(route)
+          await t.visible('[role=alert] >> text=ارتباط با فروشگاه برقرار نشد')
+          await t.visible(frame)
+          t.expect((await page.locator('text=اوه! این صفحه پیدا نشد').count()) === 0, 'the not-found page is shown')
+          await page.unroute('**/api/v1/**')
+          await page.locator('[role=alert] button').first().click() // one tap is enough for the whole page
+          await t.visible(goods)
+          t.expect((await page.locator('[role=alert]').count()) === 0, 'a part of the page still reports a failure')
+        },
+      ]),
+      ['200 that is no answer of the API is a failure too', async (t, page) => {
+        await page.route('**/api/v1/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html>' }))
+        await t.goto('/shop')
+        await t.visible('[role=alert] >> text=ارتباط با فروشگاه برقرار نشد')
+      }],
+      ['a quick purchase that fails says so and adds nothing', async (t, page) => {
+        await page.unroute('**/api/v1/**')
+        await t.goto('/')
+        await page.locator('main button:has-text("خرید")').first().waitFor()
+        await page.route('**/api/v1/**', (r) => r.abort())
+        await page.locator('main button:has-text("خرید")').first().click()
+        await t.visible('text=افزودن به سبد انجام نشد')
+        t.expect((await t.badge('سبد خرید')) === '۳', 'something was added')
+      }],
+    ],
+  },
+  {
     name: 'misc',
     steps: [
       ['contact form demo submit', async (t, page) => {
@@ -334,4 +464,4 @@ const suites = [
   },
 ]
 
-run(suites, { hardLimitMs: 120000, stepTimeoutMs: 15000 })
+run(suites, { hardLimitMs: 180000, stepTimeoutMs: 15000 })

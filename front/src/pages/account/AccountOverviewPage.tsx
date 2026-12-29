@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { useAccount } from '../../context/account'
 import { useShop } from '../../context/shop'
 import { orderStatusLabel, orderTotals } from '../../data/account'
-import { getProduct } from '../../data/products'
+import { shownOf } from '../../data/products'
 import { orderDestination } from '../../lib/account'
 import { cx, formatPrice, toFa } from '../../lib/format'
 import type { OrderItem } from '../../types'
@@ -172,7 +172,7 @@ export function AccountOverviewPage() {
               </div>
               <div className={cx('grid grid-cols-1 gap-3', latest.items.length >= 3 ? 'sm:grid-cols-3' : latest.items.length === 2 ? 'sm:grid-cols-2' : '')}>
                 {latest.items.slice(0, 3).map((item) => {
-                  const p = getProduct(item.slug)
+                  const p = shownOf(item)
                   return (
                     <Link
                       key={item.slug + item.size}

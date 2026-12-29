@@ -150,12 +150,15 @@ function neshanDevProxyPlugin() {
   }
 }
 
+/** The API answers under the address of the shop, as it will on the server: no other origin, no CORS. */
+const proxy = { '/api/v1': { target: process.env.API_URL ?? 'http://127.0.0.1:3100' } }
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), neshanDevProxyPlugin()],
   // Vite allows one server per cache folder. A test environment brings its own, so it can run beside the development server.
   ...(process.env.VITE_CACHE_DIR ? { cacheDir: process.env.VITE_CACHE_DIR } : {}),
-  server: { host: '127.0.0.1', port: 5173, strictPort: true },
-  preview: { host: '127.0.0.1', port: 4173, strictPort: true },
+  server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy },
+  preview: { host: '127.0.0.1', port: 4173, strictPort: true, proxy },
 })
 
