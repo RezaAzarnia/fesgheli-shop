@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { api, unclear } from '../lib/api'
+import { api, ApiError, unclear } from '../lib/api'
 import { fa, whole } from '../lib/format'
 import type { Category, Color, Stock } from '../lib/types'
 import { useApi, useWork } from '../lib/use'
@@ -31,23 +31,26 @@ export default function Count() {
     {cats.error ? <Failed error={cats.error} retry={() => void cats.reload()} /> : !cats.data ? <Loading /> : <div className="scopes">{treeOf(cats.data).filter((c) => !c.parentId).map((c) => { const n = Object.keys(kept(c.id)).length; return <button type="button" className="card" key={c.id} onClick={() => setCat(c)}><span className="ph none" style={{ '--s': '46px' } as React.CSSProperties}><Icon n="count" /></span><span className="grow"><b>{c.name}</b><small className="mu">{n ? `شمارش نیمه‌کاره: ${fa(n)} تنوع` : 'شروع شمارش'}</small></span><Icon n="next" /></button> })}</div>}</>
 }
 function Work({ cat, back }: { cat: Category; back: () => void }) {
-  const list = useApi<Stock[]>(`/admin/inventory?categoryId=${cat.id}`, true), colors = useApi<Color[]>('/admin/colors'), [counts, setCounts] = useState(() => kept(cat.id)), [diff, setDiff] = useState(false), [ask, setAsk] = useState(false), [odd, setOdd] = useState<Record<string, Result>>({}), work = useWork(), look = useWork(), key = useIntent(), tell = useToast()
+  const list = useApi<Stock[]>(`/admin/inventory?categoryId=${cat.id}`, true), colors = useApi<Color[]>('/admin/colors'), [counts, setCounts] = useState(() => kept(cat.id)), [diff, setDiff] = useState(false), [ask, setAsk] = useState(false), [odd, setOdd] = useState<Record<string, Result>>({}), work = useWork(), look = useWork(), key = useIntent(), doubt = useRef(false), tell = useToast()
   const store = (v: Counts) => { keep(cat.id, v); setCounts(v) }
   const put = (x: Stock, n: number | null) => { const v = { ...counts }; if (n === null) delete v[x.variantId]; else v[x.variantId] = [n, counts[x.variantId]?.[1] ?? x.onHand]; store(v) }
   const all = (list.data ?? []).filter((x) => x.isActive || x.onHand > 0), done = all.filter((x) => counts[x.variantId] !== undefined), moved = done.filter((x) => counts[x.variantId]![1] !== x.onHand), sure = done.filter((x) => !moved.includes(x)), off = sure.filter((x) => counts[x.variantId]![0] !== x.onHand), goods = new Map<string, Stock[]>()
   for (const x of all) goods.set(x.productId, [...(goods.get(x.productId) ?? []), x])
   const save = () => work.run(async () => {
-    let left = { ...counts }; const bad: Record<string, Result> = {}; let good = 0, lost = false
+    let left = { ...counts }; const bad: Record<string, Result> = {}; let good = 0
     try {
       for (let i = 0; i < done.length; i += 500) {
         const body = { note: `شمارش ${cat.name}`, items: done.slice(i, i + 500).map((x) => ({ variantId: x.variantId, counted: counts[x.variantId]![0], expectedOnHand: counts[x.variantId]![1] })) }
-        const r = await api<{ items: { variantId: string; result: Result }[] }>('/admin/inventory/counts', { method: 'POST', body, key: key(body) })
+        const r = await api<{ items: { variantId: string; result: Result }[] }>('/admin/inventory/counts', { method: 'POST', body, key: key(body) }); doubt.current = false
         left = { ...left }; for (const x of r.items) { if (x.result === 'COUNTED') good++; else bad[x.variantId] = x.result; if (x.result !== 'RESERVED') delete left[x.variantId] }
       }
-    } catch (e) { lost = unclear(e); throw e } finally {
+    } catch (e) {
+      // As with a booking: only the store room itself ends a doubt, not a refusal at the door.
+      doubt.current = unclear(e) || (doubt.current && e instanceof ApiError && e.status !== 409 && e.status !== 422); throw e
+    } finally {
       store(left); setOdd(bad); setAsk(false)
       // An answer that got lost: with the numbers of before, the same press asks about the same count. Fresh ones would call it outdated.
-      if (!lost) await list.reload()
+      if (!doubt.current) await list.reload()
     }
     tell(`${fa(good)} تنوع شمرده و ثبت شد`); if (!Object.keys(bad).length) back(); else setDiff(false)
   })
