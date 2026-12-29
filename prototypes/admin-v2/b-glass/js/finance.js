@@ -20,7 +20,7 @@
   const orders = () => D.orders.filter((o) => o.back >= R[r][1] && o.back <= R[r][2] && o.status !== 'cancelled')
   const group = (key, val) => { const m = {}; orders().forEach((o) => o.items.forEach((i) => { const k = key(o, i); m[k] = (m[k] ?? 0) + val(o, i) })); return Object.entries(m).sort((a, b) => b[1] - a[1]) }
   B.page('reports', {
-    title: 'گزارش فروش', icon: 'chart', group: 'money', words: 'پرفروش شهر دسته',
+    title: 'گزارش فروش', icon: 'chart', group: 'reports', words: 'پرفروش شهر دسته',
     html: () => {
       const m = now(), top = group((o, i) => i.id, (o, i) => i.qty).slice(0, 8), rev = Object.fromEntries(group((o, i) => i.id, (o, i) => i.price * i.qty)), sz = group((o, i) => i.size, (o, i) => i.qty).slice(0, 6), city = group((o) => o.city, (o, i) => i.price * i.qty).slice(0, 6), cat = group((o, i) => B.prod(i.id).category, (o, i) => i.price * i.qty)
       return `${B.head('گزارش فروش', bar())}<section class="card b-trend" style="margin-bottom:16px"><div class="figs"><div class="main"><h2>فروش، ${R[r][0]}</h2><p>${fa(m.revenue)}<small>تومان</small></p></div><dl><div><dt>سفارش</dt><dd>${fa(m.orders)}</dd></div><div><dt>مشتری</dt><dd>${fa(m.customers)}</dd></div><div><dt>میانگین</dt><dd>${fa(m.average)}</dd></div></dl></div><div id="rt" class="plot"></div><p class="axis">میلیون تومان؛ زمان از راست به چپ می‌رود</p></section>
