@@ -42,19 +42,19 @@ export class ShopService {
     const wanted = and([sql`v.is_active`, ...f.variant]), byOffer = q.sort === 'cheap' || q.sort === 'expensive' || q.sort === 'discount'
     const fitting = f.variant.length || byOffer ? sql`JOIN (SELECT v.product_id AS id, min(v.price_irr) AS price, (array_agg(1 - v.price_irr::float8 / v.compare_at_irr ORDER BY v.price_irr, v.compare_at_irr DESC NULLS LAST))[1] AS cut FROM ${VARIANTS} WHERE ${wanted} GROUP BY v.product_id) o ON o.id = p.id WHERE true`
       : sql`WHERE EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id AND v.is_active)`
-    const [rows, facets] = await Promise.all([
-      this.db.$queryRaw<(Offer & { total: number })[]>`
+    const rows = await this.db.$queryRaw<(Offer & { total: number })[]>`
         WITH hits AS MATERIALIZED (SELECT p.id, row_number() OVER (ORDER BY ${sorted}) AS place FROM products p ${fitting} AND ${base} AND ${and(f.product)}),
           shown AS MATERIALIZED (SELECT * FROM hits ORDER BY place LIMIT ${size} OFFSET ${((q.page ?? 1) - 1) * size})
-        SELECT n.total, o.* FROM (SELECT count(*)::int AS total FROM hits) n LEFT JOIN (shown h CROSS JOIN LATERAL (SELECT ${OFFER} FROM ${VARIANTS} WHERE v.product_id = h.id AND ${wanted} GROUP BY v.product_id) o) ON true ORDER BY h.place`,
-      q.facets ? this.count(q, base) : null,
-    ])
-    return { items: await this.cards(rows.filter((r) => r.id)), total: rows[0]!.total, facets }
+        SELECT n.total, o.* FROM (SELECT count(*)::int AS total FROM hits) n LEFT JOIN (shown h CROSS JOIN LATERAL (SELECT ${OFFER} FROM ${VARIANTS} WHERE v.product_id = h.id AND ${wanted} GROUP BY v.product_id) o) ON true ORDER BY h.place`
+    // Only now: a question that got no connection is refused above, and must not cost a count.
+    const [items, facets] = await Promise.all([this.cards(rows.filter((r) => r.id)), q.facets ? this.count(q, base) : null])
+    return { items, total: rows[0]!.total, facets }
   }
 
   /** From the memory, at most 30 seconds old (ADR 0014). Goods, prices and stock of the list are always read afresh. null: not to be had at the moment. */
   private async count(q: ShopQueryDto, base: Prisma.Sql): Promise<FacetsDto | null> {
-    const [now, left] = await Promise.all([this.snapshot.get(), wordsOf(q.q ?? '').length || q.collection ? this.db.$queryRaw<{ numbers: number[] | null }[]>`SELECT array_agg(p.number) AS numbers FROM products p WHERE ${base}` : null])
+    const left = wordsOf(q.q ?? '').length || q.collection ? await this.db.$queryRaw<{ numbers: number[] | null }[]>`SELECT array_agg(p.number) AS numbers FROM products p WHERE ${base}` : null
+    const now = await this.snapshot.get() // last: its age is looked at here, and a slow question before the count would make it older
     return now && countFacets(now, q, left && new Set(left[0]!.numbers))
   }
 

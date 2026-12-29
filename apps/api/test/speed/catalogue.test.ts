@@ -43,7 +43,7 @@ afterAll(() => w.app.close())
 
 it('writes the search text of 5,000 products in a few seconds', () => { process.stdout.write(`all search texts: ${Math.round(renewMs)} ms\n`); expect(renewMs).toBeLessThan(4_000) }) // it ends after 5 s
 
-/** "#": another number each time, so that no answer comes from memory. */
+/** "#": another number each time, so that no question is asked twice. */
 const KINDS: [string, string][] = [
   ['first page', ''], ['next page', 'page=40'], ['first page with all counts', 'facets=true'],
   ['every customer another wide question, with all counts', 'gender=GIRLS&facets=true&minPriceIrr=#'], ['search', `q=${t('نيم تنه گرم')}`], ['search that finds nothing', `q=${t('کالای ناموجود')}`], ['search with all counts', `q=${t('رامپر نوزادی')}&facets=true&minPriceIrr=#`],
@@ -59,11 +59,11 @@ it('answers 95 % of all questions in less than 200 ms', async () => {
   const work = async () => (await w.db.$queryRaw<{ n: number }[]>`SELECT (xact_commit + xact_rollback)::int AS n FROM pg_stat_database WHERE datname = current_database()`)[0]!.n, mb = () => Math.round(process.memoryUsage().rss / 1e6)
   const busiest = { api: 0, shop: 0 }, before = { work: await work(), mb: mb(), cpu: process.cpuUsage(), at: performance.now() }; let most = before.mb
   let ended = false; const watch = withDb(process.env.DATABASE_URL!, async (c) => { while (!ended) { for (const { pool, n } of (await c.query(`SELECT split_part(application_name, '-', 2) AS pool, count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND state = 'active' AND application_name IN ('fesgheli-api-test', 'fesgheli-shop-test') GROUP BY 1`)).rows as { pool: 'api' | 'shop'; n: number }[]) busiest[pool] = Math.max(busiest[pool], n); most = Math.max(most, mb()); await new Promise((r) => setTimeout(r, 50)) } })
-  // Each customer begins with another kind, so all kinds are always asked at the same time.
-  await Promise.all(Array.from({ length: CUSTOMERS }, async (_, c) => { for (let i = 0; i < ROUNDS * KINDS.length; i++) { const k = (i + c * 3) % KINDS.length; times[k]!.push(await ask(k)) } }))
+  // Each customer begins with another kind (5 has no factor in common with their number), so all kinds are always asked at the same time.
+  await Promise.all(Array.from({ length: CUSTOMERS }, async (_, c) => { for (let i = 0; i < ROUNDS * KINDS.length; i++) { const k = (i + c * 5) % KINDS.length; times[k]!.push(await ask(k)) } }))
   ended = true; await watch; const cpu = process.cpuUsage(before.cpu), seconds = (performance.now() - before.at) / 1000; await new Promise((r) => setTimeout(r, 1_500)) // PostgreSQL reports its numbers about once a second
   process.stdout.write(`questions to the database: ${((await work() - before.work) / times.flat().length).toFixed(1)} for each answer; busiest moment: ${busiest.shop} of 6 connections of the shop, ${busiest.api} of the others; memory: ${before.mb} MB before, at most ${most} MB; processor of this process: ${((cpu.user + cpu.system) / 1e6 / seconds).toFixed(1)} cores\n`)
   const at = (list: number[], p: number) => Math.round([...list].sort((a, b) => a - b)[Math.floor(list.length * p)]!), show = (name: string, l: number[]) => process.stdout.write(`${name}: half ${at(l, 0.5)} ms, 95 % ${at(l, 0.95)} ms, 99 % ${at(l, 0.99)} ms, slowest ${at(l, 0.9999)} ms\n`)
-  KINDS.forEach(([name], k) => show(name, times[k]!)); show(`all ${times.flat().length} answers`, times.flat())
+  KINDS.forEach(([name], k) => show(name, times[k]!)); show(`all ${times.flat().length} answers`, times.flat()); show('without the categories, as before they were added', times.slice(0, -1).flat())
   expect(at(times.flat(), 0.95)).toBeLessThan(LIMIT_MS); for (const [k, [name]] of KINDS.entries()) expect(at(times[k]!, 0.95), name).toBeLessThan(2 * LIMIT_MS)
 })

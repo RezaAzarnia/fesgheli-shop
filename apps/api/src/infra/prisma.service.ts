@@ -43,9 +43,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnAppli
     this.roleChecked = true
   }
 
-  /** For work that changes only this database: after a collision it is done again, three times in all. A request must end before 15 s. */
+  /** For work that changes only this database: after a collision it is done again, three times in all, together within the timeout: a request must end before 15 s. */
   async change<T>(work: (tx: Prisma.TransactionClient) => Promise<T>, timeout = 5_000): Promise<T> {
-    for (let n = 1; ; n++) try { return await this.$transaction(work, { timeout }) } catch (e) { if (n === 3 || !isCollision(e)) throw e }
+    for (let n = 1, end = performance.now() + timeout; ; n++) try { return await this.$transaction(work, { timeout: Math.max(1_000, Math.ceil(end - performance.now())) }) } catch (e) { if (n === 3 || !isCollision(e) || performance.now() > end) throw e }
   }
 
   async onApplicationShutdown() {
