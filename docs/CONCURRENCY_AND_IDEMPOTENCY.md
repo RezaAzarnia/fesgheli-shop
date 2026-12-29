@@ -17,6 +17,7 @@ Isolation stays at READ COMMITTED with the tools above. Deadlock and serializati
 | Rate limit | Many processes | Atomic script. **Tested** | 1 |
 | Taking jobs | Several workers | pg-boss row locks. **Tested: 3 workers, 150 jobs, each once** | 1.1 |
 | OTP check | 50 parallel tries | One script: count, compare, delete. **Pattern tested** | 2 |
+| Stock correction | Double click, retry after a lost answer | `Idempotency-Key`; the ledger itself remembers the operation. Same key and content: same answer. Anything else: 409 | 3 |
 | Checkout | Double click, retry after a lost answer | `Idempotency-Key` + hash of the request, unique per customer. Same key and content: same answer. Different content: 409 | 4 |
 | Last item in stock | Web and in-store at once | Conditional update + `no_oversell` CHECK | 4 |
 | Payment callback | 20 copies at once | Lock on the attempt, unique provider reference, one success per order | 4 |

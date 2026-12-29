@@ -2520,6 +2520,1993 @@
           "catalogue lists"
         ]
       }
+    },
+    "/api/v1/admin/products": {
+      "get": {
+        "operationId": "ProductsController_list_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Every word must be found: name, brand, category, colour, attribute, SKU, barcode",
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "\"updated\": the product itself, not its prices. Left out: with q the goods that have it in their name first, then the newest",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "newest",
+                "oldest",
+                "name",
+                "updated"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "PUBLISHED",
+                "ARCHIVED"
+              ]
+            }
+          },
+          {
+            "name": "gender",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "GIRLS",
+                "BOYS",
+                "UNISEX"
+              ]
+            }
+          },
+          {
+            "name": "categoryId",
+            "required": false,
+            "in": "query",
+            "description": "With its subcategories",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "brandId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "products"
+        ]
+      },
+      "post": {
+        "operationId": "ProductsController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/admin/products/{id}": {
+      "get": {
+        "operationId": "ProductsController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "products"
+        ]
+      },
+      "put": {
+        "operationId": "ProductsController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/admin/products/{id}/size-system": {
+      "put": {
+        "operationId": "ProductsController_sizeSystem_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SizeSystemChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/admin/products/{id}/media": {
+      "put": {
+        "operationId": "ProductsController_pictures_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductMediaUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/admin/products/{id}/status": {
+      "put": {
+        "operationId": "ProductsController_status_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/admin/products/{id}/variants": {
+      "post": {
+        "operationId": "ProductsController_createVariants_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VariantsCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VariantDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/admin/variants/prices": {
+      "put": {
+        "operationId": "ProductsController_prices_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PricesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VariantDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/admin/variants/costs": {
+      "put": {
+        "operationId": "ProductsController_costs_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CostsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VariantDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/admin/variants/{id}": {
+      "put": {
+        "operationId": "ProductsController_updateVariant_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VariantUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariantDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/admin/variants/{id}/price-history": {
+      "get": {
+        "operationId": "ProductsController_history_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PriceChangeDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/v1/admin/collections": {
+      "get": {
+        "operationId": "CollectionsController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CollectionDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "collections"
+        ]
+      },
+      "post": {
+        "operationId": "CollectionsController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/v1/admin/collections/preview": {
+      "post": {
+        "operationId": "CollectionsController_preview_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/v1/admin/collections/{id}": {
+      "put": {
+        "operationId": "CollectionsController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/v1/admin/collections/{id}/status": {
+      "put": {
+        "operationId": "CollectionsController_status_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/v1/admin/collections/{id}/products": {
+      "get": {
+        "operationId": "CollectionsController_members_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "collections"
+        ]
+      },
+      "put": {
+        "operationId": "CollectionsController_setProducts_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionProductsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "collections"
+        ]
+      }
+    },
+    "/api/v1/admin/media": {
+      "post": {
+        "operationId": "MediaController_upload_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "media"
+        ]
+      }
+    },
+    "/api/v1/admin/media/{id}": {
+      "get": {
+        "operationId": "MediaController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "media"
+        ]
+      }
+    },
+    "/api/v1/media/products/{id}/{file}": {
+      "get": {
+        "operationId": "MediaFilesController_file_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "media"
+        ]
+      }
+    },
+    "/api/v1/admin/inventory": {
+      "get": {
+        "operationId": "InventoryController_list_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Every word must be found: name, brand, category, colour, attribute, SKU, barcode",
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "IN_STOCK",
+                "LOW",
+                "OUT"
+              ]
+            }
+          },
+          {
+            "name": "productId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "categoryId",
+            "required": false,
+            "in": "query",
+            "description": "With its subcategories",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "required": false,
+            "in": "query",
+            "description": "A whole SKU or barcode, as a scanner sends it",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
+    "/api/v1/admin/inventory/movements": {
+      "get": {
+        "operationId": "InventoryController_movements_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "variantId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "reason",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "INITIAL",
+                "RECEIPT",
+                "ADJUSTMENT",
+                "DAMAGE",
+                "SALE",
+                "RETURN",
+                "COUNT"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovementPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
+    "/api/v1/admin/inventory/adjustments": {
+      "post": {
+        "operationId": "InventoryController_adjust_v1",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A new UUID for each change, kept when the request is sent again",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdjustedDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
+    "/api/v1/admin/inventory/thresholds": {
+      "put": {
+        "operationId": "InventoryController_thresholds_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThresholdsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
+    "/api/v1/products": {
+      "get": {
+        "operationId": "ShopController_list_v1",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Every word must be found: name, brand, category, colour, attribute, SKU, barcode",
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "description": "Address of a category, with its subcategories",
+            "schema": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "collection",
+            "required": false,
+            "in": "query",
+            "description": "Address of a collection",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "brand",
+            "required": false,
+            "in": "query",
+            "description": "Address of a brand",
+            "schema": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "gender",
+            "required": false,
+            "in": "query",
+            "description": "GIRLS and BOYS include UNISEX",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "GIRLS",
+                "BOYS",
+                "UNISEX"
+              ]
+            }
+          },
+          {
+            "name": "age",
+            "required": false,
+            "in": "query",
+            "description": "From and to, in months",
+            "schema": {
+              "maxItems": 10,
+              "example": "3-6",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "size",
+            "required": false,
+            "in": "query",
+            "description": "Label of a size",
+            "schema": {
+              "maxItems": 20,
+              "example": "40",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "color",
+            "required": false,
+            "in": "query",
+            "description": "Family of colours",
+            "schema": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "attribute",
+            "required": false,
+            "in": "query",
+            "description": "Group and code. One of each named group has to be true",
+            "schema": {
+              "maxItems": 20,
+              "example": "FABRIC:organic",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "minPriceIrr",
+            "required": false,
+            "in": "query",
+            "description": "Rials, as text",
+            "schema": {
+              "example": "3900000",
+              "type": "string"
+            }
+          },
+          {
+            "name": "maxPriceIrr",
+            "required": false,
+            "in": "query",
+            "description": "Rials, as text",
+            "schema": {
+              "example": "3900000",
+              "type": "string"
+            }
+          },
+          {
+            "name": "inStock",
+            "required": false,
+            "in": "query",
+            "description": "Only goods that can be bought now",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
+            "name": "discount",
+            "required": false,
+            "in": "query",
+            "description": "Only goods with a former price",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Left out: relevance with q, the order of the collection in a hand-made one, otherwise newest",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "relevance",
+                "newest",
+                "cheap",
+                "expensive",
+                "discount"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 48,
+              "type": "number"
+            }
+          },
+          {
+            "name": "facets",
+            "required": false,
+            "in": "query",
+            "description": "Also count what each filter would give. Asked for once, not with every next page",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shop"
+        ]
+      }
+    },
+    "/api/v1/products/{slug}": {
+      "get": {
+        "operationId": "ShopController_product_v1",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopProductDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shop"
+        ]
+      }
+    },
+    "/api/v1/products/{slug}/related": {
+      "get": {
+        "operationId": "ShopController_related_v1",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CardDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shop"
+        ]
+      }
+    },
+    "/api/v1/categories": {
+      "get": {
+        "operationId": "ShopController_categories_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShopTopCategoryDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shop"
+        ]
+      }
+    },
+    "/api/v1/collections": {
+      "get": {
+        "operationId": "ShopController_collections_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShopCollectionDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shop"
+        ]
+      }
+    },
+    "/api/v1/collections/{slug}": {
+      "get": {
+        "operationId": "ShopController_collection_v1",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShopCollectionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shop"
+        ]
+      }
+    },
+    "/api/v1/redirects": {
+      "get": {
+        "operationId": "ShopController_redirect_v1",
+        "parameters": [
+          {
+            "name": "path",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "/product/old-name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedirectDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shop"
+        ]
+      }
     }
   },
   "info": {
@@ -4336,6 +6323,2165 @@
           "name",
           "isVisible",
           "version"
+        ]
+      },
+      "ProductSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "number"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "ARCHIVED"
+            ]
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "GIRLS",
+              "BOYS",
+              "UNISEX"
+            ],
+            "nullable": true
+          },
+          "brandId": {
+            "type": "string",
+            "nullable": true
+          },
+          "primaryCategoryId": {
+            "type": "string",
+            "nullable": true
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The main picture, small"
+          },
+          "variantCount": {
+            "type": "number",
+            "description": "Active ones"
+          },
+          "minPriceIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Rials, as text. Whole tomans only",
+            "nullable": true
+          },
+          "maxPriceIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Rials, as text. Whole tomans only",
+            "nullable": true
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "slug",
+          "name",
+          "status",
+          "gender",
+          "brandId",
+          "primaryCategoryId",
+          "imageUrl",
+          "variantCount",
+          "minPriceIrr",
+          "maxPriceIrr",
+          "updatedAt",
+          "version"
+        ]
+      },
+      "ProductPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductSummaryDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
+      "ProductCreateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string",
+            "example": "caramel-waffle-romper",
+            "description": "After the first publication the old address leads to the new one"
+          }
+        },
+        "required": [
+          "name",
+          "slug"
+        ]
+      },
+      "SpecDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "example": "شست‌وشو"
+          },
+          "value": {
+            "type": "string",
+            "example": "با آب سرد"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ]
+      },
+      "VariantDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "colorId": {
+            "type": "string"
+          },
+          "colorName": {
+            "type": "string"
+          },
+          "sizeId": {
+            "type": "string"
+          },
+          "sizeLabel": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string",
+            "nullable": true
+          },
+          "barcodeSuspicious": {
+            "type": "boolean",
+            "description": "Thirteen digits, but the last one does not fit the others"
+          },
+          "priceIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "compareAtIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Rials, as text. Whole tomans only",
+            "nullable": true
+          },
+          "costIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Only with costs.read. Empty: unknown",
+            "nullable": true
+          },
+          "weightG": {
+            "type": "number",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "colorId",
+          "colorName",
+          "sizeId",
+          "sizeLabel",
+          "sku",
+          "barcode",
+          "barcodeSuspicious",
+          "priceIrr",
+          "compareAtIrr",
+          "weightG",
+          "isActive",
+          "version"
+        ]
+      },
+      "MediaSourceDto": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "number"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "width",
+          "url"
+        ]
+      },
+      "ProductMediaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "READY",
+              "FAILED"
+            ]
+          },
+          "failure": {
+            "type": "string",
+            "enum": [
+              "NOT_AN_IMAGE",
+              "TOO_LARGE",
+              "NOT_PROCESSED"
+            ],
+            "nullable": true
+          },
+          "width": {
+            "type": "number",
+            "nullable": true
+          },
+          "height": {
+            "type": "number",
+            "nullable": true
+          },
+          "sources": {
+            "description": "From small to large; empty until it is ready",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaSourceDto"
+            }
+          },
+          "colorId": {
+            "type": "string",
+            "nullable": true
+          },
+          "altText": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "failure",
+          "width",
+          "height",
+          "sources",
+          "colorId",
+          "altText"
+        ]
+      },
+      "ProductDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "number"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "ARCHIVED"
+            ]
+          },
+          "publishedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "GIRLS",
+              "BOYS",
+              "UNISEX"
+            ],
+            "nullable": true
+          },
+          "brandId": {
+            "type": "string",
+            "nullable": true
+          },
+          "sizeSystemId": {
+            "type": "string",
+            "nullable": true
+          },
+          "sizeGuideId": {
+            "type": "string",
+            "nullable": true
+          },
+          "primaryCategoryId": {
+            "type": "string",
+            "nullable": true
+          },
+          "categoryIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "attributeIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "specs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpecDto"
+            }
+          },
+          "seoTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "seoDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "searchExtra": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "variants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VariantDto"
+            }
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductMediaDto"
+            }
+          },
+          "sizeChecked": {
+            "type": "boolean"
+          },
+          "missing": {
+            "description": "What it still needs before it can be published",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "slug",
+          "name",
+          "subtitle",
+          "description",
+          "status",
+          "publishedAt",
+          "gender",
+          "brandId",
+          "sizeSystemId",
+          "sizeGuideId",
+          "primaryCategoryId",
+          "categoryIds",
+          "attributeIds",
+          "specs",
+          "seoTitle",
+          "seoDescription",
+          "searchExtra",
+          "createdAt",
+          "updatedAt",
+          "version",
+          "variants",
+          "media",
+          "sizeChecked",
+          "missing"
+        ]
+      },
+      "ProductUpdateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string",
+            "example": "caramel-waffle-romper",
+            "description": "After the first publication the old address leads to the new one"
+          },
+          "subtitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "description": "Plain text; an empty line starts a paragraph"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "GIRLS",
+              "BOYS",
+              "UNISEX"
+            ],
+            "nullable": true
+          },
+          "brandId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "sizeSystemId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Fixed once there are variants"
+          },
+          "sizeGuideId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "primaryCategoryId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "One of categoryIds"
+          },
+          "categoryIds": {
+            "description": "All categories of the product",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "attributeIds": {
+            "description": "Fabric, season, occasion",
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "specs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpecDto"
+            }
+          },
+          "seoTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "seoDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "searchExtra": {
+            "type": "string",
+            "nullable": true,
+            "description": "Other words customers use for it, for the search only"
+          },
+          "sizeChecked": {
+            "type": "boolean",
+            "description": "Someone has compared the sizes with the garment. Left out: stays as it is"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "slug",
+          "categoryIds",
+          "attributeIds",
+          "specs",
+          "version"
+        ]
+      },
+      "SizePairDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A size the product has now"
+          },
+          "to": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its size in the new system"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "SizeSystemChangeDto": {
+        "type": "object",
+        "properties": {
+          "sizeSystemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sizes": {
+            "description": "Every size of the product once. Two old sizes cannot become one",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SizePairDto"
+            }
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "sizeSystemId",
+          "sizes",
+          "version"
+        ]
+      },
+      "ProductPictureDto": {
+        "type": "object",
+        "properties": {
+          "mediaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "colorId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The colour it shows"
+          },
+          "altText": {
+            "type": "string",
+            "nullable": true,
+            "description": "For people who cannot see it"
+          }
+        },
+        "required": [
+          "mediaId"
+        ]
+      },
+      "ProductMediaUpdateDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductPictureDto"
+            }
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "version"
+        ]
+      },
+      "ProductStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "ARCHIVED"
+            ]
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "status",
+          "version"
+        ]
+      },
+      "VariantsCreateDto": {
+        "type": "object",
+        "properties": {
+          "colorIds": {
+            "description": "Every colour is made in every size; pairs that exist are left alone",
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "sizeIds": {
+            "description": "Sizes of the product's size system",
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "priceIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "compareAtIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Rials, as text. Whole tomans only",
+            "nullable": true
+          }
+        },
+        "required": [
+          "colorIds",
+          "sizeIds",
+          "priceIrr"
+        ]
+      },
+      "PriceItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number"
+          },
+          "priceIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "compareAtIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Former price, higher than the price. null takes it away; leaving it out is an error",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "priceIrr",
+          "compareAtIrr"
+        ]
+      },
+      "PricesDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceItemDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "CostItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number"
+          },
+          "costIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Rials, as text. null: unknown; leaving it out is an error",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "costIrr"
+        ]
+      },
+      "CostsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CostItemDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "VariantUpdateDto": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string",
+            "example": "FES-113-CRM-0306"
+          },
+          "barcode": {
+            "type": "string",
+            "nullable": true
+          },
+          "weightG": {
+            "type": "number",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "sku",
+          "isActive",
+          "version"
+        ]
+      },
+      "PriceChangeDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "staffName": {
+            "type": "string",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "BULK",
+              "IMPORT",
+              "PURCHASE"
+            ]
+          },
+          "priceIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "compareAtIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Rials, as text. Whole tomans only",
+            "nullable": true
+          },
+          "costIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Only with costs.read",
+            "nullable": true
+          }
+        },
+        "required": [
+          "at",
+          "staffName",
+          "reason",
+          "priceIrr",
+          "compareAtIrr"
+        ]
+      },
+      "RulesDto": {
+        "type": "object",
+        "properties": {
+          "gender": {
+            "type": "string",
+            "enum": [
+              "GIRLS",
+              "BOYS",
+              "UNISEX"
+            ],
+            "nullable": true,
+            "description": "Girls and boys include unisex"
+          },
+          "minAgeMonths": {
+            "type": "number",
+            "nullable": true
+          },
+          "maxAgeMonths": {
+            "type": "number",
+            "nullable": true
+          },
+          "categoryId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "With its subcategories"
+          },
+          "brandId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "attributeIds": {
+            "description": "Of several values in one group one is enough",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "attributeIds"
+        ]
+      },
+      "CollectionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "ARCHIVED"
+            ]
+          },
+          "isAutomatic": {
+            "type": "boolean"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "rules": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RulesDto"
+              }
+            ]
+          },
+          "seoTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "seoDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "status",
+          "isAutomatic",
+          "startsAt",
+          "endsAt",
+          "rules",
+          "seoTitle",
+          "seoDescription",
+          "version"
+        ]
+      },
+      "CollectionCreateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "rules": {
+            "nullable": true,
+            "description": "Only and always for an automatic collection",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RulesDto"
+              }
+            ]
+          },
+          "seoTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "seoDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "slug": {
+            "type": "string",
+            "example": "newborn",
+            "description": "Cannot be changed later"
+          },
+          "isAutomatic": {
+            "type": "boolean",
+            "description": "Fills itself by rules. Cannot be changed later"
+          }
+        },
+        "required": [
+          "name",
+          "slug",
+          "isAutomatic"
+        ]
+      },
+      "CollectionUpdateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "rules": {
+            "nullable": true,
+            "description": "Only and always for an automatic collection",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RulesDto"
+              }
+            ]
+          },
+          "seoTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "seoDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ]
+      },
+      "CollectionStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "ARCHIVED"
+            ]
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "status",
+          "version"
+        ]
+      },
+      "CollectionProductsDto": {
+        "type": "object",
+        "properties": {
+          "productIds": {
+            "description": "All goods of a hand-made collection, in order",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "productIds",
+          "version"
+        ]
+      },
+      "MediaDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "READY",
+              "FAILED"
+            ]
+          },
+          "failure": {
+            "type": "string",
+            "enum": [
+              "NOT_AN_IMAGE",
+              "TOO_LARGE",
+              "NOT_PROCESSED"
+            ],
+            "nullable": true
+          },
+          "width": {
+            "type": "number",
+            "nullable": true
+          },
+          "height": {
+            "type": "number",
+            "nullable": true
+          },
+          "sources": {
+            "description": "From small to large; empty until it is ready",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaSourceDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "failure",
+          "width",
+          "height",
+          "sources"
+        ]
+      },
+      "StockDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "productStatus": {
+            "type": "string"
+          },
+          "colorName": {
+            "type": "string"
+          },
+          "sizeLabel": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "The variant is offered"
+          },
+          "onHand": {
+            "type": "number",
+            "description": "In the store room"
+          },
+          "reserved": {
+            "type": "number",
+            "description": "Promised to orders"
+          },
+          "available": {
+            "type": "number"
+          },
+          "lowStockThreshold": {
+            "type": "number"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "IN_STOCK",
+              "LOW",
+              "OUT"
+            ]
+          },
+          "counted": {
+            "type": "boolean",
+            "description": "false: nobody has entered a number yet"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variantId",
+          "productId",
+          "productName",
+          "productStatus",
+          "colorName",
+          "sizeLabel",
+          "sku",
+          "barcode",
+          "isActive",
+          "onHand",
+          "reserved",
+          "available",
+          "lowStockThreshold",
+          "state",
+          "counted",
+          "updatedAt"
+        ]
+      },
+      "StockPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StockDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
+      "MovementDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Grows with every movement"
+          },
+          "variantId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "delta": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "INITIAL",
+              "RECEIPT",
+              "ADJUSTMENT",
+              "DAMAGE",
+              "SALE",
+              "RETURN",
+              "COUNT"
+            ]
+          },
+          "balanceAfter": {
+            "type": "number",
+            "description": "In the store room afterwards"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "staffName": {
+            "type": "string",
+            "nullable": true
+          },
+          "operationId": {
+            "type": "string",
+            "description": "All rows of one request or stocktake have the same"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "variantId",
+          "sku",
+          "productName",
+          "delta",
+          "reason",
+          "balanceAfter",
+          "note",
+          "staffName",
+          "operationId",
+          "createdAt"
+        ]
+      },
+      "MovementPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MovementDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
+      "AdjustmentItemDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "delta": {
+            "type": "number",
+            "description": "How many more (positive) or fewer (negative), never the new number",
+            "example": -2
+          },
+          "expectedOnHand": {
+            "type": "number",
+            "description": "The number the person saw. If it has changed since, nothing is written"
+          }
+        },
+        "required": [
+          "variantId",
+          "delta"
+        ]
+      },
+      "AdjustmentDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "INITIAL",
+              "RECEIPT",
+              "ADJUSTMENT",
+              "DAMAGE"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "Needed for ADJUSTMENT and DAMAGE"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdjustmentItemDto"
+            }
+          }
+        },
+        "required": [
+          "reason",
+          "items"
+        ]
+      },
+      "AdjustedDto": {
+        "type": "object",
+        "properties": {
+          "repeated": {
+            "type": "boolean",
+            "description": "This request had been carried out before; nothing was changed now"
+          },
+          "movements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MovementDto"
+            }
+          }
+        },
+        "required": [
+          "repeated",
+          "movements"
+        ]
+      },
+      "ThresholdItemDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lowStockThreshold": {
+            "type": "number",
+            "description": "0: only \"out\" is reported"
+          }
+        },
+        "required": [
+          "variantId",
+          "lowStockThreshold"
+        ]
+      },
+      "ThresholdsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThresholdItemDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ShopColorDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "hex": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "hex"
+        ]
+      },
+      "PictureDto": {
+        "type": "object",
+        "properties": {
+          "altText": {
+            "type": "string",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "description": "Code of the colour it shows"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "sources": {
+            "description": "From small to large",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MediaSourceDto"
+            }
+          }
+        },
+        "required": [
+          "altText",
+          "color",
+          "width",
+          "height",
+          "sources"
+        ]
+      },
+      "CardDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "GIRLS",
+              "BOYS",
+              "UNISEX"
+            ],
+            "nullable": true
+          },
+          "priceIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "The lowest price among the variants that fit the filters"
+          },
+          "compareAtIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Former price of that same variant",
+            "nullable": true
+          },
+          "severalPrices": {
+            "type": "boolean",
+            "description": "Other variants cost more: show \"from\""
+          },
+          "stock": {
+            "type": "string",
+            "enum": [
+              "IN_STOCK",
+              "LOW",
+              "OUT"
+            ],
+            "description": "The best of the variants that fit the filters. The exact number is never given"
+          },
+          "colors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopColorDto"
+            }
+          },
+          "pictures": {
+            "description": "The first two",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PictureDto"
+            }
+          },
+          "publishedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "subtitle",
+          "brand",
+          "gender",
+          "priceIrr",
+          "compareAtIrr",
+          "severalPrices",
+          "stock",
+          "colors",
+          "pictures",
+          "publishedAt"
+        ]
+      },
+      "SlugCountDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Goods that this choice would show, with the other filters as they are"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "slug",
+          "name"
+        ]
+      },
+      "GenderCountDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Goods that this choice would show, with the other filters as they are"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "GIRLS",
+              "BOYS",
+              "UNISEX"
+            ]
+          }
+        },
+        "required": [
+          "count",
+          "gender"
+        ]
+      },
+      "AgeCountDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Goods that this choice would show, with the other filters as they are"
+          },
+          "age": {
+            "type": "string",
+            "example": "3-6"
+          }
+        },
+        "required": [
+          "count",
+          "age"
+        ]
+      },
+      "SizeCountDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Goods that this choice would show, with the other filters as they are"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "label"
+        ]
+      },
+      "ColorCountDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Goods that this choice would show, with the other filters as they are"
+          },
+          "family": {
+            "type": "string"
+          },
+          "hex": {
+            "type": "string",
+            "description": "The first colour of the family"
+          }
+        },
+        "required": [
+          "count",
+          "family",
+          "hex"
+        ]
+      },
+      "AttributeCountDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Goods that this choice would show, with the other filters as they are"
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "FABRIC",
+              "SEASON",
+              "OCCASION"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "group",
+          "code",
+          "label"
+        ]
+      },
+      "FacetsDto": {
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlugCountDto"
+            }
+          },
+          "brands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SlugCountDto"
+            }
+          },
+          "genders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GenderCountDto"
+            }
+          },
+          "ages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgeCountDto"
+            }
+          },
+          "sizes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SizeCountDto"
+            }
+          },
+          "colors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ColorCountDto"
+            }
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttributeCountDto"
+            }
+          },
+          "inStock": {
+            "type": "number"
+          },
+          "discount": {
+            "type": "number"
+          },
+          "minPriceIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Rials, as text",
+            "nullable": true
+          },
+          "maxPriceIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Rials, as text",
+            "nullable": true
+          }
+        },
+        "required": [
+          "categories",
+          "brands",
+          "genders",
+          "ages",
+          "sizes",
+          "colors",
+          "attributes",
+          "inStock",
+          "discount",
+          "minPriceIrr",
+          "maxPriceIrr"
+        ]
+      },
+      "ShopPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CardDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "facets": {
+            "nullable": true,
+            "description": "Only with facets=true. The counts may be up to 30 seconds old, and are left out while they cannot be had",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FacetsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "facets"
+        ]
+      },
+      "NamedDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ]
+      },
+      "ShopAttributeDto": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "enum": [
+              "FABRIC",
+              "SEASON",
+              "OCCASION"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "code",
+          "label"
+        ]
+      },
+      "ShopSizeDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "minAgeMonths": {
+            "type": "number",
+            "nullable": true
+          },
+          "maxAgeMonths": {
+            "type": "number",
+            "nullable": true
+          },
+          "minHeightCm": {
+            "type": "number",
+            "nullable": true
+          },
+          "maxHeightCm": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "label",
+          "minAgeMonths",
+          "maxAgeMonths",
+          "minHeightCm",
+          "maxHeightCm"
+        ]
+      },
+      "ShopVariantDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Goes into the cart"
+          },
+          "color": {
+            "type": "string",
+            "description": "Code of the colour"
+          },
+          "size": {
+            "type": "string",
+            "description": "Label of the size"
+          },
+          "priceIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Rials, as text"
+          },
+          "compareAtIrr": {
+            "type": "string",
+            "example": "3900000",
+            "description": "Rials, as text",
+            "nullable": true
+          },
+          "stock": {
+            "type": "string",
+            "enum": [
+              "IN_STOCK",
+              "LOW",
+              "OUT"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "color",
+          "size",
+          "priceIrr",
+          "compareAtIrr",
+          "stock"
+        ]
+      },
+      "ShopGuideDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "columns",
+          "rows",
+          "note"
+        ]
+      },
+      "ShopProductDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "description": "Plain text; an empty line starts a paragraph"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "GIRLS",
+              "BOYS",
+              "UNISEX"
+            ],
+            "nullable": true
+          },
+          "brand": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NamedDto"
+              }
+            ]
+          },
+          "path": {
+            "description": "The way to the product: the main category, after its parent",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NamedDto"
+            }
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopAttributeDto"
+            }
+          },
+          "specs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpecDto"
+            }
+          },
+          "colors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopColorDto"
+            }
+          },
+          "sizes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopSizeDto"
+            }
+          },
+          "variants": {
+            "description": "Only those for sale. A pair of colour and size that is not here does not exist",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopVariantDto"
+            }
+          },
+          "pictures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PictureDto"
+            }
+          },
+          "sizeGuide": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ShopGuideDto"
+              }
+            ]
+          },
+          "seoTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "seoDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "publishedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "subtitle",
+          "description",
+          "gender",
+          "brand",
+          "path",
+          "attributes",
+          "specs",
+          "colors",
+          "sizes",
+          "variants",
+          "pictures",
+          "sizeGuide",
+          "seoTitle",
+          "seoDescription",
+          "publishedAt"
+        ]
+      },
+      "ShopCategoryDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "seoTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "seoDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "productCount": {
+            "type": "number",
+            "description": "Published goods, those of the subcategories included"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "seoTitle",
+          "seoDescription",
+          "productCount"
+        ]
+      },
+      "ShopTopCategoryDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "seoTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "seoDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "productCount": {
+            "type": "number",
+            "description": "Published goods, those of the subcategories included"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopCategoryDto"
+            }
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "seoTitle",
+          "seoDescription",
+          "productCount",
+          "children"
+        ]
+      },
+      "ShopCollectionDto": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "seoTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "seoDescription": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "seoTitle",
+          "seoDescription"
+        ]
+      },
+      "RedirectDto": {
+        "type": "object",
+        "properties": {
+          "toPath": {
+            "type": "string",
+            "example": "/product/new-name"
+          }
+        },
+        "required": [
+          "toPath"
         ]
       }
     }

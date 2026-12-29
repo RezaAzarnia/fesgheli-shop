@@ -59,3 +59,24 @@ done
 sql restored 'REVOKE SELECT ON customers FROM fesgheli_runtime' >/dev/null
 [ "$(sql fesgheli_test "$rights")" != "$(sql restored "$rights")" ] || fail 'a missing right is not noticed'
 echo 'PASS the restored database is the same: rows, constraints, indexes, triggers, owners, rights'
+
+# The pictures: the same guarantees for the folder.
+id=00000000-0000-4000-8000-000000000001; export MEDIA_ROOT="$t/media"
+mkdir -p "$MEDIA_ROOT/products/$id" "$MEDIA_ROOT/incoming"
+head -c 300000 /dev/urandom > "$MEDIA_ROOT/products/$id/320.webp"; echo READABLE-PICTURE > "$MEDIA_ROOT/products/$id/master.webp"; : > "$MEDIA_ROOT/incoming/$id"
+echo x > "$MEDIA_ROOT/note.txt"; refused 'do not belong there' tool create-media "$t/out/ci.media.age"; rm "$MEDIA_ROOT/note.txt"
+g="$t/out/ci.media.age"; tool create-media "$g"; tool verify "$g"
+if grep -qa READABLE-PICTURE "$g"; then fail 'readable pictures'; fi
+into() { MEDIA_ROOT="$1" tool restore-media "$2" < "$3"; }
+refused 'the description was changed' into "$t/back" "$g" "$t/other.json"
+refused 'no identity matched' into "$t/back" "$g" "$t/mixed.json"
+refused 'not empty' into "$MEDIA_ROOT" "$g" "$t/key.json"
+refused 'not a backup of pictures' into "$t/back" "$f" "$t/key.json"
+refused 'not a backup of a database' back "$g" "$t/key.json"
+cp "$g" "$g.json" "$t/bad/"; printf 'damaged!' | dd of="$t/bad/ci.media.age" bs=1 seek=5000 conv=notrunc status=none
+refused 'the checksum does not match' into "$t/back" "$t/bad/ci.media.age" "$t/key.json"
+if [ -e "$t/back" ]; then fail 'a refused backup left files behind'; fi
+into "$t/back" "$g" "$t/key.json"; diff -r "$MEDIA_ROOT" "$t/back" || fail 'the restored pictures differ'
+MEDIA_ROOT="$t/none" refused 'is not there' tool create-media "$t/out/none.media.age"; mkdir "$t/none"; MEDIA_ROOT="$t/none" tool create-media "$t/out/none.media.age"; into "$t/back-none" "$t/out/none.media.age" "$t/key.json"
+[ -d "$t/back-none" ] || fail 'no folder for no pictures'
+echo 'PASS the pictures come back byte for byte, only with the key, and never over others'

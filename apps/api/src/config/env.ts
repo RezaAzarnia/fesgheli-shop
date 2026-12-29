@@ -1,4 +1,5 @@
 import { isIP } from 'node:net'
+import { isAbsolute } from 'node:path'
 import { z } from 'zod'
 
 const flag = z.enum(['true', 'false']).transform((v) => v === 'true')
@@ -39,6 +40,8 @@ const schema = z
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'silent']).default('info'),
     DATABASE_URL: secretUrl('postgresql:', 'postgres:'),
     DB_POOL_MAX: int(1, 50, 10),
+    /** For the public pages of the shop only, so that a rush there cannot keep out customers who sign in, or staff. */
+    SHOP_DB_POOL_MAX: int(1, 50, 6),
     REDIS_URL: secretUrl('redis:', 'rediss:'),
     REDIS_KEY_PREFIX: z.string().regex(/^[a-z0-9:_-]{3,32}:$/, 'must end with a colon'),
     /** Shop addresses. Only these may send changes to customer routes. */
@@ -55,6 +58,10 @@ const schema = z
     SMS_DAILY_LIMIT: int(1, 1_000_000, 2_000),
     /** Zero bits of the easiest sign-in puzzle; under more abuse 2 and 4 more. 16 is well under a second in a browser. */
     OTP_PUZZLE_BITS: int(1, 24, 16),
+    /** Folder of the pictures, outside the repository. Not set: no pictures. */
+    MEDIA_ROOT: z.string().refine((p) => isAbsolute(p), 'must be a full path').optional(),
+    /** What stands before the key of a picture. The default is this API, for development. */
+    MEDIA_BASE_URL: z.string().regex(/^(https?:\/\/[^\s?#/]+)?\/([^\s?#]*\/)?$/, 'must be an address or path that ends with a slash').default('/api/v1/media/'),
     SWAGGER_ENABLED: flag.default(false),
     /** Proxies in front of the API. Their X-Forwarded-For is believed only if they connect from TRUSTED_PROXIES. */
     TRUST_PROXY_HOPS: int(0, 5, 0),
@@ -75,6 +82,8 @@ const schema = z
     if (e.OTP_PUZZLE_BITS < 16) ctx.addIssue({ code: 'custom', path: ['OTP_PUZZLE_BITS'], message: 'must be at least 16 in production' })
     if (e.SMS_PROVIDER === 'sandbox') ctx.addIssue({ code: 'custom', path: ['SMS_PROVIDER'], message: 'sandbox is not allowed in production' })
     if (e.SMS_SANDBOX_FILE) ctx.addIssue({ code: 'custom', path: ['SMS_SANDBOX_FILE'], message: 'is not allowed in production' })
+    if (e.MEDIA_ROOT) ctx.addIssue({ code: 'custom', path: ['MEDIA_ROOT'], message: 'is not allowed in production until the place of the pictures is decided (D-19)' })
+    if (e.MEDIA_BASE_URL.startsWith('http://')) ctx.addIssue({ code: 'custom', path: ['MEDIA_BASE_URL'], message: 'must use https in production' })
     if (e.SWAGGER_ENABLED) ctx.addIssue({ code: 'custom', path: ['SWAGGER_ENABLED'], message: 'must be false in production' })
     if ([...e.CORS_ORIGINS, ...e.ADMIN_ORIGINS].some((o) => !o.startsWith('https://'))) ctx.addIssue({ code: 'custom', path: ['CORS_ORIGINS'], message: 'must use https in production' })
     if (e.LOG_LEVEL === 'debug') ctx.addIssue({ code: 'custom', path: ['LOG_LEVEL'], message: 'debug is not allowed in production' })

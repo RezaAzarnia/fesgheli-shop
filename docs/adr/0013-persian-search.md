@@ -8,6 +8,8 @@ Approved by the owner on 2026-12-27 on condition of an independent review. Revie
 3. Every word of the question must be found (`LIKE`, with `%` and `_` escaped). At most 6 words and 80 characters. Matches in the name come first, then the newest.
 4. The text is renewed in the same transaction when the product, its brand, category, colour or attribute changes. Saving a product first locks the rows it takes names from (`FOR SHARE`), then the product; otherwise a rename at the same moment is lost. A rename does not raise the version of the products.
 
+5. Added after the review on 2026-12-28: a customer finds a SKU or barcode only as a whole and only for goods for sale, staff by any part; names of hidden categories are not searched. Codes are therefore looked up in the variants and no longer stand in the text. `baby-gap`, «Baby Gap» and `babygap` are the same.
+
 **Limit.** No correction of typing errors and no synonyms by itself; "other words" covers the important ones.
 **Measured** by the reviewer in the database, 5,000 products, 25,050 variants, 8 clients, 95 % of answers: search 9 ms, filter 11 ms, both 13 ms, all counts of the filters 101 ms. The goal, 200 ms through the API, is tested with the real code (A-07).
 **Other ways.** PostgreSQL full text: has no Persian dictionary. Elasticsearch, Meilisearch, Typesense: one more server to run and back up, without a present need.

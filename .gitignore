@@ -27,6 +27,8 @@ garnet.conf
 *.dump
 *.dump.age
 *.dump.age.json
+*.media.age
+*.media.age.json
 *.sql.gz
 *.sqlite
 *.db
@@ -75,3 +77,11 @@ desktop.ini
 !.vscode/extensions.json
 *.swp
 *.suo
+
+# Pictures of the three panel designs: the checks make about 300; only those of docs/ADMIN_DESIGN_CHOICE_FA.md are kept
+/prototypes/screenshots/admin-v2/*/*
+!/prototypes/screenshots/admin-v2/*/dashboard-1440.jpg
+!/prototypes/screenshots/admin-v2/*/dashboard-390.jpg
+!/prototypes/screenshots/admin-v2/*/products-1440.jpg
+!/prototypes/screenshots/admin-v2/*/products-new-1440.jpg
+!/prototypes/screenshots/admin-v2/*/stock-1440.jpg

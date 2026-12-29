@@ -7,7 +7,9 @@ import { redactText } from './common/redact.js'
 import { startupLogger } from './common/startup-logger.js'
 import { parseEnv } from './config/env.js'
 import { buildHandlers } from './job-handlers.js'
+import { PrismaService } from './infra/prisma.service.js'
 import { JobWorker } from './jobs/job-worker.js'
+import { renewAll } from './search/search-text.js'
 
 // Second process of the same code: runs background jobs, serves no HTTP.
 exitCleanly()
@@ -36,6 +38,8 @@ try {
       await new Promise((r) => setTimeout(r, wait))
     }
   }
+  // Every release starts a worker: goods from before the search, or from before a change of fold.ts, are then found without anybody having to think of it.
+  if (!stopping) await renewAll(app.get(PrismaService)).then((n) => { if (n) log.warn({ products: n }, 'search texts were not up to date and were written again') }, (err: unknown) => log.error({ err }, 'the search texts could not be written again'))
 } catch (err) {
   process.stderr.write(`${redactText(err instanceof Error ? err.message : String(err))}\n`)
   process.exit(1)

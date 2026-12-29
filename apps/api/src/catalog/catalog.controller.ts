@@ -9,7 +9,7 @@ import {
 } from './catalog.dto.js'
 
 /** The database writes ids in small letters; comparisons and the audit trail need the same spelling. */
-const SMALL = { transform: (id: string) => id.toLowerCase() }
+export const SMALL = { transform: (id: string) => id.toLowerCase() }
 
 /** Base lists for the panel. Rules, states and errors: docs/modules/catalog-basics.md. "order" stands before ":id" on purpose. */
 @ApiTags('catalogue lists')

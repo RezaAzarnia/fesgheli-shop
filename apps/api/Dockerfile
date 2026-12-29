@@ -29,6 +29,9 @@ WORKDIR /app
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn* /usr/local/bin/yarn*
 COPY package.json ./
 COPY --from=packages /app/node_modules ./node_modules
+# The native part of sharp is an optional package, which the stage above leaves out. Loading it once proves that it fits this system.
+COPY --from=build /app/node_modules/@img ./node_modules/@img
+RUN ["node", "-e", "require('sharp')({create:{width:9,height:9,channels:3,background:'#fff'}}).webp().toBuffer().then(b=>{if(!b.length)process.exit(1)})"]
 COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 3100

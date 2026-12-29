@@ -32,7 +32,7 @@ If a port is taken, the script refuses and names the process; it never stops it.
 
 ## Where things are
 
-The source is in `D:\FESGHELI\fesgheli-shop`. If it is moved, run `setup` once: it rewrites the commands. `D:\fesgheli-dev` holds everything that is not source code: `postgres`, `redis` (each with `bin`, `data`, `logs`), `backups`, `config`, `downloads`, `logs`, `scripts`, `cache`, `tmp`. Nothing is installed in Windows: no service, no PATH or registry change.
+The source is in `D:\FESGHELI\fesgheli-shop`. If it is moved, run `setup` once: it rewrites the commands. `D:\fesgheli-dev` holds everything that is not source code: `postgres`, `redis` (each with `bin`, `data`, `logs`), `backups`, `media` (pictures of the goods), `config`, `downloads`, `logs`, `scripts`, `cache`, `tmp`. Nothing is installed in Windows: no service, no PATH or registry change.
 Passwords are random and only in `config`, readable by your Windows user. Never copy them into the repository.
 
 ## Verified downloads
@@ -53,6 +53,8 @@ In `apps/api`: `npm run lint`, `typecheck`, `build`, `test`, `openapi` (rewrites
 Tests use only `fesgheli_test`, with a role that cannot open the development database.
 
 **Signing in locally.** `SMS_PROVIDER=sandbox` sends nothing: codes are written to `D:\fesgheli-dev\config\sms-sandbox.log`. First owner: `node --env-file=D:\fesgheli-dev\config\api.dev.env dist/staff/create-owner-cli.js --email you@example.com --name "Your Name"` in `apps/api`. The configuration refuses the sandbox in production.
+
+**The sample goods.** Only on request, and only as drafts: `node scripts/storefront-products.mjs > products.json` in the repository, then in `apps/api` `node --env-file=D:\fesgheli-dev\config\api.dev.env dist/products/import-cli.js --file <products.json> --pictures ..\..\front\public\assets\images\products`. Needs the starter data (`dist/catalog/starter-cli.js`) and a running worker for the pictures. A second run changes nothing.
 **Starter data.** Categories, colours, sizes and attributes for an empty shop, once: `node --env-file=D:\fesgheli-dev\config\api.dev.env dist/catalog/starter-cli.js` in `apps/api`. A second run changes nothing.
 After an update that needs new settings, run `setup`: it adds the missing ones and keeps the others.
 

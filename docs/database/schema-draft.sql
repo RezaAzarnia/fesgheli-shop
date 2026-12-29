@@ -99,9 +99,9 @@ CREATE TABLE sizes (
 );
 CREATE TABLE products (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), number integer GENERATED ALWAYS AS IDENTITY UNIQUE, slug text NOT NULL UNIQUE, name text NOT NULL,
-  subtitle text, short_note text, description jsonb,
+  subtitle text, description text,
   status text NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','PUBLISHED','ARCHIVED')),
-  published_at timestamptz, primary_category_id uuid REFERENCES categories, brand_id uuid REFERENCES brands, gender text CHECK (gender IN ('GIRLS','BOYS','UNISEX')),
+  published_at timestamptz, primary_category_id uuid, brand_id uuid REFERENCES brands, gender text CHECK (gender IN ('GIRLS','BOYS','UNISEX')),
   size_system_id uuid REFERENCES size_systems, size_guide_id uuid REFERENCES size_guides, specs jsonb NOT NULL DEFAULT '[]',   -- specs: label and value, shown but not filtered
   search_text text NOT NULL DEFAULT '',             -- normalised (ی/ک, digits, ZWNJ) by the service; searched with LIKE (ADR 0013)
   search_extra text NOT NULL DEFAULT '',            -- other words customers use for this product
@@ -114,18 +114,20 @@ CREATE INDEX products_listing ON products (published_at DESC, id) WHERE status =
 CREATE TABLE url_redirects (from_path text PRIMARY KEY CHECK (from_path LIKE '/%'), to_path text NOT NULL CHECK (to_path LIKE '/%' AND to_path NOT LIKE '//%'), created_by uuid REFERENCES staff_users, created_at timestamptz NOT NULL DEFAULT now(), CHECK (from_path <> to_path));
 CREATE TABLE product_categories (product_id uuid REFERENCES products ON DELETE CASCADE, category_id uuid REFERENCES categories ON DELETE RESTRICT, PRIMARY KEY (product_id, category_id));
 CREATE INDEX ON product_categories (category_id);
+ALTER TABLE products ADD CONSTRAINT main_category_is_one_of_them FOREIGN KEY (id, primary_category_id) REFERENCES product_categories (product_id, category_id);
 CREATE TABLE collections (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), slug text NOT NULL UNIQUE, name text NOT NULL,
   status text NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','PUBLISHED','ARCHIVED')), starts_at timestamptz, ends_at timestamptz, image_id uuid REFERENCES media_assets, seo_title text, seo_description text, version integer NOT NULL DEFAULT 1, CHECK (ends_at > starts_at)
 );
-CREATE TABLE collection_products (collection_id uuid REFERENCES collections ON DELETE CASCADE, product_id uuid REFERENCES products ON DELETE CASCADE, sort_order integer NOT NULL DEFAULT 0, PRIMARY KEY (collection_id, product_id));
+CREATE TABLE collection_products (collection_id uuid, is_automatic boolean NOT NULL DEFAULT false CHECK (NOT is_automatic), product_id uuid REFERENCES products, sort_order integer NOT NULL, PRIMARY KEY (collection_id, product_id));
 CREATE TABLE filter_values (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), group_code text NOT NULL CHECK (group_code IN ('FABRIC','SEASON','OCCASION')), code text NOT NULL, label text NOT NULL, sort_order integer NOT NULL DEFAULT 0, UNIQUE (group_code, code));
 -- An automatic collection fills itself: every condition that is set must hold; of several values in one group one is enough. Girls and boys include unisex.
 ALTER TABLE collections ADD COLUMN is_automatic boolean NOT NULL DEFAULT false, ADD COLUMN gender text CHECK (gender IN ('GIRLS','BOYS','UNISEX')),
   ADD COLUMN min_age_months integer CHECK (min_age_months >= 0), ADD COLUMN max_age_months integer, ADD COLUMN brand_id uuid REFERENCES brands, ADD COLUMN category_id uuid REFERENCES categories,
   ADD CHECK ((min_age_months IS NULL) = (max_age_months IS NULL) AND max_age_months > min_age_months),
-  ADD CONSTRAINT rules_only_if_automatic CHECK (is_automatic OR num_nonnulls(gender, min_age_months, brand_id, category_id) = 0);
-CREATE TABLE collection_filter_values (collection_id uuid REFERENCES collections ON DELETE CASCADE, filter_value_id uuid REFERENCES filter_values ON DELETE RESTRICT, PRIMARY KEY (collection_id, filter_value_id));
+  ADD CONSTRAINT rules_only_if_automatic CHECK (is_automatic OR num_nonnulls(gender, min_age_months, brand_id, category_id) = 0), ADD UNIQUE (id, is_automatic);
+ALTER TABLE collection_products ADD FOREIGN KEY (collection_id, is_automatic) REFERENCES collections (id, is_automatic);
+CREATE TABLE collection_filter_values (collection_id uuid, is_automatic boolean NOT NULL DEFAULT true CHECK (is_automatic), filter_value_id uuid REFERENCES filter_values, PRIMARY KEY (collection_id, filter_value_id), FOREIGN KEY (collection_id, is_automatic) REFERENCES collections (id, is_automatic));
 CREATE INDEX ON collection_filter_values (filter_value_id);
 CREATE TABLE product_filter_values (product_id uuid REFERENCES products ON DELETE CASCADE, filter_value_id uuid REFERENCES filter_values ON DELETE RESTRICT, PRIMARY KEY (product_id, filter_value_id));
 CREATE TABLE colors (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), code text NOT NULL UNIQUE, name text NOT NULL, hex char(7) NOT NULL CHECK (hex ~ '^#[0-9A-Fa-f]{6}$'), family text NOT NULL, sort_order integer NOT NULL DEFAULT 0, is_active boolean NOT NULL DEFAULT true);   -- family: what the customer filters by
@@ -146,6 +148,7 @@ CREATE TABLE product_media (product_id uuid REFERENCES products ON DELETE CASCAD
 CREATE TABLE price_history (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, variant_id uuid NOT NULL REFERENCES product_variants, price_irr bigint NOT NULL, compare_at_irr bigint, cost_irr bigint, reason text NOT NULL DEFAULT 'MANUAL' CHECK (reason IN ('MANUAL','BULK','IMPORT','PURCHASE')), changed_by uuid REFERENCES staff_users, changed_at timestamptz NOT NULL DEFAULT now());
 
 -- ───────────── inventory ─────────────
+-- BUILT: migration 20261228000000_stock is the truth. It leaves out unit_cost_irr and order_id until purchases and orders need them.
 CREATE TABLE stock_levels (
   variant_id uuid PRIMARY KEY REFERENCES product_variants ON DELETE RESTRICT,
   on_hand integer NOT NULL DEFAULT 0 CHECK (on_hand >= 0),

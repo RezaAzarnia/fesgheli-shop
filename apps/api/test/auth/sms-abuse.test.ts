@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { asApp, capture } from '../helpers/app.js'
 import { Client, newPhone, solve, World } from '../helpers/auth.js'
 import { newPuzzle, zeroBits } from '../../src/auth/proof.js'
+import { mac } from '../../src/common/tokens.js'
 import { budget } from '../../src/auth/otp.service.js'
 import { normalisePhone } from '../../src/auth/phone.js'
 import { ENV, type Env } from '../../src/config/env.js'
@@ -17,7 +18,8 @@ const count = (list: { status: number }[], s: number) => list.filter((r) => r.st
 const redis = (w: World) => w.app.get(RedisService).client
 const ask = (c: Client, phone = newPhone()) => c.post('/auth/otp/request', { phone })
 /** Lets every number ask again without waiting a minute. */
-const forgetGap = async (w: World) => { const r = redis(w), p = r.options.keyPrefix!, k = await r.keys(`${p}otp:gap:*`); if (k.length) await r.del(...k.map((x) => x.slice(p.length))) }
+/** By its exact name: a search looks at the keys of all earlier runs too, 150 ms for a day's work, and this is called fifty times. */
+const forgetGap = (w: World, phone: string) => redis(w).del(`otp:gap:${mac(w.app.get<Env>(ENV).AUTH_SECRET, 'otp-phone', normalisePhone(phone)!)}`)
 /** Every request from a new address with a new number: limits per address and per number see nothing. */
 async function attack(w: World, n: number, solves: boolean) {
   const r = []
@@ -84,18 +86,18 @@ describe('attack from many addresses', () => {
   })
   it('one address cannot use up the codes of a number and keep its owner out', async () => {
     const w = await world(100_000), phone = newPhone(), thief = w.shop(), s = []
-    for (let i = 0; i < 6; i++) { s.push((await ask(thief, phone)).status); await forgetGap(w) }
+    for (let i = 0; i < 6; i++) { s.push((await ask(thief, phone)).status); await forgetGap(w, phone) }
     expect(s).toEqual([202, 202, 202, 202, 429, 429])
     expect((await w.customer(phone)).id).toBeTruthy()
   })
   it('three addresses cannot either: they need puzzles, and an address that has not asked yet still gets a code', async () => {
-    const w = await world(100_000), phone = newPhone(), thieves = [w.shop(), w.shop(), w.shop()], before = await events('otp_number_used_up'); let sent = 0
+    const w = await world(100_000), phone = newPhone(), thieves = [w.shop(), w.shop(), w.shop()], used = () => asApp(async (c) => (await c.query(`SELECT 1 FROM security_events WHERE kind='otp_number_used_up' AND details->>'phoneRef'=$1`, [mac(w.app.get<Env>(ENV).AUTH_SECRET, 'otp-phone', normalisePhone(phone)!).slice(0, 12)])).rowCount!); let sent = 0
     for (let hour = 0; hour < 4; hour++) {
-      for (const t of thieves) for (let i = 0; i < 4; i++) { if ((await ask(t, phone)).status === 202) sent++; await forgetGap(w) }
+      for (const t of thieves) for (let i = 0; i < 4; i++) { if ((await ask(t, phone)).status === 202) sent++; await forgetGap(w, phone) }
       const keys = await redis(w).keys(`${redis(w).options.keyPrefix}otp:*hour:*`); if (keys.length) await redis(w).del(...keys.map((k) => k.slice(redis(w).options.keyPrefix!.length))) // the next hour
     }
     expect([sent, thieves.some((t) => t.solved > 0)]).toEqual([10, true])
-    expect(await events('otp_number_used_up') - before).toBe(1) // staff can see it, once
+    expect(await used()).toBe(1) // staff can see it, once; other test files report other numbers at the same time
     expect((await w.customer(phone)).id).toBeTruthy()
   })
   it('hour after hour: the day lasts for at least seven hours of a full attack, and staff knew in the first', async () => {
@@ -137,7 +139,7 @@ describe('attack from many addresses', () => {
 describe('puzzle', () => {
   const asked = async (w: World, phone = newPhone()) => { await redis(w).set('otp:open', budget(1_000).steps[0]!, 'PX', 60_000); const c = w.shop(); c.solves = false; const r = await ask(c, phone); expect(r.status).toBe(428); return { phone, c, puzzle: r.body.puzzle as string, bits: r.body.bits as number } }
   it('the answer says what to do and nothing about the customer', async () => {
-    const w = await world(1_000), known = await w.customer(); await forgetGap(w); const a = await asked(w, known.phone), b = await asked(w)
+    const w = await world(1_000), known = await w.customer(); await forgetGap(w, known.phone); const a = await asked(w, known.phone), b = await asked(w)
     const shape = async (phone: string) => { const c = w.shop(); c.solves = false; const { requestId: _r, puzzle: _p, ...rest } = (await ask(c, phone)).body; return rest }
     expect(await shape(a.phone)).toEqual(await shape(b.phone))
     expect(await shape(b.phone)).toEqual({ type: 'about:blank', status: 428, code: 'PUZZLE_REQUIRED', title: expect.any(String), bits: 4 })
@@ -146,7 +148,7 @@ describe('puzzle', () => {
     const w = await world(1_000), a = await asked(w), body = { phone: a.phone, puzzle: a.puzzle, solution: solve(a.puzzle, a.bits) }
     const r = await Promise.all(Array.from({ length: 20 }, () => { const c = w.shop(); c.solves = false; return c.post('/auth/otp/request', body) }))
     expect(count(r, 202)).toBe(1)
-    await forgetGap(w)
+    await forgetGap(w, a.phone)
     expect((await a.c.post('/auth/otp/request', body)).status).toBe(428)
   })
   it('does not count for another number, or when it is not solved', async () => {

@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service.js'
 import { AppError } from '../common/problem.js'
 import { Prisma } from '../generated/prisma/client.js'
 import { PrismaService } from '../infra/prisma.service.js'
+import { type NamedList, renewUsersOf } from '../search/search-text.js'
 
 /** The panel shows these lists whole, so they have an end. */
 export const MAX_LIST = 500
@@ -24,8 +25,11 @@ const table = (tx: Tx, list: ListName) => tx[list] as unknown as Table
 const ORDERED: Partial<Record<ListName, string>> = { color: 'colors', sizeSystem: 'size_systems', size: 'sizes', filterValue: 'filter_values', category: 'categories' }
 
 export const invalid = (field: string, code: string) => new AppError(422, 'VALIDATION_FAILED', 'Some fields are not valid', [{ field, code }])
-const stale = () => new AppError(409, 'VERSION_CONFLICT', 'The list or entry has changed meanwhile')
-const notFound = () => new AppError(404, 'NOT_FOUND', 'Not found')
+export const stale = () => new AppError(409, 'VERSION_CONFLICT', 'The list or entry has changed meanwhile')
+export const notFound = () => new AppError(404, 'NOT_FOUND', 'Not found')
+
+/** The field of each list that is part of the search text of the products. */
+const SEARCHED: Partial<Record<ListName, string>> & Record<NamedList, string> = { brand: 'name', color: 'name', category: 'name', filterValue: 'label' }
 
 /** What is written in the audit trail: the entry without its id and version. */
 const facts = ({ id: _id, version: _version, ...rest }: Data) => rest as Prisma.InputJsonObject
@@ -55,7 +59,8 @@ export class BaseLists {
       if (!now) throw notFound()
       if (now.version !== version) throw stale()
       const more = await decide?.(tx, now)
-      const row = await table(tx, list).update({ where: { id }, data: { ...data, ...more, version: { increment: 1 } } })
+      const row = await table(tx, list).update({ where: { id }, data: { ...data, ...more, version: { increment: 1 } } }), searched = SEARCHED[list]
+      if (searched && (now[searched] !== row[searched] || now['parentId'] !== row['parentId'] || now['isVisible'] !== row['isVisible'])) await renewUsersOf(tx, list as NamedList, id)
       await this.audit.staff(tx, actor, info, { action: `catalog.${list}.update`, entityType: list, entityId: id, before: facts(now), after: facts(row) })
       return row as T
     })
@@ -72,10 +77,9 @@ export class BaseLists {
 
   private async write<T>(list: ListName, work: (tx: Tx) => Promise<T>): Promise<T> {
     try {
-      return await this.db.$transaction(async (tx) => { await lockList(tx, list); return work(tx) })
+      return await this.db.change(async (tx) => { await lockList(tx, list); return work(tx) }, 14_000) // a new name may have to be written into thousands of goods
     } catch (e) {
-      if ((e as { code?: string }).code === 'P2002') throw new AppError(409, 'DUPLICATE', 'This name or code is in use', [{ field: takenField(e), code: 'DUPLICATE' }])
-      throw e
+      throw orDuplicate(e)
     }
   }
 }
@@ -96,5 +100,7 @@ export async function lastPlace(tx: Tx, list: ListName, group: Data): Promise<{ 
 /** From the name of the unique rule, such as sizes_system_id_code_key: the last column is what the person typed. */
 function takenField(e: unknown): string {
   const rule = (e as { meta?: { driverAdapterError?: { cause?: { constraint?: { index?: string } } } } }).meta?.driverAdapterError?.cause?.constraint?.index
-  return /_(slug|code|label|name)_key$/.exec(rule ?? '')?.[1] ?? 'name'
+  return /_(slug|code|label|name|sku|barcode)_key$/.exec(rule ?? '')?.[1] ?? 'name'
 }
+/** A broken unique rule becomes 409 with the field; any other error stays what it is. */
+export const orDuplicate = (e: unknown) => ((e as { code?: string }).code === 'P2002' ? new AppError(409, 'DUPLICATE', 'This name or code is in use', [{ field: takenField(e), code: 'DUPLICATE' }]) : e)

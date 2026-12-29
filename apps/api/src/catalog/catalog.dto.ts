@@ -7,14 +7,14 @@ import { MAX_LIST } from './base-lists.js'
 export const SIZE_KINDS = ['AGE', 'NUMBER', 'TEXT', 'HEIGHT', 'FREE'] as const
 export const ATTRIBUTE_GROUPS = ['FABRIC', 'SEASON', 'OCCASION'] as const
 export type AttributeGroup = (typeof ATTRIBUTE_GROUPS)[number]
-const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
+export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
-const Clean = () => Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? cleanName(value) : value))
+export const Clean = () => Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? cleanName(value) : value))
 /** Ids are compared as text, so they are written as the database writes them. */
-const Small = () => Transform(({ value }: { value: unknown }) => (Array.isArray(value) ? value.map(small) : small(value)))
+export const Small = () => Transform(({ value }: { value: unknown }) => (Array.isArray(value) ? value.map(small) : small(value)))
 const small = (v: unknown) => (typeof v === 'string' ? v.toLowerCase() : v)
 /** An empty box of a form means "nothing". */
-const CleanOrNull = () => Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? cleanName(value) || null : value))
+export const CleanOrNull = () => Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? cleanName(value) || null : value))
 
 class VersionDto { @ApiProperty({ description: 'The version that was being looked at' }) @IsInt() @Min(1) version!: number }
 class ActiveDto extends VersionDto { @ApiProperty() @IsBoolean() isActive!: boolean }

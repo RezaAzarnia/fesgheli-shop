@@ -16,6 +16,8 @@
     "migrate": "prisma migrate deploy && node dist/jobs/install-cli.js",
     "create-owner": "node dist/staff/create-owner-cli.js",
     "starter-data": "node dist/catalog/starter-cli.js",
+    "import-products": "node dist/products/import-cli.js",
+    "renew-search": "node dist/search/renew-cli.js",
     "openapi": "node dist/openapi.js",
     "check:schema": "node test/schema-drift.mjs",
     "test": "npm run check:schema && vitest run",
@@ -24,6 +26,7 @@
     "test:security": "vitest run --project security",
     "test:auth": "vitest run --project auth",
     "test:jobs": "vitest run --project jobs",
+    "test:speed": "vitest run --config test/speed/vitest.config.ts",
     "test:redis": "vitest run --project redis",
     "probe:redis": "node test/redis/probe.mjs"
   },
@@ -45,6 +48,7 @@
     "pino-http": "11.0.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
+    "sharp": "0.35.6",
     "zod": "4.6.7"
   },
   "devDependencies": {
