@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { api } from '../lib/api'
+import { api, unclear } from '../lib/api'
 import { fa, whole } from '../lib/format'
 import type { Category, Color, Stock } from '../lib/types'
 import { useApi, useWork } from '../lib/use'
@@ -37,14 +37,18 @@ function Work({ cat, back }: { cat: Category; back: () => void }) {
   const all = (list.data ?? []).filter((x) => x.isActive || x.onHand > 0), done = all.filter((x) => counts[x.variantId] !== undefined), moved = done.filter((x) => counts[x.variantId]![1] !== x.onHand), sure = done.filter((x) => !moved.includes(x)), off = sure.filter((x) => counts[x.variantId]![0] !== x.onHand), goods = new Map<string, Stock[]>()
   for (const x of all) goods.set(x.productId, [...(goods.get(x.productId) ?? []), x])
   const save = () => work.run(async () => {
-    let left = { ...counts }; const bad: Record<string, Result> = {}; let good = 0
+    let left = { ...counts }; const bad: Record<string, Result> = {}; let good = 0, lost = false
     try {
       for (let i = 0; i < done.length; i += 500) {
         const body = { note: `شمارش ${cat.name}`, items: done.slice(i, i + 500).map((x) => ({ variantId: x.variantId, counted: counts[x.variantId]![0], expectedOnHand: counts[x.variantId]![1] })) }
         const r = await api<{ items: { variantId: string; result: Result }[] }>('/admin/inventory/counts', { method: 'POST', body, key: key(body) })
         left = { ...left }; for (const x of r.items) { if (x.result === 'COUNTED') good++; else bad[x.variantId] = x.result; if (x.result !== 'RESERVED') delete left[x.variantId] }
       }
-    } finally { store(left); setOdd(bad); setAsk(false); await list.reload() }
+    } catch (e) { lost = unclear(e); throw e } finally {
+      store(left); setOdd(bad); setAsk(false)
+      // An answer that got lost: with the numbers of before, the same press asks about the same count. Fresh ones would call it outdated.
+      if (!lost) await list.reload()
+    }
     tell(`${fa(good)} تنوع شمرده و ثبت شد`); if (!Object.keys(bad).length) back(); else setDiff(false)
   })
   // What has moved since it was counted is counted anew: its number is no longer worth anything.

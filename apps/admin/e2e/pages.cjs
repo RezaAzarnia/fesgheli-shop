@@ -14,7 +14,7 @@ async function main() {
   for (const [w, h] of [[1440, 900], [1366, 768], [1280, 720], [1000, 800], [390, 844]]) list.push([`all pages at ${w} pixels`, async () => {
     page = await open(w, h)
     for (const p of PAGES) { await page.goto(`${PANEL}/${p}`); await calm(); await fits(p || 'first page'); await page.screenshot({ path: path.join(OUT, `${w}-${p.replace('/', '-') || 'home'}.png`), fullPage: true }) }
-    await page.goto(`${PANEL}/products`); await calm(); await page.locator('.plist a').first().click(); await page.locator('#stock .mx').waitFor(); await calm(); await fits('a product'); await page.screenshot({ path: path.join(OUT, `${w}-product.png`), fullPage: true })
+    await page.goto(`${PANEL}/products`); await calm(); await page.locator('.plist a', { hasText: 'رامپر آزمایشی' }).click(); await page.locator('#stock .mx').waitFor(); await calm(); await fits('a product'); await page.screenshot({ path: path.join(OUT, `${w}-product.png`), fullPage: true })
     await page.locator('#stock .mx button').first().click(); await page.getByRole('dialog').waitFor(); await page.waitForTimeout(350); await page.screenshot({ path: path.join(OUT, `${w}-adjust.png`) }); await page.keyboard.press('Escape')
     if (w > 390) await page.context().close()
   }])

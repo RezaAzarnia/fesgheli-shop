@@ -36,7 +36,7 @@ export default function Shell() {
   const fold = () => { setFolded(!folded); try { localStorage.setItem(FOLD, folded ? 'open' : 'folded') } catch { /* a private window: only this visit */ } }
   useEffect(() => { if (first.current) { first.current = false; return } scrollTo(0, 0); view.current?.focus({ preventScroll: true }) }, [at.pathname])
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); setFind((x) => !x) } }
+    const key = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { e.preventDefault(); const under = document.getElementById('root')!.inert; setFind((x) => !x && !under) } }
     addEventListener('keydown', key); return () => removeEventListener('keydown', key)
   }, [])
   const quick = [can('catalog.write') && { t: 'محصول تازه', i: 'shirt' as const, go: () => go('/products/new') }, can('inventory.adjust') && { t: 'اصلاح موجودی', i: 'swap' as const, go: () => go('/stock') }, can('catalog.import') && { t: 'ورود اکسل', i: 'upload' as const, go: () => go('/excel') }]

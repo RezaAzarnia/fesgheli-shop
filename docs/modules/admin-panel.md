@@ -13,7 +13,7 @@ The panel decides nothing. It hides what a person may not do, and the server ref
 | Sign-in | E-mail and password, then six digits of the authenticator app or a recovery code |
 | Session | An HttpOnly cookie the program cannot read. The CSRF token is kept in memory only and asked for again with `GET /admin/me` when the page is loaded, and when another window has given the session a new one (403 `CSRF_REFUSED`); the request is then sent again, once |
 | Sensitive work | The server answers `REAUTH_REQUIRED`; the panel asks for a code and sends the same request once more. A wrong code is said in the same window and ends nothing |
-| The session ends under an open page (401 `UNAUTHENTICATED`) | The sign-in covers the page, nobody else can read it. The same person signs in again: the page goes on and its request is sent. Another person: everything of the one before is gone |
+| The session ends under an open page (401 `UNAUTHENTICATED`) | The sign-in covers the page, nobody else can read it. The same person signs in again: the page goes on and its request is sent. Another person, here or in another window of the same browser: the program starts anew, and a bulk change or a waiting save of the one before does not go on in their name |
 | End | «خروج», «خروج از همه‌ی دستگاه‌ها»: asks about unsaved text first; without an answer of the server it says that the person is still signed in |
 | Kept in the browser | Whether the menu is folded, and an unfinished stock count. No price, no customer, no token |
 
@@ -35,7 +35,7 @@ The panel decides nothing. It hides what a person may not do, and the server ref
 | Price | Typed and shown in toman, sent in rials as text; Persian and Latin digits, with or without separators. A fraction is refused, not rounded |
 | Somebody else saved meanwhile (409 `VERSION_CONFLICT`) | What was typed stays; the person chooses to load the new version |
 | Making a product | First a draft with name and address. Each part of the form then saves itself, so a lost connection never leaves an unclear half |
-| Stock: the answer gets lost | It may be done all the same. The numbers are locked and «بررسی دوباره» sends exactly the same request with the same `Idempotency-Key`: nothing is booked twice |
+| Stock: the answer gets lost | It may be done all the same. The numbers are locked and «بررسی دوباره» sends exactly the same request with the same `Idempotency-Key`: nothing is booked twice. Only an answer of the store room itself (done, 409, 422) ends the doubt; 429 or 403 do not |
 | Count | Each number is kept with the stock the system had when it was counted. What was sold or moved since is not applied and must be counted again |
 | A price is typed but not saved | The product cannot be published, and the page says why |
 | A variant that a colleague has changed meanwhile | Only the touched fields are sent; the others follow the server |
@@ -52,7 +52,7 @@ The panel decides nothing. It hides what a person may not do, and the server ref
 | 1 | From the link of the first owner to a product with picture, price and stock that a customer sees in the shop; taken back, it is gone | `apps/admin/e2e/flow.cjs` |
 | 2 | Somebody without `costs.read` sees no buying price and no page they may not open | same |
 | 3 | A sensitive change asks for the code, says when it is wrong, and is then done; a conflict loses nothing, in the form, in a variant and in the settings | same |
-| 3a | A lost answer books once; an ended session keeps the text; an unsaved price keeps the product back; goods that move during a count are not overwritten | same |
+| 3a | A lost answer books once, also when the next try is refused at the door; another person in the same browser changes nothing; an ended session keeps the text; an unsaved price keeps the product back; goods that move during a count are not overwritten | same |
 | 4 | Every page at 1440, 1366, 1280, 1000 and 390 pixels: nothing wider than the screen, no error in the console, no invented figure | `apps/admin/e2e/pages.cjs` |
 | 5 | Folded menu, submenus, keyboard and drawer on a phone | same |
 | 6 | Money, digits, dates | `apps/admin/test/*.test.ts` |

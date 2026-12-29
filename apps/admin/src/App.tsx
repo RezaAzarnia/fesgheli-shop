@@ -1,7 +1,7 @@
 import { Component, lazy, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Route, Routes, useLocation, useNavigate } from 'react-router'
-import { api, ApiError, events, loadMe, setCsrf } from './lib/api'
+import { api, ApiError, events, loadMe, setCsrf, stopAll } from './lib/api'
 import { SessionContext } from './lib/session'
 import type { Me } from './lib/types'
 import { forget, useWork } from './lib/use'
@@ -48,6 +48,11 @@ function Inside() {
   const enter = useCallback((x: Me | null) => {
     const same = !!x && x.id === who.current
     const gone = !same && who.current
+    if (x && gone) {
+      // Another person: nothing of the one before may go on in their name, so the program itself starts anew.
+      stopAll(); flushSync(() => setMe(undefined)); location.replace('/')
+      return false
+    }
     if (!same) forget()
     who.current = x?.id ?? null
     // At once: the pages of the one before are gone before the address changes, and none of them asks about its text.

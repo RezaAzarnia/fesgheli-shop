@@ -17,11 +17,15 @@ let csrf = ''
 export const events = { signedOut: async (): Promise<boolean> => false, confirm: async (): Promise<boolean> => false, renew: async (): Promise<boolean> => false }
 /** No answer, or a fault of the server: nobody can say whether it was done. */
 export const unclear = (e: unknown) => e instanceof ApiError && (e.status === 0 || e.status >= 500)
+/** Somebody else is signed in now. Whatever the one before had begun (a bulk change, waiting saves) ends here, until the page is loaded anew. */
+let stopped = false
+export const stopAll = () => { stopped = true }
 export const setCsrf = (t: string) => { csrf = t }
 
 type Options = { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: unknown; file?: Blob; key?: string; signal?: AbortSignal; quiet?: boolean; timeout?: number }
 
 async function send(path: string, o: Options): Promise<Response> {
+  if (stopped) throw new ApiError(0, 'ABORTED')
   const stop = new AbortController(), abort = () => stop.abort(), timer = setTimeout(abort, o.timeout ?? 20_000)
   if (o.signal?.aborted) abort()
   o.signal?.addEventListener('abort', abort)
@@ -45,7 +49,7 @@ async function problem(res: Response): Promise<ApiError> {
 
 async function ask(path: string, o: Options): Promise<Response> {
   // These three are refused before anything is done, so sending the request again is safe. Each only once.
-  const first: Record<string, (() => Promise<boolean>) | undefined> = o.quiet ? {} : { UNAUTHENTICATED: events.signedOut, CSRF_REFUSED: events.renew, REAUTH_REQUIRED: events.confirm }
+  const first: Record<string, (() => Promise<boolean>) | undefined> = { CSRF_REFUSED: events.renew, ...(o.quiet ? {} : { UNAUTHENTICATED: events.signedOut, REAUTH_REQUIRED: events.confirm }) }
   for (;;) {
     const res = await send(path, o)
     if (res.ok) return res

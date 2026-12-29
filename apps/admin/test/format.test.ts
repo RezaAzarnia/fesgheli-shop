@@ -9,8 +9,9 @@ test('a price is typed in toman and sent in rials', () => {
   assert.equal(tomanToIrr('99999999999'), '999999999990')
 })
 test('nothing is guessed', () => {
-  for (const t of ['', ' ', '12.5', '۱۲٫۵', '-5', '12a', '1e5', '100000000000', '٫', 'سیصد', '12,5', '۱۲٬۵۰', '1,2345', ',500', '390,,000', '390,000,']) assert.equal(tomanToIrr(t), null, t)
+  for (const t of ['', ' ', '12.5', '۱۲٫۵', '-5', '12a', '1e5', '100000000000', '٫', 'سیصد', '12,5', '۱۲،۵۰', '1,2345', ',500', '390,,000', '390,000,']) assert.equal(tomanToIrr(t), null, t)
   assert.equal(whole('۰۰۷'), 7)
+  assert.equal(whole('۳۹۰٬۰۰'), 39000, 'a digit taken from a price that is shown'); assert.equal(whole('۳۹۰٬۰۰۰۰'), 3900000)
 })
 test('and comes back the same', () => {
   assert.equal(irrToToman('3900000'), '۳۹۰٬۰۰۰')

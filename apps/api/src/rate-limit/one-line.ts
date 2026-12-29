@@ -4,7 +4,7 @@ import { defer, lastValueFrom } from 'rxjs'
 import { AppError } from '../common/problem.js'
 import { ipSubject } from './rate-limiter.js'
 
-/** So many questions of one address are worked on at a time, in each process. The database has 6 connections for the shop: the rest stay free for others. */
+/** So many questions of one address are worked on at a time, in each process. The database has 6 connections for the shop: some stay free for others most of the time (a list of goods asks two at once); what that is worth is measured in test/speed. */
 const AT_ONCE = 4
 /** More than two budgets of SHOP_READS_PER_10_SECONDS never wait; this holds when Redis is down and nothing is counted. */
 const WAITING = 240

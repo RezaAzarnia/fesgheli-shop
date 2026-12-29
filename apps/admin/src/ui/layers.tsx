@@ -9,7 +9,7 @@ type Box = { title: string; sub?: ReactNode; top?: ReactNode; foot?: ReactNode; 
 /** Escape, the cross and a click beside the form are easily a slip: once something was typed or chosen they ask first. "انصراف" says what it does. */
 function useSlip(close: () => void, plain = false) {
   const typed = useRef(false), on = () => { typed.current = true }
-  return { slip: () => { if (plain || !typed.current || confirm('چیزی که این‌جا نوشته‌اید ذخیره نشده است. بسته شود؟')) close() }, marks: { onInput: on, onClick: (e: MouseEvent) => { if ((e.target as Element).closest('[aria-pressed],[role=switch]')) on() } } }
+  return { slip: () => { if (plain || !typed.current || confirm('چیزی که این‌جا نوشته‌اید ذخیره نشده است. بسته شود؟')) close() }, marks: { onInput: on, onClick: (e: MouseEvent) => { if ((e.target as Element).closest('.body button')) on() } } }
 }
 const Frame = ({ kind, ref, marks, title, sub, top, foot, close, children, cls = '' }: Box & { kind: string; ref: Ref<HTMLDivElement>; marks?: ReturnType<typeof useSlip>['marks'] }) => createPortal(<><div className="scrim" onClick={close} />
   <div ref={ref} {...marks} className={`${kind} glass ${cls}`} role="dialog" aria-modal="true" aria-label={title}><header><div className="grow"><h2>{title}</h2>{sub && <div className="mu sm">{sub}</div>}</div>{top}<Ib name="بستن" i="x" onClick={close} /></header><div className="body">{children}</div>{foot && <footer>{foot}</footer>}</div></>, document.body)

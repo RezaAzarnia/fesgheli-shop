@@ -6,9 +6,10 @@ export const fa = (n: number) => n.toLocaleString('fa-IR')
 
 /** A whole number from zero up, or null. "۱۲٫۵" and "12a" are not numbers here: nothing is guessed or rounded. */
 export function whole(t: string): number | null {
-  // A comma stands between thousands. In "۱۲,۵" it is a decimal point, and that is no whole number.
+  // A comma that a person types stands between thousands. In "۱۲,۵" it is a decimal point, and that is no whole number.
+  // "٬" is what the panel itself writes; it may stand anywhere, or nobody could change a digit of a price that is shown.
   const s = bare(t)
-  if (/[٬,،]/.test(t) && !/^\d{1,3}([٬,،]\d{3})+$/.test(latin(t).replace(/[\s\u200c\u200e\u200f]/g, ''))) return null
+  if (/[,،]/.test(t) && !/^\d{1,3}([٬,،]\d{3})+$/.test(latin(t).replace(/[\s\u200c\u200e\u200f]/g, ''))) return null
   return /^\d{1,12}$/.test(s) ? Number(s) : null
 }
 

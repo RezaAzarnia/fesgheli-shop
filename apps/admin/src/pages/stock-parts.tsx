@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { api, unclear } from '../lib/api'
+import { useRef, useState } from 'react'
+import { api, ApiError, unclear } from '../lib/api'
 import { fa, whole } from '../lib/format'
 import { say } from '../lib/messages'
 import type { Color, Reason, Stock } from '../lib/types'
@@ -21,12 +21,15 @@ export function StockMatrix({ items, colors, pick }: { items: Stock[]; colors: C
  * whatever the fields say meanwhile: anything else could book the goods twice.
  */
 function useBooking() {
-  const [open, setOpen] = useState<{ body: unknown; key: string } | null>(null)
+  const [open, setOpen] = useState(false), held = useRef<{ body: unknown; key: string } | null>(null)
   const send = async (body: unknown) => {
-    const now = open ?? { body, key: crypto.randomUUID() }
-    try { await api('/admin/inventory/adjustments', { method: 'POST', ...now }); setOpen(null) } catch (e) { setOpen(unclear(e) ? now : null); throw e }
+    const was = held.current, now = was ?? { body, key: crypto.randomUUID() }, hold = (x: typeof was) => { held.current = x; setOpen(!!x) }
+    try { await api('/admin/inventory/adjustments', { method: 'POST', ...now }); hold(null) } catch (e) {
+      // Once in doubt, only the store room itself can end the doubt (409, 422). "Too many requests" or "no right" come from the door and say nothing about the first time.
+      hold(unclear(e) || (was && e instanceof ApiError && e.status !== 409 && e.status !== 422) ? now : null); throw e
+    }
   }
-  return { send, open: !!open }
+  return { send, open, unsure: () => !!held.current }
 }
 const UNCLEAR = 'پاسخ سرور نرسید و معلوم نیست ثبت شده باشد. «بررسی دوباره» همان درخواست را می‌فرستد؛ چیزی دو بار ثبت نمی‌شود.'
 const WHY: Record<'in' | 'out', readonly (readonly [Reason, string])[]> = { in: [['RECEIPT', 'رسیدن کالا'], ['ADJUSTMENT', 'پیدا شدن یا اصلاح اشتباه']], out: [['DAMAGE', 'آسیب یا گم‌شدن'], ['ADJUSTMENT', 'اصلاح اشتباه']] }
@@ -36,14 +39,14 @@ export function Adjust({ item, close, done }: { item: Stock; close: () => void; 
   const wrong = !n ? 'تعداد را بنویسید.' : !why ? 'دلیل را انتخاب کنید؛ بدون دلیل موجودی عوض نمی‌شود.' : after < item.reserved ? 'موجودی نمی‌تواند کمتر از صفر یا کمتر از تعداد رزروشده شود.' : must && note.trim().length < 3 ? 'برای این دلیل یک یادداشت کوتاه بنویسید.' : null
   const save = async () => {
     // Only after a clear refusal are the numbers read again: with a new "now" the same press would be another booking.
-    let sure = true
-    const ok = await work.run(() => book.send({ reason: why, note: note.trim() || null, items: [{ variantId: item.variantId, delta, expectedOnHand: item.onHand }] }).catch((e: unknown) => { sure = !unclear(e); throw e }), `موجودی ثبت شد: ${fa(after)} عدد`)
+    const ok = await work.run(() => book.send({ reason: why, note: note.trim() || null, items: [{ variantId: item.variantId, delta, expectedOnHand: item.onHand }] }), `موجودی ثبت شد: ${fa(after)} عدد`)
     if (ok) close()
-    if (sure) await done()
+    if (!book.unsure()) await done()
   }
-  const leave = () => { close(); if (book.open) void done() }
+  // Not while it is being sent: who leaves then would not hear that the answer got lost.
+  const leave = () => { if (work.busy) return; close(); if (book.open) void done() }
   const step = (d: number) => setText(fa(Math.max(1, n + d)))
-  return <Drawer title="اصلاح موجودی" close={leave} foot={<><Btn k="p" busy={work.busy} disabled={!!wrong} onClick={() => void save()}>{book.open ? 'بررسی دوباره' : 'ثبت'}</Btn><Btn k="t" onClick={leave}>{book.open ? 'بستن' : 'انصراف'}</Btn>{wrong && <span className="mu sm">{wrong}</span>}</>}>
+  return <Drawer title="اصلاح موجودی" close={leave} foot={<><Btn k="p" busy={work.busy} disabled={!!wrong} onClick={() => void save()}>{book.open ? 'بررسی دوباره' : 'ثبت'}</Btn><Btn k="t" disabled={work.busy} onClick={leave}>{book.open ? 'بستن' : 'انصراف'}</Btn>{wrong && <span className="mu sm">{wrong}</span>}</>}>
     <section className="card"><b>{item.productName}</b><div className="mu row sm wrap">{item.colorName}، {item.sizeLabel}<span className="ltr">{item.sku}</span></div></section>
     <fieldset className="plainset" disabled={book.open}>
     <section className="card col"><Seg big label="نوع" value={dir} set={(d) => { setDir(d); setWhy(d === 'in' && first ? 'INITIAL' : '') }} list={[['in', 'اضافه شد'], ['out', 'کم شد']] as const} />
@@ -60,11 +63,10 @@ export function Receive({ items, close, done }: { items: Stock[]; close: () => v
   const lines = items.flatMap((x) => { const v = whole(n[x.variantId] ?? ''); return v ? [{ variantId: x.variantId, delta: v, expectedOnHand: x.onHand }] : [] }), bad = Object.values(n).some((t) => t.trim() !== '' && whole(t) === null) || lines.some((l) => l.delta > 100_000), sum = lines.reduce((a, l) => a + l.delta, 0)
   const reason = lines.every((l) => !items.find((x) => x.variantId === l.variantId)!.counted) ? 'INITIAL' : 'RECEIPT'
   const save = async () => {
-    let sure = true
-    if (await work.run(() => book.send({ reason, note: note.trim() || null, items: lines }).catch((e: unknown) => { sure = !unclear(e); throw e }))) { tell(`${fa(sum)} عدد به انبار اضافه شد`); close() }
-    if (sure) await done()
+    if (await work.run(() => book.send({ reason, note: note.trim() || null, items: lines }))) { tell(`${fa(sum)} عدد به انبار اضافه شد`); close() }
+    if (!book.unsure()) await done()
   }
-  const leave = () => { close(); if (book.open) void done() }
+  const leave = () => { if (work.busy) return; close(); if (book.open) void done() }
   return <Modal wide title="ثبت کالای رسیده" yes={book.open ? 'بررسی دوباره' : sum ? `اضافه کردن ${fa(sum)} عدد` : 'اضافه کردن'} sub="تعدادی را بنویسید که به انبار اضافه می‌شود." busy={work.busy} off={!lines.length || bad || (note.trim() !== '' && note.trim().length < 3)} error={bad ? 'تعداد را فقط با عدد بنویسید.' : book.open ? UNCLEAR : work.error && say(work.error)} save={save} close={leave}>
     <fieldset className="plainset" disabled={book.open}><ul className="cl">{items.map((x) => <li key={x.variantId}><span className="grow">{x.colorName}، {x.sizeLabel}<small className="mu"> حالا {fa(x.onHand)}</small></span><input className="inp s" style={{ width: 96, textAlign: 'center' }} inputMode="numeric" maxLength={7} aria-label={`تعداد رسیده، ${x.colorName} ${x.sizeLabel}`} value={n[x.variantId] ?? ''} placeholder="۰" onChange={(e) => setN({ ...n, [x.variantId]: e.target.value })} /></li>)}</ul><Inp label="یادداشت (اختیاری)" maxLength={300} value={note} set={setNote} placeholder="مثلاً شماره‌ی فاکتور خرید" /></fieldset></Modal>
 }
