@@ -26,9 +26,10 @@ type Method = 'get' | 'post' | 'put' | 'delete'
 /** Every real route, taken from the running application, not from a list that someone must remember to update. */
 const routes = () => Object.entries(buildOpenApi(w.app).paths).flatMap(([path, ops]) => Object.keys(ops).map((m) => ({ method: m as Method, path: path.replace('/api/v1', '').replace(/\{id\}/g, ID).replace('{code}', 'nobody'), raw: path })))
   .filter((r) => r.raw.startsWith('/api/v1') && !r.raw.includes('lab-export'))
-const PUBLIC = ['get /meta', 'get /products', 'get /products/{slug}', 'get /products/{slug}/related', 'get /categories', 'get /collections', 'get /collections/{slug}', 'get /redirects', `get /media/products/${ID}/{file}`, 'post /auth/otp/request', 'post /auth/otp/verify', 'get /auth/session', 'post /admin/auth/login', 'post /admin/auth/mfa', 'post /admin/auth/setup/info', 'post /admin/auth/setup/finish']
+const PUBLIC = ['get /meta', 'get /products', 'get /products/{slug}', 'get /products/{slug}/related', 'get /categories', 'get /collections', 'get /collections/{slug}', 'get /redirects', 'get /shop-texts', `get /media/products/${ID}/{file}`, 'post /auth/otp/request', 'post /auth/otp/verify', 'get /auth/session', 'post /admin/auth/login', 'post /admin/auth/mfa', 'post /admin/auth/setup/info', 'post /admin/auth/setup/finish']
 const NEEDS: Record<string, Permission> = {
   'get /admin/staff': 'staff.manage', 'post /admin/staff': 'staff.manage', [`put /admin/staff/${ID}/role`]: 'staff.manage', [`post /admin/staff/${ID}/suspend`]: 'staff.manage', [`post /admin/staff/${ID}/reset-access`]: 'staff.manage',
+  'get /admin/shop-texts': 'settings.write', 'put /admin/shop-texts': 'settings.write',
   'get /admin/roles': 'roles.manage', 'put /admin/roles/nobody/permissions': 'roles.manage', [`post /admin/customers/${ID}/block`]: 'customers.manage', [`post /admin/customers/${ID}/unblock`]: 'customers.manage',
   'get /admin/audit': 'audit.read', 'get /admin/security-events': 'audit.read',
   ...Object.fromEntries(['brands', 'colors', 'size-guides', 'size-systems', 'attributes', 'categories'].flatMap((l) => [[`get /admin/${l}`, 'catalog.read'], [`post /admin/${l}`, 'catalog.write'], [`put /admin/${l}/${ID}`, 'catalog.write']] as [string, Permission][])),
@@ -46,7 +47,7 @@ describe('every route, with the wrong identity', () => {
   it('has a declared rule, and the public ones are exactly the expected ones', () => {
     expect(routes().length).toBeGreaterThan(25)
     const open = w.app.get(RouteRules).list().filter((r) => r.rule!.kind === 'public' || (r.rule!.kind === 'customer' && r.rule!.optional)).map((r) => r.name).sort()
-    expect(open).toEqual(['AuthController.request', 'AuthController.session', 'AuthController.verify', 'HealthController.live', 'HealthController.ready', 'MediaFilesController.file', 'MetaController.get', ...['categories', 'collection', 'collections', 'list', 'product', 'redirect', 'related'].map((r) => `ShopController.${r}`), 'StaffAuthController.login', 'StaffAuthController.mfa', 'StaffAuthController.setupFinish', 'StaffAuthController.setupInfo'])
+    expect(open).toEqual(['AuthController.request', 'AuthController.session', 'AuthController.verify', 'HealthController.live', 'HealthController.ready', 'MediaFilesController.file', 'MetaController.get', ...['categories', 'collection', 'collections', 'list', 'product', 'redirect', 'related'].map((r) => `ShopController.${r}`), 'ShopTextsController.shown', 'StaffAuthController.login', 'StaffAuthController.mfa', 'StaffAuthController.setupFinish', 'StaffAuthController.setupInfo'])
   })
   it('without a session: 401', async () => { for (const r of routes().filter((x) => !isPublic(x))) expect((await (r.path.startsWith('/admin') ? w.admin() : w.shop()).send(r.method, r.path)).status, `${r.method} ${r.path}`).toBe(401) })
   it('a customer on admin routes: 401, with any cookie name', async () => {
