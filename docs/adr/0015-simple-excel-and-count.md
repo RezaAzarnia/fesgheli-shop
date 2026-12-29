@@ -10,5 +10,7 @@ Decided on 2026-12-29 after the owner's order to fit the shop to its size. Repla
 5. **Stock** in a file is the counted amount. The export carries the stock of its moment in a second column; if the goods moved since, the row is refused and has to be counted again.
 6. **Counting in the panel** is one operation: for each line the counted amount and the stock that was shown. A line whose stock has moved is refused with the others left untouched. A line without a difference is remembered as counted.
 
+**Reviewed** independently on 2026-12-29 (commit `c2c3e65`): one P1, four P2, six P3; all repaired but one, which is accepted: between export and import only the number is compared, so one sale and one receipt of the same size in between go unnoticed. The stock is right then all the same, if the count was.
+
 **Other ways.** The plan of 0012: right for ten times the size, and nobody here would use what it adds. Applying at once without a check: one wrong column would be live.
 **Cost.** A count that takes a whole day is done category by category. A larger file must be split. If files ever need minutes, the job queue is there.

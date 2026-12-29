@@ -40,13 +40,14 @@ export class Client {
   solves = true
   /** Puzzles this browser has solved. */
   solved = 0
-  constructor(readonly url: string, readonly area: 'shop' | 'admin', readonly ip = newIp()) {}
+  constructor(readonly url: string, readonly area: 'shop' | 'admin', public ip = newIp()) {}
   async send(method: Method, path: string, body?: object, headers: Record<string, string> = {}): Promise<request.Response> {
     let r = request(this.url)[method](`/api/v1${path}`).set({ 'X-Forwarded-For': this.ip, 'User-Agent': 'test-browser' })
     if (path === '/auth/otp/verify' && body && !('challenge' in body)) body = { challenge: challengeOf(String((body as { phone?: unknown }).phone)), ...body }
     const jar = [this.cookie, ...this.extras.values()].filter(Boolean)
     if (jar.length) r = r.set('Cookie', jar.join('; '))
     if (method !== 'get') r = r.set({ Origin: this.area === 'shop' ? SHOP : ADMIN, ...(this.csrf ? { 'X-CSRF-Token': this.csrf } : {}) })
+    if (method === 'get' && path.startsWith('/admin/excel/')) r = r.responseType('blob') // a file, not text
     const res = await r.set(headers).send(body)
     for (const line of (res.headers['set-cookie'] as unknown as string[] | undefined) ?? []) {
       const pair = line.split(';')[0]!, name = pair.split('=')[0]!

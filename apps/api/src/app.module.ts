@@ -19,6 +19,8 @@ import { ENV, type Env } from './config/env.js'
 import { InventoryController } from './inventory/inventory.controller.js'
 import { InventoryService } from './inventory/inventory.service.js'
 import { JobQueue } from './jobs/job-queue.js'
+import { ExcelController } from './excel/excel.controller.js'
+import { ExcelService } from './excel/excel.service.js'
 import { HealthController } from './health/health.controller.js'
 import { PrismaService } from './infra/prisma.service.js'
 import { RedisService } from './infra/redis.service.js'
@@ -54,14 +56,14 @@ export class AppModule {
       module: AppModule,
       global: true,
       imports: [LoggerModule.forRoot(loggerOptions(env, options.logStream)), DiscoveryModule, ...(options.imports ?? [])],
-      controllers: [HealthController, MetaController, AuthController, MeController, StaffAuthController, StaffController, CatalogController, ProductsController, CollectionsController, MediaController, MediaFilesController, InventoryController, ShopController],
+      controllers: [HealthController, MetaController, AuthController, MeController, StaffAuthController, StaffController, CatalogController, ProductsController, CollectionsController, MediaController, MediaFilesController, InventoryController, ExcelController, ShopController],
       providers: [
         { provide: ENV, useValue: env },
         PrismaService, ShopDb, CatalogueSnapshot,
         RedisService,
         RateLimiter,
         JobQueue,
-        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules, BaseLists, CatalogService, ProductsService, VariantsService, CollectionsService, MediaService, InventoryService, ShopService,
+        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules, BaseLists, CatalogService, ProductsService, VariantsService, CollectionsService, MediaService, InventoryService, ExcelService, ShopService,
         { provide: MEDIA_STORAGE, useFactory: () => (env.MEDIA_ROOT ? new FolderStorage(env.MEDIA_ROOT) : null) },
         { provide: SMS_PROVIDER, useFactory: () => createSmsProvider(env) },
         { provide: APP_FILTER, useClass: ProblemFilter },

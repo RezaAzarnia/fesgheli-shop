@@ -117,3 +117,29 @@ describe('the ledger in the database (ADR 0010)', () => {
     expect(await checkLedger(w.db)).toEqual([])
   })
 })
+
+describe('counting', () => {
+  type Line = { variantId: string; counted: number; expectedOnHand: number }
+  const count = (items: Line[], o: { key?: string; as?: Client; note?: string } = {}) => (o.as ?? store).post(`${I}/counts`, { items, ...(o.note ? { note: o.note } : {}) }, { 'Idempotency-Key': o.key ?? randomUUID() })
+  const line = (v: V, counted: number, expectedOnHand: number): Line => ({ variantId: v.id, counted, expectedOnHand }), results = (r: { body: { items: { result: string; onHand: number | null }[] } }) => r.body.items.map((i) => [i.result, i.onHand])
+  it('A-16: lines that fit are written, one whose stock moved comes back; no difference counts as counted', async () => {
+    const { id, vs } = await goods(3), [a, b, c] = vs as [V, V, V]; await adjust([one(a, 5), one(b, 5)], { reason: 'RECEIPT', note: null }); await asMigrator((x) => x.query('UPDATE stock_levels SET reserved=3 WHERE variant_id=$1', [a.id]))
+    const r = await count([line(a, 2, 5), line(b, 7, 5), line(c, 0, 0), { variantId: randomUUID(), counted: 1, expectedOnHand: 1 }], { note: 'قفسه‌ی یک' }); expect(r.status, r.text).toBe(200)
+    expect(r.body.repeated).toBe(false); expect(results(r)).toEqual([['RESERVED', 5], ['COUNTED', 7], ['COUNTED', 0], ['UNKNOWN', null]]); expect((await stock(id)).map((s) => [s.onHand, s.counted])).toEqual([[5, true], [7, true], [0, true]])
+    expect(await ledger([b.id, c.id])).toMatchObject([{ reason: 'RECEIPT' }, { reason: 'COUNT', delta: 2, balance_after: 7, staff_id: person.id }]); expect(results(await count([line(a, 3, 4), line(b, 6, 7)]))).toEqual([['MOVED', 5], ['COUNTED', 6]])
+  })
+  it('the same key again changes nothing, also when the stock has moved since; another content or person is refused', async () => {
+    const { id, vs } = await goods(2), [a, b] = vs as [V, V], key = randomUUID(), body = [line(a, 4, 0), line(b, 0, 0)], all = await Promise.all(Array.from({ length: 10 }, () => count(body, { key })))
+    expect(all.map((r) => r.status)).toEqual(Array(10).fill(200)); expect(all.filter((r) => !r.body.repeated)).toHaveLength(1); await adjust([one(a, -1)])
+    const again = await count(body, { key }); expect(again.body.repeated).toBe(true); expect(results(again)).toEqual([['COUNTED', 3], ['COUNTED', 0]]); expect(await onHand(id)).toEqual([3, 0, 0])
+    expect(problem(await count([line(a, 9, 3)], { key })).slice(0, 2)).toEqual([409, 'KEY_REUSED']); expect((await adjust([one(a, 1)], { key })).body.code).toBe('KEY_REUSED')
+    expect((await count(body, { key, as: other })).body.code).toBe('KEY_REUSED'); expect(await onHand(id)).toEqual([3, 0, 0])
+  })
+  it('sales during the count: the ledger still adds up, and no movement is overwritten', async () => {
+    const { id, vs } = await goods(3); await adjust(vs.map((v) => one(v, 10)), { reason: 'RECEIPT', note: null })
+    const [counted] = await Promise.all([count(vs.map((v) => line(v, 20, 10))), ...Array.from({ length: 9 }, (_, i) => adjust([one(vs[i % 3]!, -1)]))]), fits = results(counted!).map(([r]) => r === 'COUNTED')
+    expect(await onHand(id)).toEqual(fits.map((f) => (f ? 20 - 3 : 10 - 3))) // before or after a sale, but never instead of it
+    const key = randomUUID(), [x] = await stock(id); await count([line(vs[0]!, x!.onHand, x!.onHand)], { key }); expect((await adjust([one(vs[0]!, 1)], { key })).body.code).toBe('KEY_REUSED') // nothing of it is in the ledger
+    for (const items of [[], [{ ...line(vs[0]!, 1, 1), counted: -1 }], [line(vs[0]!, 1, 1), line(vs[0]!, 2, 1)], [{ variantId: vs[0]!.id, counted: 1 } as Line]]) expect((await count(items)).status).toBe(422)
+  })
+})

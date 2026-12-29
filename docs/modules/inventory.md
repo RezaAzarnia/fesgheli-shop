@@ -1,12 +1,12 @@
 # Module sheet: stock and its ledger
 
-Code: `apps/api/src/inventory/`. Decision: [ADR 0010](../adr/0010-stock-kept-by-the-ledger.md). Stocktaking and Excel come with package 6, reservations with Phase 4.
+Code: `apps/api/src/inventory/`. Decision: [ADR 0010](../adr/0010-stock-kept-by-the-ledger.md). Counting and Excel: [excel-and-count.md](excel-and-count.md). Reservations come with Phase 4.
 
 ## Life
 
 | Question | Answer |
 |---|---|
-| Created | Every variant has a stock row from its first moment, made by a trigger, with 0. Nobody has counted it yet |
+| Created | Every variant has a stock row from its first moment, made by a trigger, with 0. `counted` is false until its first movement or its first count, also one that finds nothing |
 | Changed | Only by a new row in the ledger. The database then changes the number itself; the program has no right to do it |
 | Reasons by hand | `INITIAL` first count, `RECEIPT` goods that came in, `ADJUSTMENT` correction, `DAMAGE` loss. `SALE`, `RETURN` and `COUNT` are written only by their own modules |
 | Read | `inventory.read`. No buying price is in any answer |

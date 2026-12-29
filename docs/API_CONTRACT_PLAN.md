@@ -82,7 +82,7 @@ All under `/api/v1/admin`, admin cookie, MFA-verified session, one permission pe
 | `/products/{id}/status`, `/collections/{id}/status` (**built**) | `PUT`; a product must be complete ([sheet](modules/media.md)) | `catalog.publish` |
 | Pictures (**built**, [sheet](modules/media.md)): `POST /media` with the file as body, `GET /media/{id}`, `PUT /products/{id}/media` | One upload per request; the list of a product is sent whole | `catalog.read`, `catalog.write` |
 | Prices of up to 500 variants, all or nothing (**built**) | `PUT /variants/prices`, `PUT /variants/costs`, `GET /variants/{id}/price-history` | `prices.write`, `costs.write`, `catalog.read` (buying prices only with `costs.read`) |
-| Import from Excel | `/import` | Package 6 |
+| Excel out and in, counting | `/admin/excel/products`, `/admin/inventory/counts` | Done: [sheet](modules/excel-and-count.md) |
 | Base lists (**built**, [sheet](modules/catalog-basics.md)): `/brands`, `/colors`, `/size-guides`, `/size-systems`, `/size-systems/{id}/sizes`, `/sizes/{id}`, `/attributes`, `/categories` | `GET`, `POST`, `PUT /{id}` with `version`, `PUT …/order`; no `DELETE` | `catalog.read`, `catalog.write` |
 | Stock (**built**, [sheet](modules/inventory.md)): `GET /inventory` with `state`, `productId`, `categoryId`, `code`; `GET /inventory/movements` | Low and out of stock are the filter `state`, not routes of their own | `inventory.read` |
 | `POST /inventory/adjustments` (**built**) | Differences with a reason, all lines or none; `Idempotency-Key` required | `inventory.adjust` |
