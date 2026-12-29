@@ -1,0 +1,18 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { createBrowserRouter, RouterProvider } from 'react-router'
+import '@fontsource/vazirmatn/400.css'
+import '@fontsource/vazirmatn/500.css'
+import '@fontsource/vazirmatn/600.css'
+import '@fontsource/vazirmatn/700.css'
+import '@fontsource/vazirmatn/800.css'
+import './styles/base.css'
+import './styles/shell.css'
+import './styles/parts.css'
+import './styles/pages.css'
+import './styles/work.css'
+import './styles/more.css'
+import './styles/panel.css'
+import App from './App'
+
+createRoot(document.getElementById('root')!).render(<StrictMode><RouterProvider router={createBrowserRouter([{ path: '*', element: <App /> }])} /></StrictMode>)

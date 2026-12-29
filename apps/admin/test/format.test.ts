@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { code, dayOf, irrToToman, slugOk, tomanToIrr, whole } from '../src/lib/format.ts'
+import { propose } from '../src/lib/slug.ts'
 
 test('a price is typed in toman and sent in rials', () => {
   for (const t of ['390000', '۳۹۰۰۰۰', '٣٩٠٠٠٠', '۳۹۰٬۰۰۰', '390,000', ' 390 000 ']) assert.equal(tomanToIrr(t), '3900000', t)
@@ -22,3 +23,8 @@ test('codes and addresses', () => {
   assert.ok(slugOk('caramel-romper-2')); for (const s of ['', 'A', 'a--b', '-a', 'a-', 'رامپر', 'a b']) assert.ok(!slugOk(s), s)
 })
 test('a day is a day in Tehran', () => { assert.equal(dayOf('2026-03-20T20:31:00Z'), '۱ فروردین') })
+test('a proposed address is always a valid one, or empty', () => {
+  assert.equal(propose('رامپر دکمه‌چوبی ۲'), 'rampr-dkmh-chobi-2')
+  for (const n of ['  ژاکت «بافت» — خرس!', 'Set A+B', 'x'.repeat(200), 'آ '.repeat(60)]) assert.ok(slugOk(propose(n)), n)
+  assert.equal(propose('؟!'), '')
+})
