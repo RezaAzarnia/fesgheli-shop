@@ -1,0 +1,9 @@
+https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/52630653141
+phase-3/package-8-panel a0c6c446fd65e709ad73275e195ef140efb3b72a
+secrets: success
+static-analysis: success
+api: cancelled
+storefront: success
+panel: cancelled
+docker: success
+windows-scripts: success
