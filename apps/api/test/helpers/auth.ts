@@ -47,6 +47,7 @@ export class Client {
     const jar = [this.cookie, ...this.extras.values()].filter(Boolean)
     if (jar.length) r = r.set('Cookie', jar.join('; '))
     if (method !== 'get') r = r.set({ Origin: this.area === 'shop' ? SHOP : ADMIN, ...(this.csrf ? { 'X-CSRF-Token': this.csrf } : {}) })
+    if (method === 'get' && path.startsWith('/admin/excel/')) r = r.responseType('blob') // a file, not text
     const res = await r.set(headers).send(body)
     for (const line of (res.headers['set-cookie'] as unknown as string[] | undefined) ?? []) {
       const pair = line.split(';')[0]!, name = pair.split('=')[0]!

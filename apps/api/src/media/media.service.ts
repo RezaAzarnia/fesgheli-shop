@@ -4,6 +4,7 @@ import type { Request } from 'express'
 import type { RequestInfo, StaffActor } from '../access/access.js'
 import { AuditService } from '../audit/audit.service.js'
 import { AppError } from '../common/problem.js'
+import { readBody } from '../common/read-body.js'
 import { ENV, type Env } from '../config/env.js'
 import type { Prisma } from '../generated/prisma/client.js'
 import { PrismaService } from '../infra/prisma.service.js'
@@ -44,7 +45,7 @@ export class MediaService {
     try { return await this.receive(me, req, info) } finally { this.uploading-- }
   }
   private async receive(me: StaffActor, req: Request, info: RequestInfo): Promise<MediaDto> {
-    const file = await this.keep(await readBody(req)).catch((e: unknown) => { throw e instanceof PictureError ? new AppError(422, 'VALIDATION_FAILED', 'Some fields are not valid', [{ field: 'file', code: e.fault }]) : e })
+    const file = await this.keep(await readBody(req, { types: ['image/jpeg', 'image/png', 'image/webp'], expected: 'Send the picture itself: JPEG, PNG or WebP', max: MAX_BYTES })).catch((e: unknown) => { throw e instanceof PictureError ? new AppError(422, 'VALIDATION_FAILED', 'Some fields are not valid', [{ field: 'file', code: e.fault }]) : e })
     if (req.res?.writableEnded) throw new AppError(503, 'REQUEST_TIMEOUT', 'The request took too long') // the person was told that it failed, so it must not appear later
     return this.db.$transaction(async (tx) => this.view(await this.record(tx, me, file, info)))
   }
@@ -74,20 +75,4 @@ export class MediaService {
     if (!this.storage) throw new AppError(503, 'MEDIA_UNAVAILABLE', 'No place for pictures is set')
     return this.storage
   }
-}
-
-/** A file somewhat too large is received to its end and thrown away: a browser that is still sending would show a broken connection, not the answer. */
-const IGNORED_BYTES = 5 * MAX_BYTES
-
-/** Read only here, after the guard: a stranger cannot make the server hold ten megabytes. */
-function readBody(req: Request): Promise<Buffer> {
-  const large = () => new AppError(413, 'BODY_TOO_LARGE', 'The request body is too large')
-  if (!req.is(['image/jpeg', 'image/png', 'image/webp'])) throw new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Send the picture itself: JPEG, PNG or WebP')
-  if (Number(req.headers['content-length'] ?? 0) > IGNORED_BYTES) throw large()
-  return new Promise((done, fail) => {
-    const parts: Buffer[] = []
-    let size = 0
-    const take = (b: Buffer) => { size += b.length; if (size <= MAX_BYTES) parts.push(b); else parts.length = 0; if (size > IGNORED_BYTES) { req.off('data', take); req.resume(); fail(large()) } }
-    req.on('data', take).once('end', () => (size > MAX_BYTES ? fail(large()) : done(Buffer.concat(parts)))).once('error', fail).once('close', () => fail(new AppError(400, 'BAD_REQUEST', 'The upload was interrupted')))
-  })
 }

@@ -69,8 +69,8 @@ export async function createApp(env: Env, options: AppOptions = {}): Promise<Nes
   app.use(baselineLimit(app.get(RateLimiter), env.RATE_LIMIT_PER_MINUTE))
   app.use((req: Request, res: Response, next: NextFunction) => {
     const hasBody = req.headers['transfer-encoding'] !== undefined || Number(req.headers['content-length'] ?? 0) > 0
-    // The only route that takes a file. It reads the body itself, after the guard.
-    if (req.method === 'POST' && /^\/api\/v1\/admin\/media\/?$/i.test(req.path)) return next()
+    // The only routes that take a file. They read the body themselves, after the guard.
+    if (req.method === 'POST' && /^\/api\/v1\/admin\/(?:media|excel\/products\/(?:check|apply))\/?$/i.test(req.path)) return next()
     if (hasBody && !req.is('application/json')) return sendProblem(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Send application/json')
     next()
   })

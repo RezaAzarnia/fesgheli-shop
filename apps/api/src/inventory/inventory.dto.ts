@@ -20,6 +20,15 @@ export class AdjustmentDto {
   @ApiPropertyOptional({ type: String, nullable: true, description: 'Needed for ADJUSTMENT and DAMAGE' }) @IsOptional() @CleanOrNull() @IsString() @Length(3, 300) note?: string | null
   @ApiProperty({ type: [AdjustmentItemDto] }) @items @Type(() => AdjustmentItemDto) items!: AdjustmentItemDto[]
 }
+export class CountItemDto {
+  @ApiProperty({ format: 'uuid' }) @Small() @IsUUID() variantId!: string
+  @ApiProperty({ description: 'What lies in the store room' }) @IsInt() @Min(0) @Max(1_000_000) counted!: number
+  @ApiProperty({ description: 'The number that was shown when counting began' }) @IsInt() @Min(0) @Max(1_000_000) expectedOnHand!: number
+}
+export class CountDto {
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @CleanOrNull() @IsString() @Length(3, 300) note?: string | null
+  @ApiProperty({ type: [CountItemDto] }) @items @Type(() => CountItemDto) items!: CountItemDto[]
+}
 export class ThresholdItemDto {
   @ApiProperty({ format: 'uuid' }) @Small() @IsUUID() variantId!: string
   @ApiProperty({ description: '0: only "out" is reported' }) @IsInt() @Min(0) @Max(10_000) lowStockThreshold!: number
@@ -76,6 +85,16 @@ export class MovementDto {
 export class MovementPageDto {
   @ApiProperty({ type: [MovementDto] }) items!: MovementDto[]
   @ApiProperty() total!: number
+}
+const COUNT_RESULTS = ['COUNTED', 'MOVED', 'RESERVED', 'UNKNOWN'] as const
+export class CountedLineDto {
+  @ApiProperty() variantId!: string
+  @ApiProperty({ enum: COUNT_RESULTS, description: 'Only COUNTED was written. MOVED: the stock has changed since it was shown. RESERVED: fewer than are promised to orders' }) result!: (typeof COUNT_RESULTS)[number]
+  @ApiProperty({ type: Number, nullable: true, description: 'In the store room now' }) onHand!: number | null
+}
+export class CountedDto {
+  @ApiProperty({ description: 'This request had been carried out before; nothing was changed now' }) repeated!: boolean
+  @ApiProperty({ type: [CountedLineDto], description: 'In the order of the request' }) items!: CountedLineDto[]
 }
 export class AdjustedDto {
   @ApiProperty({ description: 'This request had been carried out before; nothing was changed now' }) repeated!: boolean

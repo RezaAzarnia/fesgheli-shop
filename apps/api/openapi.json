@@ -3992,6 +3992,62 @@
         ]
       }
     },
+    "/api/v1/admin/inventory/counts": {
+      "post": {
+        "operationId": "InventoryController_count_v1",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A new UUID for each count, kept when the request is sent again",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountedDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "inventory"
+        ]
+      }
+    },
     "/api/v1/admin/inventory/thresholds": {
       "put": {
         "operationId": "InventoryController_thresholds_v1",
@@ -4035,6 +4091,159 @@
         ],
         "tags": [
           "inventory"
+        ]
+      }
+    },
+    "/api/v1/admin/excel/products": {
+      "get": {
+        "operationId": "ExcelController_export_v1",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "required": false,
+            "in": "query",
+            "description": "With its subcategories",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "excel"
+        ]
+      }
+    },
+    "/api/v1/admin/excel/products/check": {
+      "post": {
+        "operationId": "ExcelController_check_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcelReportDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "excel"
+        ]
+      }
+    },
+    "/api/v1/admin/excel/products/apply": {
+      "post": {
+        "operationId": "ExcelController_apply_v1",
+        "parameters": [
+          {
+            "name": "mark",
+            "required": true,
+            "in": "query",
+            "description": "From the check",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcelReportDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "excel"
         ]
       }
     },
@@ -7713,6 +7922,94 @@
           "movements"
         ]
       },
+      "CountItemDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "counted": {
+            "type": "number",
+            "description": "What lies in the store room"
+          },
+          "expectedOnHand": {
+            "type": "number",
+            "description": "The number that was shown when counting began"
+          }
+        },
+        "required": [
+          "variantId",
+          "counted",
+          "expectedOnHand"
+        ]
+      },
+      "CountDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CountItemDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "CountedLineDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "COUNTED",
+              "MOVED",
+              "RESERVED",
+              "UNKNOWN"
+            ],
+            "description": "Only COUNTED was written. MOVED: the stock has changed since it was shown. RESERVED: fewer than are promised to orders"
+          },
+          "onHand": {
+            "type": "number",
+            "nullable": true,
+            "description": "In the store room now"
+          }
+        },
+        "required": [
+          "variantId",
+          "result",
+          "onHand"
+        ]
+      },
+      "CountedDto": {
+        "type": "object",
+        "properties": {
+          "repeated": {
+            "type": "boolean",
+            "description": "This request had been carried out before; nothing was changed now"
+          },
+          "items": {
+            "description": "In the order of the request",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CountedLineDto"
+            }
+          }
+        },
+        "required": [
+          "repeated",
+          "items"
+        ]
+      },
       "ThresholdItemDto": {
         "type": "object",
         "properties": {
@@ -7742,6 +8039,166 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "RowChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "price",
+              "former",
+              "cost",
+              "barcode",
+              "stock"
+            ]
+          },
+          "before": {
+            "type": "string",
+            "nullable": true,
+            "description": "Prices in rials"
+          },
+          "after": {
+            "type": "string",
+            "nullable": true
+          },
+          "jump": {
+            "type": "boolean",
+            "description": "Five times as much or a fifth: perhaps rials instead of tomans"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after",
+          "jump"
+        ]
+      },
+      "RowFaultDto": {
+        "type": "object",
+        "properties": {
+          "column": {
+            "type": "string",
+            "enum": [
+              "sku",
+              "price",
+              "former",
+              "cost",
+              "barcode",
+              "stock",
+              "stockAtExport"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "NO_SKU",
+              "UNKNOWN",
+              "DUPLICATE",
+              "ARCHIVED",
+              "NOT_A_NUMBER",
+              "RANGE",
+              "FORMER_NOT_HIGHER",
+              "BARCODE",
+              "BARCODE_TAKEN",
+              "NOT_ALLOWED",
+              "NO_STOCK_AT_EXPORT",
+              "MOVED",
+              "RESERVED",
+              "FORMULA_WITHOUT_RESULT"
+            ]
+          }
+        },
+        "required": [
+          "column",
+          "code"
+        ]
+      },
+      "ExcelRowDto": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "number",
+            "description": "As Excel shows it"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string",
+            "nullable": true
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RowChangeDto"
+            }
+          },
+          "faults": {
+            "description": "With one of them, nothing of this row is changed",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RowFaultDto"
+            }
+          }
+        },
+        "required": [
+          "row",
+          "sku",
+          "productName",
+          "changes",
+          "faults"
+        ]
+      },
+      "ExcelReportDto": {
+        "type": "object",
+        "properties": {
+          "mark": {
+            "type": "string",
+            "description": "Send it with the same file to apply exactly this"
+          },
+          "applied": {
+            "type": "boolean",
+            "description": "The changes are written"
+          },
+          "repeated": {
+            "type": "boolean",
+            "description": "They had been written before, by the same request"
+          },
+          "rows": {
+            "type": "number"
+          },
+          "changed": {
+            "type": "number"
+          },
+          "faulty": {
+            "type": "number"
+          },
+          "ignoredColumns": {
+            "description": "Columns that this program does not know",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lines": {
+            "description": "Only rows with a change or a fault",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExcelRowDto"
+            }
+          }
+        },
+        "required": [
+          "mark",
+          "applied",
+          "repeated",
+          "rows",
+          "changed",
+          "faulty",
+          "ignoredColumns",
+          "lines"
         ]
       },
       "ShopColorDto": {
