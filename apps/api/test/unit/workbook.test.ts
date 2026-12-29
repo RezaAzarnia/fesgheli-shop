@@ -23,6 +23,10 @@ describe('an Excel file', () => {
     const rows = await readWorkbook(workbook('<row r="1"><c r="A1"><f>1+1</f><v>2</v></c><c r="B1"><f>WEBSERVICE("http://127.0.0.1/")</f></c><c r="C1" t="e"><f>1/0</f><v>#DIV/0!</v></c><c r="D1" t="str"><f>""</f><v></v></c><c r="E1"><v>7</v></c></row><row r="2"><c r="AA2"><f>1</f><v></v></c></row>'))
     expect(rows).toEqual([{ row: 1, cells: [2, null, null, null, 7], formulas: [1, 2] }, { row: 2, cells: expect.anything(), formulas: [26] }])
   })
+  it('finds them also in the spelling of other programs, and refuses a cell that does not say where it is', async () => {
+    expect(await readWorkbook(workbook(`<row r='1'><c r='A1'><v>1</v></c><c r='B1'><f>X()</f></c><c r='C1' t='str'><f>Y()</f></c></row>`))).toMatchObject([{ row: 1, formulas: [1, 2] }])
+    expect(await fault(workbook('<row r="1"><c><v>1</v></c><c><f>X()</f></c></row>'))).toBe('NOT_EXCEL')
+  })
   it('what is no workbook, is too large, or never ends is refused, and the next file is read as usual', async () => {
     expect(await fault(Buffer.from('nothing'))).toBe('NOT_EXCEL'); expect(await fault(Buffer.alloc(0))).toBe('NOT_EXCEL'); expect(await fault(Buffer.from(zipSync({ 'a.txt': bytes('x') })))).toBe('NOT_EXCEL')
     expect(await fault(workbook('', { 'xl/media/x.xml': new Uint8Array(40_000_000) }))).toBe('TOO_LARGE') // some 40 kB as a file

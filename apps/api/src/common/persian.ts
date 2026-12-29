@@ -7,4 +7,5 @@ export const cleanName = (s: string) => s
   .replace(/(?!\u200c)[\p{Cs}\p{Default_Ignorable_Code_Point}\u0640\u2800]/gu, '')
   .replace(/[\ufb50-\ufdff\ufe70-\ufefc]/g, (c) => c.normalize('NFKC')).normalize('NFC')
   .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/ۀ/g, 'ه\u0654').replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) + 0x90))
-  .replace(/[\s\p{Cc}\u200c]*[\s\p{Cc}][\s\p{Cc}\u200c]*/gu, ' ').replace(/\u200c+/g, '\u200c').replace(/(?<![\p{L}\p{M}\p{N}])\u200c|\u200c(?![\p{L}\p{N}])/gu, '').replace(/^ | $/g, '').normalize('NFC')
+  .replace(/[\s\p{Cc}\u200c]+/gu, (run) => (/^\u200c+$/.test(run) ? '\u200c' : ' ')) // one pass: the time grows with the length, never with its square
+  .replace(/(?<![\p{L}\p{M}\p{N}])\u200c|\u200c(?![\p{L}\p{N}])/gu, '').replace(/^ | $/g, '').normalize('NFC')

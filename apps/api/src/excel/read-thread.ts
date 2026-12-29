@@ -10,12 +10,17 @@ class Refused extends Error {}
 /** The library gives an error such as #DIV/0! and a formula that was never calculated as an empty cell. Empty means "leave as it is", so they are looked for here: row to columns. */
 function withoutResult(): Map<number, number[]> {
   const open = (name: string) => { const f = unzipSync(data, { filter: (x) => x.name === name })[name]; return f ? new TextDecoder().decode(f) : '' }
-  const id = /<(?:\w+:)?sheet\s[^>]*?\br:id="([^"]+)"/.exec(open('xl/workbook.xml'))?.[1], link = [...open('xl/_rels/workbook.xml.rels').matchAll(/<Relationship\s[^>]*>/g)].find(([x]) => x.includes(`Id="${id}"`))?.[0]
-  const target = /\bTarget="([^"]+)"/.exec(link ?? '')?.[1], found = new Map<number, number[]>()
+  /** The value of an attribute, in either kind of quotes. */
+  const of = (tag: string, name: string) => new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(tag)?.slice(1).find((v) => v !== undefined)
+  const id = of(/<(?:\w+:)?sheet\s[^>]*>/.exec(open('xl/workbook.xml'))?.[0] ?? '', '\\w+:id'), link = [...open('xl/_rels/workbook.xml.rels').matchAll(/<(?:\w+:)?Relationship\s[^>]*>/g)].find(([x]) => id && of(x, 'Id') === id)?.[0]
+  const target = of(link ?? '', 'Target'), found = new Map<number, number[]>()
   if (!target) throw new Refused('NOT_EXCEL')
-  for (const [, about, inside] of open(target.startsWith('/') ? target.slice(1) : `xl/${target}`).matchAll(/<(?:\w+:)?c\s([^>]*[^>/])>(.*?)<\/(?:\w+:)?c>/gs)) {
-    const type = /\bt="(\w+)"/.exec(about!)?.[1], place = /\br="([A-Z]{1,3})(\d+)"/.exec(about!)
-    if (!place || !(type === 'e' || (type !== 'str' && /<(?:\w+:)?f[\s>/]/.test(inside!) && !/<(?:\w+:)?v(?:\s[^>]*)?>[^<]/.test(inside!)))) continue
+  for (const [, about, inside] of open(target.startsWith('/') ? target.slice(1) : `xl/${target}`).matchAll(/<(?:\w+:)?c(\s[^>]*[^>/]|)>(.*?)<\/(?:\w+:)?c>/gs)) {
+    const type = of(about!, 't'), value = /<(?:\w+:)?v(?:\s[^>]*)?>([^<]?)/.exec(inside!)
+    // t="str" with an empty value is a formula whose result is "": really empty.
+    if (type !== 'e' && !(/<(?:\w+:)?f[\s>/]/.test(inside!) && (type === 'str' ? !value : !value?.[1]))) continue
+    const place = /^([A-Z]{1,3})(\d{1,7})$/.exec(of(about!, 'r') ?? '')
+    if (!place) throw new Refused('NOT_EXCEL') // it cannot be said where, and must not be passed over
     const row = Number(place[2]), column = [...place[1]!].reduce((n, l) => n * 26 + l.charCodeAt(0) - 64, 0) - 1
     found.set(row, [...(found.get(row) ?? []), column])
   }

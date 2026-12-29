@@ -22,7 +22,7 @@ export function columnsOf(sheet: SheetRow[]): { rows: FileRow[]; ignored: string
   const [head, ...body] = sheet, place = new Map<Column, number>(), ignored: string[] = [], known = new Map((Object.entries(NAMES) as [Column, string][]).map(([k, n]) => [plain(n), k])), eye = new Set(FOR_THE_EYE.map(plain))
   for (const [i, c] of head!.cells.entries()) {
     if (c === null || c === '') continue
-    const name = plain(String(c)), column = known.get(name)
+    const name = plain(String(c).slice(0, 200)), column = known.get(name)
     if (!column) { if (!eye.has(name)) ignored.push(name.slice(0, 60)); continue }
     if (place.has(column)) throw new WorkbookError('DOUBLE_COLUMN')
     place.set(column, i)
@@ -33,7 +33,9 @@ export function columnsOf(sheet: SheetRow[]): { rows: FileRow[]; ignored: string
   return { ignored, rows: body.map((r) => ({ row: r.row, cells: Object.fromEntries(all.map(([k, i]) => [k, r.cells[i] ?? null])), broken: all.filter(([, i]) => r.formulas.includes(i)).map(([k]) => k) })) }
 }
 
-const words = (c: Cell | undefined) => (typeof c === 'string' ? latinDigits(c).trim() : typeof c === 'number' && Number.isSafeInteger(c) ? String(c) : c === null || c === undefined ? '' : '?')
+/** Excel keeps 100000 × 1.1 as 110000.00000000001 and shows 110000: fifteen digits are what it promises. NUL is no text for the database. */
+const rounded = (c: number) => Number(c.toPrecision(15))
+const words = (c: Cell | undefined) => (typeof c === 'string' ? (c.includes('\0') ? '?' : latinDigits(c).trim()) : typeof c === 'number' && Number.isSafeInteger(rounded(c)) ? String(rounded(c)) : c === null || c === undefined ? '' : '?')
 export const skuOf = (r: FileRow) => words(r.cells.sku).toUpperCase().slice(0, 60)
 export const barcodeOf = (r: FileRow) => words(r.cells.barcode).toUpperCase()
 /** A whole number of 0 or more, also with Persian digits and thousands separators. undefined: empty; null: something else. */
@@ -57,12 +59,14 @@ export function planOf(me: StaffActor, digest: string, rows: FileRow[], state: M
     if (!sku) { if (!r.broken.includes('sku')) fault('sku', 'NO_SKU') } else if (seen.get(sku)! > 1) fault('sku', 'DUPLICATE'); else if (!now) fault('sku', 'UNKNOWN'); else if (now.archived) fault('sku', 'ARCHIVED')
     else {
       const money = (column: 'price' | 'former' | 'cost', least: bigint) => { const n = whole(r.cells[column]); if (n === undefined) return undefined; if (n === null) { fault(column, 'NOT_A_NUMBER'); return undefined } if (n < least || n > MAX_TOMAN) { fault(column, 'RANGE'); return undefined } return n * 10n }
-      const price = money('price', 1n), former = money('former', 0n), wanted = { price: price ?? now.price, former: former === undefined ? now.former : former || null }
+      // The file knows whole tomans only: a price that has odd rials is unchanged when its tomans are.
+      const kept = (n: bigint, was: bigint | null) => (was !== null && n / 10n === was / 10n ? was : n), far = (n: bigint | null) => n !== null && n >= wanted.price * 5n
+      const price = money('price', 1n), former = money('former', 0n), wanted = { price: price === undefined ? now.price : kept(price, now.price), former: former === undefined ? now.former : former ? kept(former, now.former) : null }
       if (wanted.price !== now.price) { if (can('prices.write')) { set.price = wanted.price; show('price', now.price, wanted.price, wanted.price >= now.price * 5n || wanted.price * 5n <= now.price) } else fault('price', 'NOT_ALLOWED') }
-      if (wanted.former !== now.former) { if (can('prices.write')) { set.former = wanted.former; show('former', now.former, wanted.former) } else fault('former', 'NOT_ALLOWED') }
+      if (wanted.former !== now.former) { if (can('prices.write')) { set.former = wanted.former; show('former', now.former, wanted.former, far(wanted.former)) } else fault('former', 'NOT_ALLOWED') }
       if ((set.price !== undefined || set.former !== undefined) && wanted.former !== null && wanted.former <= wanted.price) fault('former', 'FORMER_NOT_HIGHER')
       // Without the right even a correct figure is a fault, and an incorrect one is no other fault: nobody can find the price by trying.
-      if (!costs) { if (words(r.cells.cost)) fault('cost', 'NOT_ALLOWED') } else { const cost = money('cost', 0n); if (cost !== undefined && cost !== now.cost) { set.cost = cost; show('cost', now.cost, cost) } }
+      if (!costs) { if (words(r.cells.cost)) fault('cost', 'NOT_ALLOWED') } else { const cost = money('cost', 0n); if (cost !== undefined && kept(cost, now.cost) !== now.cost) { set.cost = cost; show('cost', now.cost, cost, far(cost)) } }
       const barcode = barcodeOf(r)
       if (barcode && barcode !== now.barcode) {
         if (!can('catalog.write')) fault('barcode', 'NOT_ALLOWED')

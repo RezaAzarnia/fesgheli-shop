@@ -19,7 +19,7 @@ First sheet, names of the columns in the first row, in any order: کد کالا,
 
 - **Whole file refused** (422, field `file`): `NOT_EXCEL`, `TOO_LARGE` unpacked, `TOO_MANY_ROWS`, `TOO_MANY_COLUMNS`, `TOO_SLOW`, `NO_SKU_COLUMN`, `DOUBLE_COLUMN`, `EMPTY`. Above 2 MB 413, another type 415, while another file is read 503.
 - **Fault of a row**: the row is left out, the others can be applied. `NO_SKU`, `UNKNOWN`, `DUPLICATE` (both rows), `ARCHIVED`, `NOT_A_NUMBER`, `RANGE`, `FORMER_NOT_HIGHER`, `BARCODE`, `BARCODE_TAKEN`, `NOT_ALLOWED`, `NO_STOCK_AT_EXPORT`, `MOVED`, `RESERVED`, `FORMULA_WITHOUT_RESULT`.
-- **Warning**: `PRICE_JUMP`, five times as much or a fifth: often rials instead of tomans.
+- **Warning** `jump`: a price five times as high or a fifth, a former or buying price of five times the price. Often rials instead of tomans.
 
 ## States
 
@@ -31,7 +31,7 @@ Forbidden: a change without a check; a change of goods that were archived or cha
 
 ## Parallel and repeated
 
-Locks in the order of the whole program: products, variants, stock. The same mark twice: the second waits, finds the first in the audit trail and answers `repeated: true`. The same key of a count twice: the ledger answers. A sale during a count waits for it or makes the line `MOVED`.
+Locks in the order of the whole program: products, variants, stock. The same mark twice: the second waits, finds the first in the audit trail and answers `repeated: true`. The same key of a count twice: the ledger answers. A sale during a count waits for it or makes the line `MOVED`. A request that was answered with "too long" is rolled back, not finished in silence.
 
 ## Dangers
 

@@ -15,7 +15,7 @@ export class RowChangeDto {
   @ApiProperty({ enum: FIELDS }) field!: Field
   @ApiProperty({ type: String, nullable: true, description: 'Prices in rials' }) before!: string | null
   @ApiProperty({ type: String, nullable: true }) after!: string | null
-  @ApiProperty({ description: 'Five times as much or a fifth: perhaps rials instead of tomans' }) jump!: boolean
+  @ApiProperty({ description: 'Five times as much or a fifth, or a former or buying price of five times the price: perhaps rials instead of tomans' }) jump!: boolean
 }
 export class RowFaultDto {
   @ApiProperty({ enum: COLUMNS }) column!: (typeof COLUMNS)[number]

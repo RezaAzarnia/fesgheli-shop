@@ -48,8 +48,10 @@ export class ExcelService {
   }
 
   /** Reads and checks everything again under the locks. Another mark means another result than the person has seen: then nothing is written. */
-  async apply(me: StaffActor, file: Buffer, mark: string, info: RequestInfo): Promise<ExcelReportDto> {
-    const f = await this.read(file)
+  async apply(me: StaffActor, file: Buffer, mark: string, info: RequestInfo, answered: () => boolean): Promise<ExcelReportDto> {
+    // Whoever was told that it took too long must not find the prices changed a moment later.
+    const inTime = () => { if (answered()) throw new AppError(503, 'REQUEST_TIMEOUT', 'The request took too long') }
+    const f = await this.read(file); inTime()
     return this.db.change(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`excel:${mark}`}, 0))` // the same request a second time waits here
       const done = await tx.auditLog.findFirst({ where: { staffId: me.id, action: 'product.excel', entityId: mark }, select: { after: true } })
@@ -63,6 +65,7 @@ export class ExcelService {
       if (plan.mark !== mark || !plan.changes.length) return report(f, plan)
       await this.write(tx, me, plan)
       await this.audit.staff(tx, me, info, { action: 'product.excel', entityType: 'product', entityId: mark, after: { file: f.digest, changed: plan.changes.length, faulty: plan.lines.length - plan.changes.length, fields: plan.changes.map((c) => ({ sku: c.now.sku, fields: Object.keys(c.set) })) } }) // no figures: more people read the audit trail
+      inTime()
       return { ...report(f, plan), applied: true }
     }, 10_000).catch((e: unknown) => { throw isTaken(e) ? new AppError(409, 'DUPLICATE', 'This name or code is in use', [{ field: 'barcode', code: 'DUPLICATE' }]) : e })
   }

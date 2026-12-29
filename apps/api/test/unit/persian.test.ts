@@ -14,6 +14,9 @@ it('cleaning twice changes nothing more', () => {
   const parts = ['ا', 'ب', 'ي', 'ك', 'ه', 'ۀ', '\u0654', '\u0653', '\u200c', '\u200c', ' ', '\t', '\u200b', '\u0640', '٣', '5', '!', '\ufef7', '\ud800', '\u0301', 'e', '\ufe0f']
   for (let i = 0; i < 100_000; i++) { const t = Array.from({ length: 6 }, () => parts[Math.floor(Math.random() * parts.length)]!).join(''), once = cleanName(t); if (cleanName(once) !== once) expect(JSON.stringify(t)).toBe('stable') }
 })
+it('a long run of spaces is cleaned in time that grows with its length only', () => {
+  const start = performance.now(); expect(cleanName(`a${'\u200c'.repeat(400_000)}b`)).toBe('a\u200cb'); expect(cleanName(`a${'\u200c'.repeat(400_000)} b`)).toBe('a b'); expect(performance.now() - start).toBeLessThan(2_000) // before: minutes
+})
 it('starter data is already clean, and nothing in it is double', () => {
   const names = [...CATEGORIES.flatMap(([, n, c = []]) => [n, ...c.map((x) => x[1])]), ...COLORS.flatMap((c) => [c[1], c[3]]), ...SIZE_SYSTEMS.flatMap((s) => [s.name, ...s.sizes.map((x) => x[1])]), ...ATTRIBUTES.map((a) => a[2])]
   for (const n of names) expect(cleanName(n)).toBe(n)

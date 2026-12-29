@@ -26,5 +26,5 @@ export class ExcelController {
   async check(@MeStaff() me: StaffActor, @Req() req: Request): Promise<ExcelReportDto> { return this.excel.check(me, await fileOf(req)) }
   /** All changes of the check, or none and the new report. */
   @Post('apply') @HttpCode(200) @Staff('catalog.import') @RateLimit({ name: 'excel', limit: 20, windowMs: 60_000 }) @ApiConsumes(XLSX) @ApiBody({ schema: { type: 'string', format: 'binary' } }) @ApiOkResponse({ type: ExcelReportDto })
-  async apply(@MeStaff() me: StaffActor, @Query() q: ExcelApplyDto, @Req() req: Request, @Info() info: RequestInfo): Promise<ExcelReportDto> { return this.excel.apply(me, await fileOf(req), q.mark, info) }
+  async apply(@MeStaff() me: StaffActor, @Query() q: ExcelApplyDto, @Req() req: Request, @Info() info: RequestInfo): Promise<ExcelReportDto> { return this.excel.apply(me, await fileOf(req), q.mark, info, () => req.res?.writableEnded ?? false) }
 }

@@ -9,6 +9,13 @@ const MOST = 1_000_000
 /** "s" is the stock row. The panel and the shop call the same goods "low". */
 export const STATE = Prisma.sql`CASE WHEN s.on_hand - s.reserved <= 0 THEN 'OUT' WHEN s.on_hand - s.reserved <= s.low_stock_threshold THEN 'LOW' ELSE 'IN_STOCK' END`
 
+/** The variants before their stock, as everywhere: a row of the ledger refers to its variant, and waiting for that only later could block two people for good. */
+async function lockStock(tx: Prisma.TransactionClient, ids: string[]): Promise<void> {
+  await tx.$queryRaw`SELECT 1 FROM product_variants WHERE id = ANY(${ids}::uuid[]) ORDER BY id FOR KEY SHARE`
+  // A statement of its own: only what is read after the lock is true.
+  await tx.$queryRaw`SELECT 1 FROM stock_levels WHERE variant_id = ANY(${ids}::uuid[]) ORDER BY variant_id FOR UPDATE`
+}
+
 /**
  * The one way to move goods (ADR 0010). Everything is locked first, in the order of the ids: two operations over the same goods then wait
  * for each other instead of blocking each other. Answers with every line that is not possible; then nothing was written.
@@ -16,8 +23,7 @@ export const STATE = Prisma.sql`CASE WHEN s.on_hand - s.reserved <= 0 THEN 'OUT'
  */
 export async function moveStock(tx: Prisma.TransactionClient, op: Operation, items: Movement[]): Promise<Refused[]> {
   const ids = items.map((i) => i.variantId)
-  // A statement of its own: only what is read after the lock is true.
-  await tx.$queryRaw`SELECT 1 FROM stock_levels WHERE variant_id = ANY(${ids}::uuid[]) ORDER BY variant_id FOR UPDATE`
+  await lockStock(tx, ids)
   const rows = await tx.$queryRaw<{ id: string; onHand: number; reserved: number; moved: boolean }[]>`
     SELECT variant_id AS id, on_hand AS "onHand", reserved, EXISTS (SELECT 1 FROM inventory_movements m WHERE m.variant_id = s.variant_id) AS moved FROM stock_levels s WHERE variant_id = ANY(${ids}::uuid[])`
   const by = new Map(rows.map((r) => [r.id, r]))
@@ -40,7 +46,7 @@ export type CountResult = 'COUNTED' | 'MOVED' | 'RESERVED' | 'UNKNOWN'
  */
 export async function countStock(tx: Prisma.TransactionClient, op: Omit<Operation, 'reason'>, lines: Count[]): Promise<CountResult[]> {
   const ids = lines.map((l) => l.variantId)
-  await tx.$queryRaw`SELECT 1 FROM stock_levels WHERE variant_id = ANY(${ids}::uuid[]) ORDER BY variant_id FOR UPDATE`
+  await lockStock(tx, ids)
   const by = new Map((await tx.stockLevel.findMany({ where: { variantId: { in: ids } }, select: { variantId: true, onHand: true, reserved: true } })).map((s) => [s.variantId, s]))
   const results = lines.map((l): CountResult => { const s = by.get(l.variantId); return !s ? 'UNKNOWN' : s.onHand !== l.expectedOnHand ? 'MOVED' : l.counted < s.reserved ? 'RESERVED' : 'COUNTED' })
   const done = lines.filter((_, i) => results[i] === 'COUNTED'), different = done.filter((l) => l.counted !== l.expectedOnHand)

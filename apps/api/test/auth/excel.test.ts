@@ -1,9 +1,14 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import type { StaffActor } from '../../src/access/access.js'
+import { ALL_PERMISSIONS } from '../../src/access/permissions.js'
+import { ExcelService } from '../../src/excel/excel.service.js'
 import { NAMES } from '../../src/excel/plan.js'
 import { MAX_FILE, readWorkbook, type SheetRow, writeWorkbook, XLSX } from '../../src/excel/workbook.js'
+import { moveStock } from '../../src/inventory/ledger.js'
+import { lockVariants } from '../../src/products/variants.service.js'
 import { asApp } from '../helpers/app.js'
-import { type Client, type Person, World } from '../helpers/auth.js'
+import { type Client, newIp, type Person, World } from '../helpers/auth.js'
 
 const A = '/admin', X = `${A}/excel/products`, uid = () => randomBytes(4).toString('hex'), COST = '7770010'
 let w: World, owner: Person, boss: Client, catalog: Client, store: Client, colors: string[], sizes: string[], system: string, category: { id: string }
@@ -33,6 +38,7 @@ beforeAll(async () => {
   colors = [(await make('/colors', { code: uid().slice(0, 6).toUpperCase(), name: `رنگ ${uid()}`, hex: '#aabbcc', family: 'سبز' })).id]
 }, 60_000)
 afterAll(() => w.app.close())
+beforeEach(() => { boss.ip = newIp() }) // the limit of 20 files a minute belongs to an address
 
 describe('Excel', () => {
   it('the check writes nothing; applying writes exactly what it showed, with history, ledger and audit; again it changes nothing', async () => {
@@ -78,15 +84,30 @@ describe('Excel', () => {
     expect((await apply(data, (await check(data)).mark)).applied).toBe(false)
   })
   it('D-39 and the right of each column: no buying price goes out, none can be guessed, nothing foreign is changed', async () => {
-    const { vs: [a] } = await goods(); ok(await boss.put(`${A}/variants/costs`, { items: [{ id: a.id, costIrr: COST, version: a.version }] }))
-    const { rows } = await exported(catalog); expect(rows[0]!.cells).not.toContain(NAMES.cost); expect(JSON.stringify(rows)).not.toContain('777001'); expect((await exported(boss)).rows[0]!.cells).toContain(NAMES.cost)
+    const own = await make('/categories', { slug: `c-${uid()}`, name: `دسته ${uid()}` }), only = `?categoryId=${own.id}`, { vs: [a] } = await goods(own); ok(await boss.put(`${A}/variants/costs`, { items: [{ id: a.id, costIrr: COST, version: a.version }] }))
+    const { rows } = await exported(catalog, only); expect(rows).toHaveLength(4); expect(rows[0]!.cells).not.toContain(NAMES.cost); expect(JSON.stringify(rows)).not.toContain('777001'); expect(JSON.stringify((await exported(boss, only)).rows)).toContain('777001')
     for (const cost of [777001, 1, 'x', -5]) { const r = await send('check', await file([{ sku: a.sku, cost, stock: 9, stockAtExport: 5 }]), catalog); expect(faults(r.body)).toEqual([[2, 'cost NOT_ALLOWED, stock NOT_ALLOWED']]); expect(r.text).not.toContain('777001') }
     const mine = await file([{ sku: a.sku, price: 95000 }]), seen = await check(mine, catalog); expect((await apply(mine, seen.mark, catalog)).applied).toBe(true); expect((await now([a]))[0]).toMatchObject({ price: 95000, cost: 777001 }) // the unseen buying price stays
     for (const [m, p] of [['get', ''], ['post', '/check'], ['post', `/apply?mark=${randomUUID()}`]] as const) expect((await store.send(m, X + p, m === 'post' ? mine : undefined, m === 'post' ? { 'Content-Type': XLSX } : {})).status).toBe(403)
   })
+  it('odd rials stay when their tomans were not touched; what Excel calculated is a whole number; a strange code is a fault', async () => {
+    const { vs: [a, b, c] } = await goods(); ok(await boss.put(`${A}/variants/costs`, { items: [{ id: a.id, costIrr: '7770015', version: a.version }] }))
+    const seen = await check(await file([{ sku: a.sku, cost: 777001 }, { sku: b.sku, price: 100000 * 1.1 }, { sku: c.sku, former: 1500000, cost: 900000 }, { sku: 'A\u0000B', price: 1 }]))
+    expect(seen.lines).toMatchObject([{ row: 3, changes: [{ after: '1100000', jump: false }] }, { row: 4, changes: [{ field: 'former', jump: true }, { field: 'cost', jump: true }] }, { row: 5, faults: [{ column: 'sku' }] }])
+  })
+  it('who was told that it took too long does not find the prices changed afterwards', async () => {
+    const { vs: [a] } = await goods(), data = await file([{ sku: a.sku, price: 130000 }]), { mark } = await check(data), me = { ...(await w.db.staffUser.findUniqueOrThrow({ where: { id: owner.id } })), role: 'owner', permissions: new Set(ALL_PERMISSIONS) } as unknown as StaffActor, info = { requestId: uid(), ip: null, userAgent: null }
+    for (const after of [0, 1]) { let asked = 0; await expect(w.app.get(ExcelService).apply(me, data, mark, info, () => asked++ >= after)).rejects.toMatchObject({ status: 503 }); expect((await now([a]))[0]!.price).toBe(100000) } // before the work, and at its last moment
+    expect((await apply(data, mark)).applied).toBe(true)
+  })
+  it('stock and Excel take their locks in one order: neither ends the other', async () => {
+    const { vs: [a] } = await goods(); let release = () => {}; const held = new Promise<void>((r) => { release = r }); let reached = () => {}; const locked = new Promise<void>((r) => { reached = r })
+    const first = w.db.$transaction(async (tx) => { await lockVariants(tx, [a.id]); reached(); await held; await tx.$queryRaw`SELECT 1 FROM stock_levels WHERE variant_id = ${a.id}::uuid FOR UPDATE NOWAIT` }, { timeout: 10_000 }); await locked
+    const second = w.db.$transaction((tx) => moveStock(tx, { id: randomUUID(), reason: 'ADJUSTMENT', note: 'برای آزمون', staffId: owner.id }, [{ variantId: a.id, delta: 1 }]), { timeout: 10_000 }); await new Promise((r) => setTimeout(r, 300)); release()
+    await first; expect(await second).toEqual([]); expect((await now([a]))[0]!.stock).toBe(6) // NOWAIT: the ledger waits for the variant and does not hold the stock meanwhile
+  })
   it('refuses a wrong file as a whole, with its reason', async () => {
-    const me = (await w.staff('owner')).client, code = async (data: Buffer) => { const r = await send('check', data, me); // the limit of 20 files a minute belongs to an address
-      return [r.status, r.body.errors?.[0]?.code ?? r.body.code] }
+    const me = (await w.staff('owner')).client, code = async (data: Buffer) => { const r = await send('check', data, me);  return [r.status, r.body.errors?.[0]?.code ?? r.body.code] }
     expect(await code(Buffer.from('x'))).toEqual([422, 'NOT_EXCEL']); expect(await code(await writeWorkbook('a', [{ name: 'نام', width: 9 }], [['x']]))).toEqual([422, 'NO_SKU_COLUMN']); expect(await code(await writeWorkbook('a', [NAMES.sku, NAMES.price, NAMES.price].map((name) => ({ name, width: 9 })), [['x', 1, 1]]))).toEqual([422, 'DOUBLE_COLUMN'])
     expect(await code(await file([]))).toEqual([422, 'EMPTY']); expect(await code(randomBytes(MAX_FILE + 1))).toEqual([413, 'BODY_TOO_LARGE']); const good = await file([{ sku: 'X' }])
     expect((await send('check', good, me, 'application/json')).status).toBeGreaterThanOrEqual(400); expect((await send('check', good, me, 'text/csv')).status).toBe(415); expect((await send('apply', good, me)).status).toBe(422); expect((await send('apply?mark=1', good, me)).status).toBe(422)

@@ -8065,7 +8065,7 @@
           },
           "jump": {
             "type": "boolean",
-            "description": "Five times as much or a fifth: perhaps rials instead of tomans"
+            "description": "Five times as much or a fifth, or a former or buying price of five times the price: perhaps rials instead of tomans"
           }
         },
         "required": [

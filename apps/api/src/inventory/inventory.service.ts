@@ -61,6 +61,7 @@ export class InventoryService {
         if (old.length !== b.items.length || !b.items.every((i) => { const r = was.get(i.variantId); return r && r.delta === i.delta && r.reason === b.reason && r.note === note && r.staffId === me.id })) throw new AppError(409, 'KEY_REUSED', 'This Idempotency-Key belongs to another request')
         return true
       }
+      if (await tx.auditLog.findFirst({ where: { staffId: me.id, action: 'inventory.count', entityId: id }, select: { id: true } })) throw new AppError(409, 'KEY_REUSED', 'This Idempotency-Key belongs to another request') // a count without a difference is not in the ledger
       const refused = await moveStock(tx, { id, reason: b.reason, note, staffId: me.id }, b.items)
       if (refused.length) throw refusal(refused)
       await this.audit.staff(tx, me, info, { action: 'inventory.adjust', entityType: 'inventory', entityId: id, after: { reason: b.reason, note, items: b.items.map(({ variantId, delta }) => ({ variantId, delta })) } })

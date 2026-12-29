@@ -40,7 +40,7 @@ export class Client {
   solves = true
   /** Puzzles this browser has solved. */
   solved = 0
-  constructor(readonly url: string, readonly area: 'shop' | 'admin', readonly ip = newIp()) {}
+  constructor(readonly url: string, readonly area: 'shop' | 'admin', public ip = newIp()) {}
   async send(method: Method, path: string, body?: object, headers: Record<string, string> = {}): Promise<request.Response> {
     let r = request(this.url)[method](`/api/v1${path}`).set({ 'X-Forwarded-For': this.ip, 'User-Agent': 'test-browser' })
     if (path === '/auth/otp/verify' && body && !('challenge' in body)) body = { challenge: challengeOf(String((body as { phone?: unknown }).phone)), ...body }

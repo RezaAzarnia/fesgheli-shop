@@ -139,6 +139,7 @@ describe('counting', () => {
     const { id, vs } = await goods(3); await adjust(vs.map((v) => one(v, 10)), { reason: 'RECEIPT', note: null })
     const [counted] = await Promise.all([count(vs.map((v) => line(v, 20, 10))), ...Array.from({ length: 9 }, (_, i) => adjust([one(vs[i % 3]!, -1)]))]), fits = results(counted!).map(([r]) => r === 'COUNTED')
     expect(await onHand(id)).toEqual(fits.map((f) => (f ? 20 - 3 : 10 - 3))) // before or after a sale, but never instead of it
+    const key = randomUUID(), [x] = await stock(id); await count([line(vs[0]!, x!.onHand, x!.onHand)], { key }); expect((await adjust([one(vs[0]!, 1)], { key })).body.code).toBe('KEY_REUSED') // nothing of it is in the ledger
     for (const items of [[], [{ ...line(vs[0]!, 1, 1), counted: -1 }], [line(vs[0]!, 1, 1), line(vs[0]!, 2, 1)], [{ variantId: vs[0]!.id, counted: 1 } as Line]]) expect((await count(items)).status).toBe(422)
   })
 })
