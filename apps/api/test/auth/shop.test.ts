@@ -201,6 +201,9 @@ describe('what the shop shows', () => {
     const cat = await make('/categories', { slug: `z-${uid()}`, name: `دسته ${uid()}` }), c = [{ id: cat.id, slug: cat.slug, parent: null }], none = [{ color: colors[0]!, size: sizes[0]!, price: 1000, former: null, onHand: 0, active: true }]
     const [me_, girl, sold, boy, any] = [good({ categories: c, gender: 'GIRLS' }), good({ categories: c, gender: 'GIRLS', at: at(1) }), good({ categories: c, gender: 'GIRLS', at: at(9), variants: none }), good({ categories: c, gender: 'BOYS' }), good({ categories: c, gender: 'UNISEX', at: at(2) })]
     for (const g of [me_, girl, sold, boy, any]) await put(g); expect((await get(`/products/${me_.slug}/related`)).map((x: { slug: string }) => x.slug)).toEqual([any.slug, girl.slug, sold.slug])
+    // eight at most: enough goods in stock push out the one that is sold, however new it is
+    const more = Array.from({ length: 6 }, (_, i) => good({ categories: c, gender: null, at: at(-1 - i) })); for (const g of more) await put(g)
+    const eight = (await get(`/products/${me_.slug}/related`)).map((x: { slug: string }) => x.slug); expect(eight).toHaveLength(8); expect(eight.slice(0, 2)).toEqual([any.slug, girl.slug]); expect(new Set(eight)).toEqual(new Set([any, girl, ...more].map((g) => g.slug)))
   })
   // Only databases with this compiler show the difference (the image of CI and of the server; not the one for Windows): the widest question then ran into the time limit.
   it('questions are not compiled each time', async () => { for (const db of [w.db, w.app.get(ShopDb)]) expect(await db.$queryRaw`SHOW jit`).toEqual([{ jit: 'off' }]) })
