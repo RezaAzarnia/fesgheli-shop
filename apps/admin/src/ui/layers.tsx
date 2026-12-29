@@ -1,4 +1,4 @@
-import { type ReactNode, type Ref, useEffect, useLayoutEffect, useState } from 'react'
+import { type MouseEvent, type ReactNode, type Ref, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLayer } from './dialog'
 import { Btn, Icon, Ib } from './parts'
@@ -6,21 +6,26 @@ import type { IconName } from './paths'
 import { ToastContext } from './toast'
 
 type Box = { title: string; sub?: ReactNode; top?: ReactNode; foot?: ReactNode; close: () => void; children: ReactNode; cls?: string }
-const Frame = ({ kind, ref, title, sub, top, foot, close, children, cls = '' }: Box & { kind: string; ref: Ref<HTMLDivElement> }) => createPortal(<><div className="scrim" onClick={close} />
-  <div ref={ref} className={`${kind} glass ${cls}`} role="dialog" aria-modal="true" aria-label={title}><header><div className="grow"><h2>{title}</h2>{sub && <div className="mu sm">{sub}</div>}</div>{top}<Ib name="بستن" i="x" onClick={close} /></header><div className="body">{children}</div>{foot && <footer>{foot}</footer>}</div></>, document.body)
-export function Drawer(p: Box) { return <Frame {...p} kind="drawer" ref={useLayer(p.close, true)} /> }
+/** Escape, the cross and a click beside the form are easily a slip: once something was typed or chosen they ask first. "انصراف" says what it does. */
+function useSlip(close: () => void, plain = false) {
+  const typed = useRef(false), on = () => { typed.current = true }
+  return { slip: () => { if (plain || !typed.current || confirm('چیزی که این‌جا نوشته‌اید ذخیره نشده است. بسته شود؟')) close() }, marks: { onInput: on, onClick: (e: MouseEvent) => { if ((e.target as Element).closest('[aria-pressed],[role=switch]')) on() } } }
+}
+const Frame = ({ kind, ref, marks, title, sub, top, foot, close, children, cls = '' }: Box & { kind: string; ref: Ref<HTMLDivElement>; marks?: ReturnType<typeof useSlip>['marks'] }) => createPortal(<><div className="scrim" onClick={close} />
+  <div ref={ref} {...marks} className={`${kind} glass ${cls}`} role="dialog" aria-modal="true" aria-label={title}><header><div className="grow"><h2>{title}</h2>{sub && <div className="mu sm">{sub}</div>}</div>{top}<Ib name="بستن" i="x" onClick={close} /></header><div className="body">{children}</div>{foot && <footer>{foot}</footer>}</div></>, document.body)
+export function Drawer(p: Box) { const { slip, marks } = useSlip(p.close); return <Frame {...p} close={slip} marks={marks} kind="drawer" ref={useLayer(slip, true)} /> }
 /** The menu of a phone comes from the side on which it stands on a desk: the right. */
 export function SideDrawer({ close, children, name }: { close: () => void; children: ReactNode; name: string }) {
   const ref = useLayer(close, true)
   return createPortal(<><div className="scrim" onClick={close} /><div ref={ref} className="side side-m glass" role="dialog" aria-modal="true" aria-label={name}>{children}</div></>, document.body)
 }
 
-export type FormProps = Omit<Box, 'foot'> & { save: () => void | Promise<void>; yes?: string; busy?: boolean; danger?: boolean; error?: ReactNode; wide?: boolean; off?: boolean }
+export type FormProps = Omit<Box, 'foot'> & { save: () => void | Promise<void>; yes?: string; busy?: boolean; danger?: boolean; error?: ReactNode; wide?: boolean; off?: boolean; plain?: boolean }
 /** A small form over the page. Enter saves. */
-export function Modal({ save, yes = 'ذخیره', busy, danger, error, off, wide, ...p }: FormProps) {
-  const ref = useLayer(p.close, true)
-  return createPortal(<><div className="scrim" onClick={p.close} />
-    <div ref={ref} className={`modal glass ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={p.title}><form className="mform" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !off) void save() }}><header><div className="grow"><h2>{p.title}</h2>{p.sub && <div className="mu sm">{p.sub}</div>}</div><Ib name="بستن" i="x" onClick={p.close} /></header>
+export function Modal({ save, yes = 'ذخیره', busy, danger, error, off, wide, plain, ...p }: FormProps) {
+  const { slip, marks } = useSlip(p.close, plain), ref = useLayer(slip, true)
+  return createPortal(<><div className="scrim" onClick={slip} />
+    <div ref={ref} {...marks} className={`modal glass ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={p.title}><form className="mform" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy && !off) void save() }}><header><div className="grow"><h2>{p.title}</h2>{p.sub && <div className="mu sm">{p.sub}</div>}</div><Ib name="بستن" i="x" onClick={slip} /></header>
       <div className="body">{p.children}{error && <p className="err" role="alert">{error}</p>}</div><footer><Btn type="submit" k={danger ? 'danger' : 'p'} busy={!!busy} disabled={!!off}>{yes}</Btn><Btn k="t" onClick={p.close}>انصراف</Btn></footer></form></div></>, document.body)
 }
 /** Only something to read, no form. */

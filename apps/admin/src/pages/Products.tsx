@@ -25,9 +25,9 @@ export default function Products() {
   const move = (l: Summary[], to: Status) => work.run(async () => {
     const bad: string[] = []; let good = 0
     // One after the other: each is a decision of its own, and one that is refused does not stop the rest.
-    for (const p of l) try { await api(`/admin/products/${p.id}/status`, { method: 'PUT', body: { status: to, version: p.version } }); good++ } catch (e) { if (!(e instanceof ApiError) || e.status === 401 || e.status === 0) throw e; bad.push(`${p.name}: ${e.code === 'INCOMPLETE' ? `کم دارد: ${e.fields.map((f) => NEEDS[f.field] ?? f.field).join('، ')}` : say(e)}`) }
-    if (good) tell(l.length === 1 ? `محصول ${DONE[to]}` : `${fa(good)} محصول ${DONE[to]}`)
-    if (bad.length) setRefused(bad)
+    const told = () => { if (good) tell(l.length === 1 ? `محصول ${DONE[to]}` : `${fa(good)} محصول ${DONE[to]}`); if (bad.length) setRefused(bad) }
+    for (const p of l) try { await api(`/admin/products/${p.id}/status`, { method: 'PUT', body: { status: to, version: p.version } }); good++ } catch (e) { if (!(e instanceof ApiError) || e.status === 401 || e.status === 0) { told(); throw e } bad.push(`${p.name}: ${e.code === 'INCOMPLETE' ? `کم دارد: ${e.fields.map((f) => NEEDS[f.field] ?? f.field).join('، ')}` : say(e)}`) }
+    told()
   }).then(async () => { setPicked(new Map()); setArchive(null); await list.reload() })
   const chosen = [...picked.values()], publish = can('catalog.publish'), filtered = !!(q || status || cat || gender || brand)
   return <><Head title="محصولات">{can('catalog.import') && <Go to="/excel" i="sheet">اکسل</Go>}{can('catalog.write') && <Go to="/products/new" k="p" i="plus">محصول تازه</Go>}</Head>

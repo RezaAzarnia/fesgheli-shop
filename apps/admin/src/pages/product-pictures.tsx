@@ -7,6 +7,7 @@ import type { Product, ProductMedia } from '../lib/types'
 import { useWork } from '../lib/use'
 import { MenuBtn, Modal } from '../ui/layers'
 import { Btn, Icon, Inp, Sel } from '../ui/parts'
+import { useToast } from '../ui/toast'
 import type { Write } from './product-form'
 import { pictureOf, Trouble } from './shared'
 
@@ -16,11 +17,12 @@ const items = (l: ProductMedia[]) => l.map((m) => ({ mediaId: m.id, colorId: m.c
 let count = 0
 
 export function Pictures({ p, write, ro, waiting }: { p: Product; write: Write; ro: boolean; waiting: (on: boolean) => void }) {
-  const [sent, setSent] = useState<Sent[]>([]), [over, setOver] = useState(false), [open, setOpen] = useState<string | null>(null), work = useWork(), here = useRef(true), input = useRef<HTMLInputElement>(null), under = useRef(0)
+  const [sent, setSent] = useState<Sent[]>([]), [over, setOver] = useState(false), [open, setOpen] = useState<string | null>(null), work = useWork(), tell = useToast(), here = useRef(true), input = useRef<HTMLInputElement>(null), under = useRef(0)
   useEffect(() => { here.current = true; return () => { here.current = false } }, [])
   const put = (change: (l: ProductMedia[]) => ProductMedia[]) => write((now) => api<Product>(`/admin/products/${now.id}/media`, { method: 'PUT', body: { items: items(change(now.media)), version: now.version } }))
   const send = async (files: File[]) => {
     const l = files.slice(0, Math.max(0, MOST - p.media.length - sent.length)).map((file) => ({ file, key: ++count }))
+    if (l.length < files.length) tell(`هر محصول تا ${fa(MOST)} عکس دارد. ${fa(files.length - l.length)} عکس فرستاده نشد.`, true)
     if (!l.length) return
     setSent((s) => [...s, ...l.map(({ file, key }) => ({ key, name: file.name, fault: null }))]); under.current++; waiting(true)
     // One after the other: they keep their order, and a phone line is not split.

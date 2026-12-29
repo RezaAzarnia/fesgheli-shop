@@ -48,8 +48,8 @@ function Work({ p, path, set }: { p: Product; path: string; set: (p: Product) =>
     return next
   }, [path, set])
 
-  const server = formOf(p), [draft, setDraft] = useState(NONE), v: Form = { ...server, ...draft.v }, dirty = open(draft, server).length > 0, clash = clashes(draft, server).length > 0, [busyPics, setBusyPics] = useState(false)
-  useUnsaved(dirty || busyPics)
+  const server = formOf(p), [draft, setDraft] = useState(NONE), v: Form = { ...server, ...draft.v }, dirty = open(draft, server).length > 0, clash = clashes(draft, server).length > 0, [busyPics, setBusyPics] = useState(false), [priced, setPriced] = useState(false), [planned, setPlanned] = useState(false)
+  useUnsaved(dirty || busyPics || priced || planned)
   const edit = (x: Partial<Form>) => setDraft((d) => edited(d, server, x))
   const send = (x: Partial<Form>) => write((now) => api<Product>(path, { method: 'PUT', body: bodyOf({ ...formOf(now), ...x }, now.version) }))
   const saveDetails = async () => {
@@ -90,13 +90,13 @@ function Work({ p, path, set }: { p: Product; path: string; set: (p: Product) =>
           <Inp label="عنوان در گوگل" maxLength={120} placeholder={v.name} {...f('seoTitle')} /><Area label="توضیح در گوگل" rows={2} maxLength={300} {...f('seoDescription')} /><Inp label="کلمه‌های دیگر برای جست‌وجو" maxLength={300} hint="نام‌های دیگری که مشتری ممکن است بنویسد. در صفحه دیده نمی‌شود." {...f('searchExtra')} /></div></details>
         <Trouble work={work} />{!ro && <footer><Btn k={dirty ? 'p' : ''} busy={work.busy} disabled={!dirty || clash || bad} onClick={() => void work.run(saveDetails, 'معرفی محصول ذخیره شد')}>ذخیره‌ی معرفی</Btn>{dirty && !clash && <><Btn k="t" onClick={() => { setDraft(NONE); work.clear() }}>برگرداندن</Btn><span className="mu sm">ذخیره نشده</span></>}</footer>}</fieldset>
       <Pictures p={p} write={write} ro={ro} waiting={setBusyPics} />
-      <Variants p={p} write={write} ro={ro} form={v} patch={patch} />
-      <Prices p={p} write={write} ro={p.status === 'ARCHIVED'} />
+      <Variants p={p} write={write} ro={ro} form={v} patch={patch} waiting={setPlanned} />
+      <Prices p={p} write={write} ro={p.status === 'ARCHIVED'} waiting={setPriced} />
       <StockPart key={`stock${p.variants.length}-${p.variants.filter((x) => x.isActive).length}`} p={p} />
     </div>
       <aside className="fside glass"><div id="fneed"><Ring x={done / needs.length} size={132} w={12} color={full ? '#0a9a8c' : '#b2583f'} track={full ? '#d5f0eb' : '#f6ddd4'} name={`${fa(done)} از ${fa(needs.length)} مورد کامل است`}><b>{fa(done)}<small>از {fa(needs.length)}</small></b></Ring><p className="rt">{p.status === 'PUBLISHED' ? 'در فروشگاه دیده می‌شود' : full ? 'آماده‌ی انتشار است' : 'برای انتشار این‌ها مانده'}</p>
         <ul className="need">{needs.map((k) => { const ok = !p.missing.includes(k); return <li key={k} className={ok ? 'done' : ''}><button type="button" onClick={() => jump(WHERE[k]!)}>{ok ? <Icon n="check" s={15} /> : <i />}{NEEDS[k]}</button></li> })}</ul></div>
-        <div className="col">{can('catalog.publish') && <>{p.status === 'DRAFT' && <Btn k="p" busy={state.busy} disabled={clash || (dirty && bad)} onClick={() => void move('PUBLISHED')}>{dirty ? 'ذخیره و انتشار' : 'انتشار'}</Btn>}{p.status !== 'DRAFT' && <Btn busy={state.busy} onClick={() => void move('DRAFT')}>{p.status === 'PUBLISHED' ? 'توقف انتشار' : 'برگشت به پیش‌نویس'}</Btn>}{p.status !== 'ARCHIVED' && <Btn k="t danger" disabled={state.busy} onClick={() => setArchive(true)}>بایگانی</Btn>}</>}{!archive && <Trouble work={state} />}</div></aside></div>
+        <div className="col">{can('catalog.publish') && <>{priced && <button type="button" className="note w" onClick={() => jump('s4')}><Icon n="warn" /><span>قیمت تازه ذخیره نشده است. {p.status === 'DRAFT' ? 'پیش از انتشار ذخیره‌اش کنید.' : 'فروشگاه هنوز قیمت قبلی را نشان می‌دهد.'}</span></button>}{p.status === 'DRAFT' && <Btn k="p" busy={state.busy} disabled={clash || priced || (dirty && bad)} onClick={() => void move('PUBLISHED')}>{dirty ? 'ذخیره و انتشار' : 'انتشار'}</Btn>}{p.status !== 'DRAFT' && <Btn busy={state.busy} onClick={() => void move('DRAFT')}>{p.status === 'PUBLISHED' ? 'توقف انتشار' : 'برگشت به پیش‌نویس'}</Btn>}{p.status !== 'ARCHIVED' && <Btn k="t danger" disabled={state.busy} onClick={() => setArchive(true)}>بایگانی</Btn>}</>}{!archive && <Trouble work={state} />}</div></aside></div>
     {missing && <Info title="هنوز آماده‌ی انتشار نیست" close={() => setMissing(null)}><p>این‌ها را کامل کنید. تا آن وقت محصول پیش‌نویس می‌ماند.</p><ul className="need">{missing.map((k) => <li key={k}><button type="button" onClick={() => { setMissing(null); setTimeout(() => jump(WHERE[k] ?? 's1')) }}><i />{NEEDS[k] ?? k}</button></li>)}</ul></Info>}
-    {archive && <Modal title="بایگانی محصول" yes="بایگانی کن" danger busy={state.busy} error={state.text} close={() => setArchive(false)} save={() => void move('ARCHIVED')}><p>محصول از فروشگاه برداشته می‌شود، ولی سابقه‌اش می‌ماند و هر وقت خواستید برمی‌گردد.</p>{dirty && <Note k="w" i="warn">تغییرهای ذخیره‌نشده‌ی معرفی ذخیره نمی‌شود.</Note>}</Modal>}</>
+    {archive && <Modal title="بایگانی محصول" yes="بایگانی کن" danger busy={state.busy} error={state.text} close={() => setArchive(false)} save={() => void move('ARCHIVED')}><p>محصول از فروشگاه برداشته می‌شود، ولی سابقه‌اش می‌ماند و هر وقت خواستید برمی‌گردد.</p>{(dirty || priced) && <Note k="w" i="warn">تغییرهای ذخیره‌نشده‌ی این صفحه ذخیره نمی‌شود.</Note>}</Modal>}</>
 }

@@ -10,13 +10,14 @@ const CODES: Record<string, string> = {
   TOO_MANY_ROWS: 'فایل بیش از اندازه ردیف دارد. یک دسته را انتخاب کنید.',
   STOCK_MOVED: 'موجودی در همین فاصله عوض شده است. عدد تازه را ببینید و دوباره ثبت کنید.', ALREADY_COUNTED: 'موجودی اولیه قبلاً ثبت شده است.', NOT_ENOUGH_STOCK: 'موجودی نمی‌تواند کمتر از صفر یا کمتر از تعداد رزروشده شود.', KEY_REUSED: 'این درخواست قبلاً با محتوای دیگری فرستاده شده است. دوباره شروع کنید.',
   VALIDATION_FAILED: 'بعضی خانه‌ها درست پر نشده است.', RATE_LIMITED: 'درخواست‌ها زیاد شد. کمی بعد دوباره بزنید.', BUSY: 'سرور مشغول فایل دیگری است. چند لحظه بعد دوباره بزنید.', MEDIA_UNAVAILABLE: 'جای نگهداری عکس روی سرور تنظیم نشده است.',
-  REQUEST_TIMEOUT: 'کار بیش از اندازه طول کشید. دوباره بزنید.', UNAVAILABLE: 'سرویس موقتاً در دسترس نیست.', PAYLOAD_TOO_LARGE: 'فایل بزرگ‌تر از اندازه‌ی مجاز است.', UNSUPPORTED_MEDIA_TYPE: 'نوع فایل پذیرفته نمی‌شود.',
+  REQUEST_TIMEOUT: 'کار بیش از اندازه طول کشید. دوباره بزنید.', UNAVAILABLE: 'سرویس موقتاً در دسترس نیست.', EMAIL_IN_USE: 'این ایمیل از قبل حساب دارد.', NOT_YOURSELF: 'این کار را روی حساب خودتان نمی‌توانید بکنید؛ مالک دیگری باید انجامش بدهد.', BAD_REQUEST: 'سرور این درخواست را نتوانست بخواند. صفحه را دوباره باز کنید.', BODY_TOO_LARGE: 'فایل بزرگ‌تر از اندازه‌ی مجاز است.', UNSUPPORTED_MEDIA_TYPE: 'نوع فایل پذیرفته نمی‌شود.',
 }
 const FIELDS: Record<string, string> = {
   MISSING: 'این خانه لازم است.', DUPLICATE: 'قبلاً به کار رفته است.', UNKNOWN: 'پیدا نشد.', HIDDEN: 'پنهان شده است و برای تازه‌ها انتخاب نمی‌شود.', MATCHES: 'شکل نوشته درست نیست.', MAX_LENGTH: 'بیش از اندازه بلند است.', IS_LENGTH: 'طولش درست نیست.', IS_EMAIL: 'ایمیل درست نیست.', MIN: 'عدد کوچک‌تر از حد مجاز است.', MAX: 'عدد بزرگ‌تر از حد مجاز است.',
   NOT_HIGHER: 'قیمت پیش از تخفیف باید از قیمت فروش بیشتر باشد.', WHOLE_TOMAN: 'قیمت باید به تومانِ کامل باشد.', TOO_SHORT: 'گذرواژه دست‌کم ۱۲ نویسه می‌خواهد.', TOO_COMMON: 'این گذرواژه را زیاد به کار می‌برند. چیز دیگری انتخاب کنید.', TOO_LONG: 'بیش از اندازه بلند است.', TOO_PERSONAL: 'گذرواژه نباید نام یا ایمیل شما را داشته باشد.', FIXED: 'دیگر عوض نمی‌شود.', RANGE: 'بیرون از بازه‌ی مجاز است.', OTHER_BRAND: 'برای برند دیگری است.', UNKNOWN_FIELD: 'این خانه پذیرفته نمی‌شود.', WRONG: 'درست نیست.', EMPTY: 'خالی است.', OWNER_ONLY: 'فقط برای مالک است.',
 }
-export const say = (e: ApiError) => CODES[e.code] ?? (e.status >= 500 ? 'خطایی در سرور رخ داد.' : 'این کار انجام نشد.')
+/** The id finds the request in the log of the server, for a fault that nobody at the desk can explain. */
+export const say = (e: ApiError) => CODES[e.code] ?? `${e.status >= 500 ? 'خطایی در سرور رخ داد.' : 'این کار انجام نشد.'}${e.requestId ? ` شناسه‌ی پیگیری: ${e.requestId}` : ''}`
 /** The first fault of each field, by the name the server uses. */
 export const faults = (e: ApiError): Record<string, string> => Object.fromEntries([...e.fields].reverse().map((f) => [f.field, FIELDS[f.code] ?? 'درست نیست.']))
 export const NEEDS: Record<string, string> = { primaryCategoryId: 'دسته‌ی اصلی', media: 'دست‌کم یک عکس آماده', variants: 'رنگ، سایز و قیمت', sizeChecked: 'تأیید سایز' }

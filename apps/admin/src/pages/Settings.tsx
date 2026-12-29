@@ -14,11 +14,12 @@ const formOf = (t: ShopTexts): Form => ({ ...(Object.fromEntries(LINES.map((k) =
 
 export default function Settings() {
   useTitle('تنظیمات فروشگاه')
-  const page = useApi<ShopTexts>('/admin/shop-texts'), work = useWork(), [draft, setDraft] = useState<Form | null>(null), t = page.data, dirty = !!t && !!draft && JSON.stringify(draft) !== JSON.stringify(formOf(t))
+  const page = useApi<ShopTexts>('/admin/shop-texts'), work = useWork(), [draft, setDraft] = useState<{ v: Form; version: number } | null>(null), t = page.data, dirty = !!t && !!draft && JSON.stringify(draft.v) !== JSON.stringify(formOf(t))
   useUnsaved(dirty)
   if (!t) return page.error ? <Failed error={page.error} retry={() => void page.reload()} /> : <Loading />
-  const v = draft ?? formOf(t), edit = (x: Partial<Form>) => setDraft({ ...v, ...x }), f = (k: (typeof LINES)[number]) => ({ value: v[k], set: (x: string) => edit({ [k]: x }), error: work.faults[k] })
-  const save = () => work.run(async () => { page.set(await api<ShopTexts>('/admin/shop-texts', { method: 'PUT', body: { ...Object.fromEntries(LINES.map((k) => [k, v[k].trim() || null])), benefits: v.benefits, services: v.services, version: t.version } })); setDraft(null) }, 'ذخیره شد و در فروشگاه دیده می‌شود')
+  // The draft belongs to the version it was begun on, also when the page is read again meanwhile: somebody else's change is then a conflict, not lost.
+  const v = draft?.v ?? formOf(t), edit = (x: Partial<Form>) => setDraft({ v: { ...v, ...x }, version: draft?.version ?? t.version }), f = (k: (typeof LINES)[number]) => ({ value: v[k], set: (x: string) => edit({ [k]: x }), error: work.faults[k] })
+  const save = () => work.run(async () => { page.set(await api<ShopTexts>('/admin/shop-texts', { method: 'PUT', body: { ...Object.fromEntries(LINES.map((k) => [k, v[k].trim() || null])), benefits: v.benefits, services: v.services, version: draft!.version } })); setDraft(null) }, 'ذخیره شد و در فروشگاه دیده می‌شود')
   const half = [...v.benefits, ...v.services].some((p) => !p.title.trim() || !p.text.trim()), clash = work.error?.code === 'VERSION_CONFLICT'
   return <><Head title="تنظیمات فروشگاه" text="هر خانه‌ای که خالی بماند، در فروشگاه نشان داده نمی‌شود. فقط چیزی را بنویسید که واقعاً انجام می‌دهید." />
     <form className="setform" noValidate onSubmit={(e) => { e.preventDefault(); if (dirty && !half) void save() }}>

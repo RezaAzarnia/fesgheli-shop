@@ -10,8 +10,13 @@ export class ApiError extends Error {
 }
 
 let csrf = ''
-/** What the frame of the program does when the server says "sign in" or "confirm with a code". The code dialog answers true when the code was accepted. */
-export const events = { signedOut: () => {}, confirm: async (): Promise<boolean> => false }
+/**
+ * What the frame of the program does when the server wants something first. Each answers true when the same request may be sent again:
+ * the same person has signed in again, the code was accepted, the mark of the session is renewed.
+ */
+export const events = { signedOut: async (): Promise<boolean> => false, confirm: async (): Promise<boolean> => false, renew: async (): Promise<boolean> => false }
+/** No answer, or a fault of the server: nobody can say whether it was done. */
+export const unclear = (e: unknown) => e instanceof ApiError && (e.status === 0 || e.status >= 500)
 export const setCsrf = (t: string) => { csrf = t }
 
 type Options = { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: unknown; file?: Blob; key?: string; signal?: AbortSignal; quiet?: boolean; timeout?: number }
@@ -39,16 +44,15 @@ async function problem(res: Response): Promise<ApiError> {
 }
 
 async function ask(path: string, o: Options): Promise<Response> {
-  let res = await send(path, o)
-  if (res.ok) return res
-  let err = await problem(res)
-  if (err.code === 'REAUTH_REQUIRED' && !o.quiet && (await events.confirm())) {
-    res = await send(path, o)
+  // These three are refused before anything is done, so sending the request again is safe. Each only once.
+  const first: Record<string, (() => Promise<boolean>) | undefined> = o.quiet ? {} : { UNAUTHENTICATED: events.signedOut, CSRF_REFUSED: events.renew, REAUTH_REQUIRED: events.confirm }
+  for (;;) {
+    const res = await send(path, o)
     if (res.ok) return res
-    err = await problem(res)
+    const err = await problem(res), must = first[err.code]
+    first[err.code] = undefined
+    if (!must || !(await must())) throw err
   }
-  if (err.status === 401 && !o.quiet) events.signedOut()
-  throw err
 }
 
 export async function api<T>(path: string, o: Options = {}): Promise<T> {

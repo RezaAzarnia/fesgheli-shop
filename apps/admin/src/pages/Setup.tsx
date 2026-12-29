@@ -12,6 +12,8 @@ type InfoDto = { email: string; fullName: string; secret: string; otpauthUri: st
 /** Taken out of the address before anything else: it must not stay in the history or be copied with the address. */
 const token = location.pathname === '/setup' ? location.hash.slice(1) : ''
 if (token) history.replaceState(null, '', '/setup')
+// Another link pasted over this one changes only the part behind the #, and the browser would load nothing.
+addEventListener('hashchange', () => { if (location.pathname === '/setup' && location.hash) location.reload() })
 
 const ask = () => api<InfoDto>('/admin/auth/setup/info', { method: 'POST', body: { token }, quiet: true })
 /** The first request only gives this browser its mark; the second is the answered one. Once per page: two at a time would fetch two marks. */

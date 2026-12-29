@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { code, fa, irrToToman, momentOf, tomanToIrr, whole } from '../lib/format'
 import { useSession } from '../lib/session'
@@ -17,12 +17,16 @@ const read = (t: string): { irr: string | null; bad: boolean } => t.trim() ? { i
 const lower = (price: string | null, former: string | null) => !!price && !!former && BigInt(former) <= BigInt(price)
 const NOT_HIGHER = 'قیمت پیش از تخفیف باید از قیمت فروش بیشتر باشد.', DIGITS = 'قیمت را فقط با عدد و به تومان بنویسید.'
 
-export function Variants({ p, write, ro, form, patch }: { p: Product; write: Write; ro: boolean; form: Form; patch: (x: Partial<Form>) => Promise<void> }) {
+/** Tells the page that something typed here is not saved yet. */
+function useWaiting(on: boolean, tell: (on: boolean) => void) { useEffect(() => { tell(on); return () => tell(false) }, [on, tell]) }
+
+export function Variants({ p, write, ro, form, patch, waiting }: { p: Product; write: Write; ro: boolean; form: Form; patch: (x: Partial<Form>) => Promise<void>; waiting: (on: boolean) => void }) {
   const { can } = useSession(), tell = useToast(), work = useWork(), small = useWork(), systems = useApi<SizeSystem[]>('/admin/size-systems'), colors = useApi<Color[]>('/admin/colors'), guides = useApi<Guide[]>('/admin/size-guides'), vs = p.variants
   const mineC = [...new Set(vs.map((v) => v.colorId))], mineS = [...new Set(vs.map((v) => v.sizeId))], [moreC, setMoreC] = useState<string[] | null>(null), [moreS, setMoreS] = useState<string[] | null>(null), pickC = moreC ?? mineC, pickS = moreS ?? mineS
   const [price, setPrice] = useState<string | null>(null), [former, setFormer] = useState<string | null>(null), same = common(vs.map((v) => v.priceIrr)), sameF = common(vs.map((v) => v.compareAtIrr)), pr = read(price ?? money(same)), fo = read(former ?? money(sameF))
   const [cell, setCell] = useState<string | null>(null), [change, setChange] = useState(false), system = systems.data?.find((s) => s.id === p.sizeSystemId), fresh = pickC.flatMap((c) => pickS.filter((s) => !vs.some((v) => v.colorId === c && v.sizeId === s))).length
   const wrong = pr.bad || fo.bad ? DIGITS : lower(pr.irr, fo.irr) ? NOT_HIGHER : null, make = !ro && can('prices.write'), open = vs.find((v) => v.id === cell)
+  useWaiting(make && fresh > 0 && (moreC !== null || moreS !== null || price !== null || former !== null), waiting)
   const create = () => work.run(async () => { await write(async () => { await api(`/admin/products/${p.id}/variants`, { method: 'POST', body: { colorIds: pickC, sizeIds: pickS, priceIrr: pr.irr, compareAtIrr: fo.irr } }) }); setMoreC(null); setMoreS(null); setPrice(null); setFormer(null); tell(`${fa(fresh)} تنوع ساخته شد`) })
   // The order of the lists of the shop, not that of making
   const cl = (colors.data ?? []).filter((c) => mineC.includes(c.id)), sl = (system?.sizes ?? []).filter((s) => mineS.includes(s.id)), pick = offered(colors.data, (x) => pickC.includes(x))
@@ -40,7 +44,9 @@ export function Variants({ p, write, ro, form, patch }: { p: Product; write: Wri
 
 function One({ v, p, write, ro, close, hex }: { v: Variant; p: Product; write: Write; ro: boolean; close: () => void; hex: string | undefined }) {
   const { can } = useSession(), work = useWork(), hist = useApi<PriceChange[]>(`/admin/variants/${v.id}/price-history`), costs = v.costIrr !== undefined, prices = can('prices.write') && p.status !== 'ARCHIVED', buys = costs && can('costs.write') && p.status !== 'ARCHIVED'
-  const [sku, setSku] = useState(v.sku), [bar, setBar] = useState(v.barcode ?? ''), [w, setW] = useState(v.weightG ? fa(v.weightG) : ''), [on, setOn] = useState(v.isActive), [price, setPrice] = useState(money(v.priceIrr)), [former, setFormer] = useState(money(v.compareAtIrr)), [cost, setCost] = useState(money(v.costIrr))
+  // Only what is touched here is kept here. Everything else follows the server, so a price that a colleague has changed meanwhile is never sent back as it was.
+  const [t, setT] = useState<{ sku?: string; bar?: string; w?: string; on?: boolean; price?: string; former?: string; cost?: string }>({}), put = (k: 'sku' | 'bar' | 'w' | 'price' | 'former' | 'cost') => (x: string) => setT((o) => ({ ...o, [k]: x }))
+  const sku = t.sku ?? v.sku, bar = t.bar ?? v.barcode ?? '', w = t.w ?? (v.weightG ? fa(v.weightG) : ''), on = t.on ?? v.isActive, price = t.price ?? money(v.priceIrr), former = t.former ?? money(v.compareAtIrr), cost = t.cost ?? money(v.costIrr)
   // An untouched field stays exactly as it is, also one with odd rials in it.
   const pr = price === money(v.priceIrr) ? { irr: v.priceIrr, bad: false } : read(price), fo = former === money(v.compareAtIrr) ? { irr: v.compareAtIrr, bad: false } : read(former), co = cost === money(v.costIrr) ? { irr: v.costIrr ?? null, bad: false } : read(cost)
   const weight = w.trim() ? whole(w) : null, base = code(sku).toUpperCase() !== v.sku || (code(bar).toUpperCase() || null) !== v.barcode || weight !== v.weightG || on !== v.isActive, newPrice = pr.irr !== v.priceIrr || fo.irr !== v.compareAtIrr, newCost = costs && co.irr !== v.costIrr
@@ -56,8 +62,8 @@ function One({ v, p, write, ro, close, hex }: { v: Variant; p: Product; write: W
     if (ok) close()
   }
   return <Drawer title={`${v.colorName}، ${v.sizeLabel}`} sub={p.name} close={close} foot={<><Btn k="p" busy={work.busy} disabled={!!wrong || !(base || newPrice || newCost)} onClick={() => void save()}>ذخیره</Btn><Btn k="t" onClick={close}>انصراف</Btn>{wrong && <span className="mu sm">{wrong}</span>}</>}>
-    <section className="card col"><div className="row">{hex && <Swatch hex={hex} s={22} />}<Tog on={on} disabled={ro} set={setOn}>این تنوع فروخته می‌شود</Tog></div><div className="g2"><Inp label="SKU" dir="ltr" maxLength={40} disabled={ro} value={sku} set={setSku} error={work.faults['sku']} /><Inp label="بارکد" dir="ltr" maxLength={32} disabled={ro} value={bar} set={setBar} error={work.faults['barcode']} hint={v.barcodeSuspicious && bar === v.barcode ? 'رقم آخر این بارکد با بقیه نمی‌خواند. دوباره نگاه کنید.' : undefined} /></div><Inp label="وزن (گرم)" inputMode="numeric" maxLength={6} disabled={ro} value={w} set={setW} error={work.faults['weightG']} /></section>
-    <section className="card col"><h3>قیمت (تومان)</h3><div className="g2"><Inp label="قیمت فروش" inputMode="numeric" disabled={!prices} value={price} set={setPrice} /><Inp label="پیش از تخفیف" inputMode="numeric" disabled={!prices} value={former} set={setFormer} /></div>{costs && <Inp secret label={<>{LOCK} قیمت خرید</>} inputMode="numeric" disabled={!buys} value={cost} set={setCost} placeholder="ثبت نشده" />}<Trouble work={work} /></section>
+    <section className="card col"><div className="row">{hex && <Swatch hex={hex} s={22} />}<Tog on={on} disabled={ro} set={(x) => setT((o) => ({ ...o, on: x }))}>این تنوع فروخته می‌شود</Tog></div><div className="g2"><Inp label="SKU" dir="ltr" maxLength={40} disabled={ro} value={sku} set={put('sku')} error={work.faults['sku']} /><Inp label="بارکد" dir="ltr" maxLength={32} disabled={ro} value={bar} set={put('bar')} error={work.faults['barcode']} hint={v.barcodeSuspicious && bar === v.barcode ? 'رقم آخر این بارکد با بقیه نمی‌خواند. دوباره نگاه کنید.' : undefined} /></div><Inp label="وزن (گرم)" inputMode="numeric" maxLength={6} disabled={ro} value={w} set={put('w')} error={work.faults['weightG']} /></section>
+    <section className="card col"><h3>قیمت (تومان)</h3><div className="g2"><Inp label="قیمت فروش" inputMode="numeric" disabled={!prices} value={price} set={put('price')} /><Inp label="پیش از تخفیف" inputMode="numeric" disabled={!prices} value={former} set={put('former')} /></div>{costs && <Inp secret label={<>{LOCK} قیمت خرید</>} inputMode="numeric" disabled={!buys} value={cost} set={put('cost')} placeholder="ثبت نشده" />}<Trouble work={work} /></section>
     <section className="card"><h3>سابقه‌ی قیمت</h3>{hist.error ? <p className="mu">سابقه گرفته نشد.</p> : !hist.data ? <Loading /> : hist.data.length ? <ul className="mini">{hist.data.map((h, i) => <li key={i} className="row wrap"><Money irr={h.priceIrr} />{h.compareAtIrr && <s className="mu">{irrToToman(h.compareAtIrr)}</s>}{h.costIrr && <span className="mu sm">خرید {irrToToman(h.costIrr)}</span>}<span className="mu sm end">{h.staffName ?? 'سیستم'}، {momentOf(h.at)}</span></li>)}</ul> : <p className="mu">هنوز تغییری ثبت نشده است.</p>}</section></Drawer>
 }
 
@@ -68,9 +74,10 @@ function Change({ p, list, write, close }: { p: Product; list: SizeSystem[]; wri
 }
 
 /** One price for all. What is not touched stays as each has it. */
-export function Prices({ p, write, ro }: { p: Product; write: Write; ro: boolean }) {
+export function Prices({ p, write, ro, waiting }: { p: Product; write: Write; ro: boolean; waiting: (on: boolean) => void }) {
   const { can } = useSession(), vs = p.variants, costs = vs.some((v) => v.costIrr !== undefined), prices = can('prices.write') && !ro, buys = costs && can('costs.write') && !ro, work = useWork()
   const price0 = common(vs.map((v) => v.priceIrr)), former0 = common(vs.map((v) => v.compareAtIrr)), cost0 = common(vs.map((v) => v.costIrr)), [price, setPrice] = useState<string | null>(null), [former, setFormer] = useState<string | null>(null), [cost, setCost] = useState<string | null>(null)
+  useWaiting(price !== null || former !== null || cost !== null, waiting)
   if (!vs.length) return null
   const pr = price === null ? null : read(price), fo = former === null ? null : read(former), co = cost === null ? null : read(cost), next = vs.map((v) => ({ v, priceIrr: pr ? pr.irr : v.priceIrr, compareAtIrr: fo ? fo.irr : v.compareAtIrr }))
   const wrong = pr?.bad || fo?.bad || co?.bad ? DIGITS : pr && !pr.irr ? 'قیمت فروش خالی است.' : (pr || fo) && next.some((x) => lower(x.priceIrr, x.compareAtIrr)) ? NOT_HIGHER : null, now = pr ? pr.irr : price0, buy = co ? co.irr : cost0

@@ -1,9 +1,12 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router'
+import { ApiError } from '../lib/api'
 import { fa } from '../lib/format'
+import { say } from '../lib/messages'
 import { ROLE_NAMES, useSession } from '../lib/session'
 import { MenuBtn, Pop, SideDrawer } from '../ui/layers'
 import { Ib, Icon, Loading } from '../ui/parts'
+import { useToast } from '../ui/toast'
 import { Command } from './Command'
 import { Logo } from './Logo'
 import { allowed, hereOf, type Section } from './nav'
@@ -29,7 +32,7 @@ function Menu({ list, folded, go }: { list: Section[]; folded: boolean; go?: () 
 }
 
 export default function Shell() {
-  const { me, can, signOut } = useSession(), go = useNavigate(), at = useLocation(), list = allowed(can), [folded, setFolded] = useState(remembered), [phone, setPhone] = useState(false), [find, setFind] = useState(false), view = useRef<HTMLElement>(null), first = useRef(true)
+  const { me, can, signOut } = useSession(), tell = useToast(), go = useNavigate(), at = useLocation(), list = allowed(can), [folded, setFolded] = useState(remembered), [phone, setPhone] = useState(false), [find, setFind] = useState(false), view = useRef<HTMLElement>(null), first = useRef(true)
   const fold = () => { setFolded(!folded); try { localStorage.setItem(FOLD, folded ? 'open' : 'folded') } catch { /* a private window: only this visit */ } }
   useEffect(() => { if (first.current) { first.current = false; return } scrollTo(0, 0); view.current?.focus({ preventScroll: true }) }, [at.pathname])
   useEffect(() => {
@@ -37,7 +40,7 @@ export default function Shell() {
     addEventListener('keydown', key); return () => removeEventListener('keydown', key)
   }, [])
   const quick = [can('catalog.write') && { t: 'محصول تازه', i: 'shirt' as const, go: () => go('/products/new') }, can('inventory.adjust') && { t: 'اصلاح موجودی', i: 'swap' as const, go: () => go('/stock') }, can('catalog.import') && { t: 'ورود اکسل', i: 'upload' as const, go: () => go('/excel') }]
-  const account = [{ t: 'حساب من', i: 'user' as const, go: () => go('/account') }, { t: 'خروج', i: 'out' as const, go: () => void signOut() }]
+  const account = [{ t: 'حساب من', i: 'user' as const, go: () => go('/account') }, { t: 'خروج', i: 'out' as const, go: () => void signOut().catch((e: unknown) => { if (!(e instanceof ApiError)) throw e; tell(`هنوز از پنل بیرون نرفته‌اید. ${say(e)}`, true) }) }]
   return <div className={`app ${folded ? 'folded' : ''}`}><a className="skip" href="#view" onClick={(e) => { e.preventDefault(); view.current?.focus() }}>رفتن به محتوای صفحه</a>
     <div className="light" aria-hidden="true"><i /><i /><i /></div>
     <aside className="side glass"><div className="shead"><Link to="/" aria-label="فسقلی، داشبورد"><Logo /></Link><Ib className="foldb" name={folded ? 'باز کردن منو' : 'جمع کردن منو'} i="fold" aria-expanded={!folded} onClick={fold} /></div><Menu list={list} folded={folded} /></aside>
