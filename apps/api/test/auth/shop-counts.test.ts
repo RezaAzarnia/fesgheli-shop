@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { connect, createServer, type Server, type Socket } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { renewSearch } from '../../src/search/search-text.js'
 import { AGES } from '../../src/shop/filters.js'
 import { countFacets } from '../../src/shop/facets.js'
 import { ShopDb } from '../../src/shop/shop-db.js'
@@ -10,9 +11,9 @@ import { type Client, World } from '../helpers/auth.js'
 
 // ADR 0014: the counts of the filters come from the memory of each API process. Other files write goods at the same time, so every count here is of a brand of its own.
 const uid = () => randomBytes(4).toString('hex'), brandSlug = `k-${uid()}`, wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
-type Inside = { now: Snapshot | undefined; coming: unknown; notBefore: number }
+type Inside = { now: Snapshot | undefined; coming: unknown; notBefore: number; failures: number }
 const snap = (x: World) => x.app.get(CatalogueSnapshot) as unknown as Inside
-const older = (x: World, ms: number) => { snap(x).now!.at -= ms }, forget = (x: World) => Object.assign(snap(x), { now: undefined, notBefore: -Infinity })
+const older = (x: World, ms: number) => { snap(x).now!.at -= ms }, forget = (x: World) => Object.assign(snap(x), { now: undefined, notBefore: -Infinity, failures: 0 })
 /** The questions that fill the memory. */
 const watch = (x: World) => { const db = x.app.get(ShopDb), real = db.$queryRaw.bind(db) as (...a: unknown[]) => Promise<unknown>, seen = { fills: 0, all: 0 }; const spy = vi.spyOn(db, '$queryRaw'); const as = (fill: () => Promise<unknown>) => spy.mockImplementation((async (...a: unknown[]) => { seen.all++; const text = Array.isArray(a[0]) ? a[0].join('') : ''; if (!text.includes('json_build_object')) return real(...a); seen.fills++; await fill(); return real(...a) }) as never); as(async () => undefined); return { seen, as, end: () => spy.mockRestore() } }
 
@@ -22,7 +23,7 @@ const goods = (status = 'PUBLISHED', onHand = 5) => w.db.$transaction(async (tx)
   const { id } = await tx.product.create({ data: { slug: `k-${uid()}`, name: 'کالا', brandId: brand, sizeSystemId: system, sizeChecked: true }, select: { id: true } }); await tx.productCategory.create({ data: { productId: id, categoryId: category } })
   const m = await tx.mediaAsset.create({ data: { status: 'READY', mime: 'image/webp', bytes: 1, width: 8, height: 8, widths: [320] } }); await tx.productMedia.create({ data: { productId: id, mediaId: m.id, sortOrder: 0 } })
   const v = await tx.productVariant.create({ data: { productId: id, colorId: color, sizeId: size, sizeSystemId: system, sku: `K-${uid()}`.toUpperCase(), priceIrr: 1000n } }); if (onHand) await tx.$executeRaw`INSERT INTO inventory_movements (variant_id, delta, reason, operation_id) VALUES (${v.id}::uuid, ${onHand}, 'INITIAL', ${randomUUID()}::uuid)`
-  await tx.product.update({ where: { id }, data: { primaryCategoryId: category, status, ...(status === 'PUBLISHED' && { publishedAt: new Date() }) } }); return { id, variant: v.id }
+  await tx.product.update({ where: { id }, data: { primaryCategoryId: category, status, ...(status === 'PUBLISHED' && { publishedAt: new Date() }) } }); await renewSearch(tx, id); return { id, variant: v.id }
 })
 const ask = async (x: World = w, q = '') => { const r = await x.shop().get(`/products?brand=${brandSlug}&facets=true${q}`); expect(r.status, r.text).toBe(200); return r.body as { total: number; facets: FacetsDto | null } }
 /** How many goods the list has, and how many the filter of this brand promises. */
@@ -47,6 +48,11 @@ describe('filling the memory', () => {
   })
   it('older than 30 seconds it is not used, however long the new one takes', async () => {
     await ask(); older(w, MAX_AGE_MS); await goods(); const s = watch(w); s.as(() => wait(300)); expect(await both()).toEqual([3, 3]); expect(s.seen.fills).toBe(1); s.end()
+  })
+  it('a slow search beside it does not make it older than 30 seconds: it is taken last', async () => {
+    forget(w); await ask(); older(w, MAX_AGE_MS - 300); await goods(); const db = w.app.get(ShopDb), real = db.$queryRaw.bind(db) as (...a: unknown[]) => Promise<unknown>
+    vi.spyOn(db, '$queryRaw').mockImplementation((async (...a: unknown[]) => { if (Array.isArray(a[0]) && a[0].join('').includes('array_agg(p.number)')) await wait(500); return real(...a) }) as never)
+    const r = await ask(w, `&q=${encodeURIComponent('کالا')}`); expect([r.total, r.facets!.brands.find((b) => b.slug === brandSlug)?.count]).toEqual([4, 4])
   })
   it('its age counts from before the question: a slow answer is not young', async () => { forget(w); const s = watch(w); s.as(() => wait(400)); const before = performance.now(); await ask(); expect(snap(w).now!.at - before).toBeLessThan(300); s.end() })
 })
@@ -73,7 +79,9 @@ describe('trouble', () => {
     forget(w); const [total] = await both(), s = watch(w); s.as(() => Promise.reject(new Error('canceling statement due to statement timeout'))); older(w, MAX_AGE_MS / 2 + 1_000)
     for (let i = 0; i < 10; i++) expect(await both()).toEqual([total, total]); expect(s.seen.fills).toBe(1); older(w, MAX_AGE_MS)
     expect(await Promise.all(Array.from({ length: 50 }, () => both()))).toEqual(Array(50).fill([total, null])); expect(s.seen.fills).toBe(1)
-    snap(w).notBefore = 0; await both(); expect(s.seen.fills).toBe(2); s.as(async () => undefined); snap(w).notBefore = 0; expect(await both()).toEqual([total, total]); s.end()
+    const kept = await w.shop().get(`/products?brand=${brandSlug}&facets=true`); expect([kept.body.facets, kept.headers['cache-control']]).toEqual([null, 'no-store']); expect((await w.shop().get('/products')).headers['cache-control']).toBe('public, max-age=60')
+    snap(w).notBefore = 0; await both(); expect(s.seen.fills).toBe(2); expect(snap(w).notBefore - performance.now()).toBeGreaterThan(5_000) // twice as long as after the first
+    s.as(async () => undefined); snap(w).notBefore = 0; expect(await both()).toEqual([total, total]); s.end()
   })
   it('the database is gone: 503 without details, never old goods; back again: right again', async () => {
     const real = new URL(process.env.DATABASE_URL!), pipes = new Set<Socket>(), run = () => createServer((a) => { const b = connect(Number(real.port), real.hostname); for (const [x, y] of [[a, b], [b, a]] as const) { pipes.add(x); x.on('error', () => y.destroy()).on('close', () => y.destroy()); x.pipe(y) } })
@@ -86,11 +94,12 @@ describe('trouble', () => {
   }, 40_000)
   it('a rush of strangers takes only the connections of the shop: staff work on as if nothing happened', async () => {
     const x = await World.start({ SHOP_DB_POOL_MAX: '3', DB_POOL_MAX: '3' }), staff = (await x.staff('owner')).client, db = x.app.get(ShopDb), held: Promise<unknown>[] = []
+    const counts = vi.spyOn(x.app.get(CatalogueSnapshot), 'get') // who gets no list costs no count
     try {
       let free = () => {}; const until = new Promise<void>((r) => { free = r }); for (let i = 0; i < 3; i++) held.push(db.$transaction(async (tx) => { await tx.$queryRaw`SELECT 1`; await until }, { timeout: 20_000 })); await wait(200)
       const rush = Array.from({ length: 200 }, (_, i) => x.shop().get(`/products?facets=true&minPriceIrr=${i + 1}`)); await wait(200); const start = performance.now()
       for (let i = 0; i < 10; i++) expect((await staff.get('/admin/products')).status).toBe(200); expect(performance.now() - start).toBeLessThan(2_500) // without a pool of their own they would wait for 3 s and fail
-      const ends = (await Promise.all(rush)).map((r) => r.status); expect(ends).toEqual(Array(200).fill(503)); free(); await Promise.all(held); forget(x); expect((await ask(x)).facets).not.toBeNull()
+      const ends = (await Promise.all(rush)).map((r) => r.status); expect(ends).toEqual(Array(200).fill(503)); expect(counts).not.toHaveBeenCalled(); free(); await Promise.all(held); forget(x); expect((await ask(x)).facets).not.toBeNull()
     } finally { await x.app.close() }
   }, 40_000)
 })

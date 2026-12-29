@@ -1,5 +1,7 @@
 # Admin modules
 
+> The menu and what is built first follow [LAUNCH_PLAN_FA.md](LAUNCH_PLAN_FA.md) since 2026-12-29: nine sections. The table below describes the first prototype; the rules for all modules and the metric definitions still hold.
+
 Separate application on its own subdomain. Prototype: `prototypes/admin-dashboard/index.html`.
 All 22 modules are designed: 53 screens, clickable, at desktop and phone width. Data is invented and nothing is saved.
 

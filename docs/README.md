@@ -3,7 +3,8 @@
 | Start here | |
 |---|---|
 | Where the shop really stands | [ECOMMERCE_AUDIT_FA.md](ECOMMERCE_AUDIT_FA.md) |
-| Phases, decisions, release gates | [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) |
+| **The plan until the launch** | [LAUNCH_PLAN_FA.md](LAUNCH_PLAN_FA.md) |
+| Decisions, release gates | [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) |
 | Plan of the next phase | [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md) |
 | Daily work on this PC | [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) |
 

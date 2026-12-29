@@ -34,15 +34,9 @@ button.cell:hover,.cell.sel{border-color:currentColor}
 .cell.off{background:#fff;border:1.5px dashed var(--line-2);color:var(--ink-2);font-weight:500;font-size:var(--t-xs)}
 .cell.exc{background:#f6e0d6;color:var(--brand)}.cell.on{background:var(--clay-soft);color:var(--clay);font-size:var(--t-s)}
 .key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:var(--t-xs);color:var(--ink-2)}.key span{display:inline-flex;align-items:center;gap:6px}.key i{width:14px;height:14px;border-radius:4px;flex:none}
-/* the rail: what sells, hanging in the shop */
-.rail{position:relative;padding-top:10px}
-.rod{position:absolute;inset-inline:0;top:15px;height:7px;border-radius:7px;background:linear-gradient(#e3bd9a,#c8946a 55%,#b17f57)}
-.rod::before,.rod::after{content:"";position:absolute;top:-4px;width:9px;height:15px;border-radius:4px;background:#b17f57}.rod::before{inset-inline-start:0}.rod::after{inset-inline-end:0}
-.hung{display:flex;gap:18px;padding-inline:22px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;position:relative;padding-bottom:4px}
+/* what sells, in one row of photos */
+.hung{display:flex;gap:18px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;position:relative;padding-bottom:4px}
 .hang{flex:1 0 138px;min-width:0;scroll-snap-align:center;display:block;position:relative}
-.hang .hk{display:block;width:118px;max-width:86%;margin:-6px auto -13px;position:relative;z-index:2;color:#a8764e}
-.hang .in-h{display:block;transform-origin:50% 8px;transition:transform .22s var(--ease)}
-.hang:hover .in-h{transform:rotate(-1.1deg)}
 .hang .ph{box-shadow:0 14px 22px -16px rgb(90 50 40/.55)}
 .hang .nm{min-height:3.2em;margin-top:9px;font-weight:600;font-size:var(--t-s);line-height:1.6}
 .hang .so{display:flex;align-items:baseline;gap:5px;font-size:var(--t-s);color:var(--ink-2)}.hang .so b{font-size:var(--t-m);color:var(--ink)}
@@ -67,5 +61,5 @@ button.cell:hover,.cell.sel{border-color:currentColor}
 .mos{display:grid;gap:5px}.mos>div{display:flex;gap:5px;min-height:0}.mos a{position:relative;overflow:hidden;border-radius:10px;min-width:0}.mos img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
 .mos span{position:absolute;inset-inline-start:6px;bottom:6px;max-width:calc(100% - 12px);padding:2px 8px;border-radius:3px;background:rgb(255 255 255/.95);font-size:var(--t-xs);font-weight:600;line-height:1.6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mos b{font-size:var(--t-s)}.mos .tiny span{white-space:normal;line-height:1.5}.mos .tiny b{display:block}
 @media (max-width:640px){.tbl.cards thead{display:none}.tbl.cards,.tbl.cards tbody{display:block}.tbl.cards tr{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--line)}.tbl.cards td{display:block;padding:0;border:0;min-width:0}.tbl.cards td.n{text-align:end}.tbl.cards td.wide{grid-column:1/-1}.tbl.cards td[data-l]::before{content:attr(data-l) "  ";color:var(--ink-2);font-size:var(--t-xs)}
-  .mx{border-spacing:4px}.mx .cn{width:74px}.mx .cn>span{display:grid;gap:3px;font-size:var(--t-xs)}.mx .sum{width:34px}.cell{min-width:44px;min-height:46px}.hang{flex-basis:148px}.hung{padding-inline:16px;gap:14px}.panel{padding:15px}
+  .mx{border-spacing:4px}.mx .cn{width:74px}.mx .cn>span{display:grid;gap:3px;font-size:var(--t-xs)}.mx .sum{width:34px}.cell{min-width:44px;min-height:46px}.hang{flex-basis:148px}.hung{gap:14px}.panel{padding:15px}
   .thread{font-size:11.5px}}

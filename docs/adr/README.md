@@ -13,6 +13,7 @@
 | [0009](0009-encrypted-backups.md) | Backups encrypted with age, private key kept elsewhere | Accepted |
 | [0010](0010-stock-kept-by-the-ledger.md) | Stock and price history kept by the database | Accepted after review |
 | [0011](0011-product-images.md) | Product images made anew, stored behind an interface | Accepted after review |
-| [0012](0012-excel.md) | Excel in and out, in two steps | Accepted after review |
+| [0012](0012-excel.md) | Excel in and out, in two steps | Partly replaced by 0015 |
 | [0013](0013-persian-search.md) | Persian search with PostgreSQL, without pg_trgm | Accepted after review |
-| [0014](0014-counts-from-memory.md) | Counts of the shop's filters from memory, at most 30 seconds old | Approved by the owner; review pending |
+| [0014](0014-counts-from-memory.md) | Counts of the shop's filters from memory, at most 30 seconds old | Accepted after review |
+| [0015](0015-simple-excel-and-count.md) | Excel and counting in one request, without jobs | Accepted; the code is reviewed with package 6 |

@@ -10,7 +10,7 @@ import { productPath } from '../products/publishing.js'
 import { wordsOf } from '../search/fold.js'
 import { asked, inTheName } from '../search/search-text.js'
 import { countFacets } from './facets.js'
-import { and, filtersOf } from './filters.js'
+import { AVAILABLE, and, filtersOf } from './filters.js'
 import { CatalogueSnapshot } from './snapshot.js'
 import { ShopDb } from './shop-db.js'
 import type { CardDto, FacetsDto, PictureDto, RedirectDto, ShopCategoryDto, ShopCollectionDto, ShopPageDto, ShopProductDto, ShopQueryDto, ShopTopCategoryDto, Stock } from './shop.dto.js'
@@ -40,21 +40,21 @@ export class ShopService {
     const sorted = q.sort ? order[q.sort] : q.q ? order.relevance : sql`${byHand}${NEWEST}`
     // First which goods and in what order, then what their cards show, for this page only. The variants of all goods are looked at just when a wish or the order needs them.
     const wanted = and([sql`v.is_active`, ...f.variant]), byOffer = q.sort === 'cheap' || q.sort === 'expensive' || q.sort === 'discount'
-    const fitting = f.variant.length || byOffer ? sql`JOIN (SELECT v.product_id AS id, min(v.price_irr) AS price, (array_agg(1 - v.price_irr::float8 / v.compare_at_irr ORDER BY v.price_irr, v.compare_at_irr DESC NULLS LAST))[1] AS cut FROM ${VARIANTS} WHERE ${wanted} GROUP BY v.product_id) o ON o.id = p.id WHERE true`
-      : sql`WHERE EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id AND v.is_active)`
-    const [rows, facets] = await Promise.all([
-      this.db.$queryRaw<(Offer & { total: number })[]>`
+    const fitting = f.joined || byOffer ? sql`JOIN (SELECT v.product_id AS id, min(v.price_irr) AS price, (array_agg(1 - v.price_irr::float8 / v.compare_at_irr ORDER BY v.price_irr, v.compare_at_irr DESC NULLS LAST))[1] AS cut FROM ${VARIANTS} WHERE ${wanted} GROUP BY v.product_id) o ON o.id = p.id WHERE true`
+      : sql`WHERE EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id AND ${wanted})`
+    const rows = await this.db.$queryRaw<(Offer & { total: number })[]>`
         WITH hits AS MATERIALIZED (SELECT p.id, row_number() OVER (ORDER BY ${sorted}) AS place FROM products p ${fitting} AND ${base} AND ${and(f.product)}),
           shown AS MATERIALIZED (SELECT * FROM hits ORDER BY place LIMIT ${size} OFFSET ${((q.page ?? 1) - 1) * size})
-        SELECT n.total, o.* FROM (SELECT count(*)::int AS total FROM hits) n LEFT JOIN (shown h CROSS JOIN LATERAL (SELECT ${OFFER} FROM ${VARIANTS} WHERE v.product_id = h.id AND ${wanted} GROUP BY v.product_id) o) ON true ORDER BY h.place`,
-      q.facets ? this.count(q, base) : null,
-    ])
-    return { items: await this.cards(rows.filter((r) => r.id)), total: rows[0]!.total, facets }
+        SELECT n.total, o.* FROM (SELECT count(*)::int AS total FROM hits) n LEFT JOIN (shown h CROSS JOIN LATERAL (SELECT ${OFFER} FROM ${VARIANTS} WHERE v.product_id = h.id AND ${wanted} GROUP BY v.product_id) o) ON true ORDER BY h.place`
+    // Only now: a question that got no connection is refused above, and must not cost a count.
+    const [items, facets] = await Promise.all([this.cards(rows.filter((r) => r.id)), q.facets ? this.count(q, base) : null])
+    return { items, total: rows[0]!.total, facets }
   }
 
   /** From the memory, at most 30 seconds old (ADR 0014). Goods, prices and stock of the list are always read afresh. null: not to be had at the moment. */
   private async count(q: ShopQueryDto, base: Prisma.Sql): Promise<FacetsDto | null> {
-    const [now, left] = await Promise.all([this.snapshot.get(), wordsOf(q.q ?? '').length || q.collection ? this.db.$queryRaw<{ numbers: number[] | null }[]>`SELECT array_agg(p.number) AS numbers FROM products p WHERE ${base}` : null])
+    const left = wordsOf(q.q ?? '').length || q.collection ? await this.db.$queryRaw<{ numbers: number[] | null }[]>`SELECT array_agg(p.number) AS numbers FROM products p WHERE ${base}` : null
+    const now = await this.snapshot.get() // last: its age is looked at here, and a slow question before the count would make it older
     return now && countFacets(now, q, left && new Set(left[0]!.numbers))
   }
 
@@ -87,15 +87,19 @@ export class ShopService {
   async related(slug: string): Promise<CardDto[]> {
     const p = SLUG.test(slug) ? await this.db.product.findFirst({ where: { slug, status: 'PUBLISHED' }, select: { id: true, gender: true, primaryCategoryId: true } }) : null
     if (!p) throw none()
-    return this.cards(await this.db.$queryRaw<Offer[]>`
-      SELECT o.* FROM (SELECT ${OFFER} FROM ${VARIANTS} WHERE v.is_active AND v.product_id IN (SELECT id FROM products WHERE primary_category_id = ${p.primaryCategoryId}::uuid) GROUP BY v.product_id) o JOIN products p ON p.id = o.id
-      WHERE p.status = 'PUBLISHED' AND p.id <> ${p.id}::uuid AND (${p.gender}::text IS NULL OR p.gender IS NULL OR 'UNISEX' IN (p.gender, ${p.gender}) OR p.gender = ${p.gender}) ORDER BY o.stock = 2, ${NEWEST} LIMIT ${RELATED}`)
+    const there = sql`EXISTS (SELECT 1 FROM product_variants v JOIN stock_levels s ON s.variant_id = v.id WHERE v.product_id = p.id AND v.is_active AND ${AVAILABLE})`, found: Offer[] = []
+    // Two questions that each stop at the eighth product, instead of the prices and the stock of the whole category; the second one seldom.
+    for (const which of [there, sql`EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id AND v.is_active) AND NOT ${there}`]) if (found.length < RELATED) found.push(...await this.db.$queryRaw<Offer[]>`
+      SELECT o.* FROM (SELECT p.id, p.published_at, p.number FROM products p WHERE p.status = 'PUBLISHED' AND p.primary_category_id = ${p.primaryCategoryId}::uuid AND p.id <> ALL(${[p.id, ...found.map((o) => o.id)]}::uuid[])
+          AND (${p.gender}::text IS NULL OR p.gender IS NULL OR 'UNISEX' IN (p.gender, ${p.gender}) OR p.gender = ${p.gender}) AND ${which} ORDER BY ${NEWEST} LIMIT ${RELATED - found.length}) p
+        CROSS JOIN LATERAL (SELECT ${OFFER} FROM ${VARIANTS} WHERE v.product_id = p.id AND v.is_active GROUP BY v.product_id) o ORDER BY ${NEWEST}`)
+    return this.cards(found)
   }
 
   async categories(): Promise<ShopTopCategoryDto[]> {
     const rows = await this.db.$queryRaw<(ShopCategoryDto & { id: string; parentId: string | null })[]>`
       SELECT k.id, k.parent_id AS "parentId", k.slug, k.name, k.seo_title AS "seoTitle", k.seo_description AS "seoDescription", coalesce(n.products, 0) AS "productCount"
-      FROM categories k LEFT JOIN (SELECT x.id, count(DISTINCT pc.product_id)::int AS products FROM product_categories pc JOIN products p ON p.id = pc.product_id AND p.status = 'PUBLISHED' JOIN categories own ON own.id = pc.category_id CROSS JOIN LATERAL (VALUES (own.id), (own.parent_id)) x(id) GROUP BY x.id) n ON n.id = k.id WHERE k.is_visible ORDER BY k.sort_order`
+      FROM categories k LEFT JOIN (SELECT x.id, count(*)::int AS products FROM (SELECT DISTINCT x.id, pc.product_id FROM product_categories pc JOIN products p ON p.id = pc.product_id AND p.status = 'PUBLISHED' JOIN categories own ON own.id = pc.category_id CROSS JOIN LATERAL (VALUES (own.id), (own.parent_id)) x(id) WHERE x.id IS NOT NULL) x GROUP BY x.id) n ON n.id = k.id WHERE k.is_visible ORDER BY k.sort_order`
     const below = (id: string | null) => rows.filter((r) => r.parentId === id), plain = ({ id: _i, parentId: _p, ...c }: (typeof rows)[number]) => c
     return below(null).map((c) => ({ ...plain(c), children: below(c.id).map(plain) }))
   }

@@ -12,7 +12,7 @@ export type Stock = (typeof STOCK)[number]
 const RIALS = { type: String, example: '3900000', description: 'Rials, as text' }, MONEY = /^\d{1,12}$/
 /** May be given several times: ?size=40&size=45. One of them has to be true. */
 const Several = (o: { description: string; example?: string }, max = 20, ...rules: PropertyDecorator[]) => (t: object, k: string) => {
-  for (const d of [ApiPropertyOptional({ type: [String], maxItems: max, ...o }), IsOptional(), Transform(({ value }: { value: unknown }) => (Array.isArray(value) ? value : [value]).map((v: unknown) => (typeof v === 'string' ? cleanName(v) : v))), IsArray(), ArrayMaxSize(max), ArrayUnique(), IsString({ each: true }), Length(1, 120, { each: true }), ...rules]) (d as PropertyDecorator)(t, k)
+  for (const d of [ApiPropertyOptional({ type: [String], maxItems: max, ...o }), IsOptional(), Transform(({ value }: { value: unknown }) => (Array.isArray(value) ? value : [value]).map((v: unknown) => (typeof v === 'string' && v.length <= 120 ? cleanName(v) : v))), IsArray(), ArrayMaxSize(max), ArrayUnique(), IsString({ each: true }), Length(1, 120, { each: true }), ...rules]) (d as PropertyDecorator)(t, k)
 }
 const Yes = (description: string) => (t: object, k: string) => { for (const d of [ApiPropertyOptional({ enum: ['true'], description }), IsOptional(), IsIn(['true'])]) (d as PropertyDecorator)(t, k) }
 const OfPage = (max: number) => (t: object, k: string) => { for (const d of [ApiPropertyOptional({ type: Number, minimum: 1, maximum: max }), IsOptional(), Type(() => Number), IsInt(), Min(1), Max(max)]) (d as PropertyDecorator)(t, k) }

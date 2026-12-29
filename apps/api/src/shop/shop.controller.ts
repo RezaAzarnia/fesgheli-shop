@@ -1,5 +1,6 @@
-import { Controller, Get, Header, Param, Query } from '@nestjs/common'
+import { Controller, Get, Header, Param, Query, Res } from '@nestjs/common'
 import { ApiDefaultResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
+import type { Response } from 'express'
 import { Public } from '../access/access.js'
 import { ProblemDto } from '../common/problem.dto.js'
 import { CardDto, RedirectDto, RedirectQueryDto, ShopCollectionDto, ShopPageDto, ShopProductDto, ShopQueryDto, ShopTopCategoryDto } from './shop.dto.js'
@@ -16,7 +17,11 @@ export class ShopController {
   constructor(private readonly shop: ShopService) {}
 
   @Get('products') @Public() @Brief() @ApiOkResponse({ type: ShopPageDto })
-  list(@Query() q: ShopQueryDto): Promise<ShopPageDto> { return this.shop.list(q) }
+  async list(@Query() q: ShopQueryDto, @Res({ passthrough: true }) res: Response): Promise<ShopPageDto> {
+    const page = await this.shop.list(q)
+    if (q.facets && !page.facets) res.set('Cache-Control', 'no-store') // the counts are back in a moment
+    return page
+  }
   @Get('products/:slug') @Public() @Brief() @ApiOkResponse({ type: ShopProductDto })
   product(@Param('slug') slug: string): Promise<ShopProductDto> { return this.shop.product(slug) }
   @Get('products/:slug/related') @Public() @Brief() @ApiOkResponse({ type: CardDto, isArray: true })

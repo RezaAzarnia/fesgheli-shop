@@ -3,63 +3,18 @@
 Each phase has its own branch and ends with a written report, test output and **your approval**. The next phase does not start before that.
 No calendar dates are given: the biggest unknowns are provider contracts, legal texts and photography, which are outside the code.
 
-## 1. Order and dependencies
+## 1 and 2. Phases
 
-```mermaid
-flowchart LR
-  P0[0 Audit and plan] --> P1[1 Backend base and database]
-  P1 --> P2[2 Sign-in, permissions, security]
-  P2 --> P3[3 Catalogue and stock]
-  P3 --> P4[4 Cart, orders, payment, shipping]
-  P4 --> P5[5 Admin]
-  P5 --> P6[6 Storefront UI and API]
-  P6 --> P7[7 Testing, hardening, deployment]
-```
+Replaced on 2026-12-29 by order of the owner (small shop, KISS, YAGNI): **[LAUNCH_PLAN_FA.md](LAUNCH_PLAN_FA.md)**. It says what the launch needs, what comes later and what is not built. The older phase texts are in the history of this file.
 
-Within that order, storefront catalogue pages could be connected once Phase 3 is approved. This plan keeps your sequence unless you say otherwise.
+| Phase | State |
+|---|---|
+| 1, 1.1 Backend base, jobs, CI | Verified in CI, merged into `master` with `237f3ec` |
+| 2 Sign-in, permissions, security | Verified in CI, merged with `178ac20`: [report](PHASE_2_REPORT_FA.md). The merge accepts none of the open risks |
+| 3 Goods and stock | In work, by packages |
+| 4 to 6 | Each starts only with the approval of the owner |
 
-**Decided by the owner on 2026-12-27 (D-34):** each phase builds one complete path of the shop, from the database to the admin and the storefront. New order: 3 goods and stock, 4 a full purchase in the sandbox, 5 daily running (purchases, expenses, profit, returns, coupons, content, reports), 6 customer-ready storefront, 7 launch. Reason: [ECOMMERCE_AUDIT_FA.md](ECOMMERCE_AUDIT_FA.md), section 7. Where the older texts of phases 3 to 6 below differ, this order holds.
-
-## 2. Phases
-
-Every phase follows [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md), closes against [DEFINITION_OF_DONE.md](DEFINITION_OF_DONE.md) and ends with an update of [ENGINEERING_COMPLIANCE_MATRIX.md](ENGINEERING_COMPLIANCE_MATRIX.md).
-
-### Phase 1: backend base and database
-- **Branch:** `phase-1/backend-foundation`.
-- **State: Phases 1 and 1.1 verified in CI, Docker and on real Redis; merged into `master` with `237f3ec`.** Results: [Phase 1](archive/PHASE_1_REPORT_FA.md), [Phase 1.1](archive/PHASE_1_1_REPORT_FA.md). Daily use: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md).
-- **Not in it, by the approved Phase 1 scope:** the Neshan module. It moves to Phase 4, where addresses are built.
-- **Work:** update vulnerable packages; version compatibility spike; NestJS API; native Windows environment; compose files with PostgreSQL and Redis; configuration validation; logging, errors, health; first migration with the six Phase 1 tables only (provinces, cities, store_settings, audit_logs, security_events and an outbox that Phase 1.1 replaced); backup and restore check; CI definition.
-- **Accepted when:** one command starts everything from a clean clone; migrations run on an empty database; malformed requests do not crash the API; storefront tests are no worse than the baseline; `npm audit` shows no critical or high issue.
-
-### Phase 2: sign-in, permissions, security
-- **State: verified in CI, Docker and on real Redis, independently reviewed; merged into `master` with `178ac20` by order of the owner on 2026-12-27, and proven there by [run 15](https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/52061791703).** The merge accepts none of the open risks: see the release gates in section 3. Result: [PHASE_2_REPORT_FA.md](PHASE_2_REPORT_FA.md).
-- **Work:** OTP with sandbox SMS, sessions, staff password and MFA, roles, audit log, rate limits, CSRF.
-- **Accepted when:** every route has a declared rule; the wrong-identity matrix passes; OTP limits, expiry and revocation tests pass; production start is refused with sandbox adapters.
-
-### Phase 3: catalogue and stock
-- **State: approved by the owner on 2026-12-27, implementation by packages.** [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md). Package 1 holds the database and API of the base lists, package 2 those of products, variants, prices and collections; package 3 pictures, publishing and the sample goods as drafts, package 4 the stock ledger, package 5 the search and the public catalogue; panel pages wait for D-12.
-- **Work:** products, variants, categories, media pipeline, search and filters, stock and ledger, import of current products as drafts.
-- **Accepted when:** 35 products imported with correct rial prices and unchanged slugs; unsafe uploads refused; ledger equals stock after a random-operation test; list queries meet the speed target on synthetic data.
-
-### Phase 4: cart, orders, payment, shipping
-- **Work:** cart, coupons, quote, checkout, reservations, state machines, payment interface with sandbox, reconciliation, refunds, shipping, returns, notifications.
-- **Needs for the real adapter:** chosen gateway, merchant account and test access. Without them the phase can finish on the sandbox, and the real adapter becomes a separate gate before launch.
-- **Accepted when:** the concurrency, duplicate callback, late payment, idempotency and price manipulation tests pass on real PostgreSQL.
-
-### Phase 5: admin
-- **Needs:** approved admin prototype and roles.
-- **Work:** the release 1 modules of [ADMIN_MODULES.md](ADMIN_MODULES.md), in this order: orders, products and variants, stock, shipping, payments and refunds, returns, customers, content, coupons, reviews, reports, notifications, staff, audit, settings. The dashboard comes last, because it summarises the others.
-- **Accepted when:** each module has real data, all states, permissions tested in the API and the interface, and audited writes.
-
-### Phase 6: storefront UI and API
-- **Needs:** approved homepage prototype, policy texts (at least drafts).
-- **Work:** typed client, replace browser storage, UI plan, six new pages, metadata and sitemap.
-- **Accepted when:** no demo data or simulated payment remains in the production bundle; before and after screenshots are approved; end-to-end tests pass against the real API.
-
-### Phase 7: testing, hardening, deployment
-- **Needs:** hosting, domain, real providers, photos, legal texts.
-- **Work:** independent test pass, security review, load test, backup restore, monitoring, runbooks, staging rehearsal.
-- **Accepted when:** the launch checklist in [TESTING_AND_ACCEPTANCE_PLAN.md](TESTING_AND_ACCEPTANCE_PLAN.md) is signed. An outside penetration test is recommended.
+In the tables below "Phase 5" and "Phase 6" of older decisions mean the running of the shop and the launch.
 
 ## 3. Decisions needed from you
 
@@ -121,5 +76,5 @@ Ordered by the owner on 2026-12-27. Merged code is not a released product: each 
 | Gateway or SMS contract is late | Adapters; sandbox work continues |
 | New major versions are not compatible with each other | Spike first, pin the previous major |
 | Photos and texts are late | Started now, tracked as launch blockers |
-| Scope growth in the admin | Release 1.0 is fixed. Later: full till, campaigns, delivery slots, loyalty, full accounting |
+| Scope growth | [LAUNCH_PLAN_FA.md](LAUNCH_PLAN_FA.md), section 1 |
 | Prisma cannot express some rules | Raw SQL migrations, already in the draft |

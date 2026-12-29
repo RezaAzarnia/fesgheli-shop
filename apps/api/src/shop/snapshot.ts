@@ -5,8 +5,9 @@ import { AGES } from './filters.js'
 /** ADR 0014. Older than this it is never used. Half of it: a new one is fetched while the old one still answers. */
 export const MAX_AGE_MS = 30_000
 const RENEW_MS = 15_000
-/** After a failure nobody asks again for this long: a database in trouble must not get one more question from every visitor. */
+/** After a failure nobody asks again for this long, and twice as long after each further one: a database in trouble must not get one more question from every visitor. */
 const PAUSE_MS = 3_000
+const LONGEST_PAUSE_MS = 300_000
 /** Far more than the shop will have. Beyond it the counts are left out, and the log says so, instead of the memory growing on. */
 export const MAX_PRODUCTS = 50_000
 export const CUT = 1, AVAILABLE = 2
@@ -53,6 +54,7 @@ export class CatalogueSnapshot {
   private now: Snapshot | undefined
   private coming: Promise<Snapshot | null> | undefined
   private notBefore = -Infinity
+  private failures = 0
   constructor(private readonly db: ShopDb) {}
 
   /** null: there is none that is young enough, and none can be had now. However many ask at the same time, the database is asked once. */
@@ -66,7 +68,7 @@ export class CatalogueSnapshot {
   private renew(): Promise<Snapshot | null> {
     if (this.coming) return this.coming
     if (performance.now() < this.notBefore) return Promise.resolve(null)
-    return (this.coming = this.load().catch((err: unknown) => { this.notBefore = performance.now() + PAUSE_MS; this.log.error({ err }, 'the counts of the filters cannot be renewed'); return null }).finally(() => { this.coming = undefined }))
+    return (this.coming = this.load().catch((err: unknown) => { this.notBefore = performance.now() + Math.min(PAUSE_MS * 2 ** this.failures++, LONGEST_PAUSE_MS); this.log.error({ err }, 'the counts of the filters cannot be renewed'); return null }).finally(() => { this.coming = undefined }))
   }
 
   /** One statement, so everything in it is of the same moment; its age counts from before the question. As text, which is far cheaper than 25,000 rows. */
@@ -85,6 +87,7 @@ export class CatalogueSnapshot {
         'sizes', (SELECT coalesce(json_agg(json_build_array(label, place) ORDER BY place, label), '[]') FROM (SELECT label, min(sort_order) AS place FROM sizes GROUP BY label) x),
         'colors', (SELECT coalesce(json_agg(json_build_array(family, hex, sort_order) ORDER BY sort_order, family), '[]') FROM (SELECT DISTINCT ON (family) family, hex, sort_order FROM colors ORDER BY family, sort_order, code) x))::text ELSE '' END AS all`
     if (!r || r.count > MAX_PRODUCTS) throw new Error(`more than ${MAX_PRODUCTS} products: the counts need another way (ADR 0014)`)
+    this.failures = 0
     return (this.now = build(JSON.parse(r.all) as Lists, at))
   }
 }

@@ -50,6 +50,8 @@ The storefront is not connected yet; it waits for the owner's choice of design.
 | «3-6 ماه» for a size «۳ تا ۶ ماه» | Not found: ages are a filter |
 | The counts cannot be renewed | The list comes with `facets: null` |
 | A rush on the public pages | 503 for some of them; sign-in and staff have their own connections |
+| A code with two signs in a row, such as `AB--12` | Customers do not find it; automatic codes have none |
+| A release over data from before 2026-12-28 | Run `renew-search` after the old processes have stopped and before the shop opens: old texts still hold codes |
 | A question of signs only | As if nothing was asked |
 | More than six words | The first six count |
 | Draft, archived or unknown product | The same 404 |
@@ -79,4 +81,7 @@ The storefront is not connected yet; it waits for the owner's choice of design.
 |---|---|---|---|---|
 | 32 | First version | | | Stopped at the time limit: the database image compiles dear questions anew each time (JIT), the one for Windows does not |
 | 33 | JIT off, each condition worked out once, a list chooses its page before it reads prices | 131 ms | 963 ms | Too slow: the counts alone needed about a second |
-| next | Counts from memory | | | See the CI run of the commit |
+| 34 | Counts from memory, `17d65e5` | 76 ms | 134 ms | Reached; 99 % in 163 ms, the slowest 234 ms, 7.3 questions to the database for each answer |
+| 35 | Review findings; a slower machine of GitHub | 136 ms | 251 ms | **failed** |
+
+**Why run 35 failed.** The machine, not the change: questions whose code was the same slowed down as much (one product 45 to 73 ms, categories 75 to 139 ms) and the ordinary tests took 1.4 times as long. Old and new code measured in turn on one PC: 109 and 289 ms with other work going on, then 70 and 64 ms when it was quiet. So the limit stayed and the database got less to do, for the same answers: a price limit alone no longer joins sizes, colours and stock (16 to 8 ms), related goods stop at the eighth (10 to 1 ms), the categories sort half as much (13 to 6 ms).

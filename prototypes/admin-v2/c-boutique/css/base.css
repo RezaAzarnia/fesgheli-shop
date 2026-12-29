@@ -17,7 +17,10 @@
 [data-room=wardrobe]{--room:var(--clay);--room-soft:var(--clay-soft);--room-mid:var(--clay-mid)}
 [data-room=store]{--room:var(--sage);--room-soft:var(--sage-soft);--room-mid:var(--sage-mid)}
 [data-room=counter]{--room:var(--honey);--room-soft:var(--honey-soft);--room-mid:var(--honey-mid)}
-[data-room=office]{--room:var(--plum);--room-soft:var(--plum-soft);--room-mid:var(--plum-mid)}
+[data-room=people]{--room:var(--rose);--room-soft:var(--rose-soft);--room-mid:var(--rose-mid)}
+[data-room=offers]{--room:var(--clay);--room-soft:var(--clay-soft);--room-mid:var(--clay-mid)}
+[data-room=money]{--room:var(--sage);--room-soft:var(--sage-soft);--room-mid:var(--sage-mid)}
+[data-room=reports],[data-room=office]{--room:var(--plum);--room-soft:var(--plum-soft);--room-mid:var(--plum-mid)}
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--white);color:var(--ink);font:400 var(--t)/1.75 Vazirmatn,Tahoma,sans-serif;-webkit-font-smoothing:antialiased}
