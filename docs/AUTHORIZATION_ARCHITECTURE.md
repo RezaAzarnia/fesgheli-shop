@@ -42,7 +42,7 @@ Every new customer resource needs a test with two customers.
 | Giving yourself rights | Nobody changes their own account; only owners change roles | Tested |
 | Removing the last owner | The acting owner is locked and checked inside the transaction | Tested with two at once |
 | Refund to yourself | Request and approval are two permissions, and two people | Rule fixed, enforced in Phase 4 |
-| Price, stock, refund, export | Own permissions; exports, refunds, staff, roles and settings also need a second factor from the last 10 minutes | Permissions exist; routes come with their modules |
+| Price, stock, refund, export | Own permissions; exports, refunds, staff, roles, settings and applying an Excel file also need a second factor from the last 10 minutes; a single change of price or stock does not (D-40) | Permissions exist; routes come with their modules |
 | Silent change | Every staff change writes an audit row in its transaction | Tested |
 
 ## 5. Audit trail

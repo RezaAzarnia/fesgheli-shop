@@ -8,7 +8,7 @@ import { MAX_FILE, readWorkbook, type SheetRow, writeWorkbook, XLSX } from '../.
 import { moveStock } from '../../src/inventory/ledger.js'
 import { lockVariants } from '../../src/products/variants.service.js'
 import { asApp } from '../helpers/app.js'
-import { type Client, newIp, type Person, World } from '../helpers/auth.js'
+import { age, type Client, newIp, type Person, World } from '../helpers/auth.js'
 
 const A = '/admin', X = `${A}/excel/products`, uid = () => randomBytes(4).toString('hex'), COST = '7770010'
 let w: World, owner: Person, boss: Client, catalog: Client, store: Client, colors: string[], sizes: string[], system: string, category: { id: string }
@@ -54,6 +54,11 @@ describe('Excel', () => {
     expect(rows[0]).toEqual({ reason: 'IMPORT', changed_by: owner.id }); expect(rows[1]).toEqual({ delta: 2, reason: 'COUNT', operation_id: seen.mark, staff_id: owner.id }); expect(rows[2]).toHaveLength(1)
     expect(JSON.stringify(rows[2])).not.toContain('70000'); expect((rows[2] as { after: { fields: object } }[])[0]!.after.fields).toEqual([{ sku: a.sku, fields: ['price', 'former', 'cost'] }, { sku: b.sku, fields: ['barcode', 'stock'] }])
     expect((await apply(await file([{ sku: a.sku, former: 0 }]), (await check(await file([{ sku: a.sku, former: 0 }]))).mark)).applied).toBe(true); expect((await now([a]))[0]!.former).toBeNull() // 0 takes the former price away
+  })
+  it('applying needs a second factor of the last ten minutes, because one file can change the whole shop; the export and the check do not', async () => {
+    const { vs: [a] } = await goods(), p = await w.staff('catalog'), data = await file([{ sku: a.sku, price: 95000 }]); await age('staff_sessions', 'mfa_verified_at', p.id, '11 minutes')
+    await exported(p.client); const seen = await check(data, p.client), r = await send(`apply?mark=${seen.mark}`, data, p.client); expect([r.status, (r.body as { code: string }).code]).toEqual([403, 'REAUTH_REQUIRED']); expect((await now([a]))[0]!.price).toBe(100000)
+    const single: unknown[] = ok(await p.client.put(`${A}/variants/prices`, { items: [{ id: a.id, priceIrr: '960000', compareAtIrr: null, version: a.version }] })); expect(single).toHaveLength(1); expect((await now([a]))[0]!.price).toBe(96000) // an ordinary price stays without the code
   })
   it('A-15: every broken row is named and left out, the good ones are applied', async () => {
     const { vs: [a, b, c] } = await goods(), other = await goods(), { vs: [old], id } = await goods(), taken = `T-${uid().toUpperCase()}`

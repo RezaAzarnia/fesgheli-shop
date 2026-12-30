@@ -119,7 +119,7 @@ export function CartPage() {
                             </div>
                             <span className={cx('text-[12px] font-medium flex items-center gap-1 mt-0.5', row.product.inStock ? 'text-stock-in' : 'text-badge-discount')}>
                               <span className={cx('w-1.5 h-1.5 rounded-full', row.product.inStock ? 'bg-stock-in' : 'bg-badge-discount')}></span>
-                              {row.product.inStock ? 'آماده ارسال' : 'ناموجود'}
+                              {row.product.inStock ? 'موجود' : 'ناموجود'}
                             </span>
                           </div>
                         </div>

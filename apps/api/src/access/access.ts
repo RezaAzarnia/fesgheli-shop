@@ -16,8 +16,8 @@ export const Public = () => SetMetadata(ACCESS, { kind: 'public' } satisfies Acc
 export const CustomerOnly = () => SetMetadata(ACCESS, { kind: 'customer' } satisfies AccessRule)
 /** Works signed in and signed out; the handler sees which. */
 export const MaybeCustomer = () => SetMetadata(ACCESS, { kind: 'customer', optional: true } satisfies AccessRule)
-/** A sensitive permission also needs a recent second factor, for reading too (exports are reads). "plainRead" is for lists that may be seen without. "also" is a second permission that is needed as well. */
-export const Staff = (permission: Permission, o: { plainRead?: boolean; also?: Permission } = {}) => SetMetadata(ACCESS, { kind: 'staff', permission, ...o } satisfies AccessRule)
+/** A sensitive permission also needs a recent second factor, for reading too (exports are reads). "plainRead" is for lists that may be seen without. "also" is a second permission that is needed as well. "recentMfa" asks for the recent factor although the permission is not a sensitive one. */
+export const Staff = (permission: Permission, o: { plainRead?: boolean; also?: Permission; recentMfa?: boolean } = {}) => SetMetadata(ACCESS, { kind: 'staff', permission, ...o } satisfies AccessRule)
 /** Any signed-in staff member, for their own account only. */
 export const AnyStaff = (o: { recentMfa?: boolean } = {}) => SetMetadata(ACCESS, { kind: 'staff', ...o } satisfies AccessRule)
 

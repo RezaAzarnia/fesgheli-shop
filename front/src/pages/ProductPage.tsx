@@ -351,7 +351,7 @@ function ProductView({ product }: { product: ProductDto }) {
               <div className="absolute top-4 right-4 flex flex-col gap-1.5 pointer-events-none">
                 {discount && <span className="bg-badge-discount text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow-xs">{formatPercent(discount)} تخفیف</span>}
                 {inStock && (
-                  <span className="bg-surface-card/95 text-stock-in text-[10px] font-semibold px-2 py-0.5 rounded-full backdrop-blur-sm border border-border-subtle shadow-xs">آماده ارسال</span>
+                  <span className="bg-surface-card/95 text-stock-in text-[10px] font-semibold px-2 py-0.5 rounded-full backdrop-blur-sm border border-border-subtle shadow-xs">موجود</span>
                 )}
               </div>
 

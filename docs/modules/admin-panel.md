@@ -23,7 +23,7 @@ The panel decides nothing. It hides what a person may not do, and the server ref
 |---|---|---|
 | Dashboard | real figures of goods and stock | `dashboard.read`; stock with `inventory.read` |
 | Goods: list, form, categories, collections, brands, colours, sizes and guides, attributes | works | `catalog.*`, `prices.write`, `costs.*` |
-| Store room: stock, movements, count, Excel | works | `inventory.*`, `catalog.import` |
+| Store room: stock, movements, count, Excel | works; applying a file asks for the code again after ten minutes (D-40) | `inventory.*`, `catalog.import` |
 | Orders, customers, discounts, money, reports | shown as «در دست توسعه», cannot be opened, no figure | - |
 | Settings: texts of the shop, people and rights, audit trail, own account | works | `settings.write`, `staff.manage`, `roles.manage`, `audit.read` |
 
