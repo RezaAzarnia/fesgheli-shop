@@ -22,7 +22,7 @@ A device id, user agent or IP **sent by the client is never proof of identity**.
 |---|---|---|
 | Absolute, idle | 30 days, 14 days | 12 hours, 30 minutes |
 | At the same time | 10; the oldest ends | 3; the oldest ends, with a security event |
-| Second factor | OTP is the sign-in | TOTP always; again within 10 minutes for refunds, roles, exports |
+| Second factor | OTP is the sign-in | By choice. The password or the code again, within 10 minutes, for refunds, roles, exports |
 | Cookie | `__Host-fsid`, Lax | `__Host-fadm`, Strict, other host |
 
 A second mark, `__Host-fkb` or `__Host-fka`, says only "this browser has signed in to this account before". It is no session and opens nothing: [AUTHENTICATION_ARCHITECTURE.md](AUTHENTICATION_ARCHITECTURE.md).
@@ -34,7 +34,7 @@ A second mark, `__Host-fkb` or `__Host-fka`, says only "this browser has signed 
 | Event | Effect |
 |---|---|
 | Sign-in | New token and new row; an earlier session of this browser ends (`LOGOUT`). This stops session fixation |
-| Second factor repeated (staff) | New token, same end time; the old one ends as `ROTATED` |
+| Identity proved again (staff) | New token, same end time; the old one ends as `ROTATED` |
 | Sign out | This row ends and the cookie is cleared |
 | Sign out everywhere | All rows end, the current one included, and also a sign-in that is being saved at that moment |
 | End one device from the list | Allowed only for the owner's own rows; another id gives 404 |
@@ -58,7 +58,7 @@ Rotating while browsing needs the answer to arrive. On mobile networks answers g
 
 ## 6. Rules in the database
 
-A trigger refuses to revive a session, move its end later or change its token. `staff_sessions.mfa_verified_at` is mandatory: no staff session can exist before the second factor.
+A trigger refuses to revive a session, move its end later or change its token. `staff_sessions.mfa_verified_at` is mandatory: it is the time of the last proof of identity (the password, or the code where the second factor is on), so no staff session exists without one.
 
 ## 7. Tests
 

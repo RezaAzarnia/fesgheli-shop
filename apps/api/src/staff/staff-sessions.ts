@@ -15,7 +15,7 @@ export interface NewSession { token: string; sessionId: string; expiresAt: Date 
 export class StaffSessions {
   constructor(private readonly db: PrismaService, private readonly audit: AuditService) {}
 
-  /** Call only after password and second factor, with the staff row locked. */
+  /** Call only after the whole sign-in, with the staff row locked. */
   async create(tx: Prisma.TransactionClient, staffId: string, info: RequestInfo, previousToken: string | undefined): Promise<NewSession> {
     if (isToken(previousToken)) await tx.staffSession.updateMany({ where: { tokenHash: sha256(previousToken), revokedAt: null }, data: { revokedAt: new Date(), revokedReason: 'LOGOUT' } })
     const live = { staffId, revokedAt: null, expiresAt: { gt: new Date() }, lastSeenAt: { gt: new Date(Date.now() - LIMITS.idleMs) } }
@@ -27,7 +27,7 @@ export class StaffSessions {
     return this.insert(tx, staffId, info, new Date(Date.now() + LIMITS.absoluteMs))
   }
 
-  /** After a fresh second factor: new token, same end time, old token dead. */
+  /** After a fresh proof of identity: new token, same end time, old token dead. */
   async rotate(tx: Prisma.TransactionClient, me: StaffActor, info: RequestInfo): Promise<NewSession | null> {
     const old = await tx.staffSession.findUnique({ where: { id: me.sessionId }, select: { expiresAt: true } })
     const { count } = await tx.staffSession.updateMany({ where: { id: me.sessionId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: 'ROTATED' } })
@@ -61,7 +61,7 @@ export class StaffSessions {
     await this.db.staffSession.updateMany({ where: { id: s.id, revokedAt: null, lastSeenAt: { lt: new Date(Date.now() - TOUCH_EVERY_MS) } }, data: { lastSeenAt: new Date() } })
     const { id, email, fullName, roleCode, role } = s.staff
     const permissions = new Set(roleCode === 'owner' ? ALL_PERMISSIONS : role.permissions.map((p) => p.permissionCode).filter(isPermission).filter((p) => !OWNER_ONLY.has(p)))
-    return { kind: 'staff', id, email, fullName, role: roleCode, permissions, sessionId: s.id, mfaVerifiedAt: s.mfaVerifiedAt }
+    return { kind: 'staff', id, email, fullName, role: roleCode, permissions, sessionId: s.id, mfaVerifiedAt: s.mfaVerifiedAt, mfaEnabled: s.staff.mfaEnrolledAt !== null }
   }
 
   list(staffId: string) {
@@ -71,6 +71,10 @@ export class StaffSessions {
 
   async end(tx: Prisma.TransactionClient, staffId: string, sessionId: string): Promise<boolean> {
     return (await tx.staffSession.updateMany({ where: { id: sessionId, staffId, revokedAt: null }, data: { revokedAt: new Date(), revokedReason: 'LOGOUT' } })).count === 1
+  }
+
+  async endOthers(tx: Prisma.TransactionClient, staffId: string, keep: string): Promise<number> {
+    return (await tx.staffSession.updateMany({ where: { staffId, revokedAt: null, id: { not: keep } }, data: { revokedAt: new Date(), revokedReason: 'LOGOUT_ALL' } })).count
   }
 
   async endAll(tx: Prisma.TransactionClient, staffId: string, reason: Reason): Promise<number> {

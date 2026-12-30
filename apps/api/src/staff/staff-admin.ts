@@ -7,7 +7,7 @@ import { newToken, sha256 } from '../common/tokens.js'
 import { AppError } from '../common/problem.js'
 import type { Prisma, StaffUser } from '../generated/prisma/client.js'
 import { PrismaService } from '../infra/prisma.service.js'
-import { lockStaff, SecondFactor } from './second-factor.js'
+import { lockStaff } from './second-factor.js'
 import { StaffSessions } from './staff-sessions.js'
 
 const SETUP_MS = 48 * 3_600_000
@@ -16,7 +16,7 @@ const conflict = (code: string, title: string) => new AppError(409, code, title)
 
 @Injectable()
 export class StaffAdmin {
-  constructor(private readonly db: PrismaService, private readonly factor: SecondFactor, private readonly sessions: StaffSessions, private readonly audit: AuditService) {}
+  constructor(private readonly db: PrismaService, private readonly sessions: StaffSessions, private readonly audit: AuditService) {}
 
   list() { return this.db.staffUser.findMany({ select: SAFE, orderBy: { createdAt: 'asc' }, take: 200 }) }
 
@@ -36,7 +36,7 @@ export class StaffAdmin {
   async insertInvited(tx: Prisma.TransactionClient, actor: StaffActor | null, input: { email: string; fullName: string; role: string }, info: RequestInfo) {
     if (!(await tx.role.count({ where: { code: input.role } }))) throw new AppError(422, 'VALIDATION_FAILED', 'Some fields are not valid', [{ field: 'role', code: 'UNKNOWN' }])
     const id = randomUUID(), link = this.newLink()
-    const staff = await tx.staffUser.create({ data: { id, email: input.email, fullName: input.fullName, roleCode: input.role, totpSecretEnc: this.factor.newSecret(id), ...link.data }, select: SAFE })
+    const staff = await tx.staffUser.create({ data: { id, email: input.email, fullName: input.fullName, roleCode: input.role, ...link.data }, select: SAFE })
     await this.audit.staff(tx, actor, info, { action: 'staff.invite', entityType: 'staff', entityId: id, after: { role: input.role } })
     return { staff, setupToken: link.token, setupExpiresAt: link.data.setupExpiresAt }
   }
@@ -62,19 +62,19 @@ export class StaffAdmin {
 
   /**
    * For a lost phone, a forgotten password, an expired invitation and the return of a suspended person.
-   * Everything secret is made new, so nothing from before works.
+   * Password, second factor and codes are removed, so nothing from before works.
    */
   async resetAccess(actor: StaffActor, id: string, version: number, reason: string, info: RequestInfo) {
     const link = this.newLink()
     const staff = await this.change(actor, id, version, async (tx, s) => {
       await this.sessions.endAll(tx, id, 'ACCESS_RESET')
       await this.audit.staff(tx, actor, info, { action: 'staff.access_reset', entityType: 'staff', entityId: id, before: { status: s.status }, after: { status: 'INVITED' }, reason })
-      return this.resetData(id, link.data)
+      return this.resetData(link.data)
     })
     return { staff, setupToken: link.token, setupExpiresAt: link.data.setupExpiresAt }
   }
-  private resetData(id: string, link: { setupTokenHash: Uint8Array<ArrayBuffer>; setupExpiresAt: Date }) {
-    return { status: 'INVITED', passwordHash: null, passwordChangedAt: null, mfaEnrolledAt: null, totpLastStep: 0, recoveryCodeHashes: [], totpSecretEnc: this.factor.newSecret(id), setupBrowserHash: null, ...link }
+  private resetData(link: { setupTokenHash: Uint8Array<ArrayBuffer>; setupExpiresAt: Date }) {
+    return { status: 'INVITED', passwordHash: null, passwordChangedAt: null, mfaEnrolledAt: null, totpLastStep: 0, recoveryCodeHashes: [], totpSecretEnc: null, setupBrowserHash: null, ...link }
   }
 
   /** The command on the server, for the day no owner can sign in. */
@@ -87,7 +87,7 @@ export class StaffAdmin {
         const link = this.newLink()
         await lockStaff(tx, existing.id)
         await this.sessions.endAll(tx, existing.id, 'ACCESS_RESET')
-        await tx.staffUser.update({ where: { id: existing.id }, data: { ...this.resetData(existing.id, link.data), version: { increment: 1 } }, select: { id: true } })
+        await tx.staffUser.update({ where: { id: existing.id }, data: { ...this.resetData(link.data), version: { increment: 1 } }, select: { id: true } })
         await this.audit.staff(tx, null, info, { action: 'staff.access_reset', entityType: 'staff', entityId: existing.id, reason: 'server command' })
         await this.audit.security(tx, info, { kind: 'owner_reset_by_command', severity: 'CRITICAL', subject: { type: 'staff', id: existing.id } })
         return { setupToken: link.token, setupExpiresAt: link.data.setupExpiresAt }

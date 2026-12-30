@@ -28,11 +28,11 @@ Surface rule: **page** for lists and long forms, **drawer** for one record witho
 | | Discounts and festivals `coupons` | Coupon rules, limits, usage; scheduled festivals | 1 |
 | | Reviews `reviews` | Moderation, reply | 1 |
 | | Messages `marketing` | SMS templates, delivery log | 1; campaigns 2 |
-| Manage | Staff and roles `staff` | Invite, suspend, MFA reset, permission matrix | 1 |
+| Manage | Staff and roles `staff` | Invite, suspend, new link, permission matrix | 1 |
 | | Security `security` | Audit trail with before and after, sign-ins, events; read only | 1 |
 | | Settings `settings` | Store, order, returns, payment, holidays | 1 |
 
-Also designed: sign-in with MFA, and the staff member's own account page.
+Also designed: sign-in, and the staff member's own account page.
 Scope confirmed by the owner on 2026-12-26: purchases, landed cost, expenses, profit and manual in-store sales belong to release 1. The full till, full accounting, loyalty club and automated marketing come later.
 
 ## Content management
@@ -63,7 +63,7 @@ Eight roles, as built: [PERMISSION_MATRIX.md](PERMISSION_MATRIX.md). Reasons: [A
 
 ## Rules for all modules
 
-- Destructive or financial actions ask for confirmation naming the record and effect; the most sensitive ones ask for MFA again.
+- Destructive or financial actions ask for confirmation naming the record and effect; the most sensitive ones ask for the password again.
 - Every write is audited: who, when, from where, before and after.
 - Revealing a masked phone or exporting customers is a separate permission and is audited.
 - Every list has loading, empty, no-result and error states, and keeps its filters in the URL.

@@ -117,7 +117,7 @@ erDiagram
 | One successful payment per order | Partial unique index |
 | Bank reference used once | UNIQUE `(provider, provider_reference)` |
 | Append-only audit, ledger, history | Triggers, plus no UPDATE/DELETE grant for the app role |
-| Staff active only with MFA | CHECK |
+| Staff active only with a password; second factor only with its secret | CHECK |
 | Sum of order items = order; sum of refunds ≤ payment | **Service transaction with row lock** (a CHECK cannot span rows), plus nightly verification |
 | Coupon per-customer limit | Service transaction with a lock on the coupon row |
 | Category tree has no cycles | Service check |

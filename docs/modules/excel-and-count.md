@@ -8,7 +8,7 @@ Decision: [ADR 0015](../adr/0015-simple-excel-and-count.md). Code: `apps/api/src
 |---|---|---|
 | `GET /admin/excel/products` | `catalog.import` | A file with every variant that is not archived, all or of one category. Stock only with `inventory.read`, buying price only with `costs.read` |
 | `POST /admin/excel/products/check` | `catalog.import` | Reads the file, writes nothing, answers with a line for each change and fault, and a mark |
-| `POST /admin/excel/products/apply?mark=` | `catalog.import` | The same file again. `applied: true`, or the new report with `applied: false` and nothing written. Needs a second factor of the last ten minutes (`REAUTH_REQUIRED`), however small the file: a rule that everybody can remember (D-40) |
+| `POST /admin/excel/products/apply?mark=` | `catalog.import` | The same file again. `applied: true`, or the new report with `applied: false` and nothing written. Needs a proof of identity of the last ten minutes (`REAUTH_REQUIRED`), however small the file: a rule that everybody can remember (D-40) |
 | `POST /admin/inventory/counts` | `inventory.adjust` | Up to 500 lines of `{variantId, counted, expectedOnHand}` with an `Idempotency-Key` |
 
 Each column needs its right as well: prices `prices.write`, buying price `costs.read` and `costs.write`, barcode `catalog.write`, counted stock `inventory.adjust`. A changed value without it is a fault of the row. A value in the buying price column is then always a fault, also when it is right: the answer must not tell whether a guess was right.

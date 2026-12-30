@@ -7,22 +7,22 @@ import type { Permission } from './permissions.js'
 export type AccessRule =
   | { kind: 'public' }
   | { kind: 'customer'; optional?: boolean }
-  | { kind: 'staff'; permission?: Permission; also?: Permission; recentMfa?: boolean; plainRead?: boolean }
+  | { kind: 'staff'; permission?: Permission; also?: Permission; recentProof?: boolean; plainRead?: boolean }
 export const ACCESS = 'access-rule'
-/** How long a second factor counts as recent. */
-export const RECENT_MFA_MS = 10 * 60_000
+/** How long a proof of identity counts as recent: the password, or the code where the second factor is on. */
+export const RECENT_PROOF_MS = 10 * 60_000
 
 export const Public = () => SetMetadata(ACCESS, { kind: 'public' } satisfies AccessRule)
 export const CustomerOnly = () => SetMetadata(ACCESS, { kind: 'customer' } satisfies AccessRule)
 /** Works signed in and signed out; the handler sees which. */
 export const MaybeCustomer = () => SetMetadata(ACCESS, { kind: 'customer', optional: true } satisfies AccessRule)
-/** A sensitive permission also needs a recent second factor, for reading too (exports are reads). "plainRead" is for lists that may be seen without. "also" is a second permission that is needed as well. "recentMfa" asks for the recent factor although the permission is not a sensitive one. */
-export const Staff = (permission: Permission, o: { plainRead?: boolean; also?: Permission; recentMfa?: boolean } = {}) => SetMetadata(ACCESS, { kind: 'staff', permission, ...o } satisfies AccessRule)
+/** A sensitive permission also needs a recent proof of identity, for reading too (exports are reads). "plainRead" is for lists that may be seen without. "also" is a second permission that is needed as well. "recentProof" asks for the recent proof although the permission is not a sensitive one. */
+export const Staff = (permission: Permission, o: { plainRead?: boolean; also?: Permission; recentProof?: boolean } = {}) => SetMetadata(ACCESS, { kind: 'staff', permission, ...o } satisfies AccessRule)
 /** Any signed-in staff member, for their own account only. */
-export const AnyStaff = (o: { recentMfa?: boolean } = {}) => SetMetadata(ACCESS, { kind: 'staff', ...o } satisfies AccessRule)
+export const AnyStaff = (o: { recentProof?: boolean } = {}) => SetMetadata(ACCESS, { kind: 'staff', ...o } satisfies AccessRule)
 
 export interface CustomerActor { kind: 'customer'; id: string; sessionId: string; phone: string; firstName: string | null; lastName: string | null }
-export interface StaffActor { kind: 'staff'; id: string; sessionId: string; email: string; fullName: string; role: string; permissions: ReadonlySet<Permission>; mfaVerifiedAt: Date }
+export interface StaffActor { kind: 'staff'; id: string; sessionId: string; email: string; fullName: string; role: string; permissions: ReadonlySet<Permission>; mfaVerifiedAt: Date; mfaEnabled: boolean }
 export type AppRequest = Request & { customer?: CustomerActor; staff?: StaffActor }
 
 /** What is recorded with every event. Comes from the connection, never from the body. */

@@ -30,7 +30,7 @@ Paths are inside `apps/api`; tests inside `apps/api/test`.
 | P2-01 | Customer sign-in: number form, random code, HMAC, expiry, attempts, resend, single use, replay | `src/auth/otp.service.ts`, `phone.ts`, `customer-auth.ts` | `auth/customer.test.ts`, `unit/auth.test.ts` | Independently Verified (CI) |
 | P2-02 | SMS adapter: errors, timeout, retry, cost limit, no double sending, impossible test provider in production | `src/sms`, `config/env.ts` | `unit/sms.test.ts`, `unit/env.test.ts` | Independently Verified (CI); real provider: external, D-06 |
 | P2-02b | SMS delivery status | Message log | None | Planned for Phase 4, needs the provider's reports |
-| P2-03 | Staff sign-in: Argon2id, password rules, MFA, delay, recovery, controlled creation | `src/staff`, `src/auth/password.ts`, `totp.ts` | `auth/staff.test.ts`, RFC 6238 vectors | Independently Verified (CI) |
+| P2-03 | Staff sign-in: Argon2id, password rules, second factor by choice (D-45), delay, recovery, controlled creation | `src/staff`, `src/auth/password.ts`, `totp.ts` | `auth/staff.test.ts`, RFC 6238 vectors | Independently Verified (CI) |
 | P2-04 | First owner without a default password | `src/staff/create-owner-cli.ts` | `auth/staff.test.ts`, "first owner" | Independently Verified (CI) |
 | P2-05 | Sessions: devices, expiry, revocation, rotation, fixation, limits, cleanup | `session-rules.ts`, `customer-sessions.ts`, `staff-sessions.ts`, `cleanup.ts` | `auth/customer.test.ts`, `auth/staff.test.ts` | Independently Verified (CI) |
 | P2-06 | Refresh tokens and their reuse | Not used: [ADR 0006](adr/0006-opaque-sessions.md) | Reuse of a rotated session token is tested instead | Not Applicable |

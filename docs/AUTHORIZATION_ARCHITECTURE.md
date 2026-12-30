@@ -7,7 +7,7 @@ Built in Phase 2. Code: `apps/api/src/access`. The matrix itself: [PERMISSION_MA
 Each route carries exactly one rule: `@Public()`, `@MaybeCustomer()`, `@CustomerOnly()`, `@AnyStaff()` or `@Staff('permission')`.
 At start the API lists its own routes. One without a rule, a staff rule outside `/admin`, or a customer rule inside it stops the start.
 
-The guard checks in this order: allowed origin → session → account status → CSRF token → permission → recent second factor. A failure ends the request.
+The guard checks in this order: allowed origin → session → account status → CSRF token → permission → recent proof of identity. A failure ends the request.
 
 ## 2. Model
 
@@ -16,7 +16,7 @@ The guard checks in this order: allowed origin → session → account status �
 - **Read each time**: role and permissions come from PostgreSQL on every request. No cache, so no stale right.
 - **Owner**: has everything by definition and has no list that could become wrong. `staff.manage` and `roles.manage` can never be given to another role; even a row planted in the database has no effect.
 - **Unknown code** in the database: gives nothing, and disappears when the role is next saved.
-- **Sensitive permissions** need a second factor from the last 10 minutes, for reading too, because an export is a read. Only the lists of staff and roles, and the texts of the shop, which every visitor reads anyway, are exempt (`plainRead`).
+- **Sensitive permissions** need a proof of identity from the last 10 minutes (the password, or the code where the second factor is on), for reading too, because an export is a read. Only the lists of staff and roles, and the texts of the shop, which every visitor reads anyway, are exempt (`plainRead`).
 
 | Proposed in the request | Decision | Why |
 |---|---|---|
@@ -42,7 +42,7 @@ Every new customer resource needs a test with two customers.
 | Giving yourself rights | Nobody changes their own account; only owners change roles | Tested |
 | Removing the last owner | The acting owner is locked and checked inside the transaction | Tested with two at once |
 | Refund to yourself | Request and approval are two permissions, and two people | Rule fixed, enforced in Phase 4 |
-| Price, stock, refund, export | Own permissions; exports, refunds, staff, roles, settings and applying an Excel file also need a second factor from the last 10 minutes; a single change of price or stock does not (D-40) | Permissions exist; routes come with their modules |
+| Price, stock, refund, export | Own permissions; exports, refunds, staff, roles, settings and applying an Excel file also need a proof of identity from the last 10 minutes; a single change of price or stock does not (D-40) | Permissions exist; routes come with their modules |
 | Silent change | Every staff change writes an audit row in its transaction | Tested |
 
 ## 5. Audit trail
@@ -60,7 +60,7 @@ Every new customer resource needs a test with two customers.
 
 | Event | Where |
 |---|---|
-| Staff sign-in, sign-out, one device ended, sign-out everywhere, second factor confirmed or wrong | `staff.login`, `staff.logout`, `staff.logout_all`, `staff.reauth` |
+| Staff sign-in, sign-out, one device ended, sign-out everywhere, identity confirmed or not | `staff.login`, `staff.logout`, `staff.logout_all`, `staff.reauth` |
 | Password change, recovery codes renewed | `staff.password_change`, `staff.recovery_codes_renewed` |
 | Invitation, setup, role change, suspension, access reset | `staff.invite`, `staff.setup_finished`, `staff.role_change`, `staff.suspend`, `staff.access_reset` |
 | Permissions of a role | `role.permissions_change` |

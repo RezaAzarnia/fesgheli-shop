@@ -36,7 +36,7 @@ flowchart LR
 | T-07 | Guessing OTP codes | H | H | 5 attempts, 2 minutes, limits | Sixth attempt fails even if right |
 | T-08 | SMS pumping: using our SMS as a weapon or a cost | H | M | Limits per number, address, /48 and shop; hourly budget for unconfirmed messages; puzzle under pressure; reserve for known browsers; pause when the provider fails ([ADR 0008](adr/0008-sms-abuse.md)) | `sms-abuse.test.ts`: attacks from many addresses, all at once, with and without solving |
 | T-09 | SIM swap or recycled number | M | M | Session list, sign-out everywhere, notice on new sign-in | Partly accepted, see 5 |
-| T-10 | Stolen or phished staff password | M | H | MFA, short sessions, re-authentication, alerts | Password alone gives nothing |
+| T-10 | Stolen or phished staff password | M | H | **Accepted by the owner (D-45):** the password alone opens the panel. Against guessing: 12 characters, no common ones, delays, one text for every failure. Against damage: short sessions, the password again before sensitive work, audit, new-device event. Whoever wants more turns the second factor on; recommended for the owner before launch | Delays, wrong and repeated passwords; with the second factor on, the password alone gives nothing |
 | T-11 | Customer reaching admin functions | M | H | Separate tables, cookies, host, guards | Customer cookie on all admin routes |
 | T-12 | Staff giving themselves more rights | L | H | Only the owner manages roles; audited | Role tests |
 | T-13 | Staff refund fraud | M | H | Second person, limits, audit | Self-approval refused |

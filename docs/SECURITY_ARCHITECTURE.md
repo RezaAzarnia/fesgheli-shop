@@ -25,7 +25,7 @@ Values, flows and failure behaviour: [AUTHENTICATION_ARCHITECTURE.md](AUTHENTICA
 - `__Host-` cookies cannot be shared between the subdomains.
 - State-changing requests need an allow-listed `Origin` and a CSRF token header. Subdomains count as the same site, so SameSite alone is not enough.
 - The gateway callback is the only exception; it relies on server verification.
-- The session token changes at sign-in and at each repeated second factor.
+- The session token changes at sign-in and at each repeated proof of identity.
 - No tokens in `localStorage`.
 
 ## 5. Authorisation

@@ -14,7 +14,7 @@ describe('rules the database keeps, whatever the code does', () => {
     expect(Object.keys(got).sort()).toEqual([...Object.keys(DEFAULT_ROLES), 'owner'].sort())
     expect(got['owner']).toEqual([])
   }))
-  it('no active staff without password and second factor', () => refused(staff(', status', `, 'ACTIVE'`), /active_needs_password_and_mfa/))
+  it('no active staff without a password; no second factor without a secret', async () => { await refused(staff(', status', `, 'ACTIVE'`), /active_needs_password/); await refused(staff(', mfa_enrolled_at', `, now()`), /second_factor_needs_secret/) })
   it('no readable or weaker password hash', () => refused(staff(', password_hash', `, 'hunter2'`), /check constraint/))
   it('one account per email, always in small letters', async () => { await refused(`INSERT INTO staff_users(email, full_name, role_code) VALUES ('A@x.test','ab','support')`, /check constraint/); await refused(`INSERT INTO staff_users(email, full_name, role_code) VALUES ('d@x.test','ab','support'),('d@x.test','ab','support')`, /staff_users_email_key/) })
   it('no unknown role; the owner has no list', async () => { await refused(staff('', '').replace("'support'", "'god'"), /foreign key/); await refused(`INSERT INTO role_permissions VALUES ('owner','audit.read')`, /check constraint/) })
@@ -32,5 +32,5 @@ describe('rules the database keeps, whatever the code does', () => {
       await q(`ROLLBACK TO s${i}`)
     }
   }))
-  it('a session never exists without a second factor time', () => refused(`INSERT INTO staff_sessions(staff_id, token_hash, expires_at) VALUES (gen_random_uuid(), sha256('x'), now() + interval '1 hour')`, /mfa_verified_at/))
+  it('a session never exists without the time of a proof', () => refused(`INSERT INTO staff_sessions(staff_id, token_hash, expires_at) VALUES (gen_random_uuid(), sha256('x'), now() + interval '1 hour')`, /mfa_verified_at/))
 })

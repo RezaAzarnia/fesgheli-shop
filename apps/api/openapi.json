@@ -525,7 +525,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TicketDto"
+                  "$ref": "#/components/schemas/LoginResultDto"
                 }
               }
             }
@@ -647,15 +647,8 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecoveryCodesDto"
-                }
-              }
-            }
+          "204": {
+            "description": ""
           },
           "default": {
             "description": "",
@@ -682,7 +675,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CodeDto"
+                "$ref": "#/components/schemas/ReauthDto"
               }
             }
           }
@@ -791,6 +784,127 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PasswordChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "staff sign-in"
+        ]
+      }
+    },
+    "/api/v1/admin/auth/second-factor": {
+      "post": {
+        "operationId": "StaffAuthController_beginSecondFactor_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondFactorDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "staff sign-in"
+        ]
+      }
+    },
+    "/api/v1/admin/auth/second-factor/enable": {
+      "post": {
+        "operationId": "StaffAuthController_enableSecondFactor_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodesDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "staff sign-in"
+        ]
+      }
+    },
+    "/api/v1/admin/auth/second-factor/disable": {
+      "post": {
+        "operationId": "StaffAuthController_disableSecondFactor_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeDto"
               }
             }
           }
@@ -5589,22 +5703,22 @@
           "password"
         ]
       },
-      "TicketDto": {
+      "LoginResultDto": {
         "type": "object",
         "properties": {
+          "csrfToken": {
+            "type": "string",
+            "description": "Signed in. Absent if the account asks for a second factor"
+          },
           "ticket": {
             "type": "string",
-            "description": "Not a session. Only valid for /admin/auth/mfa"
+            "description": "Not a session. Only for accounts with a second factor, and only valid for /admin/auth/mfa"
           },
           "expiresInSeconds": {
             "type": "number",
             "example": 300
           }
-        },
-        "required": [
-          "ticket",
-          "expiresInSeconds"
-        ]
+        }
       },
       "MfaDto": {
         "type": "object",
@@ -5641,21 +5755,11 @@
           },
           "fullName": {
             "type": "string"
-          },
-          "secret": {
-            "type": "string",
-            "description": "For typing by hand into the authenticator app"
-          },
-          "otpauthUri": {
-            "type": "string",
-            "description": "For a QR code made in the browser"
           }
         },
         "required": [
           "email",
-          "fullName",
-          "secret",
-          "otpauthUri"
+          "fullName"
         ]
       },
       "SetupFinishDto": {
@@ -5668,43 +5772,25 @@
             "type": "string",
             "minLength": 12,
             "maxLength": 128
-          },
-          "code": {
-            "type": "string"
           }
         },
         "required": [
           "token",
-          "password",
-          "code"
+          "password"
         ]
       },
-      "RecoveryCodesDto": {
+      "ReauthDto": {
         "type": "object",
         "properties": {
-          "recoveryCodes": {
-            "description": "Shown once",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "recoveryCodes"
-        ]
-      },
-      "CodeDto": {
-        "type": "object",
-        "properties": {
+          "password": {
+            "type": "string",
+            "description": "For accounts without a second factor"
+          },
           "code": {
             "type": "string",
-            "description": "Six digits from the authenticator app, or a recovery code"
+            "description": "For accounts with a second factor: six digits, or a recovery code"
           }
-        },
-        "required": [
-          "code"
-        ]
+        }
       },
       "PasswordChangeDto": {
         "type": "object",
@@ -5721,6 +5807,50 @@
         "required": [
           "currentPassword",
           "newPassword"
+        ]
+      },
+      "SecondFactorDto": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string",
+            "description": "For typing by hand into the authenticator app"
+          },
+          "otpauthUri": {
+            "type": "string",
+            "description": "For a QR code made in the browser"
+          }
+        },
+        "required": [
+          "secret",
+          "otpauthUri"
+        ]
+      },
+      "CodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Six digits from the authenticator app, or a recovery code"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "RecoveryCodesDto": {
+        "type": "object",
+        "properties": {
+          "recoveryCodes": {
+            "description": "Shown once",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "recoveryCodes"
         ]
       },
       "StaffMeDto": {
@@ -5786,10 +5916,14 @@
           "csrfToken": {
             "type": "string"
           },
+          "mfaEnabled": {
+            "type": "boolean",
+            "description": "Whether this account asks for a code of the phone, too"
+          },
           "mfaFreshUntil": {
             "format": "date-time",
             "type": "string",
-            "description": "Until this time, sensitive actions need no new code"
+            "description": "Until this time, sensitive actions need no new proof"
           }
         },
         "required": [
@@ -5799,6 +5933,7 @@
           "role",
           "permissions",
           "csrfToken",
+          "mfaEnabled",
           "mfaFreshUntil"
         ]
       },

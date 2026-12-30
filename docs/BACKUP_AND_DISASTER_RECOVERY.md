@@ -20,7 +20,7 @@ The **development** backup exists and is tested. The **production** plan uses th
 
 `X:` stands for a USB disk. **On this PC C:, D: and E: are parts of one physical disk**: a copy on E: is lost together with everything else.
 
-1. `backup-key.cmd -File X:\fesgheli-backup-key.txt` writes a copy to a USB disk. It is readable: keep it in a safe place, best twice. It also holds `DATA_ENCRYPTION_KEY`, without which staff could not use their second factor after a recovery.
+1. `backup-key.cmd -File X:\fesgheli-backup-key.txt` writes a copy to a USB disk. It is readable: keep it in a safe place, best twice. It also holds `DATA_ENCRYPTION_KEY`, without which staff who turned the second factor on could not use it after a recovery.
 2. `restore.cmd -KeyFile X:\fesgheli-backup-key.txt` proves that the copy works.
 3. Backups go to **another** disk. Both commands refuse a place where they find the other one, in the folder or the first levels of the disk.
 

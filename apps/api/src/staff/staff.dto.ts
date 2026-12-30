@@ -10,12 +10,17 @@ export class LoginDto {
   @ApiProperty() @Email() @IsEmail() @MaxLength(254) email!: string
   @ApiProperty() @IsString() @Length(1, 128) password!: string
 }
-export class TicketDto {
-  @ApiProperty({ description: 'Not a session. Only valid for /admin/auth/mfa' }) ticket!: string
-  @ApiProperty({ example: 300 }) expiresInSeconds!: number
+export class LoginResultDto {
+  @ApiProperty({ required: false, description: 'Signed in. Absent if the account asks for a second factor' }) csrfToken?: string
+  @ApiProperty({ required: false, description: 'Not a session. Only for accounts with a second factor, and only valid for /admin/auth/mfa' }) ticket?: string
+  @ApiProperty({ required: false, example: 300 }) expiresInSeconds?: number
 }
 export class CodeDto {
   @ApiProperty({ description: 'Six digits from the authenticator app, or a recovery code' }) @Matches(CODE) code!: string
+}
+export class ReauthDto {
+  @ApiProperty({ required: false, description: 'For accounts without a second factor' }) @IsOptional() @IsString() @Length(1, 128) password?: string
+  @ApiProperty({ required: false, description: 'For accounts with a second factor: six digits, or a recovery code' }) @IsOptional() @Matches(CODE) code?: string
 }
 export class MfaDto extends CodeDto {
   @ApiProperty() @IsString() @MaxLength(64) ticket!: string
@@ -26,12 +31,13 @@ export class SetupTokenDto {
 export class SetupInfoDto {
   @ApiProperty() email!: string
   @ApiProperty() fullName!: string
+}
+export class SecondFactorDto {
   @ApiProperty({ description: 'For typing by hand into the authenticator app' }) secret!: string
   @ApiProperty({ description: 'For a QR code made in the browser' }) otpauthUri!: string
 }
 export class SetupFinishDto extends SetupTokenDto {
   @ApiProperty({ minLength: 12, maxLength: 128 }) @IsString() @Length(1, 128) password!: string
-  @ApiProperty() @Matches(/^\d{6}$/) code!: string
 }
 export class RecoveryCodesDto { @ApiProperty({ type: [String], description: 'Shown once' }) recoveryCodes!: string[] }
 export class PasswordChangeDto {
@@ -45,7 +51,8 @@ export class StaffMeDto {
   @ApiProperty() role!: string
   @ApiProperty({ enum: ALL_PERMISSIONS, isArray: true, description: 'For the menu only. The API checks again on every request' }) permissions!: Permission[]
   @ApiProperty() csrfToken!: string
-  @ApiProperty({ description: 'Until this time, sensitive actions need no new code' }) mfaFreshUntil!: Date
+  @ApiProperty({ description: 'Whether this account asks for a code of the phone, too' }) mfaEnabled!: boolean
+  @ApiProperty({ description: 'Until this time, sensitive actions need no new proof' }) mfaFreshUntil!: Date
 }
 export class StaffDto {
   @ApiProperty() id!: string
