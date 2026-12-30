@@ -31,7 +31,7 @@ Forbidden: a change without a check; a change of goods that were archived or cha
 
 ## Parallel and repeated
 
-Locks in the order of the whole program: products, variants, stock. The same mark twice: the second waits, finds the first in the audit trail and answers `repeated: true`. The same key of a count twice: the ledger answers. The panel sends more than 500 lines in parts; each part keeps its content and key until it is answered (`apps/admin/src/lib/count-run.ts`), and lines refused in an earlier part are still named at the end. A sale during a count waits for it or makes the line `MOVED`. A request that was answered with "too long" is rolled back, not finished in silence.
+Locks in the order of the whole program: products, variants, stock. The same mark twice: the second waits, finds the first in the audit trail and answers `repeated: true`. The same key of a count twice: the ledger answers. The panel sends more than 500 lines in parts; each part keeps its content and key until it is answered (`apps/admin/src/lib/count-run.ts`), and the lines that the store room refused stay marked in this browser, also when the page is closed, until they are counted anew. A sale during a count waits for it or makes the line `MOVED`. A request that was answered with "too long" is rolled back, not finished in silence.
 
 ## Dangers
 

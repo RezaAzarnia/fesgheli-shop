@@ -52,7 +52,7 @@ A deduplicated id works while the job row exists. Lasting protection belongs to 
 | `inventory.check` | Daily 04:30 by schedule | none | see [sheet](modules/inventory.md) | person | Only compares | 3, built |
 | `reservation.expire` | Checkout, for +15 min | order id | 30 s, 5 | again | Locks the order and checks its state | 4, planned |
 | `payment.recheck` | Unknown payment result | attempt id | 30 s, 8 | person | Asks the provider, writes once under a lock | 4, planned |
-| `sms.send` | Order events | message id | 15 s, 3 | person | Message state; `UNKNOWN` is not resent | 4, planned |
+| `sms.send` | Order events | message id | 15 s, 3 | person | Message state; `UNKNOWN` is not resent | 5, planned (D-43) |
 
 OTP codes are **not** sent through the queue: a late code is useless, and the code must not be stored.
 

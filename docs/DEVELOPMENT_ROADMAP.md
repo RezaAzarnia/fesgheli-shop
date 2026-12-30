@@ -61,8 +61,10 @@ In the tables below "Phase 5" and "Phase 6" of older decisions mean the running 
 | D-38 | Tree of categories | **Decided:** by kind of garment, sleepwear included; girls, boys and unisex are an attribute; collections fill themselves from any attributes; nothing about categories in source code; today's addresses are kept as far as possible | |
 | D-39 | A new right `costs.write` to enter buying prices | **Decided:** owner and holders of the financial right, enforced by the server | |
 | D-40 | Second look at changes in the panel | **Decided on 2026-12-30:** an ordinary change of price or stock needs no second code; the right to do it and its history are required. Applying an Excel file needs a second factor of the last ten minutes, on the server. Publishing or taking back several products at once is asked about in the panel first; each product is still a decision of its own on the server | |
-| D-41 | Contact form | **Decided on 2026-12-30:** hidden until messages really arrive somewhere. The newsletter box in the footer is just as unreal and still visible | Launch (newsletter) |
+| D-41 | Contact form, newsletter | **Decided on 2026-12-30:** hidden until messages really arrive somewhere. The newsletter is hidden for the same reason | |
 | D-42 | Sample goods and "ready to ship" | **Decided on 2026-12-30:** the samples stay drafts; the shop says "in stock" and promises no time | |
+| D-43 | Coupons and messages about orders | **Decided on 2026-12-30:** Phase 5. The sign-in of customers stays as built in Phase 2. A real payment gateway needs refunds first, so it opens after Phase 5 at the earliest | Real payment |
+| D-44 | Fixed pictures of the storefront | **Decided on 2026-12-30:** replaced by neutral ones without foreign text; the owner's own come later. The panel cannot change them today: a place for the picture of a category is proposed for Phase 4 | |
 
 ### Release gates
 
