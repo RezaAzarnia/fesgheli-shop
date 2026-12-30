@@ -1,0 +1,9 @@
+https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/52743003118
+phase-4/orders 3867273b9dcdfee7e0b401b3e8da3303fcba5046
+secrets: cancelled
+static-analysis: cancelled
+api: cancelled
+storefront: cancelled
+panel: cancelled
+docker: cancelled
+windows-scripts: cancelled
