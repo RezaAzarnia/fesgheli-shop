@@ -5152,6 +5152,318 @@
           "cart"
         ]
       }
+    },
+    "/api/v1/me/addresses": {
+      "get": {
+        "operationId": "AddressesController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AddressDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "customer account"
+        ]
+      },
+      "post": {
+        "operationId": "AddressesController_add_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "customer account"
+        ]
+      }
+    },
+    "/api/v1/me/addresses/{id}": {
+      "put": {
+        "operationId": "AddressesController_change_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddressInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddressDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "customer account"
+        ]
+      },
+      "delete": {
+        "operationId": "AddressesController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "customer account"
+        ]
+      }
+    },
+    "/api/v1/admin/shipping-methods": {
+      "get": {
+        "operationId": "ShippingController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ShippingDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      },
+      "post": {
+        "operationId": "ShippingController_add_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShippingInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShippingDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/admin/shipping-methods/{id}": {
+      "put": {
+        "operationId": "ShippingController_change_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShippingUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShippingDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
     }
   },
   "info": {
@@ -9993,6 +10305,307 @@
         },
         "required": [
           "qty"
+        ]
+      },
+      "AddressDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "example": "+989120000000"
+          },
+          "province": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "street": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "lat": {
+            "type": "number",
+            "nullable": true
+          },
+          "lng": {
+            "type": "number",
+            "nullable": true
+          },
+          "isDefault": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "recipient",
+          "phone",
+          "province",
+          "city",
+          "street",
+          "postalCode",
+          "note",
+          "lat",
+          "lng",
+          "isDefault"
+        ]
+      },
+      "AddressInputDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "خانه"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "example": "09120000000"
+          },
+          "province": {
+            "type": "string",
+            "enum": [
+              "آذربایجان شرقی",
+              "آذربایجان غربی",
+              "اردبیل",
+              "اصفهان",
+              "البرز",
+              "ایلام",
+              "بوشهر",
+              "تهران",
+              "چهارمحال و بختیاری",
+              "خراسان جنوبی",
+              "خراسان رضوی",
+              "خراسان شمالی",
+              "خوزستان",
+              "زنجان",
+              "سمنان",
+              "سیستان و بلوچستان",
+              "فارس",
+              "قزوین",
+              "قم",
+              "کردستان",
+              "کرمان",
+              "کرمانشاه",
+              "کهگیلویه و بویراحمد",
+              "گلستان",
+              "گیلان",
+              "لرستان",
+              "مازندران",
+              "مرکزی",
+              "هرمزگان",
+              "همدان",
+              "یزد"
+            ]
+          },
+          "city": {
+            "type": "string"
+          },
+          "street": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string",
+            "example": "1234567890"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "For the courier"
+          },
+          "lat": {
+            "type": "number",
+            "nullable": true
+          },
+          "lng": {
+            "type": "number",
+            "nullable": true
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "true makes it the default one. The only address always is"
+          }
+        },
+        "required": [
+          "title",
+          "recipient",
+          "phone",
+          "province",
+          "city",
+          "street",
+          "postalCode"
+        ]
+      },
+      "ShippingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "priceIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "freeOverIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only",
+            "nullable": true
+          },
+          "province": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "sortOrder": {
+            "type": "number"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "note",
+          "priceIrr",
+          "freeOverIrr",
+          "province",
+          "city",
+          "sortOrder",
+          "isActive",
+          "version"
+        ]
+      },
+      "ShippingInputDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "پست پیشتاز"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "Shown below the name, such as the usual time"
+          },
+          "priceIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "freeOverIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Free when the goods cost at least this. null: never",
+            "nullable": true
+          },
+          "province": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only for this province"
+          },
+          "city": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only for this city of the province"
+          },
+          "sortOrder": {
+            "type": "number"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "priceIrr",
+          "sortOrder",
+          "isActive"
+        ]
+      },
+      "ShippingUpdateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "پست پیشتاز"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "Shown below the name, such as the usual time"
+          },
+          "priceIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "freeOverIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Free when the goods cost at least this. null: never",
+            "nullable": true
+          },
+          "province": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only for this province"
+          },
+          "city": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only for this city of the province"
+          },
+          "sortOrder": {
+            "type": "number"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "number",
+            "description": "The version that was being looked at"
+          }
+        },
+        "required": [
+          "name",
+          "priceIrr",
+          "sortOrder",
+          "isActive",
+          "version"
         ]
       }
     }

@@ -39,6 +39,7 @@ const NEEDS: Record<string, Permission> = {
   'put /admin/variants/prices': 'prices.write', 'put /admin/variants/costs': 'costs.write', [`put /admin/variants/${ID}`]: 'catalog.write', [`get /admin/variants/${ID}/price-history`]: 'catalog.read',
   'get /admin/inventory': 'inventory.read', 'get /admin/inventory/movements': 'inventory.read', 'post /admin/inventory/adjustments': 'inventory.adjust', 'put /admin/inventory/thresholds': 'inventory.adjust', 'post /admin/inventory/counts': 'inventory.adjust',
   'get /admin/excel/products': 'catalog.import', 'post /admin/excel/products/check': 'catalog.import', 'post /admin/excel/products/apply': 'catalog.import',
+  'get /admin/shipping-methods': 'orders.read', 'post /admin/shipping-methods': 'settings.write', [`put /admin/shipping-methods/${ID}`]: 'settings.write',
   'get /admin/collections': 'catalog.read', 'post /admin/collections': 'catalog.write', 'post /admin/collections/preview': 'catalog.read', [`put /admin/collections/${ID}`]: 'catalog.write', [`put /admin/collections/${ID}/status`]: 'catalog.publish', [`get /admin/collections/${ID}/products`]: 'catalog.read', [`put /admin/collections/${ID}/products`]: 'catalog.write',
 }
 const isPublic = (r: { method: string; path: string }) => PUBLIC.includes(`${r.method} ${r.path}`)

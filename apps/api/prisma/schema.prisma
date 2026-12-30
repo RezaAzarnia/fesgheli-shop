@@ -13,6 +13,8 @@ model Province {
   id     Int    @id
   name   String @unique
   cities City[]
+  addresses CustomerAddress[]
+  shippingMethods ShippingMethod[]
 
   @@map("provinces")
 }
@@ -87,6 +89,7 @@ model Customer {
   updatedAt          DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   sessions           CustomerSession[]
   cart               Cart?
+  addresses          CustomerAddress[]
 
   @@map("customers")
 }
@@ -558,4 +561,43 @@ model CartItem {
   @@id([cartId, variantId])
   @@index([variantId])
   @@map("cart_items")
+}
+
+model CustomerAddress {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  title      String
+  recipient  String
+  phone      String
+  province   String
+  city       String
+  street     String
+  postalCode String   @map("postal_code")
+  note       String?
+  lat        Float?
+  lng        Float?
+  isDefault  Boolean  @default(false) @map("is_default")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  inProvince Province @relation(fields: [province], references: [name], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([customerId])
+  @@map("customer_addresses")
+}
+
+model ShippingMethod {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String    @unique
+  note        String?
+  priceIrr    BigInt    @map("price_irr")
+  freeOverIrr BigInt?   @map("free_over_irr")
+  province    String?
+  city        String?
+  sortOrder   Int       @default(0) @map("sort_order")
+  isActive    Boolean   @default(true) @map("is_active")
+  version     Int       @default(1)
+  inProvince  Province? @relation(fields: [province], references: [name], onDelete: Restrict, onUpdate: Cascade)
+
+  @@map("shipping_methods")
 }
