@@ -19,8 +19,8 @@ import { invalidState, lockOrder, newAttempt, PaymentsService, REVIEW_AFTER_MS, 
 /** D-08. */
 export const HOLD_MS = 15 * 60_000
 export const MAX_UNPAID = 3
-/** Where the looks after a cancelling by the staff begin: far behind those of the order itself, so that both have their own ids. */
-const AFTER_CANCEL = 500
+/** Where the looks after a cancelling by the staff begin: far behind those of the order itself, and 50 further for each cancelling, so that all have their own ids. A chain has about 25. */
+const AFTER_CANCEL = 500, NEXT_CANCEL = 50
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const none = () => new AppError(404, 'NOT_FOUND', 'Not found')
 const refuse = (code: string, title: string, errors?: { field: string; code: string }[], extra?: Record<string, string | number>) => new AppError(409, code, title, errors, undefined, extra)
@@ -94,10 +94,12 @@ export class OrdersService {
 
   async one(customerId: string, number: string): Promise<OrderDto> {
     const o = await this.db.order.findFirst({ where: { number, customerId }, include: { ...WITH, history: { orderBy: { id: 'asc' } }, payments: { where: { status: { in: ['SUCCEEDED', 'REDIRECTED'] } } } } }); if (!o) throw none()
-    const unpaid = o.status === 'PENDING_PAYMENT', p = o.payments.find((x) => x.status === 'SUCCEEDED')
+    const unpaid = o.status === 'PENDING_PAYMENT', inTime = o.expiresAt > new Date(), p = o.payments.find((x) => x.status === 'SUCCEEDED')
+    // After the time an open attempt is not "unpaid": its last answer is still to come, and nobody may be told to buy again.
+    const open = o.payments.filter((x) => x.status === 'REDIRECTED'), awaiting = open.some((x) => x.lastAnswer === 'UNKNOWN' || !inTime)
     return {
       ...this.card(o, await this.cart.pictures(o.items)), itemsGrossIrr: String(o.itemsGrossIrr), discountIrr: String(o.productDiscountIrr), shippingIrr: String(o.shippingIrr), shippingName: o.shippingName, refundDueIrr: String(o.refundDueIrr),
-      payUntil: o.expiresAt, canPay: unpaid && o.expiresAt > new Date() && this.pay.gateway !== null, awaiting: o.payments.some((x) => x.status === 'REDIRECTED' && x.lastAnswer === 'UNKNOWN'), payOpen: unpaid && o.payments.some((x) => x.status === 'REDIRECTED' && x.lastAnswer !== 'UNKNOWN'), canCancel: unpaid,
+      payUntil: o.expiresAt, canPay: unpaid && inTime && this.pay.gateway !== null, awaiting, payOpen: unpaid && inTime && open.some((x) => x.lastAnswer !== 'UNKNOWN'), canCancel: unpaid,
       payment: p ? { provider: p.provider, reference: p.reference, maskedPan: p.maskedPan, paidAt: p.endedAt } : null, steps: o.history.map((h) => ({ status: h.toStatus as OrderState, at: h.createdAt })),
     }
   }
@@ -160,15 +162,16 @@ export class OrdersService {
   async cancel(me: StaffActor, id: string, b: OrderCancelDto, info: RequestInfo): Promise<AdminOrderDto> {
     const was = await this.db.order.findUnique({ where: { id }, select: { version: true } }); if (!was) throw none()
     if (was.version !== b.version) throw stale()
-    const { unknown } = await this.pay.check(id)
+    const asked = await this.pay.check(id), unknown = asked.unknown || asked.endedUnknown // here silence about an ended attempt counts too: the person must say that they decide without an answer
     await this.asStaff(me, id, b.version, async (tx, o) => {
       const by = { kind: 'STAFF' as const, staffId: me.id, note: b.reason }
       if (o.status === 'PAID' || o.status === 'PROCESSING') await this.pay.takeBack(tx, o, by)
       else if (o.status === 'PENDING_PAYMENT' || o.status === 'PAYMENT_REVIEW') {
         if (unknown && !b.withoutAnswer) throw refuse('PAYMENT_UNKNOWN', 'It is not known yet whether this order was paid')
+        const turn = AFTER_CANCEL + NEXT_CANCEL * Math.min(9, await tx.orderStatusHistory.count({ where: { orderId: id, toStatus: 'CANCELLED' } }))
         await this.pay.release(tx, o, 'CANCELLED', by, { refundDueIrr: o.receivedIrr })
         // The looks of the job may be over by now. Money that comes after this decision must still be found.
-        await this.queue.enqueue(tx, ordersSettle, { orderId: id, turn: AFTER_CANCEL }, { requestId: info.requestId, dedupeKey: `${id}:${AFTER_CANCEL}`, startAfter: new Date(Date.now() + REVIEW_AFTER_MS) })
+        await this.queue.enqueue(tx, ordersSettle, { orderId: id, turn }, { requestId: info.requestId, dedupeKey: `${id}:${turn}`, startAfter: new Date(Date.now() + REVIEW_AFTER_MS) })
       } else throw invalidState()
       await this.audit.staff(tx, me, info, { action: 'order.cancel', entityType: 'order', entityId: id, before: { status: o.status }, after: { status: 'CANCELLED', refundDueIrr: String(o.receivedIrr), withoutAnswer: unknown }, reason: b.reason })
     })

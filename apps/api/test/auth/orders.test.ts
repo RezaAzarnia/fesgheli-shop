@@ -5,7 +5,7 @@ import { JobQueue } from '../../src/jobs/job-queue.js'
 import { ask, type Gateway, GATEWAY } from '../../src/orders/gateway.js'
 import { settleOrder } from '../../src/orders/order-jobs.js'
 import { PaymentsService } from '../../src/orders/payments.service.js'
-import { asApp } from '../helpers/app.js'
+import { asApp, asMigrator } from '../helpers/app.js'
 import { type Client, World } from '../helpers/auth.js'
 import { putGoods } from '../helpers/goods.js'
 import { rowsOf } from '../helpers/jobs.js'
@@ -151,6 +151,18 @@ describe('the job that looks after an order', () => {
     expect(await pay().settle(p.orderId, later(80))).toEqual(expect.any(Date)); expect((await row(p.orderId)).status).toBe('EXPIRED'); expect(await pay().settle(p.orderId, later(60 * 25))).toBeNull(); expect((await row(p.orderId)).status).toBe('PAYMENT_REVIEW')
     const { version } = await staffOrder(p.orderId); expect((await owner.post(`/admin/orders/${p.orderId}/cancel`, { reason: 'پولی نرسیده', version, withoutAnswer: true })).body.status).toBe('CANCELLED'); expect(await pay().settle(p.orderId, later(60 * 26))).toBeNull(); expect([(await row(p.orderId)).status, await stock(p.v)]).toEqual(['CANCELLED', [5, 0]])
   })
+  it('cancelling out of such a review needs the express word too, and begins a new day of looking', async () => {
+    const p = await placed(), turns = async () => (await asApp((c) => c.query(`SELECT (data->'data'->>'turn')::int AS turn FROM pgboss.job WHERE name = 'orders.settle' AND data->'data'->>'orderId' = $1 ORDER BY 1`, [p.orderId]))).rows.map((r) => r.turn as number)
+    const cancel = async (more: object = {}) => owner.post(`/admin/orders/${p.orderId}/cancel`, { reason: 'پولی نرسیده', version: (await staffOrder(p.orderId)).version, ...more })
+    expect((await cancel()).body.status).toBe('CANCELLED'); await says(p.token, 'SILENT'); await pay().settle(p.orderId, later(60 * 25)); expect((await row(p.orderId)).status).toBe('PAYMENT_REVIEW')
+    expect((await cancel()).body.code).toBe('PAYMENT_UNKNOWN'); expect((await cancel({ withoutAnswer: true })).body.status).toBe('CANCELLED'); expect(await turns()).toEqual([0, 500, 550])
+    await says(p.token, 'PAID'); await pay().settle(p.orderId, later(80)); expect((await row(p.orderId)).status).toBe('PAYMENT_REVIEW')
+  })
+  it('a customer who paid in the last second is told to wait, not to buy again', async () => {
+    const p = await placed(); await asMigrator(async (c) => { await c.query('BEGIN'); await c.query('ALTER TABLE orders DISABLE TRIGGER orders_rules'); await c.query(`UPDATE orders SET expires_at = now() - interval '1 second' WHERE id=$1`, [p.orderId]); await c.query('ALTER TABLE orders ENABLE TRIGGER orders_rules'); await c.query('COMMIT') })
+    expect((await p.client.post(`${p.path}/payment/check`)).body).toMatchObject({ status: 'PENDING_PAYMENT', awaiting: true, payOpen: false, canPay: false })
+    await bank(p.token, 'PAID'); expect((await p.client.post(`${p.path}/payment/check`)).body).toMatchObject({ status: 'PAID', awaiting: false })
+  })
   it('says whether a payment page can be gone on with, or whether nobody knows', async () => {
     const p = await placed(), see = async () => { const { awaiting, payOpen, canPay } = (await p.client.post(`${p.path}/payment/check`)).body; return [awaiting, payOpen, canPay] }
     expect(await see()).toEqual([false, true, true]); await bank(p.token, 'SILENT'); expect(await see()).toEqual([true, false, true])
@@ -170,6 +182,9 @@ describe('money that does not fit', () => {
     const s = await staffOrder(p.orderId); expect((await owner.post(`/admin/orders/${p.orderId}/accept`, { version: s.version })).body.code).toBe('INVALID_STATE')
     expect((await owner.post(`/admin/orders/${p.orderId}/cancel`, { reason: 'مبلغ نادرست', version: s.version })).body).toMatchObject({ status: 'CANCELLED', refundDueIrr: '1000' }); expect(await stock(p.v)).toEqual([5, 0])
     expect((await owner.get(`/admin/orders?owed=true&q=${p.number}`)).body.items).toHaveLength(1)
+  })
+  it('another amount after the end is shown to a person as well', async () => {
+    const p = await placed(); await pay().settle(p.orderId, later(16)); await says(p.token, 'PAID', 1000); await pay().settle(p.orderId, later(77)); const o = await row(p.orderId); expect([o.status, o.refundDueIrr]).toEqual(['PAYMENT_REVIEW', 1000n])
   })
   it('a second payment of one order is owed; a failed attempt may be followed by a new one', async () => {
     const p = await placed(); await bank(p.token, 'FAILED'); expect((await p.client.post(`${p.path}/payment/check`)).body).toMatchObject({ status: 'PENDING_PAYMENT', canPay: true, awaiting: false })

@@ -67,16 +67,16 @@ export class PaymentsService {
   }
 
   /** Asks the gateway about everything of this order that it has not answered for good, and writes down what it says. Safe to repeat. */
-  async check(orderId: string): Promise<{ unknown: boolean }> {
+  async check(orderId: string): Promise<{ unknown: boolean; endedUnknown: boolean }> {
     const open = await this.db.paymentAttempt.findMany({ where: { orderId, token: { not: null }, OR: [{ status: 'REDIRECTED' }, { status: 'CANCELLED', endedByUs: true }] }, orderBy: { createdAt: 'asc' } })
-    let unknown = false
+    let unknown = false, endedUnknown = false
     for (const a of open) {
       const g = this.gateway?.name === a.provider ? this.gateway : null
       const answer: Answer = g ? await ask(g, a.token!, this.log) : { state: 'UNKNOWN' }
-      if (answer.state === 'UNKNOWN' && a.status === 'REDIRECTED') unknown = true
+      if (answer.state === 'UNKNOWN') { if (a.status === 'REDIRECTED') unknown = true; else endedUnknown = true }
       await this.record(a, answer)
     }
-    return { unknown }
+    return { unknown, endedUnknown }
   }
 
   private record(asked: PaymentAttempt, answer: Answer): Promise<void> {
@@ -92,7 +92,7 @@ export class PaymentsService {
       await tx.order.update({ where: { id: o.id }, data: { receivedIrr: { increment: answer.receivedIrr }, ...(counts ? {} : { refundDueIrr: { increment: answer.receivedIrr } }) }, select: { id: true } })
       if (!counts) {
         this.log.error({ order: o.number, whole, first }, 'money arrived that does not pay the order: it must be given back')
-        if (o.status === 'PENDING_PAYMENT') await step(tx, o, 'PAYMENT_REVIEW', { kind: 'SYSTEM', note: 'مبلغ دریافت‌شده با مبلغ سفارش برابر نیست' })
+        if (o.status === 'PENDING_PAYMENT' || o.status === 'EXPIRED' || (o.status === 'CANCELLED' && !o.paidAt)) await step(tx, o, 'PAYMENT_REVIEW', { kind: 'SYSTEM', note: 'مبلغ دریافت‌شده با مبلغ سفارش برابر نیست' })
         return
       }
       const held = await tx.stockReservation.count({ where: { orderId: o.id, status: 'HELD' } })
@@ -164,7 +164,9 @@ export class PaymentsService {
   private async settleEnded(o: Order, now: number): Promise<Date | null> {
     const closed = await this.db.paymentAttempt.findMany({ where: { orderId: o.id, endedByUs: true, status: 'CANCELLED', token: { not: null } }, select: { endedAt: true, lastAnswer: true } })
     if (!closed.length) return null
-    const since = Math.max(...closed.map((p) => p.endedAt?.getTime() ?? 0))
+    // A cancelling out of a review ends no attempt, but it is a new end: from there it is asked for a day again.
+    const last = await this.db.orderStatusHistory.findFirst({ where: { orderId: o.id, toStatus: o.status }, orderBy: { id: 'desc' }, select: { createdAt: true } })
+    const since = Math.max(last?.createdAt.getTime() ?? 0, ...closed.map((p) => p.endedAt?.getTime() ?? 0))
     if (now < since + REVIEW_AFTER_MS) return new Date(since + REVIEW_AFTER_MS)
     if (!closed.some((p) => p.lastAnswer === 'UNKNOWN')) return null
     if (now - since < ASK_FOR_MS) return new Date(now + REVIEW_AFTER_MS)
