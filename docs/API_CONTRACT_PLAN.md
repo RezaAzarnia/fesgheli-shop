@@ -70,7 +70,7 @@ The result page calls `GET /me/orders/{number}` and shows that status. The URL a
 
 ## 3. Admin endpoints
 
-All under `/api/v1/admin`, admin cookie, MFA-verified session, one permission per route. A startup test fails if any admin route has none.
+All under `/api/v1/admin`, admin cookie, staff session, one permission per route. A startup test fails if any admin route has none.
 
 | Area | Endpoints | Permission |
 |---|---|---|

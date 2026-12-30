@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { asApp, asMigrator, capture, testEnv } from '../helpers/app.js'
 import { age, newIp, PASSWORD, type Person, World } from '../helpers/auth.js'
@@ -6,6 +7,8 @@ import { RedisService } from '../../src/infra/redis.service.js'
 import { LoginThrottle } from '../../src/staff/login-throttle.js'
 import { StaffAdmin } from '../../src/staff/staff-admin.js'
 
+/** Invented, like every password in these tests. */
+const NEXT = 'copper-meadow-whistle-81'
 const log = capture()
 let w: World, owner: Person
 beforeAll(async () => { w = await World.start({}, { logStream: log.stream }); owner = await w.staff('owner') })
@@ -14,23 +17,75 @@ const count = (list: { status: number }[], s: number) => list.filter((r) => r.st
 const audit = (entity: string) => asApp(async (c) => (await c.query('SELECT action, result, staff_id, actor_role, before, after, reason, ip, user_agent, request_id FROM audit_logs WHERE entity_id=$1 ORDER BY id', [entity])).rows)
 const events = (id: string) => asApp(async (c) => (await c.query('SELECT kind, severity FROM security_events WHERE subject_id=$1 ORDER BY id', [id])).rows)
 const version = async (id: string) => (await w.db.staffUser.findUniqueOrThrow({ where: { id } })).version
-/** Other tests may have left the second factor old. */
+/** Other tests may have left the proof of identity old. */
 const fresh = async (p: Person) => {
   await w.app.get(RedisService).client.del(`rl:mfa-code:${p.id}:confirm`) // the limit has its own test
-  expect((await p.client.post('/admin/auth/reauth', { code: await w.freshTotp(p.id) })).status).toBe(200)
+  expect((await p.client.post('/admin/auth/reauth', p.recovery.length ? { code: await w.freshTotp(p.id) } : { password: PASSWORD })).status).toBe(200)
 }
 const ticketFor = async (p: Person, client = w.admin()) => ({ client, ticket: (await client.post('/admin/auth/login', { email: p.email, password: PASSWORD })).body.ticket as string })
 
-describe('sign-in with password and second factor', () => {
+describe('sign-in with e-mail and password', () => {
+  it('gives a strict, short session at once, and the mark of a known browser', async () => {
+    const p = await w.staff('support'), c = w.admin(), r = await c.post('/admin/auth/login', { email: p.email.toUpperCase(), password: PASSWORD })
+    expect(r.status).toBe(200); expect(Object.keys(r.body)).toEqual(['csrfToken'])
+    const cookie = String(r.headers['set-cookie'])
+    for (const f of ['__Host-fadm=', '__Host-fka=', 'HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/']) expect(cookie).toContain(f)
+    expect((await c.get('/admin/me')).body).toMatchObject({ id: p.id, mfaEnabled: false })
+    expect((await audit((await asApp((q) => q.query('SELECT id FROM staff_sessions WHERE staff_id=$1 ORDER BY created_at DESC LIMIT 1', [p.id]))).rows[0].id)).at(-1)).toMatchObject({ action: 'staff.login', staff_id: p.id, after: { factor: 'password' } })
+  })
+  it('a new sign-in in the same browser ends the session before it', async () => {
+    const p = await w.staff('support'), old = p.client.copy(); await w.login(p, p.client)
+    expect([(await old.get('/admin/me')).status, (await p.client.get('/admin/me')).status]).toEqual([401, 200])
+  })
+  it('a right password clears the count; four mistakes a day later do not lock anybody', async () => {
+    const p = await w.staff('support'), c = w.admin(), s: number[] = []
+    for (let round = 0; round < 2; round++) { for (let i = 0; i < 3; i++) s.push((await c.post('/admin/auth/login', { email: p.email, password: 'wrong-password-here' })).status); s.push((await c.post('/admin/auth/login', { email: p.email, password: PASSWORD })).status) }
+    expect(s).toEqual([401, 401, 401, 200, 401, 401, 401, 200])
+  })
+  it.each([
+    ['suspended', `status='SUSPENDED'`], ['given a new password', `password_changed_at=now()`], ['given a second factor', `totp_secret_enc='x', mfa_enrolled_at=now()`],
+  ])('nothing opens if the account is %s while the password is being checked', async (_what, change) => {
+    const p = await w.staff('support'), c = w.admin(); await p.client.post('/admin/auth/logout')
+    // Holds the row as the other change does. The sign-in checks the password meanwhile and then has to wait for it.
+    await asMigrator(async (q) => {
+      await q.query('BEGIN'); await q.query(`UPDATE staff_users SET ${change} WHERE id=$1`, [p.id])
+      const going = c.post('/admin/auth/login', { email: p.email, password: PASSWORD })
+      for (let i = 0; ; i++) { if ((await q.query('SELECT 1 FROM pg_locks WHERE NOT granted AND transactionid = pg_current_xact_id()::xid')).rowCount) break; if (i > 200) throw new Error('the sign-in never waited'); await new Promise((d) => setTimeout(d, 20)) }
+      await q.query('COMMIT')
+      const r = await going; expect([r.status, r.body.code]).toEqual([401, 'LOGIN_EXPIRED'])
+    })
+    expect((await asApp((q) => q.query('SELECT 1 FROM staff_sessions WHERE staff_id=$1 AND revoked_at IS NULL', [p.id]))).rowCount).toBe(0)
+  })
+  it('an account from the time of the obligatory phone signs in with its password', async () => {
+    const p = await w.staff('support', { phone: true }), sql = readFileSync('prisma/migrations/20261230120000_optional_second_factor/migration.sql', 'utf8')
+    const update = /^UPDATE staff_users .*;$/m.exec(sql)![0].replace(';', ` AND id='${p.id}'`), old = await w.freshTotp(p.id); await asMigrator((c) => c.query(update))
+    const c = w.admin(); expect((await c.post('/admin/auth/login', { email: p.email, password: PASSWORD })).body.csrfToken).toBeTruthy()
+    // The old secret is gone: worth nothing as a proof, for turning it on or for turning it off.
+    expect((await c.post('/admin/auth/reauth', { code: old })).body.code).toBe('PASSWORD_WRONG')
+    expect((await c.post('/admin/auth/second-factor/enable', { code: old })).body.code).toBe('INVALID_STATE')
+    expect((await c.post('/admin/auth/second-factor/disable', { code: p.recovery[0] })).body.code).toBe('INVALID_STATE')
+  })
+  it('the proof before a sensitive action is the password; a wrong one does not end the session, and ten are the limit', async () => {
+    const p = await w.staff('support'), s: string[] = []
+    for (let i = 0; i < 9; i++) s.push((await p.client.post('/admin/auth/reauth', i % 2 ? { code: '123456' } : { password: 'wrong-password-here' })).body.code)
+    expect(new Set(s)).toEqual(new Set(['PASSWORD_WRONG']))
+    expect((await p.client.get('/admin/me')).status).toBe(200)
+    expect((await p.client.post('/admin/auth/reauth', { password: PASSWORD })).status).toBe(200)
+    expect((await p.client.post('/admin/auth/reauth', { password: PASSWORD })).status).toBe(429)
+    expect((await audit(p.id)).filter((a) => a.action === 'staff.reauth' && a.result === 'FAILED')).toHaveLength(9)
+  })
+})
+
+describe('sign-in with a second factor', () => {
   it('the password alone opens nothing', async () => {
-    const p = await w.staff('support'), c = w.admin()
+    const p = await w.staff('support', { phone: true }), c = w.admin()
     const r = await c.post('/admin/auth/login', { email: p.email.toUpperCase(), password: PASSWORD })
     expect(r.status).toBe(200); expect(r.headers['set-cookie']).toBeUndefined()
     c.cookie = `__Host-fadm=${r.body.ticket}`
     expect((await c.get('/admin/me')).status).toBe(401)
   })
   it('both steps give a strict, short session', async () => {
-    const p = await w.staff('support'), { client, ticket } = await ticketFor(p)
+    const p = await w.staff('support', { phone: true }), { client, ticket } = await ticketFor(p)
     const r = await client.post('/admin/auth/mfa', { ticket, code: await w.freshTotp(p.id) })
     const cookie = String(r.headers['set-cookie'])
     for (const f of ['__Host-fadm=', 'HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/']) expect(cookie).toContain(f)
@@ -88,7 +143,7 @@ describe('sign-in with password and second factor', () => {
     expect((await p.client.post('/admin/auth/login', { email: p.email, password: PASSWORD })).status).toBe(429)
   })
   it('a delay is recorded even if the password was right', async () => {
-    const p = await w.staff('support'), c = w.admin()
+    const p = await w.staff('support', { phone: true }), c = w.admin()
     for (let i = 0; i < 5; i++) await c.post('/admin/auth/login', { email: p.email, password: PASSWORD })
     expect(await events(p.id)).toContainEqual({ kind: 'staff_login_delayed', severity: 'WARNING' })
   })
@@ -104,14 +159,57 @@ describe('sign-in with password and second factor', () => {
 })
 
 describe('second factor', () => {
+  it('is turned on by its first code; other devices are signed out, and the password alone is not enough any more', async () => {
+    const p = await w.staff('support'), other = w.admin(); await w.login(p, other)
+    const begun = await p.client.post('/admin/auth/second-factor'); expect(begun.body.otpauthUri).toMatch(/^otpauth:\/\/totp\/Fesgheli%3A.*secret=[A-Z2-7]{32}&/)
+    // Begun is not on: a phone that was never connected locks nobody out.
+    expect((await w.admin().post('/admin/auth/login', { email: p.email, password: PASSWORD })).body.csrfToken).toBeTruthy()
+    expect((await p.client.post('/admin/auth/recovery-codes')).body.code).toBe('INVALID_STATE')
+    expect((await p.client.post('/admin/auth/second-factor/enable', { code: 'AAAAA-AAAAA' })).body.code).toBe('MFA_INVALID')
+    const on = await p.client.post('/admin/auth/second-factor/enable', { code: await w.totp(p.id) }); expect(on.body.recoveryCodes).toHaveLength(10)
+    expect([(await p.client.get('/admin/me')).body.mfaEnabled, (await other.get('/admin/me')).status]).toEqual([true, 401])
+    expect((await w.admin().post('/admin/auth/login', { email: p.email, password: PASSWORD })).body.csrfToken).toBeUndefined()
+    expect(await events(p.id)).toContainEqual({ kind: 'staff_mfa_enabled', severity: 'WARNING' })
+    // The secret in use cannot be replaced from an open session.
+    for (const path of ['', '/enable']) expect((await p.client.post(`/admin/auth/second-factor${path}`, path ? { code: '123456' } : {})).body.code).toBe('INVALID_STATE')
+  })
+  it.each([['recovery-codes', {}], ['password', { currentPassword: PASSWORD, newPassword: NEXT }], ['second-factor', {}], ['second-factor/enable', { code: '123456' }]])('a session that ends while its request waits changes nothing: %s', async (path, body) => {
+    const p = await w.staff('support'), late = w.admin(); await w.login(p, late); const was = await w.db.staffUser.findUniqueOrThrow({ where: { id: p.id } })
+    await asMigrator(async (q) => { // the owner of the account turns the phone on in the other browser, in the same moment
+      await q.query('BEGIN'); await q.query(`UPDATE staff_users SET totp_secret_enc='x', mfa_enrolled_at=now() WHERE id=$1`, [p.id])
+      await q.query(`UPDATE staff_sessions SET revoked_at=now(), revoked_reason='LOGOUT_ALL' WHERE staff_id=$1 AND id=(SELECT id FROM staff_sessions WHERE staff_id=$1 ORDER BY created_at DESC LIMIT 1)`, [p.id])
+      const going = late.post(`/admin/auth/${path}`, body)
+      for (let i = 0; !(await q.query('SELECT 1 FROM pg_locks WHERE NOT granted AND transactionid = pg_current_xact_id()::xid')).rowCount; i++) { if (i > 200) throw new Error('the request never waited'); await new Promise((d) => setTimeout(d, 20)) }
+      await q.query('COMMIT'); expect((await going).status).toBe(401)
+    })
+    expect(await w.db.staffUser.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ passwordHash: was.passwordHash, recoveryCodeHashes: [], totpSecretEnc: new Uint8Array(Buffer.from('x')) })
+  })
+  it('where it is on, the password is no proof', async () => {
+    const p = await w.staff('support', { phone: true })
+    expect((await p.client.post('/admin/auth/reauth', { password: PASSWORD })).body.code).toBe('MFA_INVALID')
+    expect((await p.client.post('/admin/auth/reauth', { password: PASSWORD, code: 'AAAAA-AAAAA' })).body.code).toBe('MFA_INVALID')
+  })
+  it('is turned off only with a code; then the password is enough, and old codes are dead', async () => {
+    const p = await w.staff('support', { phone: true }), t = await ticketFor(p)
+    expect((await p.client.post('/admin/auth/second-factor/disable', { code: 'AAAAA-AAAAA' })).body.code).toBe('MFA_INVALID')
+    expect((await p.client.post('/admin/auth/second-factor/disable', {})).status).toBe(422)
+    expect((await p.client.post('/admin/auth/second-factor/disable', { code: p.recovery[0] })).status).toBe(204)
+    expect((await t.client.post('/admin/auth/mfa', { ticket: t.ticket, code: p.recovery[1] })).body.code).toBe('LOGIN_EXPIRED')
+    await w.login(p, w.admin()); expect((await p.client.get('/admin/me')).body.mfaEnabled).toBe(false)
+    expect(await events(p.id)).toContainEqual({ kind: 'staff_mfa_disabled', severity: 'WARNING' })
+  })
+  it('turning it on needs a recent proof', async () => {
+    const p = await w.staff('support'); await age('staff_sessions', 'mfa_verified_at', p.id, '11 minutes')
+    for (const path of ['', '/enable']) expect((await p.client.post(`/admin/auth/second-factor${path}`, { code: '123456' })).body.code).toBe('REAUTH_REQUIRED')
+  })
   it('a code works once, for two sign-ins at the same moment too', async () => {
-    const p = await w.staff('support'), a = await ticketFor(p), b = await ticketFor(p), code = await w.freshTotp(p.id)
+    const p = await w.staff('support', { phone: true }), a = await ticketFor(p), b = await ticketFor(p), code = await w.freshTotp(p.id)
     const r = await Promise.all([a, b].map((x) => x.client.post('/admin/auth/mfa', { ticket: x.ticket, code })))
     expect([count(r, 200), count(r, 401)]).toEqual([1, 1])
     const d = await ticketFor(p); expect((await d.client.post('/admin/auth/mfa', { ticket: d.ticket, code })).body.code).toBe('MFA_INVALID')
   })
   it('one ticket opens one session, and allows five attempts', async () => {
-    const p = await w.staff('support'), a = await ticketFor(p), codes = p.recovery
+    const p = await w.staff('support', { phone: true }), a = await ticketFor(p), codes = p.recovery
     const r = await Promise.all(codes.slice(0, 3).map((code) => a.client.copy().post('/admin/auth/mfa', { ticket: a.ticket, code })))
     expect(count(r, 200)).toBe(1)
     const b = await ticketFor(p)
@@ -119,25 +217,26 @@ describe('second factor', () => {
     expect((await b.client.post('/admin/auth/mfa', { ticket: b.ticket, code: await w.freshTotp(p.id) })).body.code).toBe('LOGIN_EXPIRED')
   })
   it('a recovery code works once and is reported', async () => {
-    const p = await w.staff('support')
+    const p = await w.staff('support', { phone: true })
     for (const want of [200, 401]) { const t = await ticketFor(p); expect((await t.client.post('/admin/auth/mfa', { ticket: t.ticket, code: p.recovery[0]!.toLowerCase().replace('-', '') })).status).toBe(want) }
     expect(await events(p.id)).toContainEqual({ kind: 'staff_recovery_code_used', severity: 'WARNING' })
   })
   it('ten codes per quarter of an hour, over all tickets', async () => {
-    const p = await w.staff('support'), s: number[] = []
+    const p = await w.staff('support', { phone: true }), s: number[] = []
     for (let i = 0; i < 2; i++) { const t = await ticketFor(p); for (let j = 0; j < 5; j++) s.push((await t.client.post('/admin/auth/mfa', { ticket: t.ticket, code: 'AAAAA-AAAAA' })).status) }
-    expect(s.at(-1)).toBe(429) // the sign-in inside staff() counted as one
+    const t = await ticketFor(p); s.push((await t.client.post('/admin/auth/mfa', { ticket: t.ticket, code: 'AAAAA-AAAAA' })).status)
+    expect(s).toEqual([...Array<number>(10).fill(401), 429])
   })
   it('a ticket dies when the account is suspended or the password changes', async () => {
-    const p = await w.staff('support'), t = await ticketFor(p)
+    const p = await w.staff('support', { phone: true }), t = await ticketFor(p)
     await fresh(owner); await owner.client.post(`/admin/staff/${p.id}/suspend`, { version: await version(p.id), reason: 'left the shop' })
     expect((await t.client.post('/admin/auth/mfa', { ticket: t.ticket, code: p.recovery[0] })).body.code).toBe('LOGIN_EXPIRED')
-    const q = await w.staff('support'), u = await ticketFor(q)
-    expect((await q.client.post('/admin/auth/password', { currentPassword: PASSWORD, newPassword: 'copper-meadow-whistle-81' })).status).toBe(204)
+    const q = await w.staff('support', { phone: true }), u = await ticketFor(q)
+    expect((await q.client.post('/admin/auth/password', { currentPassword: PASSWORD, newPassword: NEXT })).status).toBe(204)
     expect((await u.client.post('/admin/auth/mfa', { ticket: u.ticket, code: q.recovery[0] })).body.code).toBe('LOGIN_EXPIRED')
   })
   it('the secret and the recovery codes are not readable in the database', async () => {
-    const p = await w.staff('support'), row = await asApp(async (c) => JSON.stringify((await c.query('SELECT s.*, encode(totp_secret_enc,\'escape\') e FROM staff_users s WHERE id=$1', [p.id])).rows))
+    const p = await w.staff('support', { phone: true }), row = await asApp(async (c) => JSON.stringify((await c.query('SELECT s.*, encode(totp_secret_enc,\'escape\') e FROM staff_users s WHERE id=$1', [p.id])).rows))
     for (const s of [...p.recovery, ...p.recovery.map((x) => x.replace('-', '')), PASSWORD]) expect(row).not.toContain(s)
   })
 })
@@ -150,7 +249,7 @@ describe('sessions of staff', () => {
     expect((await p.client.get('/admin/me')).status).toBe(401)
     expect(await events(p.id)).toContainEqual({ kind: 'staff_session_limit', severity: 'WARNING' })
   })
-  it('a confirmed second factor changes the token; the old one may read for ten seconds, never write', async () => {
+  it('a repeated proof changes the token; the old one may read for ten seconds, never write', async () => {
     const p = await w.staff('support'), old = p.client.copy()
     await fresh(p); expect(p.client.cookie).not.toBe(old.cookie)
     expect((await old.copy().get('/admin/me')).status).toBe(200)
@@ -170,7 +269,7 @@ describe('sessions of staff', () => {
     expect((await p.client.get('/admin/me')).status).toBe(200)
   })
   it('two confirmations at once leave one working session', async () => {
-    const p = await w.staff('support'); await w.freshTotp(p.id)
+    const p = await w.staff('support', { phone: true }); await w.freshTotp(p.id)
     const clients = [p.client.copy(), p.client.copy()], r = await Promise.all(clients.map((c, i) => c.post('/admin/auth/reauth', { code: p.recovery[i] })))
     expect(count(r, 200)).toBe(1)
     expect((await asApp((c) => c.query('SELECT 1 FROM staff_sessions WHERE staff_id=$1 AND revoked_at IS NULL', [p.id]))).rowCount).toBeLessThanOrEqual(1)
@@ -184,7 +283,7 @@ describe('sessions of staff', () => {
 })
 
 describe('own password', () => {
-  const next = 'copper-meadow-whistle-81'
+  const next = NEXT
   it('change ends all sessions; the old password is dead', async () => {
     const p = await w.staff('support'), o = w.admin(); await w.login(p, o)
     expect((await p.client.post('/admin/auth/password', { currentPassword: PASSWORD, newPassword: next })).status).toBe(204)
@@ -199,8 +298,12 @@ describe('own password', () => {
     for (const bad of ['short', 'zxcvbnmzxcvbnm', 'fesgheli-shop-1']) expect((await p.client.post('/admin/auth/password', { currentPassword: PASSWORD, newPassword: bad })).status).toBe(422)
     expect((await p.client.get('/admin/me')).status).toBe(200)
   })
-  it('needs a second factor from the last ten minutes; so do recovery codes', async () => {
+  it('without a second factor the present password is proof enough, however old the session', async () => {
     const p = await w.staff('support'); await age('staff_sessions', 'mfa_verified_at', p.id, '11 minutes')
+    expect((await p.client.post('/admin/auth/password', { currentPassword: PASSWORD, newPassword: next })).status).toBe(204)
+  })
+  it('needs a second factor from the last ten minutes; so do recovery codes', async () => {
+    const p = await w.staff('support', { phone: true }); await age('staff_sessions', 'mfa_verified_at', p.id, '11 minutes')
     for (const [path, body] of [['/admin/auth/password', { currentPassword: PASSWORD, newPassword: next }], ['/admin/auth/recovery-codes', {}]] as const) expect((await p.client.post(path, body)).body.code).toBe('REAUTH_REQUIRED')
     await fresh(p)
     const r = await p.client.post('/admin/auth/recovery-codes'); expect(r.body.recoveryCodes).toHaveLength(10)
@@ -210,13 +313,12 @@ describe('own password', () => {
 
 describe('invitation and reset', () => {
   const invite = async (role = 'support') => { await fresh(owner); const email = `i${Math.random().toString(36).slice(2)}@fesgheli.test`; const r = await owner.client.post('/admin/staff', { email, fullName: 'Someone New', role }); expect(r.status).toBe(201); return { email, token: r.body.setupToken as string, id: r.body.staff.id as string } }
-  it('the link works once and needs password and authenticator', async () => {
+  it('the link works once and needs a good password', async () => {
     const i = await invite(), c = w.admin()
-    const info = await c.post('/admin/auth/setup/info', { token: i.token }); expect(info.body.otpauthUri).toMatch(/^otpauth:\/\/totp\/Fesgheli%3A.*secret=[A-Z2-7]{32}&/)
-    expect((await c.post('/admin/auth/setup/finish', { token: i.token, password: 'zxcvbnmzxcvbnm', code: await w.totp(i.id) })).status).toBe(422)
-    expect((await c.post('/admin/auth/setup/finish', { token: i.token, password: PASSWORD, code: '000000' })).body.code).toBe('MFA_INVALID')
-    const both = await Promise.all([1, 2].map(async () => c.copy().post('/admin/auth/setup/finish', { token: i.token, password: PASSWORD, code: await w.totp(i.id) })))
-    expect([count(both, 200), count(both, 404)]).toEqual([1, 1])
+    const info = await c.post('/admin/auth/setup/info', { token: i.token }); expect(info.body).toEqual({ email: i.email, fullName: 'Someone New' })
+    expect((await c.post('/admin/auth/setup/finish', { token: i.token, password: 'zxcvbnmzxcvbnm' })).status).toBe(422)
+    const both = await Promise.all([1, 2].map(async () => c.copy().post('/admin/auth/setup/finish', { token: i.token, password: PASSWORD })))
+    expect([count(both, 204), count(both, 404)]).toEqual([1, 1])
     expect((await c.post('/admin/auth/setup/info', { token: i.token })).status).toBe(404)
   })
   it('belongs to the first browser: the second one learns nothing and is reported', async () => {
@@ -224,13 +326,13 @@ describe('invitation and reset', () => {
     expect((await first.post('/admin/auth/setup/info', { token: i.token })).status).toBe(200)
     expect((await first.post('/admin/auth/setup/info', { token: i.token })).status).toBe(200) // reload
     const seen = await spy.post('/admin/auth/setup/info', { token: i.token }); expect([seen.status, seen.body.code]).toEqual([404, 'SETUP_LINK_INVALID'])
-    expect((await spy.post('/admin/auth/setup/finish', { token: i.token, password: PASSWORD, code: await w.totp(i.id) })).status).toBe(404)
-    expect((await first.post('/admin/auth/setup/finish', { token: i.token, password: PASSWORD, code: await w.totp(i.id) })).status).toBe(200)
+    expect((await spy.post('/admin/auth/setup/finish', { token: i.token, password: PASSWORD })).status).toBe(404)
+    expect((await first.post('/admin/auth/setup/finish', { token: i.token, password: PASSWORD })).status).toBe(204)
     expect((await events(i.id)).map((e) => e.kind)).toEqual(['staff_setup_opened', 'staff_setup_opened_elsewhere', 'staff_setup_opened_elsewhere']) // opening and finishing
   })
   it('is not given away before the browser has shown its cookie: a lost answer locks nobody out', async () => {
     const i = await invite(), lost = w.admin(); lost.repeatSetup = false
-    const one = await lost.post('/admin/auth/setup/info', { token: i.token }); expect([one.status, one.body.code, one.text.includes('secret')]).toEqual([409, 'SETUP_RETRY', false])
+    const one = await lost.post('/admin/auth/setup/info', { token: i.token }); expect([one.status, one.body.code, one.text.includes(i.email)]).toEqual([409, 'SETUP_RETRY', false])
     const both = w.admin(); both.repeatSetup = false // two at once from a new browser: nothing is bound yet
     await Promise.all([both.post('/admin/auth/setup/info', { token: i.token }), both.post('/admin/auth/setup/info', { token: i.token })])
     expect((await both.post('/admin/auth/setup/info', { token: i.token })).status).toBe(200)
@@ -242,9 +344,10 @@ describe('invitation and reset', () => {
   })
   it('an email is used once', async () => { const i = await invite(); expect((await owner.client.post('/admin/staff', { email: i.email, fullName: 'Again', role: 'support' })).body.code).toBe('EMAIL_IN_USE') })
   it('reset ends sessions and voids password, authenticator and recovery codes', async () => {
-    const p = await w.staff('support'); await fresh(owner)
+    const p = await w.staff('support', { phone: true }); await fresh(owner)
     const r = await owner.client.post(`/admin/staff/${p.id}/reset-access`, { version: await version(p.id), reason: 'lost phone' })
-    expect(r.status).toBe(200); expect(r.body.staff.status).toBe('INVITED')
+    expect(r.status).toBe(200); expect(r.body.staff).toMatchObject({ status: 'INVITED', mfaEnrolledAt: null })
+    expect(await w.db.staffUser.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ passwordHash: null, totpSecretEnc: null, recoveryCodeHashes: [] })
     expect((await p.client.get('/admin/me')).status).toBe(401)
     expect((await w.admin().post('/admin/auth/login', { email: p.email, password: PASSWORD })).status).toBe(401)
     expect((await audit(p.id)).at(-1)).toMatchObject({ action: 'staff.access_reset', staff_id: owner.id, reason: 'lost phone' })
@@ -298,7 +401,7 @@ describe('changing people and roles', () => {
       expect(r[0].status).toBe(200); expect([204, 401]).toContain(r[1].status)
     }
   })
-  it('sensitive actions need a fresh second factor', async () => { const o = await w.staff('owner'); await age('staff_sessions', 'mfa_verified_at', o.id, '11 minutes'); expect((await o.client.post('/admin/staff', { email: 'a@b.test', fullName: 'xx', role: 'support' })).body.code).toBe('REAUTH_REQUIRED'); expect((await o.client.get('/admin/staff')).status).toBe(200) })
+  it('sensitive actions need a fresh proof', async () => { const o = await w.staff('owner'); await age('staff_sessions', 'mfa_verified_at', o.id, '11 minutes'); expect((await o.client.post('/admin/staff', { email: 'a@b.test', fullName: 'xx', role: 'support' })).body.code).toBe('REAUTH_REQUIRED'); expect((await o.client.get('/admin/staff')).status).toBe(200) })
   it('blocking a customer ends the sessions and stops new ones; unblocking allows them', async () => {
     const m = await w.staff('manager'), k = await w.customer()
     expect((await m.client.post(`/admin/customers/${k.id}/block`, { reason: 'fraud' })).status).toBe(204)
@@ -360,7 +463,7 @@ it('what a person types into a reason is cleaned before it is kept for ever', as
   expect(row).toEqual({ reason: expect.stringMatching(/^تماس با \[phone\] و \[phone\]، \[email\], token=\[redacted\]$/), before: { status: 'ACTIVE' }, after: { status: 'BLOCKED' } })
 })
 it('no password, code, token or email reaches the logs or the audit trail', async () => {
-  const p = await w.staff('support'); await w.admin().post('/admin/auth/login', { email: p.email, password: 'typed-wrong-password' })
+  const p = await w.staff('support', { phone: true }); await w.admin().post('/admin/auth/login', { email: p.email, password: 'typed-wrong-password' })
   await new Promise((r) => setTimeout(r, 100))
   const trail = await asApp(async (c) => JSON.stringify([(await c.query('SELECT * FROM audit_logs')).rows, (await c.query('SELECT * FROM security_events')).rows]))
   for (const text of [log.text(), trail]) for (const s of [PASSWORD, 'typed-wrong-password', p.email, p.client.cookie.split('=')[1]!, p.client.csrf, ...p.recovery]) expect(text).not.toContain(s)

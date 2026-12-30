@@ -55,7 +55,7 @@ describe('Excel', () => {
     expect(JSON.stringify(rows[2])).not.toContain('70000'); expect((rows[2] as { after: { fields: object } }[])[0]!.after.fields).toEqual([{ sku: a.sku, fields: ['price', 'former', 'cost'] }, { sku: b.sku, fields: ['barcode', 'stock'] }])
     expect((await apply(await file([{ sku: a.sku, former: 0 }]), (await check(await file([{ sku: a.sku, former: 0 }]))).mark)).applied).toBe(true); expect((await now([a]))[0]!.former).toBeNull() // 0 takes the former price away
   })
-  it('applying needs a second factor of the last ten minutes, because one file can change the whole shop; the export and the check do not', async () => {
+  it('applying needs a proof of identity of the last ten minutes, because one file can change the whole shop; the export and the check do not', async () => {
     const { vs: [a] } = await goods(), p = await w.staff('catalog'), data = await file([{ sku: a.sku, price: 95000 }]); await age('staff_sessions', 'mfa_verified_at', p.id, '11 minutes')
     await exported(p.client); const seen = await check(data, p.client), r = await send(`apply?mark=${seen.mark}`, data, p.client); expect([r.status, (r.body as { code: string }).code]).toEqual([403, 'REAUTH_REQUIRED']); expect((await now([a]))[0]!.price).toBe(100000)
     const single: unknown[] = ok(await p.client.put(`${A}/variants/prices`, { items: [{ id: a.id, priceIrr: '960000', compareAtIrr: null, version: a.version }] })); expect(single).toHaveLength(1); expect((await now([a]))[0]!.price).toBe(96000) // an ordinary price stays without the code

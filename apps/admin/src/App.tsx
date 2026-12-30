@@ -10,7 +10,7 @@ import Login, { Again, CodeField, codeOk } from './pages/Login'
 import Shell from './shell/Shell'
 import { mayLeave } from './ui/guard'
 import { Modal, Toasts } from './ui/layers'
-import { Btn, Empty, Loading } from './ui/parts'
+import { Btn, Empty, Inp, Loading } from './ui/parts'
 import Dashboard from './pages/Dashboard'
 
 const Setup = lazy(() => import('./pages/Setup')), Products = lazy(() => import('./pages/Products')), ProductNew = lazy(() => import('./pages/ProductNew')), ProductEdit = lazy(() => import('./pages/ProductEdit'))
@@ -19,14 +19,19 @@ const StockPage = lazy(() => import('./pages/Stock')), Moves = lazy(() => import
 const Settings = lazy(() => import('./pages/Settings')), StaffPage = lazy(() => import('./pages/Staff')), Audit = lazy(() => import('./pages/Audit')), Account = lazy(() => import('./pages/Account'))
 
 /** Asked for in the middle of something: the request waits, and what was typed stays. */
-function Confirm({ done }: { done: (ok: boolean) => void }) {
-  const [code, setCode] = useState(''), work = useWork()
+function Confirm({ phone, done, renew }: { phone: boolean; done: (ok: boolean) => void; renew: () => void }) {
+  const [code, setCode] = useState(''), [password, setPassword] = useState(''), work = useWork()
   const save = () => work.run(async () => {
-    // Quiet: a wrong code is no end of the session. If the session has ended meanwhile, signing in answers this question too.
-    try { setCsrf((await api<{ csrfToken: string }>('/admin/auth/reauth', { method: 'POST', body: { code }, quiet: true })).csrfToken) } catch (e) { if (e instanceof ApiError && e.code === 'UNAUTHENTICATED') void events.signedOut(); throw e }
+    // Quiet: a wrong answer is no end of the session. If the session has ended meanwhile, signing in answers this question too.
+    try { setCsrf((await api<{ csrfToken: string }>('/admin/auth/reauth', { method: 'POST', body: phone ? { code } : { password }, quiet: true })).csrfToken) } catch (e) {
+      if (e instanceof ApiError && e.code === 'UNAUTHENTICATED') void events.signedOut()
+      // The phone was connected or taken off in another window: ask the other question.
+      if (e instanceof ApiError && e.code === (phone ? 'PASSWORD_WRONG' : 'MFA_INVALID')) { renew(); return }
+      throw e
+    }
     done(true)
   })
-  return <Modal plain title="تأیید دوباره" yes="تأیید" busy={work.busy} off={!codeOk(code)} error={work.text} save={() => save().then(() => {})} close={() => done(false)}><p>این کار حساس است. کد شش‌رقمی برنامه‌ی تأیید هویت را بنویسید.</p><CodeField value={code} set={setCode} /></Modal>
+  return <Modal plain title="تأیید دوباره" yes="تأیید" busy={work.busy} off={phone ? !codeOk(code) : !password} error={work.text} save={() => save().then(() => {})} close={() => done(false)}>{phone ? <><p>این کار حساس است. کد شش‌رقمی برنامه‌ی تأیید هویت را بنویسید.</p><CodeField value={code} set={setCode} /></> : <><p>این کار حساس است. گذرواژه‌ی خودتان را دوباره بنویسید.</p><Inp label="گذرواژه" type="password" dir="ltr" data-first autoComplete="current-password" maxLength={128} value={password} set={setPassword} /></>}</Modal>
 }
 
 export default function App() {
@@ -58,7 +63,7 @@ function Inside() {
     // At once: the pages of the one before are gone before the address changes, and none of them asks about its text.
     flushSync(() => { setMe(x); setFault(null) })
     if (gone) void go('/', { replace: true })
-    // A fresh sign-in has just shown a code.
+    // A fresh sign-in has just shown who it is.
     endCode(same); endLogin(same)
     return same
   }, [go, endCode, endLogin])
@@ -68,7 +73,7 @@ function Inside() {
     // What is typed on an open page outlives the session: the sign-in stands over it.
     events.signedOut = async () => { if (who.current) return askLogin(); enter(null); return false }
     events.confirm = askCode
-    // Another window has confirmed with a code or signed in: the session has a new mark.
+    // Another window has confirmed or signed in: the session has a new mark.
     events.renew = () => loadMe().then((x) => x.id === who.current || enter(x), () => false)
     if (setup) return
     const stop = new AbortController()
@@ -80,7 +85,9 @@ function Inside() {
     try { await api(`/admin/auth/${everywhere ? 'logout-all' : 'logout'}`, { method: 'POST', quiet: true }) } catch (e) { if (e instanceof ApiError && e.status !== 401) throw e }
     setCsrf(''); enter(null)
   }, [enter])
-  const session = useMemo(() => me ? { me, can: (p: string) => me.permissions.includes(p), signOut } : null, [me, signOut])
+  /** Only what is known about the same person. It answers no open question. */
+  const renew = useCallback(async () => { const x = await loadMe(); if (x.id === who.current) setMe(x) }, [])
+  const session = useMemo(() => me ? { me, can: (p: string) => me.permissions.includes(p), signOut, renew } : null, [me, signOut, renew])
   const again = useCallback(async () => { enter(await loadMe()) }, [enter]), leave = useCallback(() => { enter(null) }, [enter])
   if (setup) return <Setup />
   if (fault && !me) return <main className="page"><Empty i="warn" title={say(fault)} act={<Btn k="p" i="refresh" onClick={() => void refresh()}>دوباره</Btn>} /></main>
@@ -93,7 +100,7 @@ function Inside() {
     <Route path="stock" element={<StockPage />} /><Route path="stock/moves" element={<Moves />} /><Route path="stock/count" element={<Count />} /><Route path="excel" element={<Excel />} />
     <Route path="settings" element={<Settings />} /><Route path="staff" element={<StaffPage />} /><Route path="audit" element={<Audit />} /><Route path="account" element={<Account />} />
     <Route path="*" element={<Empty i="search" title="این صفحه پیدا نشد">نشانی را بررسی کنید یا از منو بروید.</Empty>} /></Route></Routes>
-    {codeOpen && <Confirm done={endCode} />}{loginOpen && <Again done={again} leave={leave} />}</SessionContext>
+    {codeOpen && <Confirm phone={session.me.mfaEnabled} done={endCode} renew={() => void renew().catch(() => {})} />}{loginOpen && <Again done={again} leave={leave} />}</SessionContext>
 }
 
 /** A mistake in a page must not leave a white screen. */

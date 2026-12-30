@@ -51,7 +51,7 @@ CREATE TABLE staff_users (
   failed_attempts integer NOT NULL DEFAULT 0, locked_until timestamptz,
   status text NOT NULL DEFAULT 'INVITED' CHECK (status IN ('INVITED','ACTIVE','SUSPENDED')),
   created_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (status <> 'ACTIVE' OR mfa_enrolled_at IS NOT NULL)  -- nobody is active without MFA
+  CHECK (mfa_enrolled_at IS NULL OR totp_secret_enc IS NOT NULL)  -- the second factor is a choice (ADR 0016)
 );
 CREATE UNIQUE INDEX staff_email_ci ON staff_users (lower(email));
 CREATE TABLE staff_sessions (

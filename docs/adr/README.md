@@ -17,3 +17,4 @@
 | [0013](0013-persian-search.md) | Persian search with PostgreSQL, without pg_trgm | Accepted after review |
 | [0014](0014-counts-from-memory.md) | Counts of the shop's filters from memory, at most 30 seconds old | Accepted after review |
 | [0015](0015-simple-excel-and-count.md) | Excel and counting in one request, without jobs | Accepted; the code is reviewed with package 6 |
+| [0016](0016-second-factor-by-choice.md) | The second factor of staff is a choice | Accepted by the owner |

@@ -4,7 +4,6 @@ import { AuditService } from '../audit/audit.service.js'
 import { redactText } from '../common/redact.js'
 import { parseEnv } from '../config/env.js'
 import { PrismaService } from '../infra/prisma.service.js'
-import { SecondFactor } from './second-factor.js'
 import { StaffAdmin } from './staff-admin.js'
 import { StaffSessions } from './staff-sessions.js'
 
@@ -20,7 +19,7 @@ try {
   const db = new PrismaService(env), audit = new AuditService()
   try {
     await db.check() // refuses a role that can change the schema, like the application does
-    const r = await new StaffAdmin(db, new SecondFactor(env), new StaffSessions(db, audit), audit).bootstrapOwner({ email, fullName: values.name.trim() }, values.reset, { requestId: 'server-command', ip: null, userAgent: null })
+    const r = await new StaffAdmin(db, new StaffSessions(db, audit), audit).bootstrapOwner({ email, fullName: values.name.trim() }, values.reset, { requestId: 'server-command', ip: null, userAgent: null })
     process.stdout.write(`Open once, before ${r.setupExpiresAt.toISOString()}. Do not send it through a public channel:\n${env.ADMIN_ORIGINS[0] ?? ''}/setup#${r.setupToken}\n`)
   } finally { await db.$disconnect() }
 } catch (err) {

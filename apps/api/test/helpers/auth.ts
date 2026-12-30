@@ -88,21 +88,28 @@ export class World {
     return { phone, client, id: r.body.customer.id as string }
   }
 
-  /** Signs the row of a staff member in, using the real routes from end to end. */
-  async staff(role: string): Promise<Person> {
+  /** Signs the row of a staff member in, using the real routes from end to end. "phone": with the second factor turned on. */
+  async staff(role: string, o: { phone?: boolean } = {}): Promise<Person> {
     const email = `${role}-${randomUUID().slice(0, 8)}@fesgheli.test`
     const { setupToken: token, staff } = await this.db.$transaction((tx) => this.app.get(StaffAdmin).insertInvited(tx, null, { email, fullName: 'Test Person', role }, { requestId: 'test', ip: null, userAgent: null }))
     const client = this.admin()
     await client.post('/admin/auth/setup/info', { token })
-    const done = await client.post('/admin/auth/setup/finish', { token, password: PASSWORD, code: await this.totp(staff.id) })
-    if (done.status !== 200) throw new Error(`setup failed: ${done.text}`)
-    const p = { id: staff.id, email, client, recovery: done.body.recoveryCodes as string[] }
+    const done = await client.post('/admin/auth/setup/finish', { token, password: PASSWORD })
+    if (done.status !== 204) throw new Error(`setup failed: ${done.text}`)
+    const p = { id: staff.id, email, client, recovery: [] as string[] }
     await this.login(p, client)
+    if (o.phone) p.recovery = await this.addPhone(p)
     return p
+  }
+  async addPhone(p: Person): Promise<string[]> {
+    const begun = await p.client.post('/admin/auth/second-factor'); if (begun.status !== 200) throw new Error(`second factor not begun: ${begun.text}`)
+    const on = await p.client.post('/admin/auth/second-factor/enable', { code: await this.totp(p.id) }); if (on.status !== 200) throw new Error(`second factor not enabled: ${on.text}`)
+    return on.body.recoveryCodes
   }
   async login(p: Pick<Person, 'id' | 'email'>, client: Client, password = PASSWORD) {
     const one = await client.post('/admin/auth/login', { email: p.email, password })
     if (one.status !== 200) throw new Error(`login failed: ${one.text}`)
+    if (!one.body.ticket) return
     const two = await client.post('/admin/auth/mfa', { ticket: one.body.ticket, code: await this.freshTotp(p.id) })
     if (two.status !== 200) throw new Error(`second step failed: ${two.text}`)
   }

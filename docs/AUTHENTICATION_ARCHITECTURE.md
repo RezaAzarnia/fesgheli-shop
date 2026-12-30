@@ -67,19 +67,25 @@ The address limits are generous on purpose: many customers of one mobile operato
 
 There is no fixed code in any environment. **No real provider is connected**: decision D-06. Delivery status arrives with the message log in Phase 4, because it depends on the provider's reports.
 
-## 3. Staff: password and second factor
+## 3. Staff: e-mail and password, a second factor by choice
+
+Decision and reasons: [ADR 0016](adr/0016-second-factor-by-choice.md).
 
 ```mermaid
 sequenceDiagram
   participant B as Admin panel
   participant A as API
   B->>A: POST /admin/auth/login {email, password}
-  A-->>B: ticket, 5 minutes, no session
-  B->>A: POST /admin/auth/mfa {ticket, code}
-  A-->>B: cookie, CSRF token
+  alt second factor off (the usual case)
+    A-->>B: cookie, CSRF token
+  else turned on by this person
+    A-->>B: ticket, 5 minutes, no session
+    B->>A: POST /admin/auth/mfa {ticket, code}
+    A-->>B: cookie, CSRF token
+  end
   Note over B,A: later, before a sensitive action
   A-->>B: 403 REAUTH_REQUIRED
-  B->>A: POST /admin/auth/reauth {code}
+  B->>A: POST /admin/auth/reauth {password} or {code}
   A-->>B: new cookie, new CSRF token
 ```
 
@@ -87,10 +93,11 @@ sequenceDiagram
 |---|---|
 | Password | 12 to 128 characters; refused if common (1,174 long ones from the NCSC list), repeated, a sequence, or mostly the person's or shop's name. No forced symbols, no periodic change |
 | Hash | Argon2id from Node itself: 64 MiB, 3 passes, 1 lane. An older setting is renewed at sign-in. At most 2 at once and 40 waiting, so a flood cannot use up the memory |
-| Second factor | TOTP (RFC 6238), mandatory. Each step is accepted once. Secret encrypted with AES-256-GCM, bound to the person |
+| Proof before sensitive work | From the last 10 minutes. The account decides which one: the password, or a code where the second factor is on; the password is then refused |
+| Second factor | TOTP (RFC 6238), off until the person turns it on in "my account". `mfa_enrolled_at` alone says that it is on: a secret without a first right code opens nothing and locks nobody out. Turning it on ends the other sessions; turning it off needs a code in the same request and is reported. Each step is accepted once. Secret encrypted with AES-256-GCM, bound to the person |
 | Recovery | 10 codes, each once, stored as HMAC. Use is reported |
 | Failed sign-ins | From the 5th at one address: 1, 2, 4, 8, 15 minutes. From the 50th for one account from all unknown browsers: the same. A browser that signed in before (`__Host-fka`) has its own count and is not kept out; its mark ends with the next password change. 10 sign-ins per 15 minutes per address, 200 per IPv6 /48. Never a permanent lock |
-| Codes | 5 per ticket, 10 per 15 minutes per person, counted apart for sign-in, sign-in from a known browser, and confirming inside a session. Reaching a limit is a critical event |
+| Codes and repeated passwords | 5 codes per ticket, 10 tries per 15 minutes per person, counted apart for sign-in, sign-in from a known browser, and confirming inside a session. Reaching a limit is a critical event |
 | Same answer | Wrong password, unknown, invited and suspended accounts: same text, similar time |
 
 ### Lifecycle sheet P2-03: staff account
@@ -99,10 +106,11 @@ sequenceDiagram
 |---|---|
 | Created | By an owner's invitation, or by the server command for the first owner. Never by registration |
 | States | `INVITED` → `ACTIVE` → `SUSPENDED`; any → `INVITED` through "reset access" |
-| Forbidden | `ACTIVE` without password and second factor (CHECK in the database); changing yourself; a change by someone who is no longer an owner; deleting |
+| Forbidden | `ACTIVE` without a password, a second factor without its secret (CHECKs in the database); changing yourself; a change by someone who is no longer an owner; deleting |
 | Invitation | Link with a 256-bit token, 48 hours, one use, shown once to the owner. Only its hash is stored. The first browser that opens it owns it (`__Host-fset`); another one gets "invalid link" and causes a critical event. A browser without the cookie first gets it with 409 `SETUP_RETRY`, and nothing is bound: a lost answer locks nobody out |
-| Return after suspension | Only through "reset access": everything secret is made new |
+| Return after suspension | Only through "reset access": password, second factor and codes are removed, the person sets a new password |
 | Parallel | All staff changes take one lock and check the actor again inside. Two owners who suspend each other: one stays |
+| Changed during the sign-in | The row is locked and looked at again before the session is made. Suspended, a new password or a second factor in between: 401 `LOGIN_EXPIRED`, no session |
 | Stale page | `version` differs: 409 |
 | Session effect | Role change, suspension, reset and password change end all sessions in the same transaction |
 | Not covered | Whoever opens the link first can use it. Hand it over privately; if the invited person sees "invalid link", use "reset access" |
@@ -116,7 +124,7 @@ node dist/staff/create-owner-cli.js --email owner@example.com --name "Full Name"
 node dist/staff/create-owner-cli.js --email owner@example.com --reset
 ```
 
-It prints a one-time link, sets no password, refuses a second first owner, and leaves an audit entry; `--reset` also a critical event. **Invite a second owner right after launch.**
+It prints a one-time link, sets no password, refuses a second first owner, and leaves an audit entry; `--reset` also a critical event. On the shop's own PC these are `owner.cmd` and `owner-reset.cmd`. **Invite a second owner right after launch.**
 
 ## 4. Contract for the interfaces
 
@@ -136,7 +144,8 @@ No screen changed in Phase 2. The storefront joins in Phase 6, the admin panel i
 | Setup page opens | 409 `SETUP_RETRY` from `setup/info` | Send the same request once more, not two at a time |
 | Staff ticket too old | 401 `LOGIN_EXPIRED` | Back to the password step |
 | Staff code wrong or used | 401 `MFA_INVALID` | Wait for the next code |
-| Sensitive action | 403 `REAUTH_REQUIRED` | Ask for a code, then repeat the action |
+| Repeated password wrong | 401 `PASSWORD_WRONG` | Said in the same window; the session goes on |
+| Sensitive action | 403 `REAUTH_REQUIRED` | Ask for the password, or for a code if `mfaEnabled` in `/admin/me`, then repeat the action |
 | No permission | 403 `FORBIDDEN` | "You do not have access". The menu hides it by `permissions` from `/admin/me`; the API decides anyway |
 | Someone else was faster | 409 `VERSION_CONFLICT` | Load again |
 

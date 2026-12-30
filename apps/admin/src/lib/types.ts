@@ -1,5 +1,5 @@
 /** The answers of the server (apps/api/openapi.json), only what the panel uses. Prices are rials, as text. */
-export type Me = { id: string; email: string; fullName: string; role: string; permissions: string[]; csrfToken: string; mfaFreshUntil: string }
+export type Me = { id: string; email: string; fullName: string; role: string; permissions: string[]; csrfToken: string; mfaEnabled: boolean; mfaFreshUntil: string }
 export type Page<T> = { items: T[]; total: number }
 export type Status = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
 export type Gender = 'GIRLS' | 'BOYS' | 'UNISEX'

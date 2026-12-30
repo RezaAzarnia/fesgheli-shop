@@ -1,6 +1,6 @@
 /**
  * The only list of permissions. The database holds which role has which; docs/PERMISSION_MATRIX.md is generated from here.
- * "sensitive" ones also need a second factor from the last 10 minutes.
+ * "sensitive" ones also need a proof of identity from the last 10 minutes.
  */
 export const PERMISSIONS = {
   'dashboard.read': { action: 'View', text: 'Dashboard numbers' },

@@ -8,13 +8,13 @@ import { AppError } from './common/problem.js'
 import { ENV, type Env } from './config/env.js'
 import { PrismaService } from './infra/prisma.service.js'
 import { StaffSessions } from './staff/staff-sessions.js'
-import { ACCESS, RECENT_MFA_MS, type AccessRule, type AppRequest, infoOf, isAdminPath } from './access/access.js'
+import { ACCESS, RECENT_PROOF_MS, type AccessRule, type AppRequest, infoOf, isAdminPath } from './access/access.js'
 import { type Area, clearSessionCookie, csrfToken, readSessionCookie } from './access/cookies.js'
 import { isSensitive } from './access/permissions.js'
 
 const SAFE = new Set(['GET', 'HEAD'])
 
-/** One guard for every route, in a fixed order: origin, session, account status, CSRF token, permission, recent second factor. */
+/** One guard for every route, in a fixed order: origin, session, account status, CSRF token, permission, recent proof of identity. */
 @Injectable()
 export class AccessGuard implements CanActivate {
   constructor(
@@ -51,7 +51,7 @@ export class AccessGuard implements CanActivate {
       await this.audit.staff(this.db, actor, info, { action: 'access.denied', entityType: 'permission', entityId: lacks, result: 'DENIED', reason: `${req.method} ${ctx.getClass().name}.${ctx.getHandler().name}` })
       throw new AppError(403, 'FORBIDDEN', 'Not allowed')
     }
-    if ((rule.recentMfa || (needs.some(isSensitive) && (changes || !rule.plainRead))) && Date.now() - actor.mfaVerifiedAt.getTime() > RECENT_MFA_MS) throw new AppError(403, 'REAUTH_REQUIRED', 'Confirm with your second factor')
+    if ((rule.recentProof || (needs.some(isSensitive) && (changes || !rule.plainRead))) && Date.now() - actor.mfaVerifiedAt.getTime() > RECENT_PROOF_MS) throw new AppError(403, 'REAUTH_REQUIRED', 'Confirm that it is you')
     return true
   }
 }

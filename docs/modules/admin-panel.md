@@ -10,9 +10,9 @@ The panel decides nothing. It hides what a person may not do, and the server ref
 | Question | Answer |
 |---|---|
 | First access | The owner is made by the server command `create-owner`, everybody else by an invitation. Both give a link `/setup#token` that works once. The token is taken out of the address before anything else happens |
-| Sign-in | E-mail and password, then six digits of the authenticator app or a recovery code |
+| Sign-in | E-mail and password. Whoever has turned the second factor on in «حساب من» also writes six digits of the authenticator app or a recovery code |
 | Session | An HttpOnly cookie the program cannot read. The CSRF token is kept in memory only and asked for again with `GET /admin/me` when the page is loaded, and when another window has given the session a new one (403 `CSRF_REFUSED`); the request is then sent again, once |
-| Sensitive work | The server answers `REAUTH_REQUIRED`; the panel asks for a code and sends the same request once more. A wrong code is said in the same window and ends nothing |
+| Sensitive work | The server answers `REAUTH_REQUIRED`; the panel asks for the password, or for a code where the second factor is on, and sends the same request once more. A wrong answer is said in the same window and ends nothing |
 | The session ends under an open page (401 `UNAUTHENTICATED`) | The sign-in covers the page, nobody else can read it. The same person signs in again: the page goes on and its request is sent. Another person, here or in another window of the same browser: the program starts anew, and a bulk change or a waiting save of the one before does not go on in their name |
 | End | «خروج», «خروج از همه‌ی دستگاه‌ها»: asks about unsaved text first; without an answer of the server it says that the person is still signed in |
 | Kept in the browser | Whether the menu is folded, and an unfinished stock count. No price, no customer, no token |

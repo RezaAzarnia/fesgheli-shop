@@ -17,10 +17,10 @@ export class SecondFactor {
     return { codes, hashes: codes.map((c) => this.hash(staffId, c)) }
   }
 
-  /** The staff row must be locked by the caller. Each authenticator step and each recovery code is accepted once. */
-  async consume(tx: Prisma.TransactionClient, s: Pick<StaffUser, 'id' | 'totpSecretEnc' | 'totpLastStep' | 'recoveryCodeHashes'>, input: string): Promise<'totp' | 'recovery' | null> {
+  /** The staff row must be locked by the caller. A secret that was never confirmed opens nothing. Each authenticator step and each recovery code is accepted once. */
+  async consume(tx: Prisma.TransactionClient, s: Pick<StaffUser, 'id' | 'totpSecretEnc' | 'mfaEnrolledAt' | 'totpLastStep' | 'recoveryCodeHashes'>, input: string): Promise<'totp' | 'recovery' | null> {
     const code = latinDigits(input).trim()
-    if (!s.totpSecretEnc) return null
+    if (!s.totpSecretEnc || !s.mfaEnrolledAt) return null
     if (/^\d{6}$/.test(code)) {
       const step = matchTotp(this.secretOf(s), code, Date.now())
       if (step === null || BigInt(step) <= s.totpLastStep) return null

@@ -63,7 +63,7 @@ A module is not finished until its rows pass. "All" means the test is generated 
 |---|---|---|---|
 | Authentication | Missing, expired, revoked and forged session | All | 2 |
 | Authorisation, RBAC | Every route × every role; a new route without a rule fails the build | All | 2 |
-| Admin MFA | No session before the second step; reused code; recovery code works once; reset needs a second person | Staff | 2 |
+| Staff sign-in | Password alone where the second factor is off; where it is on, no session before the second step; reused code; recovery code works once; reset needs a second person | Staff | 2 |
 | Session security | New token at sign-in; cookie flags; role change ends sessions | Auth | 2 |
 | OTP abuse | Attempts, resend, per phone and per IP limits; same answer for unknown phones | Auth | 2 |
 | IDOR / BOLA | A second customer's address, order, return, invoice | Customer, orders, returns | 2, 4 |
@@ -87,7 +87,7 @@ A module is not finished until its rows pass. "All" means the test is generated 
 
 1. Guest fills a cart, signs in by OTP, cart merges, pays in the sandbox, sees the order.
 2. Payment fails, customer retries, pays.
-3. Staff signs in with MFA, moves the order to shipped with a tracking code, customer sees it.
+3. Staff signs in, moves the order to shipped with a tracking code, customer sees it.
 4. Customer requests a return; staff receives and inspects it; refund is approved by a second person.
 5. Staff creates a product with variants and photos, publishes it, it appears in the shop.
 6. Staff edits the homepage, previews, publishes, rolls back.
@@ -126,5 +126,5 @@ Coverage is reported but is not a goal by itself; pricing, stock, payment and pe
 - [ ] No sandbox adapter, demo data, invented review or placeholder contact detail
 - [ ] Policy texts, invoice and seller information approved by the owner and advisers
 - [ ] Real product photos in place
-- [ ] Staff trained; MFA active for everyone; two owners
+- [ ] Staff trained; second factor offered, on for the owner if they agree; two owners
 - [ ] Rollback rehearsed

@@ -65,7 +65,7 @@ await rejects('second successful payment', `INSERT INTO payment_attempts(order_i
 await rejects('reused provider reference', `INSERT INTO payment_attempts(order_id,provider,amount_irr,provider_token,provider_reference) VALUES (${U(10)},'sandbox',1,'t3','r1')`, /provider_reference/)
 await rejects('full card number refused', `INSERT INTO payment_attempts(order_id,provider,amount_irr,masked_pan) VALUES (${U(10)},'sandbox',1,'6219861234564915')`, /masked_pan/)
 await rejects('refund approved by its requester', `INSERT INTO refunds(payment_attempt_id,amount_irr,method,reason,requested_by,approved_by,idempotency_key) VALUES (${U(20)},1,'MANUAL_TRANSFER','x',${U(2)},${U(2)},${U(80)})`, /four_eyes/)
-await rejects('staff cannot be ACTIVE without MFA', `UPDATE staff_users SET status='ACTIVE' WHERE id=${U(2)}`, /check constraint/)
+await rejects('a second factor needs its secret', `UPDATE staff_users SET mfa_enrolled_at=now() WHERE id=${U(2)}`, /check constraint/)
 await rejects('duplicate colour/size variant', `INSERT INTO product_variants(product_id,sku,color_id,size_id,size_system_id,price_irr) VALUES (${U(4)},'FES-OTHER',${U(5)},${U(6)},${U(50)},10)`, /product_id_color_id_size_id/)
 await rejects('non-whole-toman price', `UPDATE product_variants SET price_irr=3400005`, /price_irr/)
 await rejects('negative cart quantity', `WITH c AS (INSERT INTO carts(customer_id) VALUES (${U(1)}) RETURNING id) INSERT INTO cart_items(cart_id,variant_id,qty) SELECT id,${U(7)},-5 FROM c`, /qty/)

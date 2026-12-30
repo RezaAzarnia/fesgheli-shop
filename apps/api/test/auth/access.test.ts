@@ -65,7 +65,7 @@ describe('every route, with the wrong identity', () => {
       if (may) expect([200, 404, 409, 422]).toContain(res.status === 415 ? 422 : res.status) // 415: the picture route wants a file
     }
   })
-  it('reading an export needs a second factor from the last ten minutes', async () => {
+  it('reading an export needs a proof of identity from the last ten minutes', async () => {
     const o = await w.staff('owner'); expect((await o.client.get('/admin/lab-export')).status).toBe(200)
     await age('staff_sessions', 'mfa_verified_at', o.id, '11 minutes'); expect((await o.client.get('/admin/lab-export')).body.code).toBe('REAUTH_REQUIRED')
   })

@@ -9,7 +9,7 @@ They were invented in the design. Now each one is shown only when somebody with 
 |---|---|
 | Created | At the first save. No migration, default or starter data writes a sentence: an invented claim must not become a recorded one |
 | Read | By anybody, `GET /shop-texts`, without version and editor. In the panel `GET /admin/shop-texts`, with `settings.write` |
-| Changed | `PUT /admin/shop-texts`, whole, with the version that was being looked at. Owner only at first; it is a sensitive right and needs a fresh second factor |
+| Changed | `PUT /admin/shop-texts`, whole, with the version that was being looked at. Owner only at first; it is a sensitive right and needs a fresh proof of identity |
 | Emptied | An empty box. The place of the text then disappears from the shop |
 | Deleted | Never: the application has no DELETE right |
 | Expires | Not applicable. A browser may keep the public answer for 60 seconds |

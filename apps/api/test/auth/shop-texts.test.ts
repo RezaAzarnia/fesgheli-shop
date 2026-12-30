@@ -35,7 +35,7 @@ describe('texts of the shop (docs/modules/shop-texts.md)', () => {
     expect((await me.put(P, { benefits: [], services: [], version: saved.body.version })).status).toBe(200)
     expect((await w.shop().get('/shop-texts')).body).toEqual(NOTHING)
   })
-  it('after ten minutes the page still opens, for its texts are public, but a change needs the second factor', async () => {
+  it('after ten minutes the page still opens, for its texts are public, but a change needs a proof of identity', async () => {
     const p = await w.staff('owner'); await age('staff_sessions', 'mfa_verified_at', p.id, '11 minutes')
     const r = await p.client.get(P); expect(r.status).toBe(200)
     expect((await p.client.put(P, { ...NOTHING, announcement: 'بی‌تأیید', version: r.body.version })).body.code).toBe('REAUTH_REQUIRED')
