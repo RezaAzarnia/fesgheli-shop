@@ -16,6 +16,7 @@ import Dashboard from './pages/Dashboard'
 const Setup = lazy(() => import('./pages/Setup')), Products = lazy(() => import('./pages/Products')), ProductNew = lazy(() => import('./pages/ProductNew')), ProductEdit = lazy(() => import('./pages/ProductEdit'))
 const Categories = lazy(() => import('./pages/Categories')), Collections = lazy(() => import('./pages/Collections')), Brands = lazy(() => import('./pages/Brands')), Colors = lazy(() => import('./pages/Colors')), Sizes = lazy(() => import('./pages/Sizes')), Attributes = lazy(() => import('./pages/Attributes'))
 const StockPage = lazy(() => import('./pages/Stock')), Moves = lazy(() => import('./pages/Moves')), Count = lazy(() => import('./pages/Count')), Excel = lazy(() => import('./pages/Excel'))
+const Orders = lazy(() => import('./pages/Orders')), OrderPage = lazy(() => import('./pages/OrderPage')), Shipping = lazy(() => import('./pages/Shipping'))
 const Settings = lazy(() => import('./pages/Settings')), StaffPage = lazy(() => import('./pages/Staff')), Audit = lazy(() => import('./pages/Audit')), Account = lazy(() => import('./pages/Account'))
 
 /** Asked for in the middle of something: the request waits, and what was typed stays. */
@@ -98,7 +99,8 @@ function Inside() {
     <Route path="products" element={<Products />} /><Route path="products/new" element={<ProductNew />} /><Route path="products/:id" element={<ProductEdit />} />
     <Route path="categories" element={<Categories />} /><Route path="collections" element={<Collections />} /><Route path="brands" element={<Brands />} /><Route path="colors" element={<Colors />} /><Route path="sizes" element={<Sizes />} /><Route path="attributes" element={<Attributes />} />
     <Route path="stock" element={<StockPage />} /><Route path="stock/moves" element={<Moves />} /><Route path="stock/count" element={<Count />} /><Route path="excel" element={<Excel />} />
-    <Route path="settings" element={<Settings />} /><Route path="staff" element={<StaffPage />} /><Route path="audit" element={<Audit />} /><Route path="account" element={<Account />} />
+    <Route path="orders" element={<Orders />} /><Route path="orders/:id" element={<OrderPage />} />
+    <Route path="settings" element={<Settings />} /><Route path="settings/shipping" element={<Shipping />} /><Route path="staff" element={<StaffPage />} /><Route path="audit" element={<Audit />} /><Route path="account" element={<Account />} />
     <Route path="*" element={<Empty i="search" title="این صفحه پیدا نشد">نشانی را بررسی کنید یا از منو بروید.</Empty>} /></Route></Routes>
     {codeOpen && <Confirm phone={session.me.mfaEnabled} done={endCode} renew={() => void renew().catch(() => {})} />}{loginOpen && <Again done={again} leave={leave} />}</SessionContext>
 }

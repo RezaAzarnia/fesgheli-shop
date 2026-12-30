@@ -7950,7 +7950,11 @@
           },
           "awaiting": {
             "type": "boolean",
-            "description": "The customer was sent to the gateway and it has not said yet how that ended"
+            "description": "The gateway was asked and gave no answer: nobody knows whether it was paid"
+          },
+          "payOpen": {
+            "type": "boolean",
+            "description": "A payment page was opened and nothing has been decided on it: it can be gone on with"
           },
           "canCancel": {
             "type": "boolean"
@@ -7989,6 +7993,7 @@
           "payUntil",
           "canPay",
           "awaiting",
+          "payOpen",
           "canCancel",
           "payment",
           "steps"
@@ -12186,6 +12191,10 @@
               "CANCELLED"
             ]
           },
+          "endedByUs": {
+            "type": "boolean",
+            "description": "CANCELLED because the order ended, not by the customer at the gateway: it may still say that somebody paid"
+          },
           "amountIrr": {
             "type": "string",
             "example": "4500000",
@@ -12229,6 +12238,7 @@
           "id",
           "provider",
           "status",
+          "endedByUs",
           "amountIrr",
           "receivedIrr",
           "reference",

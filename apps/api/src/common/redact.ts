@@ -9,7 +9,7 @@ const COSTS: [RegExp, string][] = [[/(cost\w{0,30}["'\\]{0,4}\s{0,3}[=:]\s{0,3}[
 /** PostgreSQL repeats the whole refused row. Its values may hold line breaks and brackets, so nothing after it is kept. */
 const ROW = /(Failing row contains )[\s\S]*/
 /** Also where a parcel goes: recipient, street, note for the courier, and the point on the map. */
-const PERSONAL_KEY = /phone|mobile|address|postal|email|national|recipient|street|courier|ship_?to|^(lat|lng|latitude|longitude)$/i
+const PERSONAL_KEY = /phone|mobile|address|postal|email|national|recipient|street|courier|ship_?to|^(note|lat|lng|latitude|longitude)$/i
 /** Names that only look like the ones above. */
 const PLAIN_KEY = /^(discard(ed|s)?|passed|(ip|remote|local)_?address)$/i
 /** An error code (ECONNREFUSED, P2002, NOT_FOUND) is needed to find a fault. Any other "code" may be a one-time code. */

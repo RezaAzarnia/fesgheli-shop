@@ -23,7 +23,7 @@ export type OrderCardDto = {
   shipTo: Omit<AddressInput, 'title' | 'isDefault'>
 }
 export type OrderDto = OrderCardDto & {
-  itemsGrossIrr: string; discountIrr: string; shippingIrr: string; shippingName: string; refundDueIrr: string; payUntil: string; canPay: boolean; awaiting: boolean; canCancel: boolean
+  itemsGrossIrr: string; discountIrr: string; shippingIrr: string; shippingName: string; refundDueIrr: string; payUntil: string; canPay: boolean; awaiting: boolean; payOpen: boolean; canCancel: boolean
   payment: { provider: string; reference: string | null; maskedPan: string | null; paidAt: string | null } | null
   steps: { status: OrderState; at: string }[]
 }

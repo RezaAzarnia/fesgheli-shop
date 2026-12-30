@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { asApp, asMigrator, capture } from '../helpers/app.js'
-import { ADMIN, age, challengeOf, Client, newPhone, SHOP, World } from '../helpers/auth.js'
+import { ADMIN, age, challengeOf, Client, forgetGap, newPhone, SHOP, World } from '../helpers/auth.js'
 import { CustomerAuth } from '../../src/auth/customer-auth.js'
 import { CustomerSessions } from '../../src/auth/customer-sessions.js'
 import { newToken } from '../../src/common/tokens.js'
@@ -15,8 +15,6 @@ afterAll(() => w.app.close())
 const wrong = (code: string) => String((Number(code) + 1) % 1_000_000).padStart(6, '0')
 const events = (id: string) => asApp(async (c) => (await c.query('SELECT kind, severity, details FROM security_events WHERE subject_id=$1 ORDER BY id', [id])).rows as { kind: string; severity: string; details: Record<string, unknown> }[])
 const count = (list: { status: number }[], s: number) => list.filter((r) => r.status === s).length
-/** Lets a number ask again without waiting a minute. */
-const forgetGap = async (what = 'gap') => { const r = w.app.get(RedisService).client; const p = r.options.keyPrefix!; const keys = await r.keys(`${p}otp:${what}:*`); if (keys.length) await r.del(...keys.map((k) => k.slice(p.length))) }
 
 describe('sign-in with a code', () => {
   it('works from start to end, with a safe cookie', async () => {
@@ -40,7 +38,7 @@ describe('sign-in with a code', () => {
     await c.post('/auth/otp/request', { phone })
     expect((await c.post('/auth/otp/verify', { phone: phone.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]!), code: w.codeFor(phone).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]!) })).status).toBe(200)
   })
-  it('the second sign-in is the same customer', async () => { const a = await w.customer(); await forgetGap(); expect((await w.customer(a.phone)).id).toBe(a.id) })
+  it('the second sign-in is the same customer', async () => { const a = await w.customer(); await forgetGap(w, a.phone); expect((await w.customer(a.phone)).id).toBe(a.id) })
   it('stores only the hash of the token', async () => {
     const { client, id } = await w.customer()
     const rows = await asApp(async (c) => JSON.stringify((await c.query('SELECT *, encode(token_hash,\'hex\') h FROM customer_sessions WHERE customer_id=$1', [id])).rows))
@@ -93,18 +91,18 @@ describe('abuse of codes', () => {
     const phone = newPhone(), owner = w.shop(), thief = w.shop()
     await owner.post('/auth/otp/request', { phone }); const code = w.codeFor(phone), challenge = challengeOf(phone)
     for (let i = 0; i < 6; i++) await thief.post('/auth/otp/verify', { phone, code, challenge: newToken() })
-    await forgetGap(); await thief.post('/auth/otp/request', { phone })
+    await forgetGap(w, phone); await thief.post('/auth/otp/request', { phone })
     for (let i = 0; i < 6; i++) await thief.post('/auth/otp/verify', { phone, code: wrong(w.codeFor(phone)) })
     expect((await owner.post('/auth/otp/verify', { phone, code, challenge })).status).toBe(200)
   })
   it('ten per day for one number, three more for addresses that have not asked yet; a browser that signed in before has its own count', async () => {
     const { phone, client } = await w.customer(), s: number[] = []
-    const asked = w.shop(); for (let i = 0; i < 13; i++) { await forgetGap('gap'); await forgetGap('hour'); s.push((await (i ? w.shop() : asked).post('/auth/otp/request', { phone })).status) }
+    const asked = w.shop(); for (let i = 0; i < 13; i++) { await forgetGap(w, phone); await forgetGap(w, phone, 'hour'); s.push((await (i ? w.shop() : asked).post('/auth/otp/request', { phone })).status) }
     expect(s).toEqual([...Array(12).fill(202), 429]) // the sign-in above was the first
-    await forgetGap('gap'); await forgetGap('hour'); expect((await asked.post('/auth/otp/request', { phone })).status).toBe(429)
+    await forgetGap(w, phone); await forgetGap(w, phone, 'hour'); expect((await asked.post('/auth/otp/request', { phone })).status).toBe(429)
     expect((await client.post('/auth/otp/request', { phone })).status).toBe(202)
     const other = w.shop(); other.extras = client.extras // the mark is worth nothing for another number
-    const next = newPhone(); for (let i = 0; i < 8; i++) { await w.shop().post('/auth/otp/request', { phone: next }); await forgetGap() }
+    const next = newPhone(); for (let i = 0; i < 8; i++) { await w.shop().post('/auth/otp/request', { phone: next }); await forgetGap(w, next) }
     expect((await other.post('/auth/otp/request', { phone: next })).status).toBe(429)
   })
   it('when strangers have used up their part, browsers that signed in before still get a code', async () => {
@@ -128,7 +126,7 @@ describe('abuse of codes', () => {
   })
   it('a new code replaces the old one', async () => {
     const phone = newPhone(); await w.shop().post('/auth/otp/request', { phone }); const first = w.codeFor(phone)
-    await forgetGap(); await w.shop().post('/auth/otp/request', { phone })
+    await forgetGap(w, phone); await w.shop().post('/auth/otp/request', { phone })
     if (first !== w.codeFor(phone)) expect((await w.shop().post('/auth/otp/verify', { phone, code: first })).status).toBe(401)
     expect((await w.shop().post('/auth/otp/verify', { phone, code: w.codeFor(phone) })).status).toBe(200)
   })
@@ -140,7 +138,7 @@ describe('abuse of codes', () => {
     expect(wait).toBeGreaterThan(50); expect(wait).toBeLessThanOrEqual(60)
   })
   it('five per hour for one number, three more for addresses that have not asked yet', async () => {
-    const phone = newPhone(), asked = w.shop(), s: number[] = [], ask = async (c: Client) => { s.push((await c.post('/auth/otp/request', { phone })).status); await forgetGap() }
+    const phone = newPhone(), asked = w.shop(), s: number[] = [], ask = async (c: Client) => { s.push((await c.post('/auth/otp/request', { phone })).status); await forgetGap(w, phone) }
     await ask(asked); for (let i = 0; i < 4; i++) await ask(w.shop())
     await ask(asked); for (let i = 0; i < 4; i++) await ask(w.shop())
     expect(s).toEqual([202, 202, 202, 202, 202, 429, 202, 202, 202, 429])
@@ -190,7 +188,7 @@ describe('message service trouble', () => {
 
 describe('sessions', () => {
   it('two devices are independent, and one can end the other', async () => {
-    const a = await w.customer(); await forgetGap(); const b = await w.customer(a.phone)
+    const a = await w.customer(); await forgetGap(w, a.phone); const b = await w.customer(a.phone)
     const list = (await a.client.get('/me/sessions')).body as { id: string; current: boolean; ip: string }[]
     expect(list).toHaveLength(2); expect(list.filter((s) => s.current)).toHaveLength(1)
     expect(JSON.stringify(list)).not.toContain(a.client.ip)
@@ -199,7 +197,7 @@ describe('sessions', () => {
     expect((await a.client.get('/me')).status).toBe(200)
   })
   it('sign out ends this device only; sign out everywhere ends all', async () => {
-    const a = await w.customer(); await forgetGap(); const b = await w.customer(a.phone); await forgetGap(); const c = await w.customer(a.phone)
+    const a = await w.customer(); await forgetGap(w, a.phone); const b = await w.customer(a.phone); await forgetGap(w, a.phone); const c = await w.customer(a.phone)
     const old = a.client.copy()
     const out = await a.client.post('/auth/logout'); expect(out.status).toBe(204); expect(String(out.headers['set-cookie'])).toMatch(/__Host-fsid=;.*Expires=Thu, 01 Jan 1970/)
     expect((await old.get('/me')).status).toBe(401)
@@ -210,7 +208,7 @@ describe('sessions', () => {
     expect((await events(a.id)).map((e) => e.kind)).toEqual(['customer_login', 'customer_login', 'customer_login', 'customer_logout', 'customer_sessions_ended'])
   })
   it('signing in again in the same browser gives a new token and ends the old one (fixation)', async () => {
-    const a = await w.customer(), old = a.client.copy(); await forgetGap()
+    const a = await w.customer(), old = a.client.copy(); await forgetGap(w, a.phone)
     await w.customer(a.phone, a.client)
     expect(a.client.cookie).not.toBe(old.cookie)
     expect((await old.get('/me')).status).toBe(401)
@@ -227,7 +225,7 @@ describe('sessions', () => {
   it('at most ten; the least recently used one ends', async () => {
     const a = await w.customer()
     await asMigrator((c) => c.query(`INSERT INTO customer_sessions(customer_id, token_hash, expires_at, last_seen_at) SELECT $1, sha256(gen_random_uuid()::text::bytea), now() + interval '1 day', now() - n * interval '1 hour' FROM generate_series(1, 9) n`, [a.id]))
-    await forgetGap(); await w.customer(a.phone)
+    await forgetGap(w, a.phone); await w.customer(a.phone)
     const { rows } = await asApp((c) => c.query(`SELECT count(*) FILTER (WHERE revoked_at IS NULL)::int AS live, max(revoked_reason) AS why, extract(hour FROM now() - min(last_seen_at) FILTER (WHERE revoked_at IS NOT NULL))::int AS age FROM customer_sessions WHERE customer_id=$1`, [a.id]))
     expect(rows[0]).toEqual({ live: 10, why: 'LIMIT', age: 9 })
   })

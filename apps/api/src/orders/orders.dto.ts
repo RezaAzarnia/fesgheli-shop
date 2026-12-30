@@ -99,7 +99,8 @@ export class OrderDto extends OrderCardDto {
   @ApiProperty({ ...RIALS, description: 'Received and not kept: to be given back' }) refundDueIrr!: string
   @ApiProperty({ description: 'Until then it can be paid' }) payUntil!: Date
   @ApiProperty() canPay!: boolean
-  @ApiProperty({ description: 'The customer was sent to the gateway and it has not said yet how that ended' }) awaiting!: boolean
+  @ApiProperty({ description: 'The gateway was asked and gave no answer: nobody knows whether it was paid' }) awaiting!: boolean
+  @ApiProperty({ description: 'A payment page was opened and nothing has been decided on it: it can be gone on with' }) payOpen!: boolean
   @ApiProperty() canCancel!: boolean
   @ApiProperty({ type: OrderPaymentDto, nullable: true, description: 'Only a confirmed one' }) payment!: OrderPaymentDto | null
   @ApiProperty({ type: [StepDto] }) steps!: StepDto[]
@@ -146,6 +147,7 @@ export class AttemptDto {
   @ApiProperty() id!: string
   @ApiProperty() provider!: string
   @ApiProperty({ enum: ['CREATED', 'REDIRECTED', 'SUCCEEDED', 'SURPLUS', 'FAILED', 'CANCELLED'] }) status!: string
+  @ApiProperty({ description: 'CANCELLED because the order ended, not by the customer at the gateway: it may still say that somebody paid' }) endedByUs!: boolean
   @ApiProperty(RIALS) amountIrr!: string
   @ApiProperty({ ...RIALS, nullable: true }) receivedIrr!: string | null
   @ApiProperty({ type: String, nullable: true }) reference!: string | null

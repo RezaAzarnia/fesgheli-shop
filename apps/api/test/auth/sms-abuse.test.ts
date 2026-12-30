@@ -2,7 +2,7 @@
 // The question is always the same two: how much can they spend, and can real customers still sign in.
 import { afterEach, describe, expect, it } from 'vitest'
 import { asApp, capture } from '../helpers/app.js'
-import { Client, newPhone, solve, World } from '../helpers/auth.js'
+import { Client, forgetGap, newPhone, solve, World } from '../helpers/auth.js'
 import { newPuzzle, zeroBits } from '../../src/auth/proof.js'
 import { mac } from '../../src/common/tokens.js'
 import { budget } from '../../src/auth/otp.service.js'
@@ -17,9 +17,6 @@ const world = async (limit: number, over: Record<string, string> = {}, options =
 const count = (list: { status: number }[], s: number) => list.filter((r) => r.status === s).length
 const redis = (w: World) => w.app.get(RedisService).client
 const ask = (c: Client, phone = newPhone()) => c.post('/auth/otp/request', { phone })
-/** Lets every number ask again without waiting a minute. */
-/** By its exact name: a search looks at the keys of all earlier runs too, 150 ms for a day's work, and this is called fifty times. */
-const forgetGap = (w: World, phone: string) => redis(w).del(`otp:gap:${mac(w.app.get<Env>(ENV).AUTH_SECRET, 'otp-phone', normalisePhone(phone)!)}`)
 /** Every request from a new address with a new number: limits per address and per number see nothing. */
 async function attack(w: World, n: number, solves: boolean) {
   const r = []

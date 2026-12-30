@@ -57,7 +57,9 @@ The four answers of a gateway: [ADR 0017](../adr/0017-orders-and-payments.md), 5
 | Payment and end of time at the same moment | Both lock the order; the second sees the result of the first |
 | The server stops after the payment | The job finds the open attempt and asks |
 | The gateway confirms another amount | `PAYMENT_REVIEW`, never `PAID` |
-| The order ended while somebody was on the payment page, and they never came back | The job asks once more an hour after the end; money found then goes to `PAYMENT_REVIEW` |
+| The order ended while somebody was on the payment page, and they never came back | The job asks once more an hour after the end, also when the staff ended it; money found then goes to `PAYMENT_REVIEW`. A gateway without an answer is asked every hour for a day, then a person gets the order, once |
+| The customer leaves the payment page without a decision | The gateway answers "pending": the shop offers the same page again. Only without an answer it says that nobody knows |
+| An answer was lost, and then other goods are ordered at the same total | The shop makes the key from the goods too, so it is a new order |
 | Job fails for good | A person decides (`afterFailure: 'person'`) |
 
 No outside call is made inside a transaction: ask first, then lock the order, look again, write. Locks always in the order of ADR 0017, 3. Placing an order locks the customer first, looks for the key, and only then looks at the cart, which a repeat finds empty. The key is compared with a hash of the request alone.

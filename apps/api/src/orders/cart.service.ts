@@ -57,7 +57,7 @@ export class CartService {
 
   async remove(v: Visitor, variantId: string): Promise<CartDto> {
     const cartId = await this.find(v)
-    if (cartId) await this.db.$transaction([this.db.cartItem.deleteMany({ where: { cartId, variantId } }), this.db.cart.updateMany({ where: { id: cartId }, data: { updatedAt: new Date() } })])
+    if (cartId) await this.db.change(async (tx) => { await tx.cart.updateMany({ where: { id: cartId }, data: { updatedAt: new Date() } }); await tx.cartItem.deleteMany({ where: { cartId, variantId } }) }) // the cart first, as everywhere
     return this.show(v)
   }
 

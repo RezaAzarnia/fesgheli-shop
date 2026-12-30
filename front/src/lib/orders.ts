@@ -38,8 +38,9 @@ export function detailsOf(d: OrderDto): OrderDetails {
   const paid = d.payment?.paidAt ? new Date(d.payment.paidAt) : null
   return {
     ...orderOf(d), subtotal: toman(d.itemsGrossIrr), discount: toman(d.discountIrr), shipping: toman(d.shippingIrr), shippingMethod: d.shippingName, refundDue: toman(d.refundDueIrr),
-    canPay: d.canPay, awaiting: d.awaiting, canCancel: d.canCancel, payUntil: formatTime(new Date(d.payUntil)),
-    payment: d.payment && { gateway: gatewayName(d.payment.provider), test: d.payment.provider === 'sandbox', reference: d.payment.reference ?? '—', maskedCard: d.payment.maskedPan ?? '—', paidAt: paid ? `${formatPersianDate(paid)} — ساعت ${formatTime(paid, true)}` : '—' },
+    canPay: d.canPay, awaiting: d.awaiting, payOpen: d.payOpen, canCancel: d.canCancel, payUntil: formatTime(new Date(d.payUntil)),
+    // Money that waits for a decision of the shop settles nothing yet: no invoice before the order counts as paid.
+    payment: d.payment && d.steps.some((s) => s.status === 'PAID') ? { gateway: gatewayName(d.payment.provider), test: d.payment.provider === 'sandbox', reference: d.payment.reference ?? '—', maskedCard: d.payment.maskedPan ?? '—', paidAt: paid ? `${formatPersianDate(paid)} — ساعت ${formatTime(paid, true)}` : '—' } : null,
     reached: Object.fromEntries(d.steps.map((s) => [s.status, moment(s.at)])),
   }
 }

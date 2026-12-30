@@ -12,6 +12,8 @@ export interface Actor { kind: 'CUSTOMER' | 'STAFF' | 'SYSTEM'; staffId?: string
 export const MAX_ATTEMPTS = 5
 /** So long after the end of the time without any answer a person is asked to look. */
 export const REVIEW_AFTER_MS = 60 * 60_000
+/** So long a gateway without an answer is asked again. */
+const ASK_FOR_MS = 24 * 60 * 60_000
 export const invalidState = () => new AppError(409, 'INVALID_STATE', 'This is not possible in the present state of the order')
 
 /** The first lock of everything that changes an order; whoever comes second sees what the first one did. */
@@ -139,8 +141,7 @@ export class PaymentsService {
    */
   async settle(orderId: string, now = Date.now()): Promise<Date | null> {
     const { unknown } = await this.check(orderId), o = await this.db.order.findUniqueOrThrow({ where: { id: orderId } }), end = o.expiresAt.getTime()
-    // Somebody may have been on the payment page when the order ended. One more question an hour later finds money of a customer who never came back.
-    if (o.status === 'EXPIRED' || o.status === 'CANCELLED') return now - end < REVIEW_AFTER_MS && (await this.db.paymentAttempt.count({ where: { orderId, endedByUs: true, status: 'CANCELLED', token: { not: null } } })) ? new Date(end + REVIEW_AFTER_MS) : null
+    if (o.status === 'EXPIRED' || o.status === 'CANCELLED') return this.settleEnded(o, now)
     if (o.status !== 'PENDING_PAYMENT' && o.status !== 'PAYMENT_REVIEW') return null
     if (o.status === 'PENDING_PAYMENT' && end > now) return new Date(end + 30_000) // a little later, so that a payment of the last second is seen
     if (o.status === 'PENDING_PAYMENT' && !unknown) {
@@ -150,10 +151,30 @@ export class PaymentsService {
         if (fresh.status !== 'PENDING_PAYMENT' || (await tx.paymentAttempt.count({ where: { orderId, status: 'REDIRECTED', askedAt: null } }))) return false
         await this.release(tx, fresh, 'EXPIRED', { kind: 'SYSTEM' }); return true
       })
-      return done ? new Date(end + REVIEW_AFTER_MS) : new Date(now + 60_000)
+      return done ? new Date(now + REVIEW_AFTER_MS) : new Date(now + 60_000)
     }
     if (o.status === 'PENDING_PAYMENT' && now - end >= REVIEW_AFTER_MS) await this.db.change(async (tx) => { const fresh = await lockOrder(tx, orderId); if (fresh.status === 'PENDING_PAYMENT') await step(tx, fresh, 'PAYMENT_REVIEW', { kind: 'SYSTEM', note: 'درگاه درباره‌ی پرداخت جواب نمی‌دهد' }) })
-    return unknown && now - end < 24 * 60 * 60_000 ? new Date(now + 5 * 60_000) : null
+    return unknown && now - end < ASK_FOR_MS ? new Date(now + 5 * 60_000) : null
+  }
+
+  /**
+   * Somebody may have been on the payment page when the order ended. One more question an hour later finds money of a customer who never came back.
+   * A gateway that gives no answer then is asked every hour for a day; after that a person gets the order, once.
+   */
+  private async settleEnded(o: Order, now: number): Promise<Date | null> {
+    const closed = await this.db.paymentAttempt.findMany({ where: { orderId: o.id, endedByUs: true, status: 'CANCELLED', token: { not: null } }, select: { endedAt: true, lastAnswer: true } })
+    if (!closed.length) return null
+    const since = Math.max(...closed.map((p) => p.endedAt?.getTime() ?? 0))
+    if (now < since + REVIEW_AFTER_MS) return new Date(since + REVIEW_AFTER_MS)
+    if (!closed.some((p) => p.lastAnswer === 'UNKNOWN')) return null
+    if (now - since < ASK_FOR_MS) return new Date(now + REVIEW_AFTER_MS)
+    this.log.error({ order: o.number }, 'the gateway has not said for a day whether money arrived after the end of this order')
+    await this.db.change(async (tx) => {
+      const fresh = await lockOrder(tx, o.id)
+      if ((fresh.status !== 'EXPIRED' && fresh.status !== 'CANCELLED') || fresh.paidAt || (await tx.orderStatusHistory.count({ where: { orderId: o.id, toStatus: 'PAYMENT_REVIEW' } }))) return
+      await step(tx, fresh, 'PAYMENT_REVIEW', { kind: 'SYSTEM', note: 'درگاه یک روز نگفته است که پس از پایان سفارش پولی رسیده یا نه' })
+    })
+    return null
   }
 }
 

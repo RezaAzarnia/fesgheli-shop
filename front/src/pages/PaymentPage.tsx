@@ -63,7 +63,7 @@ export function PaymentPage() {
     setProblem('')
     const order = { addressId: choice.addressId, methodId: choice.methodId, expectedTotalIrr: totalIrr, termsAccepted: true }
     try {
-      const placed = await call<PlacedDto>('POST', '/checkout/orders', order, { 'Idempotency-Key': orderKey(JSON.stringify(order)) })
+      const placed = await call<PlacedDto>('POST', '/checkout/orders', order, { 'Idempotency-Key': orderKey(JSON.stringify([order, quote.cart.lines.map((l) => [l.variantId, l.qty])])) })
       dropOrderKey()
       keepChoice(null)
       goToPay(placed, navigate)

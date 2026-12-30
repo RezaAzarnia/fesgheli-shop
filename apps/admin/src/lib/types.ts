@@ -41,3 +41,15 @@ export type Dashboard = {
   products: { published: number; draft: number; archived: number }
   stock: { onHand: number; low: number; out: number; uncounted: number; days: { date: string; in: number; out: number }[]; categories: { name: string | null; onHand: number }[] } | null
 }
+export type OrderState = 'PENDING_PAYMENT' | 'PAYMENT_REVIEW' | 'PAID' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED' | 'EXPIRED'
+export type OrderRow = { id: string; number: string; status: OrderState; placedAt: string; recipient: string; phone: string; city: string; count: number; totalIrr: string; refundDueIrr: string }
+export type OrderPage = Page<OrderRow> & { counts: { status: OrderState; count: number }[] }
+export type OrderItem = { variantId: string; name: string; colorName: string; sizeLabel: string; sku: string; qty: number; unitGrossIrr: string; unitPriceIrr: string; lineTotalIrr: string; picture: Pick<Media, 'sources'> | null }
+export type Attempt = { id: string; provider: string; status: 'CREATED' | 'REDIRECTED' | 'SUCCEEDED' | 'SURPLUS' | 'FAILED' | 'CANCELLED'; endedByUs: boolean; amountIrr: string; receivedIrr: string | null; reference: string | null; maskedPan: string | null; lastAnswer: string | null; askedAt: string | null; createdAt: string }
+/** Without customers.pii the phone is shortened and the street is "***". Without payments.read "payments" is null: that is not "none". */
+export type Order = OrderRow & {
+  version: number; shipTo: { recipient: string; phone: string; province: string; city: string; street: string; postalCode: string; note: string | null }; items: OrderItem[]
+  itemsGrossIrr: string; discountIrr: string; shippingIrr: string; shippingName: string; receivedIrr: string; payUntil: string; paidAt: string | null; trackingCode: string | null
+  steps: { status: OrderState; at: string; actor: 'CUSTOMER' | 'STAFF' | 'SYSTEM'; staffName: string | null; note: string | null }[]; payments: Attempt[] | null
+}
+export type Shipping = { id: string; name: string; note: string | null; priceIrr: string; freeOverIrr: string | null; province: string | null; city: string | null; sortOrder: number; isActive: boolean; version: number }

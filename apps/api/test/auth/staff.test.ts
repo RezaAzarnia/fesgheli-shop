@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { asApp, asMigrator, capture, testEnv } from '../helpers/app.js'
-import { age, newIp, PASSWORD, type Person, World } from '../helpers/auth.js'
+import { age, forgetGap, newIp, PASSWORD, type Person, World } from '../helpers/auth.js'
 import { RedisService } from '../../src/infra/redis.service.js'
 import { LoginThrottle } from '../../src/staff/login-throttle.js'
 import { StaffAdmin } from '../../src/staff/staff-admin.js'
@@ -407,12 +407,11 @@ describe('changing people and roles', () => {
     expect((await m.client.post(`/admin/customers/${k.id}/block`, { reason: 'fraud' })).status).toBe(204)
     expect((await k.client.get('/me')).status).toBe(401)
     expect((await m.client.post(`/admin/customers/${k.id}/block`, { reason: 'fraud' })).body.code).toBe('INVALID_STATE')
-    const again = w.shop(); const r = w.app.get(RedisService).client, pre = r.options.keyPrefix!
-    const clear = async () => { for (const key of await r.keys(`${pre}otp:gap:*`)) await r.del(key.slice(pre.length)) }
-    await clear(); await again.post('/auth/otp/request', { phone: k.phone })
+    const again = w.shop()
+    await forgetGap(w, k.phone); await again.post('/auth/otp/request', { phone: k.phone })
     const v = await again.post('/auth/otp/verify', { phone: k.phone, code: w.codeFor(k.phone) }); expect([v.status, v.body.code, v.headers['set-cookie']]).toEqual([403, 'ACCOUNT_BLOCKED', undefined])
     expect((await m.client.post(`/admin/customers/${k.id}/unblock`, { reason: 'mistake' })).status).toBe(204)
-    await clear(); expect((await w.customer(k.phone)).id).toBe(k.id)
+    await forgetGap(w, k.phone); expect((await w.customer(k.phone)).id).toBe(k.id)
     expect((await audit(k.id)).map((a) => a.action)).toEqual(['customer.block', 'customer.unblock'])
     expect((await m.client.post('/admin/customers/3f0c2a52-6b1e-4d1c-9a51-0f5b7a3f8f11/block', { reason: 'x y z' })).status).toBe(404)
   })

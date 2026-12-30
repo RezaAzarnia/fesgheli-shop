@@ -3,9 +3,9 @@
 PostgreSQL. The full draft is [database/schema-draft.sql](database/schema-draft.sql): 64 tables for release 1.0, with keys, checks and indexes. [database/schema-future.sql](database/schema-future.sql) adds 5 more for later releases without touching existing rows.
 Why each table exists, and what was merged from the earlier 60, is in [DATABASE_REVIEW_FA.md](DATABASE_REVIEW_FA.md).
 Both files were loaded into an embedded PostgreSQL and 48 checks passed ([check-schema.mjs](database/check-schema.mjs)).
-That check uses one connection, so **behaviour of the shop tables under concurrency is not yet proven**; it is a Phase 4 gate.
+That check uses one connection, so it proves nothing about parallel use. For stock, orders and payments that is done on the real server by `apps/api/test/auth/{inventory,orders}.test.ts`, "at the same moment".
 
-Eleven tables exist as real migrations. Phase 1: `provinces`, `cities`, `store_settings`, `audit_logs`, `security_events`. Phase 2: `customers`, `customer_sessions`, `roles`, `role_permissions`, `staff_users`, `staff_sessions`. Jobs have their own schema `pgboss` ([migration](../apps/api/prisma/migrations/20261226000000_foundation/migration.sql)). The rest is a draft; each phase migrates its own part.
+The first tables that became real migrations. Phase 1: `provinces`, `cities`, `store_settings`, `audit_logs`, `security_events`. Phase 2: `customers`, `customer_sessions`, `roles`, `role_permissions`, `staff_users`, `staff_sessions`. Jobs have their own schema `pgboss` ([migration](../apps/api/prisma/migrations/20261226000000_foundation/migration.sql)). Each later phase migrates its own part; `apps/api/prisma/schema.prisma` shows what exists. The rest is a draft.
 Life of each kind of data and column rules: [DATA_LIFECYCLE_POLICY.md](DATA_LIFECYCLE_POLICY.md). Parallel requests: [CONCURRENCY_AND_IDEMPOTENCY.md](CONCURRENCY_AND_IDEMPOTENCY.md).
 
 ## 1. Conventions
@@ -73,6 +73,8 @@ erDiagram
   content_entries ||--o{ content_versions : versions
   notification_templates ||--o{ notifications : renders
 ```
+
+**As built in phase 4.** The diagram is the first plan. What stands today for orders: `carts`, `cart_items`, `customer_addresses` (with the province as text, the names of `provinces`, and the city as written by the customer), `shipping_methods`, `orders`, `order_items`, `stock_reservations`, `order_status_history`, `payment_attempts`. The last answer of the gateway is a column of the attempt, not a table `payment_events`. The tracking code is a column of the order, not a table `shipments`: one order is one parcel. `test_gateway_payments` belongs to the test gateway only. Refunds, returns and coupons come with phase 5.
 
 ## 3. Decisions worth reviewing
 

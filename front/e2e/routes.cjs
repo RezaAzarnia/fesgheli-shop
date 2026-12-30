@@ -43,7 +43,7 @@ const CUSTOMER = [
   [(g) => `/payment/test/${g.token}`, 'h1:has-text("درگاه پرداخت آزمایشی")'],
   [(g) => `/payment/result?order=${g.paid}`, 'text=سفارش شما با موفقیت ثبت شد!'],
   [(g) => `/payment/result?order=${g.failed}`, 'text=پرداخت شما ناموفق بود'],
-  [(g) => `/payment/result?order=${g.open}`, 'text=نتیجه‌ی پرداخت هنوز مشخص نیست'],
+  [(g) => `/payment/result?order=${g.open}`, 'h1:has-text("پرداخت این سفارش هنوز انجام نشده است")'],
   ['/payment/result?order=FES-999999', 'text=اوه! این صفحه پیدا نشد'],
   ['/account', 'text=آخرین سفارش من'],
   ['/account/orders', 'h1:has-text("سفارش‌های من")'],

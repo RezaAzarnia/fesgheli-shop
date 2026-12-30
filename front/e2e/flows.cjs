@@ -325,10 +325,42 @@ const suites = [
         await page.waitForURL(/payment\/test\//)
         t.expect(lost === 2 && (await orders(page)) === 1, 'a second order')
       }],
+      ['the payment page is left without a decision: the customer finds the way back to the same one', async (t, page) => {
+        const gateway = page.url(), { number } = (await customer.ask(page, 'GET', '/me/orders')).items[0]
+        await t.goto('/account/orders/' + number)
+        await page.locator('button:has-text("ادامه‌ی پرداخت")').click()
+        await page.waitForURL(gateway)
+        await t.goto(`/payment/result?order=${number}`)
+        await t.visible('text=پرداخت این سفارش هنوز انجام نشده است')
+        await page.locator('button:has-text("ادامه‌ی پرداخت")').click()
+        await page.waitForURL(gateway)
+        await page.locator('button:has-text("قطع ارتباط با درگاه")').waitFor()
+      }],
       ['a silent gateway: no word of failure, and no way to pay twice', async (t, page) => {
         await page.locator('button:has-text("قطع ارتباط با درگاه")').click()
         await t.visible('text=نتیجه‌ی پرداخت هنوز مشخص نیست')
-        t.expect((await page.locator('button:has-text("تلاش مجدد برای پرداخت")').count()) === 0, 'it offers a second payment')
+        t.expect((await page.locator('button:has-text("تلاش مجدد برای پرداخت"), button:has-text("ادامه‌ی پرداخت")').count()) === 0, 'it offers a second payment')
+      }],
+      ['an order that was made while its answer was lost is not given back for other goods at the same price', async (t, page) => {
+        const { variants } = await customer.ask(page, 'GET', `/products/${ONE[0][0]}`), one = variants[0], other = variants.find((v) => v.id !== one.id && v.priceIrr === one.priceIrr)
+        t.expect(other, 'no two sizes at one price')
+        const pay = async (variant) => {
+          await customer.ask(page, 'PUT', `/cart/items/${variant.id}`, { qty: 1 })
+          await t.goto('/checkout/shipping')
+          await t.visible('label:has-text("پست آزمایشی")')
+          await page.locator('aside input[type=checkbox]').check()
+          await page.locator('button:has-text("ادامه به پرداخت نهایی")').click()
+          await page.locator('button:has-text("پرداخت و ثبت نهایی سفارش")').click()
+        }
+        const before = await orders(page)
+        await page.route('**/api/v1/checkout/orders', async (r) => { await r.fetch(); await r.abort() })
+        await pay(one)
+        await t.visible('text=ارتباط با فروشگاه برقرار نشد')
+        await page.unroute('**/api/v1/checkout/orders')
+        await pay(other)
+        await page.waitForURL(/payment\/test\//)
+        const now = (await customer.ask(page, 'GET', '/me/orders')).items
+        t.expect(now.length === before + 2 && now[0].items[0].variantId === other.id, `the old order came back: ${now.length} orders`)
       }],
     ],
   },

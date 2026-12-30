@@ -14,11 +14,13 @@ import { CartService, readLines, stateOf, sums } from './cart.service.js'
 import { lockCustomer, reaches, shippingPrice } from './delivery.service.js'
 import { ordersSettle } from './order-jobs.js'
 import type { AdminOrderDto, AdminOrderPageDto, AdminOrdersQueryDto, CheckoutDto, CheckoutQueryDto, OrderAcceptDto, OrderCancelDto, OrderCardDto, OrderDto, OrderItemDto, OrderPageDto, OrdersQueryDto, OrderState, OrderStepDto, PlacedDto, PlaceOrderDto, ShipToDto } from './orders.dto.js'
-import { invalidState, lockOrder, newAttempt, PaymentsService, step } from './payments.service.js'
+import { invalidState, lockOrder, newAttempt, PaymentsService, REVIEW_AFTER_MS, step } from './payments.service.js'
 
 /** D-08. */
 export const HOLD_MS = 15 * 60_000
 export const MAX_UNPAID = 3
+/** Where the looks after a cancelling by the staff begin: far behind those of the order itself, so that both have their own ids. */
+const AFTER_CANCEL = 500
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const none = () => new AppError(404, 'NOT_FOUND', 'Not found')
 const refuse = (code: string, title: string, errors?: { field: string; code: string }[], extra?: Record<string, string | number>) => new AppError(409, code, title, errors, undefined, extra)
@@ -95,7 +97,7 @@ export class OrdersService {
     const unpaid = o.status === 'PENDING_PAYMENT', p = o.payments.find((x) => x.status === 'SUCCEEDED')
     return {
       ...this.card(o, await this.cart.pictures(o.items)), itemsGrossIrr: String(o.itemsGrossIrr), discountIrr: String(o.productDiscountIrr), shippingIrr: String(o.shippingIrr), shippingName: o.shippingName, refundDueIrr: String(o.refundDueIrr),
-      payUntil: o.expiresAt, canPay: unpaid && o.expiresAt > new Date() && this.pay.gateway !== null, awaiting: o.payments.some((x) => x.status === 'REDIRECTED'), canCancel: unpaid,
+      payUntil: o.expiresAt, canPay: unpaid && o.expiresAt > new Date() && this.pay.gateway !== null, awaiting: o.payments.some((x) => x.status === 'REDIRECTED' && x.lastAnswer === 'UNKNOWN'), payOpen: unpaid && o.payments.some((x) => x.status === 'REDIRECTED' && x.lastAnswer !== 'UNKNOWN'), canCancel: unpaid,
       payment: p ? { provider: p.provider, reference: p.reference, maskedPan: p.maskedPan, paidAt: p.endedAt } : null, steps: o.history.map((h) => ({ status: h.toStatus as OrderState, at: h.createdAt })),
     }
   }
@@ -136,7 +138,7 @@ export class OrdersService {
       ...this.row(o, o.items, pii), version: o.version, shipTo: pii ? to : { ...to, phone: maskPhone(to.phone), street: '***', postalCode: '***', note: null, lat: null, lng: null }, items: o.items.map((i) => ({ ...this.item(i, pictures), sku: i.sku })),
       itemsGrossIrr: String(o.itemsGrossIrr), discountIrr: String(o.productDiscountIrr), shippingIrr: String(o.shippingIrr), shippingName: o.shippingName, receivedIrr: String(o.receivedIrr), payUntil: o.expiresAt, paidAt: o.paidAt, trackingCode: o.trackingCode,
       steps: o.history.map((h) => ({ status: h.toStatus as OrderState, at: h.createdAt, actor: h.actor, staffName: h.staff?.fullName ?? null, note: h.note })),
-      payments: me.permissions.has('payments.read') ? o.payments.map((p) => ({ id: p.id, provider: p.provider, status: p.status, amountIrr: String(p.amountIrr), receivedIrr: p.receivedIrr === null ? null : String(p.receivedIrr), reference: p.reference, maskedPan: p.maskedPan, lastAnswer: p.lastAnswer, askedAt: p.askedAt, createdAt: p.createdAt })) : null,
+      payments: me.permissions.has('payments.read') ? o.payments.map((p) => ({ id: p.id, provider: p.provider, status: p.status, endedByUs: p.endedByUs, amountIrr: String(p.amountIrr), receivedIrr: p.receivedIrr === null ? null : String(p.receivedIrr), reference: p.reference, maskedPan: p.maskedPan, lastAnswer: p.lastAnswer, askedAt: p.askedAt, createdAt: p.createdAt })) : null,
     }
   }
 
@@ -165,6 +167,8 @@ export class OrdersService {
       else if (o.status === 'PENDING_PAYMENT' || o.status === 'PAYMENT_REVIEW') {
         if (unknown && !b.withoutAnswer) throw refuse('PAYMENT_UNKNOWN', 'It is not known yet whether this order was paid')
         await this.pay.release(tx, o, 'CANCELLED', by, { refundDueIrr: o.receivedIrr })
+        // The looks of the job may be over by now. Money that comes after this decision must still be found.
+        await this.queue.enqueue(tx, ordersSettle, { orderId: id, turn: AFTER_CANCEL }, { requestId: info.requestId, dedupeKey: `${id}:${AFTER_CANCEL}`, startAfter: new Date(Date.now() + REVIEW_AFTER_MS) })
       } else throw invalidState()
       await this.audit.staff(tx, me, info, { action: 'order.cancel', entityType: 'order', entityId: id, before: { status: o.status }, after: { status: 'CANCELLED', refundDueIrr: String(o.receivedIrr), withoutAnswer: unknown }, reason: b.reason })
     })

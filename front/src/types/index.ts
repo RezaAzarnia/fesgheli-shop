@@ -121,6 +121,8 @@ export type OrderDetails = Order & {
   refundDue: number
   canPay: boolean
   awaiting: boolean
+  /** The payment page is still open and nothing was decided on it. */
+  payOpen: boolean
   canCancel: boolean
   /** Until then the goods are held. */
   payUntil: string

@@ -51,7 +51,7 @@ describe('from the cart to the paid order', () => {
     const place = (await b.client.get(`/checkout?province=${encodeURIComponent('یزد')}&methodId=${method}`)).body; expect([place.provider, place.totalIrr]).toEqual(['sandbox', String(total)]); expect((await b.client.get('/checkout?province=x')).status).toBe(422)
     const r = await order(b, total); expect(r.status, r.text).toBe(200); expect(r.body.number).toMatch(/^FES-\d{6,}$/); expect(await stock(v.id)).toEqual([4, 3]); expect((await b.client.get('/cart')).body.lines).toEqual([])
     const token = r.body.payUrl.split('/').pop(); expect((await w.shop().get(`/payments/test-gateway/${token}`)).body).toEqual({ amountIrr: String(total), orderNumber: r.body.number, outcome: 'PENDING', open: true })
-    const path = `/me/orders/${r.body.number}`; expect((await b.client.get(path)).body).toMatchObject({ status: 'PENDING_PAYMENT', canPay: true, awaiting: true, canCancel: true, payment: null })
+    const path = `/me/orders/${r.body.number}`; expect((await b.client.get(path)).body).toMatchObject({ status: 'PENDING_PAYMENT', canPay: true, awaiting: false, payOpen: true, canCancel: true, payment: null })
     expect((await bank(token, 'PAID')).status).toBe(204); expect((await bank(token, 'FAILED')).body.code).toBe('INVALID_STATE')
     expect((await b.client.get(path)).body.status).toBe('PENDING_PAYMENT') // until the server itself has asked
     const done = await b.client.post(`${path}/payment/check`); expect(done.status, done.text).toBe(200)
@@ -136,8 +136,24 @@ describe('the job that looks after an order', () => {
   })
   it('a person may let the goods go without an answer, expressly; money that comes later is seen', async () => {
     const p = await placed(); await bank(p.token, 'SILENT'); const { version } = await staffOrder(p.orderId)
-    expect((await owner.post(`/admin/orders/${p.orderId}/cancel`, { reason: 'درگاه جواب نمی‌دهد', version, withoutAnswer: true })).body.status).toBe('CANCELLED'); expect(await stock(p.v)).toEqual([5, 0])
+    expect((await owner.post(`/admin/orders/${p.orderId}/cancel`, { reason: 'درگاه جواب نمی‌دهد', version, withoutAnswer: true })).body).toMatchObject({ status: 'CANCELLED', payments: [{ status: 'CANCELLED', endedByUs: true }] }); expect(await stock(p.v)).toEqual([5, 0])
     await says(p.token, 'PAID'); await pay().settle(p.orderId, later(80)); const o = await row(p.orderId); expect([o.status, o.receivedIrr]).toEqual(['PAYMENT_REVIEW', BigInt(p.total)])
+  })
+  it('a gateway that is still silent after the end is asked for a day, also when the looks of the order were over; then a person gets it, once', async () => {
+    const p = await placed(); await bank(p.token, 'SILENT'); expect(await pay().settle(p.orderId, later(76))).not.toBeNull(); expect(await pay().settle(p.orderId, later(60 * 25))).toBeNull(); expect((await row(p.orderId)).status).toBe('PAYMENT_REVIEW')
+    const { version } = await staffOrder(p.orderId); expect((await owner.post(`/admin/orders/${p.orderId}/cancel`, { reason: 'درگاه جواب نمی‌دهد', version, withoutAnswer: true })).body.status).toBe('CANCELLED')
+    const jobs = await asApp((c) => c.query(`SELECT data->'data'->>'turn' AS turn FROM pgboss.job WHERE name = 'orders.settle' AND data->'data'->>'orderId' = $1`, [p.orderId])); expect(jobs.rows.map((r) => r.turn)).toContain('500')
+    expect(await pay().settle(p.orderId, later(70))).toEqual(expect.any(Date)); expect(await pay().settle(p.orderId, later(60 * 20))).toEqual(expect.any(Date)); expect((await row(p.orderId)).status).toBe('CANCELLED')
+    await says(p.token, 'PAID'); await pay().settle(p.orderId, later(60 * 21)); const o = await row(p.orderId); expect([o.status, o.receivedIrr]).toEqual(['PAYMENT_REVIEW', BigInt(p.total)])
+  })
+  it('an expired order whose gateway never answers again is shown to a person after a day', async () => {
+    const p = await placed(); expect(await pay().settle(p.orderId, later(16))).not.toBeNull(); expect((await row(p.orderId)).status).toBe('EXPIRED'); await says(p.token, 'SILENT')
+    expect(await pay().settle(p.orderId, later(80))).toEqual(expect.any(Date)); expect((await row(p.orderId)).status).toBe('EXPIRED'); expect(await pay().settle(p.orderId, later(60 * 25))).toBeNull(); expect((await row(p.orderId)).status).toBe('PAYMENT_REVIEW')
+    const { version } = await staffOrder(p.orderId); expect((await owner.post(`/admin/orders/${p.orderId}/cancel`, { reason: 'پولی نرسیده', version, withoutAnswer: true })).body.status).toBe('CANCELLED'); expect(await pay().settle(p.orderId, later(60 * 26))).toBeNull(); expect([(await row(p.orderId)).status, await stock(p.v)]).toEqual(['CANCELLED', [5, 0]])
+  })
+  it('says whether a payment page can be gone on with, or whether nobody knows', async () => {
+    const p = await placed(), see = async () => { const { awaiting, payOpen, canPay } = (await p.client.post(`${p.path}/payment/check`)).body; return [awaiting, payOpen, canPay] }
+    expect(await see()).toEqual([false, true, true]); await bank(p.token, 'SILENT'); expect(await see()).toEqual([true, false, true])
   })
 })
 

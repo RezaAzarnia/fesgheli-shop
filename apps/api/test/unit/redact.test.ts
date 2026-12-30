@@ -32,7 +32,7 @@ describe('redaction', () => {
     }
   })
   it('hides where a parcel goes', () => {
-    const out = JSON.stringify(redact({ recipient: 'مریم کریمی', street: 'خیابان بهار', courierNote: 'زنگ دوم', shipTo: { city: 'یزد' }, ship_to: 'x-secret', lat: 35.6892, lng: 51.389, postalCode: '1234567890', latency: 12, province: 'یزد' }))
+    const out = JSON.stringify(redact({ recipient: 'مریم کریمی', street: 'خیابان بهار', note: 'زنگ دوم', shipTo: { city: 'یزد' }, ship_to: 'x-secret', lat: 35.6892, lng: 51.389, postalCode: '1234567890', latency: 12, province: 'یزد' }))
     for (const s of ['مریم', 'بهار', 'زنگ', 'x-secret', '35.6', '51.3', '1234567890']) expect(out).not.toContain(s)
     expect(out).toContain('"latency":12')
   })

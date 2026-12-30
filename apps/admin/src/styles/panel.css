@@ -63,3 +63,14 @@ a.sitem:hover,button.sitem:hover{background:rgba(255,255,255,.85);color:var(--in
 .plainset{display:contents}fieldset.card{padding:22px 24px;gap:15px;min-inline-size:0}.spec{display:grid;grid-template-columns:1fr 2fr auto;gap:8px;align-items:center}
 .vtools{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:end}.vtools>.fld{flex:1 1 150px}
 @media (max-height:820px){.sitem{height:39px}.ssub a{height:31px}}
+/* orders */
+.stage.draft{--b2:#dfe4f8}@media (min-width:761px){.pipe ol:has(>:nth-child(4)){grid-template-columns:repeat(4,1fr)}.pipe ol:has(>:nth-child(4)) .top{padding-inline:26px 14px;gap:7px;font-size:12.5px}.pipe ol:has(>:nth-child(4)) .stage:first-child .top{padding-inline-start:16px}}
+.duo .stack16>.card+.card{margin-top:0}.blk{display:block}.gap{margin-bottom:14px}.owe{display:block}.oi .cut b{display:block}.pay{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.oi+.kv{border-top:1px solid var(--line);margin-top:6px}
+.log{display:grid;gap:10px;margin-top:8px}.log li{display:grid;border-inline-start:2px solid var(--line);padding-inline-start:12px}.stack16>.card>p{margin-top:6px}.flowtabs button{text-align:center}
+.paper{display:none}
+@media (max-width:760px){.orders tr{display:grid!important;grid-template-columns:1fr auto;gap:6px 10px!important}.orders td.f{grid-column:1/-1;order:1}.orders td:nth-child(n+3){order:2}.flowtabs button{flex:1 1 0;padding-inline:14px 6px;height:64px}.flowtabs span{white-space:normal;line-height:1.35;display:block;font-size:11px}}
+@media print{
+  @page{margin:14mm}body{background:#fff}body>:not(.paper){display:none!important}
+  .paper{display:block;font-size:12.5px}.paper header{display:flex;justify-content:space-between;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:12px}.paper h1{font-size:20px}.paper section{border:1px solid #999;border-radius:8px;padding:10px 12px;margin-bottom:12px}
+  .paper :is(td,th){border:1px solid #999;padding:6px 8px;text-align:start;color:#000}.paper tr{break-inside:avoid}.paper td .mo small{display:none}.paper dl{margin:12px 0;break-inside:avoid;width:60%;margin-inline-start:auto}.paper dl div{display:flex;justify-content:space-between;padding:4px 0}.paper .sum{border-top:1px solid #000;font-weight:700;font-size:15px}
+}

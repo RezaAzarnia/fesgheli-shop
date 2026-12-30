@@ -55,4 +55,4 @@ async function order(page, addressId, outcome) {
   return { number: placed.number, token, methodId }
 }
 
-module.exports = { stand, ask, codeFor, signIn, fillCart, saveAddress, order, newPhone }
+module.exports = { ADDRESS, stand, ask, codeFor, signIn, fillCart, saveAddress, order, newPhone }

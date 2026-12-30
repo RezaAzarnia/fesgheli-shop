@@ -13,13 +13,13 @@ export const SECTIONS: Section[] = [
   { key: 'stock', title: 'انبار', icon: 'box', pages: [
     { to: '/stock', title: 'موجودی', need: 'inventory.read' }, { to: '/stock/moves', title: 'گردش کالا', need: 'inventory.read', words: 'حرکت سابقه' }, { to: '/stock/count', title: 'انبارگردانی', need: 'inventory.adjust', words: 'شمارش' }, { to: '/excel', title: 'ورود و خروج اکسل', need: 'catalog.import', words: 'excel فایل قیمت گروهی' },
   ] },
-  { key: 'orders', title: 'سفارش‌ها', icon: 'bag', later: true },
+  { key: 'orders', title: 'سفارش‌ها', icon: 'bag', pages: [{ to: '/orders', title: 'فهرست سفارش‌ها', need: 'orders.read', words: 'فروش بسته‌بندی ارسال پرداخت' }] },
   { key: 'customers', title: 'مشتریان', icon: 'users', later: true },
   { key: 'discounts', title: 'تخفیف‌ها', icon: 'percent', later: true },
   { key: 'money', title: 'امور مالی', icon: 'coins', later: true },
   { key: 'reports', title: 'گزارش‌ها', icon: 'chart', later: true },
   { key: 'settings', title: 'تنظیمات', icon: 'gear', pages: [
-    { to: '/settings', title: 'فروشگاه', need: 'settings.write', words: 'متن تماس تلفن اینستاگرام' }, { to: '/staff', title: 'کاربران و دسترسی', need: 'staff.manage', words: 'همکار نقش' }, { to: '/audit', title: 'سابقه‌ی کارها', need: 'audit.read', words: 'امنیت' }, { to: '/account', title: 'حساب من', need: '', words: 'گذرواژه دستگاه' },
+    { to: '/settings', title: 'فروشگاه', need: 'settings.write', words: 'متن تماس تلفن اینستاگرام' }, { to: '/settings/shipping', title: 'روش‌های ارسال', need: 'settings.write', words: 'پست پیک هزینه' }, { to: '/staff', title: 'کاربران و دسترسی', need: 'staff.manage', words: 'همکار نقش' }, { to: '/audit', title: 'سابقه‌ی کارها', need: 'audit.read', words: 'امنیت' }, { to: '/account', title: 'حساب من', need: '', words: 'گذرواژه دستگاه' },
   ] },
 ]
 export const allowed = (can: (p: string) => boolean) => SECTIONS.flatMap((s): Section[] => {

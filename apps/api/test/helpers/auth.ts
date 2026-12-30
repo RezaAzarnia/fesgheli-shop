@@ -5,8 +5,10 @@ import type { AppOptions } from '../../src/app.module.js'
 import { totpAt, totpStep } from '../../src/auth/totp.js'
 import { normalisePhone } from '../../src/auth/phone.js'
 import { zeroBits } from '../../src/auth/proof.js'
-import { decrypt, newToken } from '../../src/common/tokens.js'
+import { decrypt, mac, newToken } from '../../src/common/tokens.js'
+import { ENV, type Env } from '../../src/config/env.js'
 import { PrismaService } from '../../src/infra/prisma.service.js'
+import { RedisService } from '../../src/infra/redis.service.js'
 import type { SandboxSms } from '../../src/sms/providers.js'
 import { SMS_PROVIDER } from '../../src/sms/sms.js'
 import { StaffAdmin } from '../../src/staff/staff-admin.js'
@@ -126,3 +128,10 @@ export class World {
 /** Moves a moment of a session into the past. */
 export const age = (table: 'customer_sessions' | 'staff_sessions', column: string, owner: string, interval: string) =>
   asMigrator((c) => c.query(`UPDATE ${table} SET ${column} = now() - $2::interval ${column === 'expires_at' ? `, created_at = now() - $2::interval - interval '1 hour'` : ''} WHERE ${table === 'staff_sessions' ? 'staff_id' : 'customer_id'}=$1`, [owner, interval]))
+
+/** Lets one number ask again without waiting a minute ('hour': as if its hour were over), for new and known browsers.
+    By its exact name: a search reads the counters of all of the day's earlier runs too, up to half a second each time, and tests call this dozens of times. */
+export const forgetGap = (w: World, phone: string, what: 'gap' | 'hour' = 'gap') => {
+  const key = `otp:${what}:${mac(w.app.get<Env>(ENV).AUTH_SECRET, 'otp-phone', normalisePhone(phone)!)}`
+  return w.app.get(RedisService).client.del(key, `${key}:known`)
+}

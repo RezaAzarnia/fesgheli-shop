@@ -11,15 +11,16 @@ import { call, explain, type PlacedDto } from '../lib/server'
 import type { OrderDetails } from '../types'
 import { NotFoundPage } from './NotFoundPage'
 
-type View = 'success' | 'failed' | 'waiting' | 'review' | 'ended'
+type View = 'success' | 'failed' | 'open' | 'waiting' | 'review' | 'ended'
 function viewOf(o: OrderDetails): View {
   if (o.status === 'cancelled' || o.status === 'expired') return 'ended'
   if (o.status === 'review') return 'review'
   if (o.status !== 'awaiting-payment') return 'success'
-  return o.awaiting ? 'waiting' : o.canPay ? 'failed' : 'ended'
+  return o.awaiting ? 'waiting' : o.canPay ? (o.payOpen ? 'open' : 'failed') : 'ended'
 }
 const SAYS: Record<Exclude<View, 'success'>, { badge: string; title: string; text: string; tip: string; state: string }> = {
   failed: { badge: 'وضعیت تراکنش: پرداخت ناموفق', title: 'پرداخت شما ناموفق بود', text: 'متأسفانه پرداخت سفارش شما تکمیل نشد. می‌توانید مجدداً برای پرداخت اقدام کنید.', tip: 'در صورت کسر وجه از حساب، وضعیت تراکنش باید از طریق بانک یا درگاه پرداخت بررسی شود.', state: 'پرداخت ناموفق' },
+  open: { badge: 'وضعیت تراکنش: پرداخت‌نشده', title: 'پرداخت این سفارش هنوز انجام نشده است', text: 'سفارش شما ثبت شده و کالاها نگه داشته شده‌اند. می‌توانید پرداخت را ادامه دهید.', tip: 'اگر همین حالا پرداخت کرده‌اید، چند لحظه صبر کنید؛ نتیجه در همین صفحه نشان داده می‌شود.', state: 'پرداخت نشده' },
   waiting: { badge: 'وضعیت تراکنش: در انتظار پاسخ درگاه', title: 'نتیجه‌ی پرداخت هنوز مشخص نیست', text: 'درگاه پرداخت هنوز نتیجه را اعلام نکرده است. سفارش شما ثبت شده و کالاها نگه داشته شده‌اند.', tip: 'اگر مبلغ از حساب شما کم شده است، دوباره پرداخت نکنید. نتیجه را از همین صفحه یا بخش سفارش‌های من ببینید.', state: 'در انتظار پاسخ درگاه' },
   review: { badge: 'وضعیت تراکنش: در حال بررسی', title: 'پرداخت شما در حال بررسی است', text: 'همکاران فروشگاه نتیجه‌ی این پرداخت را بررسی می‌کنند.', tip: 'تا پایان بررسی دوباره پرداخت نکنید.', state: 'در حال بررسی' },
   ended: { badge: 'وضعیت سفارش: پایان‌یافته', title: 'این سفارش پایان یافته است', text: 'این سفارش دیگر قابل پرداخت نیست. برای خرید، کالاها را دوباره به سبد اضافه کنید.', tip: 'اگر مبلغی از حساب شما کم شده است، با فروشگاه تماس بگیرید.', state: 'پرداخت نشده' },
@@ -45,7 +46,7 @@ export function PaymentResultPage() {
   const [problem, setProblem] = useState('')
   const view = order && viewOf(order)
   useEffect(() => {
-    if (view !== 'waiting' || looks >= LOOKS) return
+    if ((view !== 'waiting' && view !== 'open') || looks >= LOOKS) return
     const timer = window.setTimeout(() => void load().then(() => setLooks((n) => n + 1)), LOOK_AGAIN_MS)
     return () => window.clearTimeout(timer)
   }, [view, looks, load])
@@ -163,7 +164,7 @@ export function PaymentResultPage() {
                       ) : (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-badge-discount-bg text-badge-discount font-label-sm text-label-sm font-medium">
                           <span className="w-1.5 h-1.5 rounded-full bg-badge-discount"></span>
-                          {says?.state}
+                          {view === 'ended' && (order.payment || order.refundDue > 0) ? 'مبلغ دریافت شده است' : says?.state}
                         </span>
                       )}
                     </div>
@@ -222,7 +223,7 @@ export function PaymentResultPage() {
                       <p className="font-body-sm text-body-sm text-text-espresso">پس از ارسال، وضعیت سفارش و کد رهگیری مرسوله در بخش سفارش‌های من نمایش داده می‌شود.</p>
                     </div>
                   )}
-                  {view === 'failed' && (
+                  {(view === 'failed' || view === 'open') && (
                     <div className="p-3.5 rounded-xl bg-stock-sage-bg/70 flex items-center gap-3">
                       <Icon name="shopping_cart" className="text-stock-sage text-[20px] shrink-0" />
                       <p className="font-body-sm text-body-sm text-text-espresso">کالاهای این سفارش تا ساعت {order.payUntil} برای شما نگه داشته شده‌اند. تا آن زمان می‌توانید پرداخت را تکمیل کنید.</p>
@@ -261,13 +262,13 @@ export function PaymentResultPage() {
               </div>
             ) : (
               <div className="w-full max-w-2xl mx-auto flex flex-col sm:flex-row items-center justify-center gap-3 mb-6">
-                {(view === 'failed' || view === 'waiting') && (
+                {(view === 'failed' || view === 'open' || view === 'waiting') && (
                   <button className={`${BTN_PRIMARY} disabled:opacity-60`} type="button" disabled={busy} onClick={() => void again()}>
                     <svg className="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" viewBox="0 0 24 24">
                       <path d="M21.5 2v6h-6"></path>
                       <path d="M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
                     </svg>
-                    <span className="whitespace-nowrap">{view === 'failed' ? 'تلاش مجدد برای پرداخت' : 'بررسی دوباره‌ی نتیجه'}</span>
+                    <span className="whitespace-nowrap">{view === 'open' ? 'ادامه‌ی پرداخت' : view === 'failed' ? 'تلاش مجدد برای پرداخت' : 'بررسی دوباره‌ی نتیجه'}</span>
                   </button>
                 )}
                 <Link className={BTN_SECONDARY} to={`/account/orders/${order.id}`}>

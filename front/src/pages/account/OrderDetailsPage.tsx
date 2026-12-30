@@ -168,7 +168,7 @@ export function OrderDetailsPage() {
           <div className="mt-space-lg pt-space-md border-t border-surface-cream flex flex-wrap items-center gap-space-sm">
             {order.canPay && !order.awaiting && (
               <button className="px-space-xl py-space-sm rounded-full bg-accent-terracotta-deep hover:bg-primary text-on-primary font-label-md text-label-md font-semibold transition-colors disabled:opacity-60" type="button" disabled={busy} onClick={() => void pay()}>
-                پرداخت سفارش
+                {order.payOpen ? 'ادامه‌ی پرداخت' : 'پرداخت سفارش'}
               </button>
             )}
             {order.canCancel && (

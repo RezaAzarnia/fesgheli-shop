@@ -6,7 +6,7 @@ import { useApi } from '../lib/use'
 import { useTitle } from '../ui/guard'
 import { Empty, Failed, Go, Head, Loading, Pager, Tabs } from '../ui/parts'
 
-const PER = 50, KINDS = ['INITIAL', 'RECEIPT', 'ADJUSTMENT', 'DAMAGE', 'COUNT']
+const PER = 50, KINDS = ['INITIAL', 'RECEIPT', 'SALE', 'RETURN', 'ADJUSTMENT', 'DAMAGE', 'COUNT']
 export default function Moves() {
   useTitle('گردش کالا')
   const [why, setWhy] = useState(''), [page, setPage] = useState(1), list = useApi<Page<Movement>>(`/admin/inventory/movements?pageSize=${PER}&page=${page}${why ? `&reason=${why}` : ''}`)
