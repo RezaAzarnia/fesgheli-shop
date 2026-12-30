@@ -7,6 +7,8 @@ import { RedisService } from '../../src/infra/redis.service.js'
 import { LoginThrottle } from '../../src/staff/login-throttle.js'
 import { StaffAdmin } from '../../src/staff/staff-admin.js'
 
+/** Invented, like every password in these tests. */
+const NEXT = 'copper-meadow-whistle-81'
 const log = capture()
 let w: World, owner: Person
 beforeAll(async () => { w = await World.start({}, { logStream: log.stream }); owner = await w.staff('owner') })
@@ -171,7 +173,7 @@ describe('second factor', () => {
     // The secret in use cannot be replaced from an open session.
     for (const path of ['', '/enable']) expect((await p.client.post(`/admin/auth/second-factor${path}`, path ? { code: '123456' } : {})).body.code).toBe('INVALID_STATE')
   })
-  it.each([['recovery-codes', {}], ['password', { currentPassword: PASSWORD, newPassword: 'copper-meadow-whistle-81' }], ['second-factor', {}], ['second-factor/enable', { code: '123456' }]])('a session that ends while its request waits changes nothing: %s', async (path, body) => {
+  it.each([['recovery-codes', {}], ['password', { currentPassword: PASSWORD, newPassword: NEXT }], ['second-factor', {}], ['second-factor/enable', { code: '123456' }]])('a session that ends while its request waits changes nothing: %s', async (path, body) => {
     const p = await w.staff('support'), late = w.admin(); await w.login(p, late); const was = await w.db.staffUser.findUniqueOrThrow({ where: { id: p.id } })
     await asMigrator(async (q) => { // the owner of the account turns the phone on in the other browser, in the same moment
       await q.query('BEGIN'); await q.query(`UPDATE staff_users SET totp_secret_enc='x', mfa_enrolled_at=now() WHERE id=$1`, [p.id])
@@ -230,7 +232,7 @@ describe('second factor', () => {
     await fresh(owner); await owner.client.post(`/admin/staff/${p.id}/suspend`, { version: await version(p.id), reason: 'left the shop' })
     expect((await t.client.post('/admin/auth/mfa', { ticket: t.ticket, code: p.recovery[0] })).body.code).toBe('LOGIN_EXPIRED')
     const q = await w.staff('support', { phone: true }), u = await ticketFor(q)
-    expect((await q.client.post('/admin/auth/password', { currentPassword: PASSWORD, newPassword: 'copper-meadow-whistle-81' })).status).toBe(204)
+    expect((await q.client.post('/admin/auth/password', { currentPassword: PASSWORD, newPassword: NEXT })).status).toBe(204)
     expect((await u.client.post('/admin/auth/mfa', { ticket: u.ticket, code: q.recovery[0] })).body.code).toBe('LOGIN_EXPIRED')
   })
   it('the secret and the recovery codes are not readable in the database', async () => {
@@ -281,7 +283,7 @@ describe('sessions of staff', () => {
 })
 
 describe('own password', () => {
-  const next = 'copper-meadow-whistle-81'
+  const next = NEXT
   it('change ends all sessions; the old password is dead', async () => {
     const p = await w.staff('support'), o = w.admin(); await w.login(p, o)
     expect((await p.client.post('/admin/auth/password', { currentPassword: PASSWORD, newPassword: next })).status).toBe(204)
