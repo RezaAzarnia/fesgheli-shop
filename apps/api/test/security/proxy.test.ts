@@ -9,7 +9,7 @@ import { capture, startApp } from '../helpers/app.js'
 
 /** 127.0.0.2 is this computer too, so the API can tell the proxy from everyone else. */
 const PROXY = '127.0.0.2'
-const production = { NODE_ENV: 'production', CORS_ORIGINS: 'https://shop.example', ADMIN_ORIGINS: 'https://admin.example', SMS_PROVIDER: 'none', SWAGGER_ENABLED: 'false', TRUST_PROXY_HOPS: '1', TRUSTED_PROXIES: PROXY, OTP_PUZZLE_BITS: '16', RATE_LIMIT_PER_MINUTE: '5' }
+const production = { NODE_ENV: 'production', CORS_ORIGINS: 'https://shop.example', ADMIN_ORIGINS: 'https://admin.example', SMS_PROVIDER: 'none', PAYMENT_PROVIDER: 'none', SWAGGER_ENABLED: 'false', TRUST_PROXY_HOPS: '1', TRUSTED_PROXIES: PROXY, OTP_PUZZLE_BITS: '16', RATE_LIMIT_PER_MINUTE: '5' }
 const log = capture()
 let app: NestExpressApplication, api: string, proxy: Server, front: string
 /** The visitor's address, as the proxy sees it. */
