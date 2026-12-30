@@ -1,0 +1,32 @@
+/tmp/tmp.KFZ12XfqYo/age.tgz: OK
+{"ok":"check-key","file":"key","tables":0,"rows":0}
+PASS refused: does not open the backups
+{"ok":"create","file":"ci.dump.age","created":"2026-12-30T04:30:24.027Z","bytes":792360,"dataMark":"fcc4e08532075e50","tables":43,"rows":17412}
+{"ok":"verify","file":"ci.dump.age","created":"2026-12-30T04:30:24.027Z","bytes":792360,"dataMark":"fcc4e08532075e50","tables":43,"rows":17412}
+PASS encrypted, nothing readable left behind
+PASS refused: nothing to back up
+PASS refused: the key pack has no private key
+PASS refused: no identity matched
+PASS refused: the description was changed
+PASS refused: the checksum does not match
+{"ok":"restore","file":"ci.dump.age","created":"2026-12-30T04:30:24.027Z","bytes":792360,"dataMark":"fcc4e08532075e50","tables":43,"rows":17412}
+PASS refused: the target database is not empty
+original fb4225a4aacf11f60faade58d2ff2529, restored fb4225a4aacf11f60faade58d2ff2529
+original 1492 0f40ffcf3996bd56f41a9dff896d3c34, restored 1492 0f40ffcf3996bd56f41a9dff896d3c34
+original 1413, restored 1413
+original 145, restored 145
+PASS the restored database is the same: rows, constraints, indexes, triggers, owners, rights
+PASS refused: do not belong there
+{"ok":"create-media","file":"ci.media.age","created":"2026-12-30T04:30:26.740Z","bytes":302206,"dataMark":null,"tables":1,"rows":3}
+{"ok":"verify","file":"ci.media.age","created":"2026-12-30T04:30:26.740Z","bytes":302206,"dataMark":null,"tables":1,"rows":3}
+PASS refused: the description was changed
+PASS refused: no identity matched
+PASS refused: not empty
+PASS refused: not a backup of pictures
+PASS refused: not a backup of a database
+PASS refused: the checksum does not match
+{"ok":"restore-media","file":"ci.media.age","created":"2026-12-30T04:30:26.740Z","bytes":302206,"dataMark":null,"tables":1,"rows":3}
+PASS refused: is not there
+{"ok":"create-media","file":"none.media.age","created":"2026-12-30T04:30:27.246Z","bytes":1669,"dataMark":null,"tables":1,"rows":0}
+{"ok":"restore-media","file":"none.media.age","created":"2026-12-30T04:30:27.246Z","bytes":1669,"dataMark":null,"tables":1,"rows":0}
+PASS the pictures come back byte for byte, only with the key, and never over others
