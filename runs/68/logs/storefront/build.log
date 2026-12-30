@@ -1,0 +1,103 @@
+
+> fesgholi-front@0.0.0 lint
+> oxlint
+
+::warning file=src/context/ShopProvider.tsx,line=39,endLine=39,col=37,endColumn=47,title=react(set-state-in-effect)::src/context/ShopProvider.tsx:39:37: Calling setState synchronously within an effect can trigger cascading renders
+::warning file=src/context/AccountProvider.tsx,line=37,endLine=37,col=48,endColumn=51,title=react(set-state-in-effect)::src/context/AccountProvider.tsx:37:48: Calling setState synchronously within an effect can trigger cascading renders
+::warning file=src/hooks/useOrder.ts,line=21,endLine=21,col=26,endColumn=30,title=react(set-state-in-effect)::src/hooks/useOrder.ts:21:26: Calling setState synchronously within an effect can trigger cascading renders
+::warning file=src/pages/auth/OtpPage.tsx,line=38,endLine=38,col=5,endColumn=17,title=react(set-state-in-effect)::src/pages/auth/OtpPage.tsx:38:5: Calling setState synchronously within an effect can trigger cascading renders
+::warning file=src/pages/PaymentPage.tsx,line=47,endLine=47,col=26,endColumn=30,title=react(set-state-in-effect)::src/pages/PaymentPage.tsx:47:26: Calling setState synchronously within an effect can trigger cascading renders
+
+Found 5 warnings and 0 errors.
+Finished in 367ms on 81 files with 116 rules using 2 threads.
+
+> fesgholi-front@0.0.0 prebuild
+> node scripts/gen-icons.mjs
+
+icons: 89 written
+
+> fesgholi-front@0.0.0 build
+> tsc -b && vite build
+
+[36mvite v8.4.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 90 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                1.34 kB │ gzip:   0.61 kB
+dist/assets/vazirmatn-latin-ext-400-normal-BdGhO0lm.woff2     10.24 kB
+dist/assets/vazirmatn-latin-ext-300-normal-C0szevm-.woff2     10.34 kB
+dist/assets/vazirmatn-latin-ext-500-normal-CgxvvVrG.woff2     10.38 kB
+dist/assets/vazirmatn-latin-ext-900-normal-DFoB6cWj.woff2     10.38 kB
+dist/assets/vazirmatn-latin-ext-600-normal-CyxCUfFz.woff2     10.42 kB
+dist/assets/vazirmatn-latin-ext-700-normal-BfoXmNMx.woff2     10.43 kB
+dist/assets/vazirmatn-latin-ext-800-normal-BzH3Tiwu.woff2     10.44 kB
+dist/assets/vazirmatn-latin-ext-900-normal-5ssG3_7O.woff      13.91 kB
+dist/assets/vazirmatn-latin-ext-400-normal-DPxMaNjI.woff      14.00 kB
+dist/assets/vazirmatn-latin-ext-700-normal-DMYLqBto.woff      14.04 kB
+dist/assets/vazirmatn-latin-ext-800-normal-HbVXW2Kv.woff      14.05 kB
+dist/assets/vazirmatn-latin-ext-500-normal-4XgegWYb.woff      14.06 kB
+dist/assets/vazirmatn-latin-ext-600-normal-Di8rk35l.woff      14.06 kB
+dist/assets/vazirmatn-latin-ext-300-normal-e-3YDG27.woff      14.14 kB
+dist/assets/vazirmatn-latin-400-normal-BT_DHTc7.woff2         16.06 kB
+dist/assets/vazirmatn-latin-900-normal-DUUbkNfs.woff2         16.15 kB
+dist/assets/vazirmatn-latin-300-normal-BoU4YpvD.woff2         16.28 kB
+dist/assets/vazirmatn-latin-600-normal-D-zF-Oec.woff2         16.32 kB
+dist/assets/vazirmatn-latin-500-normal-6zZzgpg4.woff2         16.35 kB
+dist/assets/vazirmatn-latin-800-normal-e0EQwLmk.woff2         16.36 kB
+dist/assets/vazirmatn-latin-700-normal-9BlbvDRV.woff2         16.42 kB
+dist/assets/vazirmatn-latin-900-normal-BGmAvq1S.woff          20.70 kB
+dist/assets/vazirmatn-latin-400-normal-GKyMcI03.woff          20.77 kB
+dist/assets/vazirmatn-latin-800-normal-fM8Xz9cI.woff          20.88 kB
+dist/assets/vazirmatn-latin-500-normal-Bg_BALlD.woff          20.90 kB
+dist/assets/vazirmatn-latin-600-normal-BxJiDPKT.woff          20.90 kB
+dist/assets/vazirmatn-latin-700-normal-DrB0PBU6.woff          20.93 kB
+dist/assets/vazirmatn-latin-300-normal-C6mM4Yld.woff          20.96 kB
+dist/assets/vazirmatn-arabic-400-normal-DMZFCm7K.woff2        21.08 kB
+dist/assets/vazirmatn-arabic-900-normal-BVDx3pOU.woff2        21.25 kB
+dist/assets/vazirmatn-arabic-300-normal-BYd1kBEw.woff2        21.70 kB
+dist/assets/vazirmatn-arabic-700-normal-Dge_DOjm.woff2        21.72 kB
+dist/assets/vazirmatn-arabic-500-normal-C_lbnnKa.woff2        21.79 kB
+dist/assets/vazirmatn-arabic-600-normal-CPKvAnd1.woff2        21.79 kB
+dist/assets/vazirmatn-arabic-800-normal-Bwnt96zj.woff2        21.81 kB
+dist/assets/vazirmatn-arabic-400-normal-C4W5XURk.woff         27.30 kB
+dist/assets/vazirmatn-arabic-900-normal-DxDkRnCr.woff         27.36 kB
+dist/assets/vazirmatn-arabic-600-normal-CWYTfCgi.woff         27.88 kB
+dist/assets/vazirmatn-arabic-700-normal-B5nPuCFv.woff         27.88 kB
+dist/assets/vazirmatn-arabic-300-normal-DLHw88_k.woff         27.92 kB
+dist/assets/vazirmatn-arabic-800-normal-BH12s3-y.woff         27.99 kB
+dist/assets/vazirmatn-arabic-500-normal-Dqq3-xo3.woff         28.01 kB
+dist/assets/NeshanLocationPicker-B2k4QVOw.css                 69.80 kB │ gzip:  10.10 kB
+dist/assets/index-BfiBOTS_.css                               120.00 kB │ gzip:  19.00 kB
+dist/assets/useOrder-sipfWafp.js                               0.66 kB │ gzip:   0.42 kB
+dist/assets/checkout-D_UniqqW.js                               2.19 kB │ gzip:   1.23 kB
+dist/assets/TestGatewayPage-DbEkglyl.js                        3.23 kB │ gzip:   1.50 kB
+dist/assets/CategoriesPage-BeghpRwk.js                         4.21 kB │ gzip:   1.69 kB
+dist/assets/ContactPage-8eAUrdLE.js                            6.55 kB │ gzip:   1.94 kB
+dist/assets/LoginPage-BuhjqK_a.js                              6.62 kB │ gzip:   2.59 kB
+dist/assets/OtpPage-B3oMBmvH.js                                7.23 kB │ gzip:   2.93 kB
+dist/assets/PersonalInfoPage-CHmG50cv.js                       8.10 kB │ gzip:   2.54 kB
+dist/assets/OrdersPage-Bo4ZeK9s.js                             8.45 kB │ gzip:   2.64 kB
+dist/assets/SearchPage-Ct60VM3x.js                             9.70 kB │ gzip:   3.13 kB
+dist/assets/CartPage-bRtTuOlu.js                              12.26 kB │ gzip:   3.30 kB
+dist/assets/AccountOverviewPage-y0Lgh3t2.js                   12.49 kB │ gzip:   3.05 kB
+dist/assets/AboutPage-D_el_AjJ.js                             14.94 kB │ gzip:   4.12 kB
+dist/assets/PaymentPage-DLQOdgoG.js                           15.11 kB │ gzip:   4.18 kB
+dist/assets/WishlistPage-CxXgLzFP.js                          15.46 kB │ gzip:   5.03 kB
+dist/assets/InvoicePage-BBHLvGUb.js                           15.72 kB │ gzip:   4.05 kB
+dist/assets/PaymentResultPage-CA4aAmpK.js                     18.08 kB │ gzip:   4.70 kB
+dist/assets/OrderDetailsPage-68-L2k-S.js                      18.96 kB │ gzip:   4.69 kB
+dist/assets/AddressesPage-1OgLvjM8.js                         21.88 kB │ gzip:   5.81 kB
+dist/assets/ShippingPage-DBJp-8a4.js                          23.14 kB │ gzip:   6.52 kB
+dist/assets/ProductPage-D7ys7VYc.js                           25.64 kB │ gzip:   6.64 kB
+dist/assets/ShopPage-BkoautKv.js                              37.50 kB │ gzip:   7.94 kB
+dist/assets/index-BTtqsENe.js                                405.82 kB │ gzip: 123.29 kB
+dist/assets/NeshanLocationPicker-CpBl3rst.js               1,267.72 kB │ gzip: 333.29 kB
+
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 1.81s[39m
+found 0 vulnerabilities

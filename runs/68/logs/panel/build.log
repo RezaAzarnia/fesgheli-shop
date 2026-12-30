@@ -1,0 +1,112 @@
+
+> fesgheli-admin@0.0.0 lint
+> oxlint
+
+::warning file=src/pages/shared.tsx,line=5,endLine=5,col=14,endColumn=20,title=react(only-export-components)::src/pages/shared.tsx:5:14: Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+::warning file=src/pages/shared.tsx,line=6,endLine=6,col=14,endColumn=29,title=react(only-export-components)::src/pages/shared.tsx:6:14: Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+::warning file=src/pages/shared.tsx,line=8,endLine=8,col=14,endColumn=21,title=react(only-export-components)::src/pages/shared.tsx:8:14: Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+::warning file=src/pages/shared.tsx,line=11,endLine=11,col=14,endColumn=23,title=react(only-export-components)::src/pages/shared.tsx:11:14: Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+::warning file=src/App.tsx,line=96,endLine=96,col=8,endColumn=15,title=react(refs)::src/App.tsx:96:8: Cannot access refs during render
+::warning file=e2e/orders.cjs,line=16,endLine=16,col=7,endColumn=12,title=eslint(no-unused-vars)::e2e/orders.cjs:16:7: Variable 'phone' is assigned a value but never used. Unused variables should start with a '_'.
+::warning file=src/pages/Login.tsx,line=10,endLine=10,col=14,endColumn=20,title=react(only-export-components)::src/pages/Login.tsx:10:14: Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components.
+
+Found 7 warnings and 0 errors.
+Finished in 85ms on 62 files with 116 rules using 2 threads.
+
+> fesgheli-admin@0.0.0 build
+> tsc -b && vite build
+
+[36mvite v8.4.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 82 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                              0.60 kB │ gzip:   0.38 kB
+dist/assets/vazirmatn-latin-ext-400-normal-BdGhO0lm.woff2   10.24 kB
+dist/assets/vazirmatn-latin-ext-500-normal-CgxvvVrG.woff2   10.38 kB
+dist/assets/vazirmatn-latin-ext-600-normal-CyxCUfFz.woff2   10.42 kB
+dist/assets/vazirmatn-latin-ext-700-normal-BfoXmNMx.woff2   10.43 kB
+dist/assets/vazirmatn-latin-ext-800-normal-BzH3Tiwu.woff2   10.44 kB
+dist/assets/vazirmatn-latin-ext-400-normal-DPxMaNjI.woff    14.00 kB
+dist/assets/vazirmatn-latin-ext-700-normal-DMYLqBto.woff    14.04 kB
+dist/assets/vazirmatn-latin-ext-800-normal-HbVXW2Kv.woff    14.05 kB
+dist/assets/vazirmatn-latin-ext-500-normal-4XgegWYb.woff    14.06 kB
+dist/assets/vazirmatn-latin-ext-600-normal-Di8rk35l.woff    14.06 kB
+dist/assets/vazirmatn-latin-400-normal-BT_DHTc7.woff2       16.06 kB
+dist/assets/vazirmatn-latin-600-normal-D-zF-Oec.woff2       16.32 kB
+dist/assets/vazirmatn-latin-500-normal-6zZzgpg4.woff2       16.35 kB
+dist/assets/vazirmatn-latin-800-normal-e0EQwLmk.woff2       16.36 kB
+dist/assets/vazirmatn-latin-700-normal-9BlbvDRV.woff2       16.42 kB
+dist/assets/vazirmatn-latin-400-normal-GKyMcI03.woff        20.77 kB
+dist/assets/vazirmatn-latin-800-normal-fM8Xz9cI.woff        20.88 kB
+dist/assets/vazirmatn-latin-500-normal-Bg_BALlD.woff        20.90 kB
+dist/assets/vazirmatn-latin-600-normal-BxJiDPKT.woff        20.90 kB
+dist/assets/vazirmatn-latin-700-normal-DrB0PBU6.woff        20.93 kB
+dist/assets/vazirmatn-arabic-400-normal-DMZFCm7K.woff2      21.08 kB
+dist/assets/vazirmatn-arabic-700-normal-Dge_DOjm.woff2      21.72 kB
+dist/assets/vazirmatn-arabic-500-normal-C_lbnnKa.woff2      21.79 kB
+dist/assets/vazirmatn-arabic-600-normal-CPKvAnd1.woff2      21.79 kB
+dist/assets/vazirmatn-arabic-800-normal-Bwnt96zj.woff2      21.81 kB
+dist/assets/vazirmatn-arabic-400-normal-C4W5XURk.woff       27.30 kB
+dist/assets/vazirmatn-arabic-600-normal-CWYTfCgi.woff       27.88 kB
+dist/assets/vazirmatn-arabic-700-normal-B5nPuCFv.woff       27.88 kB
+dist/assets/vazirmatn-arabic-800-normal-BH12s3-y.woff       27.99 kB
+dist/assets/vazirmatn-arabic-500-normal-Dqq3-xo3.woff       28.01 kB
+dist/assets/index-BVcdhLzm.css                              73.61 kB │ gzip:  16.51 kB
+dist/assets/slug-Dp9C2HPy.js                                 0.48 kB │ gzip:   0.37 kB
+dist/assets/shared-iW1G0oJQ.js                               0.61 kB │ gzip:   0.43 kB
+dist/assets/product-form-C6rEOV3m.js                         1.77 kB │ gzip:   0.68 kB
+dist/assets/orders-sYQWTFoe.js                               2.02 kB │ gzip:   0.97 kB
+dist/assets/Moves-CV-uVdba.js                                2.22 kB │ gzip:   1.12 kB
+dist/assets/Brands-0xgzUMcB.js                               2.37 kB │ gzip:   1.26 kB
+dist/assets/Attributes-BJscZh8I.js                           2.38 kB │ gzip:   1.30 kB
+dist/assets/Setup-B6UKap2o.js                                2.54 kB │ gzip:   1.33 kB
+dist/assets/ProductNew-CGLWKbBA.js                           2.55 kB │ gzip:   1.46 kB
+dist/assets/Colors-z0twNAfS.js                               2.95 kB │ gzip:   1.50 kB
+dist/assets/Stock-RIhSlhPC.js                                3.61 kB │ gzip:   1.77 kB
+dist/assets/Orders-D3vh4s4B.js                               3.70 kB │ gzip:   1.82 kB
+dist/assets/Shipping-DRYC54ec.js                             4.79 kB │ gzip:   2.14 kB
+dist/assets/Settings-UCyDKVpw.js                             4.83 kB │ gzip:   2.19 kB
+dist/assets/Categories-D6c1yaEx.js                           5.16 kB │ gzip:   2.24 kB
+dist/assets/Audit-BJ1-vBO6.js                                5.89 kB │ gzip:   2.58 kB
+dist/assets/stock-parts-BF40F0Ii.js                          7.38 kB │ gzip:   3.11 kB
+dist/assets/Staff-DWYlaabX.js                                7.94 kB │ gzip:   3.16 kB
+dist/assets/Products-CEAJv3ir.js                             8.22 kB │ gzip:   3.39 kB
+dist/assets/Excel-Fq1qxReY.js                                9.62 kB │ gzip:   3.78 kB
+dist/assets/Count-BtldqG8G.js                                9.84 kB │ gzip:   3.83 kB
+dist/assets/Sizes-0RUkIA8k.js                                9.99 kB │ gzip:   3.43 kB
+dist/assets/Collections-CrpetcqA.js                         10.53 kB │ gzip:   4.19 kB
+dist/assets/OrderPage-DN5OKNoC.js                           13.71 kB │ gzip:   4.58 kB
+dist/assets/Account-BzeQ9Ygc.js                             28.14 kB │ gzip:  10.26 kB
+dist/assets/ProductEdit-CRH3QDA_.js                         31.46 kB │ gzip:  10.76 kB
+dist/assets/index-CqHU5xjl.js                              374.39 kB │ gzip: 120.57 kB
+
+[32m✓ built in 258ms[39m
+
+> fesgheli-admin@0.0.0 test:unit
+> node --test test/*.test.ts
+
+✔ everything the server writes into the audit trail has a name in words (16.06527ms)
+✔ a count in parts: after a lost answer the same part goes again with its key, and what an earlier part refused is known at once (6.088077ms)
+✔ a mark goes only when that line is counted anew (0.181559ms)
+✔ a price is typed in toman and sent in rials (0.889763ms)
+✔ nothing is guessed (0.251925ms)
+✔ and comes back the same (2.394841ms)
+✔ codes and addresses (0.277092ms)
+✔ a day is a day in Tehran (0.700553ms)
+✔ a proposed address is always a valid one, or empty (0.332904ms)
+✔ provinces and states are those of the server (1.870902ms)
+✔ what is offered for an order (0.338111ms)
+✔ a choice that was saved meanwhile is not undone by text that was typed before it (1.442952ms)
+✔ only the same field, changed by two people, is a clash; one may decide to keep the own text (0.285282ms)
+✔ typed back is no change; typed on while it was being sent stays (0.368592ms)
+✔ the main category is one of the categories, empty boxes are null, and prices in common are found (0.212147ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 629.299942
+found 0 vulnerabilities
