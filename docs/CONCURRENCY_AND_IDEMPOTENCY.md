@@ -18,10 +18,10 @@ Isolation stays at READ COMMITTED with the tools above. Deadlock and serializati
 | Taking jobs | Several workers | pg-boss row locks. **Tested: 3 workers, 150 jobs, each once** | 1.1 |
 | OTP check | 50 parallel tries | One script: count, compare, delete. **Pattern tested** | 2 |
 | Stock correction | Double click, retry after a lost answer | `Idempotency-Key`; the ledger itself remembers the operation. Same key and content: same answer. Anything else: 409 | 3 |
-| Checkout | Double click, retry after a lost answer | `Idempotency-Key` + hash of the request, unique per customer. Same key and content: same answer. Different content: 409 | 4 |
-| Last item in stock | Web and in-store at once | Conditional update + `no_oversell` CHECK | 4 |
-| Payment callback | 20 copies at once | Lock on the attempt, unique provider reference, one success per order | 4 |
-| Reservation expiry against payment | Same moment | Both lock the order row; the second sees the final state. Paid but expired goes to review | 4 |
+| Checkout | Double click, retry after a lost answer | `Idempotency-Key` + hash of the request, unique per customer. Same key and content: same order. Different content: 409. **Tested: 20 at once** | 4 |
+| Last item in stock | Web and in-store at once | Lock on the stock rows in the order of their ids, look again, reserve; `no_oversell` CHECK. **Tested: 10 buyers, one piece** | 4 |
+| Payment callback | 20 copies at once | Lock on the order, unique provider reference, one success per order. **Tested: 20 returns** | 4 |
+| Reservation expiry against payment | Same moment | Both lock the order row; the second sees the final state. Paid but expired goes to review. **Tested** | 4 |
 | Refund | Two approvers | Lock on the payment; sum of refunds checked; unique key | 4 |
 | Goods receipt | Form sent twice | Lock on the purchase; received ≤ ordered CHECK; cost average in the same transaction | 3 |
 | Coupon | Last use | Lock on the coupon row | 4 |

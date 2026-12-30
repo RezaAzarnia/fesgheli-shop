@@ -57,6 +57,7 @@ The four answers of a gateway: [ADR 0017](../adr/0017-orders-and-payments.md), 5
 | Payment and end of time at the same moment | Both lock the order; the second sees the result of the first |
 | The server stops after the payment | The job finds the open attempt and asks |
 | The gateway confirms another amount | `PAYMENT_REVIEW`, never `PAID` |
+| The order ended while somebody was on the payment page, and they never came back | The job asks once more an hour after the end; money found then goes to `PAYMENT_REVIEW` |
 | Job fails for good | A person decides (`afterFailure: 'person'`) |
 
 No outside call is made inside a transaction: ask first, then lock the order, look again, write. Locks always in the order of ADR 0017, 3. Placing an order locks the customer first, looks for the key, and only then looks at the cart, which a repeat finds empty. The key is compared with a hash of the request alone.
@@ -66,14 +67,14 @@ No outside call is made inside a transaction: ask first, then lock the order, lo
 | Route | Who |
 |---|---|
 | `GET /cart`, `PUT`/`DELETE /cart/items/{variantId}` | guest or customer, own cart only |
-| `GET`, `PATCH /me`; `/me/addresses…` | customer |
+| `GET`, `PUT /me`; `/me/addresses…` | customer |
 | `GET /checkout?addressId&methodId`, `POST /checkout/orders` | customer |
 | `GET /me/orders`, `/me/orders/{number}`; `POST …/cancel`, `…/payment`, `…/payment/check` | customer, own orders only |
 | `/payments/test-gateway/{token}` | whoever has the token; exists only with `PAYMENT_PROVIDER=sandbox`, which production refuses |
 | `GET /admin/orders…` | `orders.read`; phone and address in full only with `customers.pii`; payments only with `payments.read` |
 | `POST /admin/orders/{id}/steps` | `orders.fulfil`; cancelling and deciding a review `orders.cancel` |
 | `POST /admin/orders/{id}/payment/check` | `payments.read` |
-| `/admin/shipping-methods` | read `orders.read`, write `settings.write` with a recent proof |
+| `/admin/shipping-methods` | read `orders.read`, write `settings.write` |
 
 ## In the database
 

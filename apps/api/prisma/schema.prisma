@@ -90,6 +90,7 @@ model Customer {
   sessions           CustomerSession[]
   cart               Cart?
   addresses          CustomerAddress[]
+  orders             Order[]
 
   @@map("customers")
 }
@@ -156,6 +157,8 @@ model StaffUser {
   movements          InventoryMovement[]
 
   @@index([roleCode])
+  orderSteps OrderStatusHistory[]
+
   @@map("staff_users")
 }
 
@@ -203,6 +206,7 @@ model Color {
   version   Int              @default(1)
   variants  ProductVariant[]
   media     ProductMedia[]
+  orderItems OrderItem[]
 
   @@map("colors")
 }
@@ -331,6 +335,7 @@ model Product {
   variants        ProductVariant[]
   collections     CollectionProduct[]
   media           ProductMedia[]
+  orderItems      OrderItem[]
 
   @@unique([id, sizeSystemId])
   @@index([brandId])
@@ -382,6 +387,8 @@ model ProductVariant {
   stock     StockLevel?
   movements InventoryMovement[]
   cartItems CartItem[]
+  orderItems OrderItem[]
+  reservations StockReservation[]
 
   @@unique([productId, colorId, sizeId])
   @@index([sizeId])
@@ -597,7 +604,142 @@ model ShippingMethod {
   sortOrder   Int       @default(0) @map("sort_order")
   isActive    Boolean   @default(true) @map("is_active")
   version     Int       @default(1)
+  orders      Order[]
   inProvince  Province? @relation(fields: [province], references: [name], onDelete: Restrict, onUpdate: Cascade)
 
   @@map("shipping_methods")
+}
+
+/// Steps, frozen values and the held goods are watched by triggers (migration "orders").
+model Order {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number             String    @unique @default(dbgenerated("('FES-'::text || nextval('order_number_seq'::regclass))"))
+  customerId         String    @map("customer_id") @db.Uuid
+  status             String    @default("PENDING_PAYMENT")
+  idempotencyKey     String    @map("idempotency_key") @db.Uuid
+  requestHash        Bytes     @map("request_hash")
+  itemsGrossIrr      BigInt    @map("items_gross_irr")
+  productDiscountIrr BigInt    @map("product_discount_irr")
+  shippingIrr        BigInt    @map("shipping_irr")
+  totalIrr           BigInt    @map("total_irr")
+  shipTo             Json      @map("ship_to")
+  shippingMethodId   String    @map("shipping_method_id") @db.Uuid
+  shippingName       String    @map("shipping_name")
+  termsAcceptedAt    DateTime  @map("terms_accepted_at") @db.Timestamptz(6)
+  placedAt           DateTime  @default(now()) @map("placed_at") @db.Timestamptz(6)
+  expiresAt          DateTime  @map("expires_at") @db.Timestamptz(6)
+  receivedIrr        BigInt    @default(0) @map("received_irr")
+  refundDueIrr       BigInt    @default(0) @map("refund_due_irr")
+  paidAt             DateTime? @map("paid_at") @db.Timestamptz(6)
+  shippedAt          DateTime? @map("shipped_at") @db.Timestamptz(6)
+  deliveredAt        DateTime? @map("delivered_at") @db.Timestamptz(6)
+  trackingCode       String?   @map("tracking_code")
+  version            Int       @default(1)
+
+  customer     Customer             @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  method       ShippingMethod       @relation(fields: [shippingMethodId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  items        OrderItem[]
+  reservations StockReservation[]
+  history      OrderStatusHistory[]
+  payments     PaymentAttempt[]
+
+  @@unique([customerId, idempotencyKey], map: "one_order_per_request")
+  @@index([customerId, placedAt(sort: Desc)])
+  @@index([status, placedAt(sort: Desc)])
+  @@index([placedAt(sort: Desc)])
+  @@map("orders")
+}
+
+model OrderItem {
+  orderId      String  @map("order_id") @db.Uuid
+  variantId    String  @map("variant_id") @db.Uuid
+  position     Int
+  productId    String  @map("product_id") @db.Uuid
+  colorId      String  @map("color_id") @db.Uuid
+  sku          String
+  name         String
+  colorName    String  @map("color_name")
+  sizeLabel    String  @map("size_label")
+  qty          Int
+  unitGrossIrr BigInt  @map("unit_gross_irr")
+  unitPriceIrr BigInt  @map("unit_price_irr")
+  lineTotalIrr BigInt  @map("line_total_irr")
+  unitCostIrr  BigInt? @map("unit_cost_irr")
+
+  order   Order          @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  product Product        @relation(fields: [productId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  color   Color          @relation(fields: [colorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([orderId, variantId])
+  @@index([variantId])
+  @@map("order_items")
+}
+
+/// A trigger moves stock_levels.reserved with it.
+model StockReservation {
+  orderId   String         @map("order_id") @db.Uuid
+  variantId String         @map("variant_id") @db.Uuid
+  qty       Int
+  status    String         @default("HELD")
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  order     Order          @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([orderId, variantId])
+  @@map("stock_reservations")
+}
+
+model OrderStatusHistory {
+  id         BigInt     @id @default(autoincrement())
+  orderId    String     @map("order_id") @db.Uuid
+  fromStatus String?    @map("from_status")
+  toStatus   String     @map("to_status")
+  actor      String
+  staffId    String?    @map("staff_id") @db.Uuid
+  note       String?
+  createdAt  DateTime   @default(dbgenerated("clock_timestamp()")) @map("created_at") @db.Timestamptz(6)
+  order      Order      @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  staff      StaffUser? @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([orderId, id])
+  @@map("order_status_history")
+}
+
+model PaymentAttempt {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId     String    @map("order_id") @db.Uuid
+  provider    String
+  amountIrr   BigInt    @map("amount_irr")
+  status      String    @default("CREATED")
+  token       String?
+  payUrl      String?   @map("pay_url")
+  reference   String?
+  receivedIrr BigInt?   @map("received_irr")
+  maskedPan   String?   @map("masked_pan")
+  endedByUs   Boolean   @default(false) @map("ended_by_us")
+  lastAnswer  String?   @map("last_answer")
+  askedAt     DateTime? @map("asked_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  endedAt     DateTime? @map("ended_at") @db.Timestamptz(6)
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([provider, token])
+  @@unique([provider, reference])
+  @@index([orderId])
+  @@map("payment_attempts")
+}
+
+/// The test gateway plays the bank (ADR 0017, 9).
+model TestGatewayPayment {
+  token       String   @id
+  amountIrr   BigInt   @map("amount_irr")
+  orderNumber String   @map("order_number")
+  outcome     String   @default("PENDING")
+  receivedIrr BigInt?  @map("received_irr")
+  reference   String   @unique
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("test_gateway_payments")
 }

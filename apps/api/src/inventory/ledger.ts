@@ -10,7 +10,7 @@ const MOST = 1_000_000
 export const STATE = Prisma.sql`CASE WHEN s.on_hand - s.reserved <= 0 THEN 'OUT' WHEN s.on_hand - s.reserved <= s.low_stock_threshold THEN 'LOW' ELSE 'IN_STOCK' END`
 
 /** The variants before their stock, as everywhere: a row of the ledger refers to its variant, and waiting for that only later could block two people for good. */
-async function lockStock(tx: Prisma.TransactionClient, ids: string[]): Promise<void> {
+export async function lockStock(tx: Prisma.TransactionClient, ids: string[]): Promise<void> {
   await tx.$queryRaw`SELECT 1 FROM product_variants WHERE id = ANY(${ids}::uuid[]) ORDER BY id FOR KEY SHARE`
   // A statement of its own: only what is read after the lock is true.
   await tx.$queryRaw`SELECT 1 FROM stock_levels WHERE variant_id = ANY(${ids}::uuid[]) ORDER BY variant_id FOR UPDATE`

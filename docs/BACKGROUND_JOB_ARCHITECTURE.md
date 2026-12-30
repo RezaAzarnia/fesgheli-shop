@@ -49,9 +49,9 @@ A deduplicated id works while the job row exists. Lasting protection belongs to 
 | `auth.cleanup` | Daily 03:30 by schedule | none | 600 s, 3 | again | Deletes only sessions that ended over 90 days ago, 1,000 at a time | 2, built |
 | `media.process` | An upload | media id | 180 s, 4 | again | Writes the same files under the same names; the state changes once | 3, built |
 | `media.cleanup` | Daily 04:00 by schedule | none | 1,800 s, 3 | again | Deletes only what nothing uses for a day; the rows go last | 3, built |
+| `carts.cleanup` | Daily 03:45 by schedule | none | 3 | again | Deletes only old carts | 4, built |
+| `orders.settle` | With each order, then each look writes the next | order and turn | 10 | person | Asks the gateway, then locks and looks again | 4, built |
 | `inventory.check` | Daily 04:30 by schedule | none | see [sheet](modules/inventory.md) | person | Only compares | 3, built |
-| `reservation.expire` | Checkout, for +15 min | order id | 30 s, 5 | again | Locks the order and checks its state | 4, planned |
-| `payment.recheck` | Unknown payment result | attempt id | 30 s, 8 | person | Asks the provider, writes once under a lock | 4, planned |
 | `sms.send` | Order events | message id | 15 s, 3 | person | Message state; `UNKNOWN` is not resent | 5, planned (D-43) |
 
 OTP codes are **not** sent through the queue: a late code is useless, and the code must not be stored.

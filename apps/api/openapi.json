@@ -5464,6 +5464,783 @@
           "orders"
         ]
       }
+    },
+    "/api/v1/checkout": {
+      "get": {
+        "operationId": "CheckoutController_quote_v1",
+        "parameters": [
+          {
+            "name": "addressId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "methodId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "checkout"
+        ]
+      }
+    },
+    "/api/v1/checkout/orders": {
+      "post": {
+        "operationId": "CheckoutController_place_v1",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A new UUID for each order, kept when the request is sent again",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacedDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "checkout"
+        ]
+      }
+    },
+    "/api/v1/me/orders": {
+      "get": {
+        "operationId": "CheckoutController_list_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "checkout"
+        ]
+      }
+    },
+    "/api/v1/me/orders/{number}": {
+      "get": {
+        "operationId": "CheckoutController_one_v1",
+        "parameters": [
+          {
+            "name": "number",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "checkout"
+        ]
+      }
+    },
+    "/api/v1/me/orders/{number}/payment": {
+      "post": {
+        "operationId": "CheckoutController_pay_v1",
+        "parameters": [
+          {
+            "name": "number",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacedDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "checkout"
+        ]
+      }
+    },
+    "/api/v1/me/orders/{number}/payment/check": {
+      "post": {
+        "operationId": "CheckoutController_check_v1",
+        "parameters": [
+          {
+            "name": "number",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "checkout"
+        ]
+      }
+    },
+    "/api/v1/me/orders/{number}/cancel": {
+      "post": {
+        "operationId": "CheckoutController_cancel_v1",
+        "parameters": [
+          {
+            "name": "number",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "checkout"
+        ]
+      }
+    },
+    "/api/v1/payments/test-gateway/{token}": {
+      "get": {
+        "operationId": "TestGatewayController_show_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestPaymentDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "checkout"
+        ]
+      },
+      "post": {
+        "operationId": "TestGatewayController_decide_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestOutcomeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "checkout"
+        ]
+      }
+    },
+    "/api/v1/admin/orders": {
+      "get": {
+        "operationId": "AdminOrdersController_list_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING_PAYMENT",
+                "PAID",
+                "PROCESSING",
+                "SHIPPED",
+                "DELIVERED",
+                "CANCELLED",
+                "EXPIRED",
+                "PAYMENT_REVIEW"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Order number or a part of the recipient; the phone only with customers.pii",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "owed",
+            "required": false,
+            "in": "query",
+            "description": "Only orders with money to give back",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOrderPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}": {
+      "get": {
+        "operationId": "AdminOrdersController_one_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOrderDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}/steps": {
+      "post": {
+        "operationId": "AdminOrdersController_step_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderStepDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOrderDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}/cancel": {
+      "post": {
+        "operationId": "AdminOrdersController_cancel_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderCancelDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOrderDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}/accept": {
+      "post": {
+        "operationId": "AdminOrdersController_accept_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderAcceptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOrderDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/admin/orders/{id}/payment/check": {
+      "post": {
+        "operationId": "AdminOrdersController_check_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOrderDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "orders"
+        ]
+      }
     }
   },
   "info": {
@@ -7047,17 +7824,118 @@
       "OrderDto": {
         "type": "object",
         "properties": {
-          "ids": {
-            "description": "Every entry of the list, in the new order",
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_PAYMENT",
+              "PAID",
+              "PROCESSING",
+              "SHIPPED",
+              "DELIVERED",
+              "CANCELLED",
+              "EXPIRED",
+              "PAYMENT_REVIEW"
+            ]
+          },
+          "placedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "count": {
+            "type": "number",
+            "description": "Pieces"
+          },
+          "totalIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "trackingCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
             "type": "array",
             "items": {
-              "type": "string",
-              "format": "uuid"
+              "$ref": "#/components/schemas/OrderItemDto"
+            }
+          },
+          "shipTo": {
+            "$ref": "#/components/schemas/ShipToDto"
+          },
+          "itemsGrossIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "discountIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "shippingIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "shippingName": {
+            "type": "string"
+          },
+          "refundDueIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Received and not kept: to be given back"
+          },
+          "payUntil": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Until then it can be paid"
+          },
+          "canPay": {
+            "type": "boolean"
+          },
+          "canCancel": {
+            "type": "boolean"
+          },
+          "payment": {
+            "nullable": true,
+            "description": "Only a confirmed one",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrderPaymentDto"
+              }
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepDto"
             }
           }
         },
         "required": [
-          "ids"
+          "number",
+          "status",
+          "placedAt",
+          "count",
+          "totalIrr",
+          "trackingCode",
+          "items",
+          "shipTo",
+          "itemsGrossIrr",
+          "discountIrr",
+          "shippingIrr",
+          "shippingName",
+          "refundDueIrr",
+          "payUntil",
+          "canPay",
+          "canCancel",
+          "payment",
+          "steps"
         ]
       },
       "ColorUpdateDto": {
@@ -10605,6 +11483,897 @@
           "priceIrr",
           "sortOrder",
           "isActive",
+          "version"
+        ]
+      },
+      "CheckoutMethodDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "priceIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "For this cart: 0 when it is free"
+          },
+          "freeOverIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "note",
+          "priceIrr",
+          "freeOverIrr"
+        ]
+      },
+      "CheckoutDto": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "boolean",
+            "description": "false: nothing can be ordered yet, because there is no way to pay or to send"
+          },
+          "cart": {
+            "$ref": "#/components/schemas/CartDto"
+          },
+          "methods": {
+            "description": "Those that reach the address; without an address none",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutMethodDto"
+            }
+          },
+          "shippingIrr": {
+            "type": "string",
+            "nullable": true,
+            "description": "Rials. Of the chosen way"
+          },
+          "totalIrr": {
+            "type": "string",
+            "nullable": true,
+            "description": "Rials. What is to be paid; send it back with the order"
+          }
+        },
+        "required": [
+          "open",
+          "cart",
+          "methods",
+          "shippingIrr",
+          "totalIrr"
+        ]
+      },
+      "PlaceOrderDto": {
+        "type": "object",
+        "properties": {
+          "addressId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "methodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedTotalIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "The total the customer saw. Only compared: another one is refused with PRICE_CHANGED"
+          },
+          "termsAccepted": {
+            "type": "boolean",
+            "description": "Must be true"
+          }
+        },
+        "required": [
+          "addressId",
+          "methodId",
+          "expectedTotalIrr",
+          "termsAccepted"
+        ]
+      },
+      "PlacedDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "example": "FES-100001"
+          },
+          "payUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where to pay. null: the gateway could not be reached; ask for it again with …/payment"
+          }
+        },
+        "required": [
+          "number",
+          "payUrl"
+        ]
+      },
+      "OrderItemDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string",
+            "nullable": true,
+            "description": "null: not in the shop any more"
+          },
+          "name": {
+            "type": "string"
+          },
+          "colorName": {
+            "type": "string"
+          },
+          "sizeLabel": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "unitGrossIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "unitPriceIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "lineTotalIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "picture": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PictureDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "variantId",
+          "slug",
+          "name",
+          "colorName",
+          "sizeLabel",
+          "qty",
+          "unitGrossIrr",
+          "unitPriceIrr",
+          "lineTotalIrr",
+          "picture"
+        ]
+      },
+      "ShipToDto": {
+        "type": "object",
+        "properties": {
+          "recipient": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "province": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "street": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "lat": {
+            "type": "number",
+            "nullable": true
+          },
+          "lng": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "recipient",
+          "phone",
+          "province",
+          "city",
+          "street",
+          "postalCode",
+          "note",
+          "lat",
+          "lng"
+        ]
+      },
+      "OrderCardDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_PAYMENT",
+              "PAID",
+              "PROCESSING",
+              "SHIPPED",
+              "DELIVERED",
+              "CANCELLED",
+              "EXPIRED",
+              "PAYMENT_REVIEW"
+            ]
+          },
+          "placedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "count": {
+            "type": "number",
+            "description": "Pieces"
+          },
+          "totalIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "trackingCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItemDto"
+            }
+          },
+          "shipTo": {
+            "$ref": "#/components/schemas/ShipToDto"
+          }
+        },
+        "required": [
+          "number",
+          "status",
+          "placedAt",
+          "count",
+          "totalIrr",
+          "trackingCode",
+          "items",
+          "shipTo"
+        ]
+      },
+      "OrderPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderCardDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
+      "OrderPaymentDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true
+          },
+          "maskedPan": {
+            "type": "string",
+            "nullable": true
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "provider",
+          "reference",
+          "maskedPan",
+          "paidAt"
+        ]
+      },
+      "StepDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_PAYMENT",
+              "PAID",
+              "PROCESSING",
+              "SHIPPED",
+              "DELIVERED",
+              "CANCELLED",
+              "EXPIRED",
+              "PAYMENT_REVIEW"
+            ]
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "at"
+        ]
+      },
+      "TestPaymentDto": {
+        "type": "object",
+        "properties": {
+          "amountIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "open": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "amountIrr",
+          "orderNumber",
+          "outcome",
+          "open"
+        ]
+      },
+      "TestOutcomeDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "FAILED",
+              "CANCELLED",
+              "SILENT"
+            ],
+            "description": "SILENT: the gateway gives no answer from now on"
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      },
+      "AdminOrderRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_PAYMENT",
+              "PAID",
+              "PROCESSING",
+              "SHIPPED",
+              "DELIVERED",
+              "CANCELLED",
+              "EXPIRED",
+              "PAYMENT_REVIEW"
+            ]
+          },
+          "placedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "description": "Shortened without customers.pii"
+          },
+          "city": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "totalIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "refundDueIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status",
+          "placedAt",
+          "recipient",
+          "phone",
+          "city",
+          "count",
+          "totalIrr",
+          "refundDueIrr"
+        ]
+      },
+      "OrderCountDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_PAYMENT",
+              "PAID",
+              "PROCESSING",
+              "SHIPPED",
+              "DELIVERED",
+              "CANCELLED",
+              "EXPIRED",
+              "PAYMENT_REVIEW"
+            ]
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "status",
+          "count"
+        ]
+      },
+      "AdminOrderPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminOrderRowDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "counts": {
+            "description": "Of all orders, without the filters",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderCountDto"
+            }
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "counts"
+        ]
+      },
+      "AdminItemDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string",
+            "nullable": true,
+            "description": "null: not in the shop any more"
+          },
+          "name": {
+            "type": "string"
+          },
+          "colorName": {
+            "type": "string"
+          },
+          "sizeLabel": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "unitGrossIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "unitPriceIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "lineTotalIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "picture": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PictureDto"
+              }
+            ]
+          },
+          "sku": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "variantId",
+          "slug",
+          "name",
+          "colorName",
+          "sizeLabel",
+          "qty",
+          "unitGrossIrr",
+          "unitPriceIrr",
+          "lineTotalIrr",
+          "picture",
+          "sku"
+        ]
+      },
+      "AdminStepDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_PAYMENT",
+              "PAID",
+              "PROCESSING",
+              "SHIPPED",
+              "DELIVERED",
+              "CANCELLED",
+              "EXPIRED",
+              "PAYMENT_REVIEW"
+            ]
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "actor": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "STAFF",
+              "SYSTEM"
+            ]
+          },
+          "staffName": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "at",
+          "actor",
+          "staffName",
+          "note"
+        ]
+      },
+      "AttemptDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "REDIRECTED",
+              "SUCCEEDED",
+              "SURPLUS",
+              "FAILED",
+              "CANCELLED"
+            ]
+          },
+          "amountIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "receivedIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials",
+            "nullable": true
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true
+          },
+          "maskedPan": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastAnswer": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "PAID",
+              "NOT_PAID",
+              "PENDING",
+              "UNKNOWN"
+            ]
+          },
+          "askedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "status",
+          "amountIrr",
+          "receivedIrr",
+          "reference",
+          "maskedPan",
+          "lastAnswer",
+          "askedAt",
+          "createdAt"
+        ]
+      },
+      "AdminOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_PAYMENT",
+              "PAID",
+              "PROCESSING",
+              "SHIPPED",
+              "DELIVERED",
+              "CANCELLED",
+              "EXPIRED",
+              "PAYMENT_REVIEW"
+            ]
+          },
+          "placedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "description": "Shortened without customers.pii"
+          },
+          "city": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "totalIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "refundDueIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "version": {
+            "type": "number"
+          },
+          "shipTo": {
+            "description": "Without customers.pii only name, province and city are complete",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ShipToDto"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminItemDto"
+            }
+          },
+          "itemsGrossIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "discountIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "shippingIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "shippingName": {
+            "type": "string"
+          },
+          "receivedIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "payUntil": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "trackingCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminStepDto"
+            }
+          },
+          "payments": {
+            "nullable": true,
+            "description": "null without payments.read",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttemptDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status",
+          "placedAt",
+          "recipient",
+          "phone",
+          "city",
+          "count",
+          "totalIrr",
+          "refundDueIrr",
+          "version",
+          "shipTo",
+          "items",
+          "itemsGrossIrr",
+          "discountIrr",
+          "shippingIrr",
+          "shippingName",
+          "receivedIrr",
+          "payUntil",
+          "paidAt",
+          "trackingCode",
+          "steps",
+          "payments"
+        ]
+      },
+      "OrderStepDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "description": "The version that was being looked at"
+          },
+          "to": {
+            "type": "string",
+            "enum": [
+              "PROCESSING",
+              "SHIPPED",
+              "DELIVERED"
+            ]
+          },
+          "trackingCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "With SHIPPED; may be added or corrected by sending SHIPPED again"
+          }
+        },
+        "required": [
+          "version",
+          "to"
+        ]
+      },
+      "OrderCancelDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "description": "The version that was being looked at"
+          },
+          "reason": {
+            "type": "string",
+            "description": "For the staff; the customer does not see it"
+          },
+          "withoutAnswer": {
+            "type": "boolean",
+            "description": "Cancel although the gateway gives no answer about the payment"
+          }
+        },
+        "required": [
+          "version",
+          "reason"
+        ]
+      },
+      "OrderAcceptDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "description": "The version that was being looked at"
+          }
+        },
+        "required": [
           "version"
         ]
       }

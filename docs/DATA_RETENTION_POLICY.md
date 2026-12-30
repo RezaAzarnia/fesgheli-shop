@@ -28,10 +28,10 @@ How long data stays, and what customers can ask for. Life and states of each kin
 | Session | 90 days after its end, to recognise a stolen token | `auth.cleanup`, daily. **Built and tested** |
 | Customer | While active | Request, see 4 |
 | Staff account | Always; suspended, not deleted | Nobody: the audit trail refers to it |
-| Guest cart, customer cart | 30 days, 180 days without activity | Job in Phase 4 |
+| Guest cart, customer cart | 30 days, 180 days without activity | `carts.cleanup`, daily. **Built and tested** |
 | Order, payment, refund, invoice, expense | Tax period, **not confirmed** | Nobody until D-23 |
 | Price history, stock ledger | Always | Nobody |
-| Stock reservation | 90 days | Job in Phase 4 |
+| Stock reservation | With its order: it explains the stock | Nobody |
 | SMS text and number | 12 months | Job in Phase 4 |
 | Content version | 24 months, older than the last 20 | Job in Phase 5 |
 | Audit trail | 24 months or longer | Maintenance role only, Phase 7 |

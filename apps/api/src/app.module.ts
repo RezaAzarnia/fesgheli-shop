@@ -36,6 +36,10 @@ import { CartController } from './orders/cart.controller.js'
 import { CartService } from './orders/cart.service.js'
 import { AddressesController, ShippingController } from './orders/delivery.controller.js'
 import { DeliveryService } from './orders/delivery.service.js'
+import { createGateway, GATEWAY } from './orders/gateway.js'
+import { AdminOrdersController, CheckoutController, TestGatewayController } from './orders/orders.controller.js'
+import { OrdersService } from './orders/orders.service.js'
+import { PaymentsService } from './orders/payments.service.js'
 import { RateLimitGuard } from './rate-limit/rate-limit.guard.js'
 import { RateLimiter } from './rate-limit/rate-limiter.js'
 import { DashboardController, DashboardService } from './dashboard/dashboard.controller.js'
@@ -63,14 +67,15 @@ export class AppModule {
       module: AppModule,
       global: true,
       imports: [LoggerModule.forRoot(loggerOptions(env, options.logStream)), DiscoveryModule, ...(options.imports ?? [])],
-      controllers: [HealthController, ShopTextsController, SettingsController, DashboardController, MetaController, AuthController, MeController, StaffAuthController, StaffController, CatalogController, ProductsController, CollectionsController, MediaController, MediaFilesController, InventoryController, ExcelController, ShopController, CartController, AddressesController, ShippingController],
+      controllers: [HealthController, ShopTextsController, SettingsController, DashboardController, MetaController, AuthController, MeController, StaffAuthController, StaffController, CatalogController, ProductsController, CollectionsController, MediaController, MediaFilesController, InventoryController, ExcelController, ShopController, CartController, AddressesController, ShippingController, CheckoutController, TestGatewayController, AdminOrdersController],
       providers: [
         { provide: ENV, useValue: env },
         PrismaService, ShopDb, CatalogueSnapshot,
         RedisService,
         RateLimiter,
         JobQueue,
-        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules, BaseLists, CatalogService, ShopTexts, DashboardService, ProductsService, VariantsService, CollectionsService, MediaService, InventoryService, ExcelService, ShopService, CartService, DeliveryService,
+        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules, BaseLists, CatalogService, ShopTexts, DashboardService, ProductsService, VariantsService, CollectionsService, MediaService, InventoryService, ExcelService, ShopService, CartService, DeliveryService, OrdersService, PaymentsService,
+        { provide: GATEWAY, inject: [PrismaService], useFactory: (db: PrismaService) => createGateway(env, db) },
         { provide: MEDIA_STORAGE, useFactory: () => (env.MEDIA_ROOT ? new FolderStorage(env.MEDIA_ROOT) : null) },
         { provide: SMS_PROVIDER, useFactory: () => createSmsProvider(env) },
         { provide: APP_FILTER, useClass: ProblemFilter },

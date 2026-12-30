@@ -24,12 +24,14 @@ describe('environment', () => {
     ['secret of zeros', { AUTH_SECRET: '0'.repeat(64) }, 'AUTH_SECRET'],
     ['shop address used for the admin', { CORS_ORIGINS: 'https://a.example', ADMIN_ORIGINS: 'https://a.example' }, 'ADMIN_ORIGINS'],
     ['unknown SMS provider', { SMS_PROVIDER: 'fake' }, 'SMS_PROVIDER'],
+    ['unknown payment gateway', { PAYMENT_PROVIDER: 'fake' }, 'PAYMENT_PROVIDER'],
     ['migration role given to the API', { MIGRATE_DATABASE_URL: good.DATABASE_URL }, 'MIGRATE_DATABASE_URL'],
   ])('refuses %s', (_n, over, name) => expect(() => parseEnv({ ...good, ...over })).toThrow(name))
   it.each([
     ['Swagger', { SWAGGER_ENABLED: 'true' }],
     ['plain http origin', { CORS_ORIGINS: 'http://shop.example' }],
     ['the test SMS provider', { SMS_PROVIDER: 'sandbox' }],
+    ['the test payment gateway', { PAYMENT_PROVIDER: 'sandbox' }],
     ['a file for test messages', { SMS_SANDBOX_FILE: 'x.log' }],
     ['plain http admin origin', { ADMIN_ORIGINS: 'http://admin.example' }],
     ['debug logs', { LOG_LEVEL: 'debug' }],

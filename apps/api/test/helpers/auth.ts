@@ -72,7 +72,7 @@ export class World {
   constructor(readonly app: NestExpressApplication, readonly url: string) {}
   static async start(over: Record<string, string> = {}, options: AppOptions = {}) {
     // One trusted proxy, so that each test client can have its own address.
-    const { app, url } = await startApp({ CORS_ORIGINS: SHOP, ADMIN_ORIGINS: ADMIN, TRUST_PROXY_HOPS: '1', SMS_PROVIDER: 'sandbox', OTP_PUZZLE_BITS: '4', ...over }, options)
+    const { app, url } = await startApp({ CORS_ORIGINS: SHOP, ADMIN_ORIGINS: ADMIN, TRUST_PROXY_HOPS: '1', SMS_PROVIDER: 'sandbox', PAYMENT_PROVIDER: 'sandbox', OTP_PUZZLE_BITS: '4', ...over }, options)
     return new World(app, url)
   }
   get db() { return this.app.get(PrismaService) }

@@ -54,6 +54,8 @@ const schema = z
     DATA_ENCRYPTION_KEY: key,
     SMS_PROVIDER: z.enum(['none', 'sandbox']).default('none'),
     SMS_SANDBOX_FILE: z.string().optional(),
+    /** Without one the checkout is closed. The sandbox takes no money and is for development only (ADR 0017). */
+    PAYMENT_PROVIDER: z.enum(['none', 'sandbox']).default('none'),
     /** Upper limit of messages per day for the whole shop: protects the budget from abuse. */
     SMS_DAILY_LIMIT: int(1, 1_000_000, 2_000),
     /** Zero bits of the easiest sign-in puzzle; under more abuse 2 and 4 more. 16 is well under a second in a browser. */
@@ -83,6 +85,7 @@ const schema = z
     if (!e.TRUSTED_PROXIES.length) ctx.addIssue({ code: 'custom', path: ['TRUSTED_PROXIES'], message: 'must name the addresses of the proxies in production' })
     if (e.OTP_PUZZLE_BITS < 16) ctx.addIssue({ code: 'custom', path: ['OTP_PUZZLE_BITS'], message: 'must be at least 16 in production' })
     if (e.SMS_PROVIDER === 'sandbox') ctx.addIssue({ code: 'custom', path: ['SMS_PROVIDER'], message: 'sandbox is not allowed in production' })
+    if (e.PAYMENT_PROVIDER === 'sandbox') ctx.addIssue({ code: 'custom', path: ['PAYMENT_PROVIDER'], message: 'sandbox is not allowed in production' })
     if (e.SMS_SANDBOX_FILE) ctx.addIssue({ code: 'custom', path: ['SMS_SANDBOX_FILE'], message: 'is not allowed in production' })
     if (e.MEDIA_ROOT) ctx.addIssue({ code: 'custom', path: ['MEDIA_ROOT'], message: 'is not allowed in production until the place of the pictures is decided (D-19)' })
     if (e.MEDIA_BASE_URL.startsWith('http://')) ctx.addIssue({ code: 'custom', path: ['MEDIA_BASE_URL'], message: 'must use https in production' })

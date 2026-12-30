@@ -43,25 +43,25 @@ Error shape (RFC 9457 `application/problem+json`):
 | `POST /auth/otp/verify` | Sets the session cookie, merges the guest cart | none |
 | `GET /auth/session` | Who is signed in, CSRF token | anyone |
 | `POST /auth/logout`, `/auth/logout-all`; `GET /me/sessions`, `DELETE /me/sessions/{id}` | Sign out, devices | customer |
-| `GET`, `PATCH /me` | Profile. Changing the phone needs a new OTP | customer |
-| `GET`, `POST /me/addresses`; `PATCH`, `DELETE /me/addresses/{id}` | | customer |
+| `GET`, `PUT /me` | **Built.** Names. Changing the phone needs a new OTP | customer |
+| `GET`, `POST /me/addresses`; `PUT`, `DELETE /me/addresses/{id}` | **Built** | customer |
 | `GET /me/wishlist`; `PUT`, `DELETE /me/wishlist/{productId}` | | customer |
-| `GET /cart`; `PUT`, `DELETE /cart/items/{variantId}` | Client sends variant and quantity only | guest or customer |
+| `GET /cart`; `PUT`, `DELETE /cart/items/{variantId}` | **Built.** Client sends variant and quantity only | guest or customer |
 | `PUT`, `DELETE /cart/coupon` | | guest or customer |
-| `POST /checkout/quote` | Address and method in; prices, slots and total out | customer |
-| `POST /checkout/orders` | Creates the order (idempotent), returns the payment redirect | customer |
-| `POST /orders/{number}/payments` | New attempt for an unpaid order | customer |
-| `GET /me/orders`, `/me/orders/{number}`, `/me/orders/{number}/invoice` | | customer |
-| `POST /me/orders/{number}/cancel` | Only in allowed states | customer |
+| `GET /checkout?addressId&methodId` | **Built.** Prices, ways of sending and the total | customer |
+| `POST /checkout/orders` | **Built.** Creates the order (`Idempotency-Key`), returns where to pay | customer |
+| `POST /me/orders/{number}/payment`, `…/payment/check` | **Built.** Where to pay an unpaid order; ask the gateway | customer |
+| `GET /me/orders`, `/me/orders/{number}` | **Built.** The invoice is made from the order | customer |
+| `POST /me/orders/{number}/cancel` | **Built.** Only while unpaid | customer |
 | `GET`, `POST /me/returns`; `POST /me/reviews` | | customer |
 | `POST /contact`, `/newsletter` | Rate limited | none |
-| `GET`, `POST /payments/callback/{provider}` | Browser return from the gateway: verifies, then redirects to the result page | none, untrusted |
+| `GET`, `POST /payments/test-gateway/{token}` | **Built.** The page of the test gateway; does not exist without `PAYMENT_PROVIDER=sandbox` | whoever has the token |
+| `GET`, `POST /payments/callback/{provider}` | With the real gateway only: its browser return. It proves nothing; the result page asks | none, untrusted |
 
 Checkout request. No price, discount, status or customer id is accepted:
 
 ```json
-{ "addressId": "uuid", "shippingMethodId": "uuid", "deliverySlotId": "uuid",
-  "paymentProvider": "sandbox", "termsVersion": "2027-01", "expectedTotalIrr": "10620000" }
+{ "addressId": "uuid", "methodId": "uuid", "expectedTotalIrr": "10620000", "termsAccepted": true }
 ```
 
 `expectedTotalIrr` is only compared: if the server's total differs, the answer is `409 PRICE_CHANGED`.
@@ -92,11 +92,11 @@ All under `/api/v1/admin`, admin cookie, staff session, one permission per route
 | Inventory | levels, movements, `/adjustments`, `/receipts` | `inventory.read`, `.adjust` |
 | Purchasing, expenses | `/suppliers`, `/purchases`, `/purchases/{id}/receipts`, `/expenses`, `/expenses/{id}/void` | `purchases.manage`, `expenses.manage` |
 | Import, export | `/data-jobs`, `/data-jobs/exports` | `catalog.import`, plus `prices.write` or `inventory.adjust` by column |
-| Orders | list, detail, `/transitions`, `/notes`, `/export` | `orders.read`, `.fulfil`, `.cancel`, `.export` |
+| Orders (**built**, [sheet](modules/orders.md)) | `GET /orders`, `/orders/{id}`; `POST …/steps`, `…/cancel`, `…/accept`, `…/payment/check` | `orders.read`, `.fulfil`, `.cancel`, `payments.read` |
+| Ways of sending (**built**) | `GET`, `POST /shipping-methods`, `PUT /shipping-methods/{id}` | `orders.read`, `settings.write` |
 | Customers | list, detail, `/block`, `/sessions:revoke`, `/reveal-contact` | `customers.read`, `.manage`, `.pii` |
-| Payments | attempts, `/recheck`, reconciliation | `payments.read`, `.recheck` |
 | Refunds | create, `/approve`, `/reject`, `/complete` | `refunds.request`, `.approve` |
-| Coupons, shipping, returns, reviews | CRUD plus transitions | `coupons.*`, `shipping.*`, `returns.*`, `reviews.moderate` |
+| Coupons, returns, reviews | CRUD plus transitions | `coupons.*`, `returns.*`, `reviews.moderate` |
 | Content | entries, versions, `/preview`, `/publish`, `/schedule`, `/archive` | `content.write`, `.publish` |
 | Notifications | templates, log, campaigns | `notifications.*` |
 | Reports | `/reports/{name}`, CSV as a background job | `reports.read`, `.export` |

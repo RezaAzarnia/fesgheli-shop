@@ -230,6 +230,7 @@ function Update-ApiEnv($w) {
   }
   foreach ($k in 'AUTH_SECRET','DATA_ENCRYPTION_KEY') { if (-not $have.$k) { $lines.Add("$k=$(New-Secret)") } }
   if (-not $have.SMS_PROVIDER) { $lines.Add('SMS_PROVIDER=sandbox'); if ($w -eq 'dev') { $lines.Add("SMS_SANDBOX_FILE=$(Join-Path $Cfg 'sms-sandbox.log')") } }
+  if (-not $have.PAYMENT_PROVIDER) { $lines.Add('PAYMENT_PROVIDER=sandbox') }   # the test gateway; production refuses it
   # Here the pictures come from the API too, and all browsers of this PC are one address: 120 a minute would be eight pages.
   if ($w -eq 'dev' -and -not $have.RATE_LIMIT_PER_MINUTE) { $lines.Add('RATE_LIMIT_PER_MINUTE=1200') }
   if ($w -eq 'dev' -and -not $have.MEDIA_ROOT) { $lines.Add("MEDIA_ROOT=$Media") }   # tests make a folder of their own

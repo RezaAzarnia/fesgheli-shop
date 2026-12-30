@@ -56,6 +56,8 @@ Tests use only `fesgheli_test`, with a role that cannot open the development dat
 
 **Signing in locally.** `SMS_PROVIDER=sandbox` sends nothing: codes are written to `D:\fesgheli-dev\config\sms-sandbox.log`. First owner: `owner.cmd`. The configuration refuses the sandbox in production.
 
+**Paying locally.** `PAYMENT_PROVIDER=sandbox` leads to a page of our own on which one chooses how the payment ends; no money moves. `none` closes the checkout. The configuration refuses the sandbox in production. Expiry and lost returns need a running worker. The checkout also stays closed until a way of sending is made in the panel.
+
 **The sample goods.** Only on request, and only as drafts: `node scripts/storefront-products.mjs > products.json` in the repository, then in `apps/api` `node --env-file=D:\fesgheli-dev\config\api.dev.env dist/products/import-cli.js --file <products.json> --pictures ..\..\front\public\assets\images\products`. Needs the starter data (`dist/catalog/starter-cli.js`) and a running worker for the pictures. A second run changes nothing.
 **Starter data.** Categories, colours, sizes and attributes for an empty shop, once: `node --env-file=D:\fesgheli-dev\config\api.dev.env dist/catalog/starter-cli.js` in `apps/api`. A second run changes nothing.
 After an update that needs new settings, run `setup`: it adds the missing ones and keeps the others.
