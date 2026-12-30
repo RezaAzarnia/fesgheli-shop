@@ -8,7 +8,7 @@ Decision: [ADR 0015](../adr/0015-simple-excel-and-count.md). Code: `apps/api/src
 |---|---|---|
 | `GET /admin/excel/products` | `catalog.import` | A file with every variant that is not archived, all or of one category. Stock only with `inventory.read`, buying price only with `costs.read` |
 | `POST /admin/excel/products/check` | `catalog.import` | Reads the file, writes nothing, answers with a line for each change and fault, and a mark |
-| `POST /admin/excel/products/apply?mark=` | `catalog.import` | The same file again. `applied: true`, or the new report with `applied: false` and nothing written |
+| `POST /admin/excel/products/apply?mark=` | `catalog.import` | The same file again. `applied: true`, or the new report with `applied: false` and nothing written. Needs a second factor of the last ten minutes (`REAUTH_REQUIRED`), however small the file: a rule that everybody can remember (D-40) |
 | `POST /admin/inventory/counts` | `inventory.adjust` | Up to 500 lines of `{variantId, counted, expectedOnHand}` with an `Idempotency-Key` |
 
 Each column needs its right as well: prices `prices.write`, buying price `costs.read` and `costs.write`, barcode `catalog.write`, counted stock `inventory.adjust`. A changed value without it is a fault of the row. A value in the buying price column is then always a fault, also when it is right: the answer must not tell whether a guess was right.
@@ -31,7 +31,7 @@ Forbidden: a change without a check; a change of goods that were archived or cha
 
 ## Parallel and repeated
 
-Locks in the order of the whole program: products, variants, stock. The same mark twice: the second waits, finds the first in the audit trail and answers `repeated: true`. The same key of a count twice: the ledger answers. A sale during a count waits for it or makes the line `MOVED`. A request that was answered with "too long" is rolled back, not finished in silence.
+Locks in the order of the whole program: products, variants, stock. The same mark twice: the second waits, finds the first in the audit trail and answers `repeated: true`. The same key of a count twice: the ledger answers. The panel sends more than 500 lines in parts; each part keeps its content and key until it is answered (`apps/admin/src/lib/count-run.ts`), and lines refused in an earlier part are still named at the end. A sale during a count waits for it or makes the line `MOVED`. A request that was answered with "too long" is rolled back, not finished in silence.
 
 ## Dangers
 
@@ -50,6 +50,7 @@ The file is never stored. The audit trail keeps who, when, the digest of the fil
 | A-15 within the limits of ADR 0015: broken rows, formulas and too many rows are reported row by row; nothing changes before the consent | `auth/excel.test.ts`, `unit/workbook.test.ts` |
 | A-16: a count while the stock moves loses nothing, from the panel and from Excel | `auth/inventory.test.ts`, `auth/excel.test.ts` |
 | An exported file sent back unchanged changes nothing | `auth/excel.test.ts` |
+| D-40: applying a file needs the recent factor, one price does not | `auth/excel.test.ts`, `apps/admin/e2e/flow.cjs` |
 | D-39: no buying price without the right | `auth/excel.test.ts` |
 
 A-17 for Excel has no object any more: there is no job that could be interrupted; the transaction is written wholly or not at all.

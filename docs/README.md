@@ -5,7 +5,9 @@
 | Where the shop really stands | [ECOMMERCE_AUDIT_FA.md](ECOMMERCE_AUDIT_FA.md) |
 | **The plan until the launch** | [LAUNCH_PLAN_FA.md](LAUNCH_PLAN_FA.md) |
 | Decisions, release gates | [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) |
-| Plan of the next phase | [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md) |
+| **How to use the panel and the shop, for the owner** | [OWNER_GUIDE_FA.md](OWNER_GUIDE_FA.md) |
+| Phase 3: plan, report | [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md), [PHASE_3_REPORT_FA.md](PHASE_3_REPORT_FA.md) |
+| Plan of the next phase, not started | [PHASE_4_PLAN_FA.md](PHASE_4_PLAN_FA.md) |
 | Daily work on this PC | [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) |
 
 ## The shop

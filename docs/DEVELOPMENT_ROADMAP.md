@@ -11,8 +11,9 @@ Replaced on 2026-12-29 by order of the owner (small shop, KISS, YAGNI): **[LAUNC
 |---|---|
 | 1, 1.1 Backend base, jobs, CI | Verified in CI, merged into `master` with `237f3ec` |
 | 2 Sign-in, permissions, security | Verified in CI, merged with `178ac20`: [report](PHASE_2_REPORT_FA.md). The merge accepts none of the open risks |
-| 3 Goods and stock | In work, by packages |
-| 4 to 6 | Each starts only with the approval of the owner |
+| 3 Goods and stock | Built and tested; waits for the owner's own trial and the merge: [report](PHASE_3_REPORT_FA.md) |
+| 4 Buying, with a trial payment | Plan only: [PHASE_4_PLAN_FA.md](PHASE_4_PLAN_FA.md). Starts with the approval of the owner |
+| 5, 6 | Each starts only with the approval of the owner |
 
 In the tables below "Phase 5" and "Phase 6" of older decisions mean the running of the shop and the launch.
 
@@ -59,6 +60,9 @@ In the tables below "Phase 5" and "Phase 6" of older decisions mean the running 
 | D-37 | BullMQ: a library that the app does not use | **Done on 2026-12-27:** library and its probe removed. The probe of plain Redis commands stays and now fails CI on real Redis ([ADR 0003](adr/0003-garnet-in-development.md)) | |
 | D-38 | Tree of categories | **Decided:** by kind of garment, sleepwear included; girls, boys and unisex are an attribute; collections fill themselves from any attributes; nothing about categories in source code; today's addresses are kept as far as possible | |
 | D-39 | A new right `costs.write` to enter buying prices | **Decided:** owner and holders of the financial right, enforced by the server | |
+| D-40 | Second look at changes in the panel | **Decided on 2026-12-30:** an ordinary change of price or stock needs no second code; the right to do it and its history are required. Applying an Excel file needs a second factor of the last ten minutes, on the server. Publishing or taking back several products at once is asked about in the panel first; each product is still a decision of its own on the server | |
+| D-41 | Contact form | **Decided on 2026-12-30:** hidden until messages really arrive somewhere. The newsletter box in the footer is just as unreal and still visible | Launch (newsletter) |
+| D-42 | Sample goods and "ready to ship" | **Decided on 2026-12-30:** the samples stay drafts; the shop says "in stock" and promises no time | |
 
 ### Release gates
 
