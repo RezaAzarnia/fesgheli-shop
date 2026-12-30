@@ -1,0 +1,515 @@
+
+> fesgholi-front@0.0.0 test:browser
+> node e2e/with-api.mjs
+
+starter data written
+35 products, 115 variants and 44 pictures written as drafts; 0 products were there before and stay as they are
+35 goods are published in the test database
+[04:34:25] SUITE smoke
+[04:34:25]   → homepage loads with header, hero and footer
+[04:34:26]   ✓ homepage loads with header, hero and footer (769ms)
+[04:34:26]   → client-side navigation via header nav
+[04:34:27]   ✓ client-side navigation via header nav (552ms)
+
+================ E2E REPORT ================
+PASS  smoke › homepage loads with header, hero and footer (769ms)
+PASS  smoke › client-side navigation via header nav (552ms)
+PASS  smoke › no console errors (0ms)
+
+3 passed, 0 failed, 0 skipped — 3.4s
+[04:34:27] SUITE desktop-1440
+[04:34:27]   → /
+[04:34:28]   ✓ / (898ms)
+[04:34:28]   → /shop
+[04:34:29]   ✓ /shop (638ms)
+[04:34:29]   → /categories
+[04:34:30]   ✓ /categories (590ms)
+[04:34:30]   → /shop?discount=1
+[04:34:30]   ✓ /shop?discount=1 (565ms)
+[04:34:30]   → /category/girls
+[04:34:31]   ✓ /category/girls (587ms)
+[04:34:31]   → /category/unknown-slug
+[04:34:31]   ✓ /category/unknown-slug (523ms)
+[04:34:31]   → /product/mellow-bear-romper
+[04:34:32]   ✓ /product/mellow-bear-romper (519ms)
+[04:34:32]   → /product/sand-waffle-blanket
+[04:34:32]   ✓ /product/sand-waffle-blanket (518ms)
+[04:34:32]   → /search?q=%D8%B3%D8%B1%D9%87%D9%85%DB%8C
+[04:34:33]   ✓ /search?q=%D8%B3%D8%B1%D9%87%D9%85%DB%8C (565ms)
+[04:34:33]   → /search?q=zzzz
+[04:34:33]   ✓ /search?q=zzzz (514ms)
+[04:34:33]   → /wishlist
+[04:34:34]   ✓ /wishlist (485ms)
+[04:34:34]   → /about
+[04:34:34]   ✓ /about (512ms)
+[04:34:34]   → /contact
+[04:34:35]   ✓ /contact (449ms)
+[04:34:35]   → /cart
+[04:34:35]   ✓ /cart (499ms)
+[04:34:35]   → /checkout/shipping
+[04:34:36]   ✓ /checkout/shipping (1044ms)
+[04:34:36]   → /checkout/payment
+[04:34:37]   ✓ /checkout/payment (461ms)
+[04:34:37]   → /payment/success
+[04:34:37]   ✓ /payment/success (480ms)
+[04:34:37]   → /payment/failed
+[04:34:38]   ✓ /payment/failed (449ms)
+[04:34:38]   → /account
+[04:34:38]   ✓ /account (512ms)
+[04:34:38]   → /account/orders
+[04:34:39]   ✓ /account/orders (474ms)
+[04:34:39]   → /account/orders/FES-14039824
+[04:34:39]   ✓ /account/orders/FES-14039824 (486ms)
+[04:34:39]   → /account/addresses
+[04:34:40]   ✓ /account/addresses (472ms)
+[04:34:40]   → /account/personal-info
+[04:34:40]   ✓ /account/personal-info (519ms)
+[04:34:40]   → /invoice/FES-14039824
+[04:34:41]   ✓ /invoice/FES-14039824 (492ms)
+[04:34:41]   → /auth/login
+[04:34:41]   ✓ /auth/login (434ms)
+[04:34:41]   → /auth/otp
+[04:34:42]   ✓ /auth/otp (473ms)
+[04:34:42]   → /404
+[04:34:42]   ✓ /404 (255ms)
+[04:34:42]   → /no/such/page
+[04:34:42]   ✓ /no/such/page (191ms)
+[04:34:42] SUITE mobile-390
+[04:34:42]   → /
+[04:34:43]   ✓ / (847ms)
+[04:34:43]   → /shop
+[04:34:44]   ✓ /shop (715ms)
+[04:34:44]   → /categories
+[04:34:44]   ✓ /categories (620ms)
+[04:34:44]   → /shop?discount=1
+[04:34:45]   ✓ /shop?discount=1 (644ms)
+[04:34:45]   → /category/girls
+[04:34:46]   ✓ /category/girls (607ms)
+[04:34:46]   → /category/unknown-slug
+[04:34:47]   ✓ /category/unknown-slug (1018ms)
+[04:34:47]   → /product/mellow-bear-romper
+[04:34:48]   ✓ /product/mellow-bear-romper (1000ms)
+[04:34:48]   → /product/sand-waffle-blanket
+[04:34:48]   ✓ /product/sand-waffle-blanket (531ms)
+[04:34:48]   → /search?q=%D8%B3%D8%B1%D9%87%D9%85%DB%8C
+[04:34:49]   ✓ /search?q=%D8%B3%D8%B1%D9%87%D9%85%DB%8C (619ms)
+[04:34:49]   → /search?q=zzzz
+[04:34:50]   ✓ /search?q=zzzz (1032ms)
+[04:34:50]   → /wishlist
+[04:34:50]   ✓ /wishlist (520ms)
+[04:34:50]   → /about
+[04:34:51]   ✓ /about (482ms)
+[04:34:51]   → /contact
+[04:34:51]   ✓ /contact (409ms)
+[04:34:51]   → /cart
+[04:34:52]   ✓ /cart (440ms)
+[04:34:52]   → /checkout/shipping
+[04:34:52]   ✓ /checkout/shipping (453ms)
+[04:34:52]   → /checkout/payment
+[04:34:53]   ✓ /checkout/payment (453ms)
+[04:34:53]   → /payment/success
+[04:34:53]   ✓ /payment/success (430ms)
+[04:34:53]   → /payment/failed
+[04:34:54]   ✓ /payment/failed (459ms)
+[04:34:54]   → /account
+[04:34:54]   ✓ /account (506ms)
+[04:34:54]   → /account/orders
+[04:34:54]   ✓ /account/orders (431ms)
+[04:34:54]   → /account/orders/FES-14039824
+[04:34:55]   ✓ /account/orders/FES-14039824 (438ms)
+[04:34:55]   → /account/addresses
+[04:34:55]   ✓ /account/addresses (448ms)
+[04:34:55]   → /account/personal-info
+[04:34:56]   ✓ /account/personal-info (441ms)
+[04:34:56]   → /invoice/FES-14039824
+[04:34:56]   ✓ /invoice/FES-14039824 (428ms)
+[04:34:56]   → /auth/login
+[04:34:57]   ✓ /auth/login (875ms)
+[04:34:57]   → /auth/otp
+[04:34:58]   ✓ /auth/otp (897ms)
+[04:34:58]   → /404
+[04:34:58]   ✓ /404 (156ms)
+[04:34:58]   → /no/such/page
+[04:34:58]   ✓ /no/such/page (133ms)
+[04:34:58] SUITE mobile-360
+[04:34:58]   → /
+[04:34:59]   ✓ / (668ms)
+[04:34:59]   → /shop
+[04:35:00]   ✓ /shop (550ms)
+[04:35:00]   → /categories
+[04:35:00]   ✓ /categories (477ms)
+[04:35:00]   → /shop?discount=1
+[04:35:01]   ✓ /shop?discount=1 (533ms)
+[04:35:01]   → /category/girls
+[04:35:01]   ✓ /category/girls (513ms)
+[04:35:01]   → /category/unknown-slug
+[04:35:02]   ✓ /category/unknown-slug (461ms)
+[04:35:02]   → /product/mellow-bear-romper
+[04:35:02]   ✓ /product/mellow-bear-romper (463ms)
+[04:35:02]   → /product/sand-waffle-blanket
+[04:35:03]   ✓ /product/sand-waffle-blanket (473ms)
+[04:35:03]   → /search?q=%D8%B3%D8%B1%D9%87%D9%85%DB%8C
+[04:35:03]   ✓ /search?q=%D8%B3%D8%B1%D9%87%D9%85%DB%8C (527ms)
+[04:35:03]   → /search?q=zzzz
+[04:35:04]   ✓ /search?q=zzzz (952ms)
+[04:35:04]   → /wishlist
+[04:35:05]   ✓ /wishlist (449ms)
+[04:35:05]   → /about
+[04:35:05]   ✓ /about (440ms)
+[04:35:05]   → /contact
+[04:35:05]   ✓ /contact (426ms)
+[04:35:05]   → /cart
+[04:35:06]   ✓ /cart (427ms)
+[04:35:06]   → /checkout/shipping
+[04:35:06]   ✓ /checkout/shipping (562ms)
+[04:35:06]   → /checkout/payment
+[04:35:07]   ✓ /checkout/payment (464ms)
+[04:35:07]   → /payment/success
+[04:35:07]   ✓ /payment/success (438ms)
+[04:35:07]   → /payment/failed
+[04:35:08]   ✓ /payment/failed (418ms)
+[04:35:08]   → /account
+[04:35:08]   ✓ /account (451ms)
+[04:35:08]   → /account/orders
+[04:35:09]   ✓ /account/orders (425ms)
+[04:35:09]   → /account/orders/FES-14039824
+[04:35:09]   ✓ /account/orders/FES-14039824 (473ms)
+[04:35:09]   → /account/addresses
+[04:35:10]   ✓ /account/addresses (452ms)
+[04:35:10]   → /account/personal-info
+[04:35:10]   ✓ /account/personal-info (422ms)
+[04:35:10]   → /invoice/FES-14039824
+[04:35:10]   ✓ /invoice/FES-14039824 (434ms)
+[04:35:10]   → /auth/login
+[04:35:11]   ✓ /auth/login (874ms)
+[04:35:11]   → /auth/otp
+[04:35:12]   ✓ /auth/otp (878ms)
+[04:35:12]   → /404
+[04:35:12]   ✓ /404 (179ms)
+[04:35:12]   → /no/such/page
+[04:35:12]   ✓ /no/such/page (135ms)
+
+================ E2E REPORT ================
+PASS  desktop-1440 › / (898ms)
+PASS  desktop-1440 › /shop (638ms)
+PASS  desktop-1440 › /categories (590ms)
+PASS  desktop-1440 › /shop?discount=1 (565ms)
+PASS  desktop-1440 › /category/girls (587ms)
+PASS  desktop-1440 › /category/unknown-slug (523ms)
+PASS  desktop-1440 › /product/mellow-bear-romper (519ms)
+PASS  desktop-1440 › /product/sand-waffle-blanket (518ms)
+PASS  desktop-1440 › /search?q=%D8%B3%D8%B1%D9%87%D9%85%DB%8C (565ms)
+PASS  desktop-1440 › /search?q=zzzz (514ms)
+PASS  desktop-1440 › /wishlist (485ms)
+PASS  desktop-1440 › /about (512ms)
+PASS  desktop-1440 › /contact (449ms)
+PASS  desktop-1440 › /cart (499ms)
+PASS  desktop-1440 › /checkout/shipping (1044ms)
+PASS  desktop-1440 › /checkout/payment (461ms)
+PASS  desktop-1440 › /payment/success (480ms)
+PASS  desktop-1440 › /payment/failed (449ms)
+PASS  desktop-1440 › /account (512ms)
+PASS  desktop-1440 › /account/orders (474ms)
+PASS  desktop-1440 › /account/orders/FES-14039824 (486ms)
+PASS  desktop-1440 › /account/addresses (472ms)
+PASS  desktop-1440 › /account/personal-info (519ms)
+PASS  desktop-1440 › /invoice/FES-14039824 (492ms)
+PASS  desktop-1440 › /auth/login (434ms)
+PASS  desktop-1440 › /auth/otp (473ms)
+PASS  desktop-1440 › /404 (255ms)
+PASS  desktop-1440 › /no/such/page (191ms)
+PASS  desktop-1440 › no console errors (0ms)
+PASS  mobile-390 › / (847ms)
+PASS  mobile-390 › /shop (715ms)
+PASS  mobile-390 › /categories (620ms)
+PASS  mobile-390 › /shop?discount=1 (644ms)
+PASS  mobile-390 › /category/girls (607ms)
+PASS  mobile-390 › /category/unknown-slug (1018ms)
+PASS  mobile-390 › /product/mellow-bear-romper (1000ms)
+PASS  mobile-390 › /product/sand-waffle-blanket (531ms)
+PASS  mobile-390 › /search?q=%D8%B3%D8%B1%D9%87%D9%85%DB%8C (619ms)
+PASS  mobile-390 › /search?q=zzzz (1032ms)
+PASS  mobile-390 › /wishlist (520ms)
+PASS  mobile-390 › /about (482ms)
+PASS  mobile-390 › /contact (409ms)
+PASS  mobile-390 › /cart (440ms)
+PASS  mobile-390 › /checkout/shipping (453ms)
+PASS  mobile-390 › /checkout/payment (453ms)
+PASS  mobile-390 › /payment/success (430ms)
+PASS  mobile-390 › /payment/failed (459ms)
+PASS  mobile-390 › /account (506ms)
+PASS  mobile-390 › /account/orders (431ms)
+PASS  mobile-390 › /account/orders/FES-14039824 (438ms)
+PASS  mobile-390 › /account/addresses (448ms)
+PASS  mobile-390 › /account/personal-info (441ms)
+PASS  mobile-390 › /invoice/FES-14039824 (428ms)
+PASS  mobile-390 › /auth/login (875ms)
+PASS  mobile-390 › /auth/otp (897ms)
+PASS  mobile-390 › /404 (156ms)
+PASS  mobile-390 › /no/such/page (133ms)
+PASS  mobile-390 › no console errors (0ms)
+PASS  mobile-360 › / (668ms)
+PASS  mobile-360 › /shop (550ms)
+PASS  mobile-360 › /categories (477ms)
+PASS  mobile-360 › /shop?discount=1 (533ms)
+PASS  mobile-360 › /category/girls (513ms)
+PASS  mobile-360 › /category/unknown-slug (461ms)
+PASS  mobile-360 › /product/mellow-bear-romper (463ms)
+PASS  mobile-360 › /product/sand-waffle-blanket (473ms)
+PASS  mobile-360 › /search?q=%D8%B3%D8%B1%D9%87%D9%85%DB%8C (527ms)
+PASS  mobile-360 › /search?q=zzzz (952ms)
+PASS  mobile-360 › /wishlist (449ms)
+PASS  mobile-360 › /about (440ms)
+PASS  mobile-360 › /contact (426ms)
+PASS  mobile-360 › /cart (427ms)
+PASS  mobile-360 › /checkout/shipping (562ms)
+PASS  mobile-360 › /checkout/payment (464ms)
+PASS  mobile-360 › /payment/success (438ms)
+PASS  mobile-360 › /payment/failed (418ms)
+PASS  mobile-360 › /account (451ms)
+PASS  mobile-360 › /account/orders (425ms)
+PASS  mobile-360 › /account/orders/FES-14039824 (473ms)
+PASS  mobile-360 › /account/addresses (452ms)
+PASS  mobile-360 › /account/personal-info (422ms)
+PASS  mobile-360 › /invoice/FES-14039824 (434ms)
+PASS  mobile-360 › /auth/login (874ms)
+PASS  mobile-360 › /auth/otp (878ms)
+PASS  mobile-360 › /404 (179ms)
+PASS  mobile-360 › /no/such/page (135ms)
+PASS  mobile-360 › no console errors (0ms)
+
+87 passed, 0 failed, 0 skipped — 45.5s
+[04:35:13] SUITE home
+[04:35:13]   → initial header badges (cart 3, wishlist 4)
+[04:35:14]   ✓ initial header badges (cart 3, wishlist 4) (881ms)
+[04:35:14]   → a quick purchase never chooses the size: it leads to the product
+[04:35:15]   ✓ a quick purchase never chooses the size: it leads to the product (930ms)
+[04:35:15]   → curated tab switch changes products
+[04:35:15]   ✓ curated tab switch changes products (168ms)
+[04:35:15]   → category circle -> category page
+[04:35:16]   ✓ category circle -> category page (482ms)
+[04:35:16]   → header search -> results
+[04:35:16]   ✓ header search -> results (244ms)
+[04:35:16] SUITE shop
+[04:35:16]   → grid starts with the approved first card
+[04:35:17]   ✓ grid starts with the approved first card (884ms)
+[04:35:17]   → sort cheapest is ascending
+[04:35:17]   ✓ sort cheapest is ascending (216ms)
+[04:35:17]   → category checkbox narrows results + badge bar
+[04:35:17]   ✓ category checkbox narrows results + badge bar (199ms)
+[04:35:17]   → clear filters then paginate to page 2
+[04:35:18]   ✓ clear filters then paginate to page 2 (275ms)
+[04:35:18]   → wishlist heart on card updates header
+[04:35:18]   ✓ wishlist heart on card updates header (666ms)
+[04:35:18] SUITE mobile-shop-drawer-and-menu
+[04:35:18]   → filter drawer opens and applies
+[04:35:20]   ✓ filter drawer opens and applies (1473ms)
+[04:35:20]   → mobile menu: search + nav
+[04:35:20]   ✓ mobile menu: search + nav (314ms)
+[04:35:20]   → mobile menu: closes on browser back
+[04:35:20]   ✓ mobile menu: closes on browser back (133ms)
+[04:35:20] SUITE product
+[04:35:20]   → select size + qty, add to cart
+[04:35:22]   ✓ select size + qty, add to cart (1095ms)
+[04:35:22]   → gallery thumbnail switches main image
+[04:35:22]   ✓ gallery thumbnail switches main image (73ms)
+[04:35:22]   → size guide modal opens and closes with Escape
+[04:35:22]   ✓ size guide modal opens and closes with Escape (372ms)
+[04:35:22]   → without a size guide of its own a product offers none
+[04:35:23]   ✓ without a size guide of its own a product offers none (1029ms)
+[04:35:23]   → zoom modal
+[04:35:23]   ✓ zoom modal (122ms)
+[04:35:23]   → reviews tab
+[04:35:23]   ✓ reviews tab (121ms)
+[04:35:23]   → wishlist toggle
+[04:35:23]   ✓ wishlist toggle (102ms)
+[04:35:24] SUITE wishlist
+[04:35:24]   → remove item and add another to cart
+[04:35:24]   ✓ remove item and add another to cart (969ms)
+[04:35:24]   → discount filter pill
+[04:35:25]   ✓ discount filter pill (67ms)
+[04:35:25] SUITE checkout
+[04:35:25]   → cart: 3 lines, remove one, quantity +1
+[04:35:26]   ✓ cart: 3 lines, remove one, quantity +1 (1110ms)
+[04:35:26]   → promo: invalid code rejected, GHAN1403 accepted
+[04:35:26]   ✓ promo: invalid code rejected, GHAN1403 accepted (125ms)
+[04:35:26]   → shipping: validation then continue
+[04:35:27]   ✓ shipping: validation then continue (580ms)
+[04:35:27]   → payment: choose gateway, pay (demo) -> success
+[04:35:30]   ✓ payment: choose gateway, pay (demo) -> success (2961ms)
+[04:35:30]   → new order reachable: invoice, orders list, details
+[04:35:31]   ✓ new order reachable: invoice, orders list, details (1202ms)
+[04:35:31]   → empty cart guards checkout
+[04:35:31]   ✓ empty cart guards checkout (518ms)
+[04:35:31] SUITE account
+[04:35:31]   → orders filter pills
+[04:35:32]   ✓ orders filter pills (1086ms)
+[04:35:32]   → addresses: add, set default, delete
+[04:35:34]   ✓ addresses: add, set default, delete (1112ms)
+[04:35:34]   → personal info edit + validation
+[04:35:34]   ✓ personal info edit + validation (624ms)
+[04:35:34]   → logout modal -> login, account guarded
+[04:35:35]   ✓ logout modal -> login, account guarded (1053ms)
+[04:35:35]   → login validation, OTP, back to requested page
+[04:35:38]   ✓ login validation, OTP, back to requested page (2496ms)
+[04:35:38]   → OTP typed the moment the page opens keeps every digit
+[04:35:39]   ✓ OTP typed the moment the page opens keeps every digit (883ms)
+[04:35:39]   → OTP "edit number" returns to login with number kept
+[04:35:40]   ✓ OTP "edit number" returns to login with number kept (1004ms)
+[04:35:40] SUITE real-data
+[04:35:40]   → the shop shows what the server says: number, names, prices
+[04:35:41]   ✓ the shop shows what the server says: number, names, prices (1528ms)
+[04:35:41]   → a page beyond the last one leads to the last one
+[04:35:42]   ✓ a page beyond the last one leads to the last one (658ms)
+[04:35:42]   → «clear all» on a category page keeps the category
+[04:35:43]   ✓ «clear all» on a category page keeps the category (1315ms)
+[04:35:43]   → a shop without goods says so on every page
+[04:35:46]   ✓ a shop without goods says so on every page (2217ms)
+[04:35:46]   → a sold-out pair cannot be chosen, in the other colour it can
+[04:35:46]   ✓ a sold-out pair cannot be chosen, in the other colour it can (769ms)
+[04:35:46]   → the price follows the size, up to the cart
+[04:35:48]   ✓ the price follows the size, up to the cart (1286ms)
+[04:35:48] SUITE first-visit
+[04:35:48]   → nothing is in the cart or the wishlist that the visitor did not put there
+[04:35:51]   ✓ nothing is in the cart or the wishlist that the visitor did not put there (3721ms)
+[04:35:51]   → «popular» and «best selling» are not offered; an old address shows the newest
+[04:35:53]   ✓ «popular» and «best selling» are not offered; an old address shows the newest (1057ms)
+[04:35:53]   → every main category with goods is on the home page, a hidden one is not
+[04:35:53]   ✓ every main category with goods is on the home page, a hidden one is not (839ms)
+[04:35:54] SUITE goods-gone
+[04:35:54]   → the old address of a renamed product leads to the new one
+[04:35:54]   ✓ the old address of a renamed product leads to the new one (880ms)
+[04:35:54]   → goods outside the shop: not found, and gone from the wishlist only when wanted
+[04:35:56]   ✓ goods outside the shop: not found, and gone from the wishlist only when wanted (1509ms)
+[04:35:56] SUITE server-away
+[04:35:56]   → /: a message, then the goods after «try again»
+[04:35:57]   ✓ /: a message, then the goods after «try again» (898ms)
+[04:35:57]   → /shop: a message, then the goods after «try again»
+[04:35:58]   ✓ /shop: a message, then the goods after «try again» (811ms)
+[04:35:58]   → /category/rompers: a message, then the goods after «try again»
+[04:35:59]   ✓ /category/rompers: a message, then the goods after «try again» (802ms)
+[04:35:59]   → /search?q=%D8%B3%D8%B1%D9%87%D9%85%DB%8C: a message, then the goods after «try again»
+[04:35:59]   ✓ /search?q=%D8%B3%D8%B1%D9%87%D9%85%DB%8C: a message, then the goods after «try again» (774ms)
+[04:35:59]   → /categories: a message, then the goods after «try again»
+[04:36:00]   ✓ /categories: a message, then the goods after «try again» (670ms)
+[04:36:00]   → /product/mellow-bear-romper: a message, then the goods after «try again»
+[04:36:01]   ✓ /product/mellow-bear-romper: a message, then the goods after «try again» (720ms)
+[04:36:01]   → /wishlist: a message, then the goods after «try again»
+[04:36:01]   ✓ /wishlist: a message, then the goods after «try again» (704ms)
+[04:36:01]   → 200 that is no answer of the API is a failure too
+[04:36:02]   ✓ 200 that is no answer of the API is a failure too (633ms)
+[04:36:02]   → a server that asks for a moment gets it, once, and the visitor sees no failure
+[04:36:04]   ✓ a server that asks for a moment gets it, once, and the visitor sees no failure (2104ms)
+[04:36:04]   → a quick purchase that fails says so and adds nothing
+[04:36:05]   ✓ a quick purchase that fails says so and adds nothing (547ms)
+[04:36:05] SUITE misc
+[04:36:05]   → contact page: no form that sends nothing, and it says where to write
+[04:36:06]   ✓ contact page: no form that sends nothing, and it says where to write (796ms)
+[04:36:06]   → footer newsletter demo
+[04:36:06]   ✓ footer newsletter demo (97ms)
+[04:36:06]   → no-results search: chip retries search
+[04:36:06]   ✓ no-results search: chip retries search (572ms)
+[04:36:06]   → unknown route renders 404 inside store layout
+[04:36:07]   ✓ unknown route renders 404 inside store layout (159ms)
+
+================ E2E REPORT ================
+PASS  home › initial header badges (cart 3, wishlist 4) (881ms)
+PASS  home › a quick purchase never chooses the size: it leads to the product (930ms)
+PASS  home › curated tab switch changes products (168ms)
+PASS  home › category circle -> category page (482ms)
+PASS  home › header search -> results (244ms)
+PASS  home › no console errors (0ms)
+PASS  shop › grid starts with the approved first card (884ms)
+PASS  shop › sort cheapest is ascending (216ms)
+PASS  shop › category checkbox narrows results + badge bar (199ms)
+PASS  shop › clear filters then paginate to page 2 (275ms)
+PASS  shop › wishlist heart on card updates header (666ms)
+PASS  shop › no console errors (0ms)
+PASS  mobile-shop-drawer-and-menu › filter drawer opens and applies (1473ms)
+PASS  mobile-shop-drawer-and-menu › mobile menu: search + nav (314ms)
+PASS  mobile-shop-drawer-and-menu › mobile menu: closes on browser back (133ms)
+PASS  mobile-shop-drawer-and-menu › no console errors (0ms)
+PASS  product › select size + qty, add to cart (1095ms)
+PASS  product › gallery thumbnail switches main image (73ms)
+PASS  product › size guide modal opens and closes with Escape (372ms)
+PASS  product › without a size guide of its own a product offers none (1029ms)
+PASS  product › zoom modal (122ms)
+PASS  product › reviews tab (121ms)
+PASS  product › wishlist toggle (102ms)
+PASS  product › no console errors (0ms)
+PASS  wishlist › remove item and add another to cart (969ms)
+PASS  wishlist › discount filter pill (67ms)
+PASS  wishlist › no console errors (0ms)
+PASS  checkout › cart: 3 lines, remove one, quantity +1 (1110ms)
+PASS  checkout › promo: invalid code rejected, GHAN1403 accepted (125ms)
+PASS  checkout › shipping: validation then continue (580ms)
+PASS  checkout › payment: choose gateway, pay (demo) -> success (2961ms)
+PASS  checkout › new order reachable: invoice, orders list, details (1202ms)
+PASS  checkout › empty cart guards checkout (518ms)
+PASS  checkout › no console errors (0ms)
+PASS  account › orders filter pills (1086ms)
+PASS  account › addresses: add, set default, delete (1112ms)
+PASS  account › personal info edit + validation (624ms)
+PASS  account › logout modal -> login, account guarded (1053ms)
+PASS  account › login validation, OTP, back to requested page (2496ms)
+PASS  account › OTP typed the moment the page opens keeps every digit (883ms)
+PASS  account › OTP "edit number" returns to login with number kept (1004ms)
+PASS  account › no console errors (0ms)
+PASS  real-data › the shop shows what the server says: number, names, prices (1528ms)
+PASS  real-data › a page beyond the last one leads to the last one (658ms)
+PASS  real-data › «clear all» on a category page keeps the category (1315ms)
+PASS  real-data › a shop without goods says so on every page (2217ms)
+PASS  real-data › a sold-out pair cannot be chosen, in the other colour it can (769ms)
+PASS  real-data › the price follows the size, up to the cart (1286ms)
+PASS  real-data › no console errors (0ms)
+PASS  first-visit › nothing is in the cart or the wishlist that the visitor did not put there (3721ms)
+PASS  first-visit › «popular» and «best selling» are not offered; an old address shows the newest (1057ms)
+PASS  first-visit › every main category with goods is on the home page, a hidden one is not (839ms)
+PASS  first-visit › no console errors (0ms)
+PASS  goods-gone › the old address of a renamed product leads to the new one (880ms)
+PASS  goods-gone › goods outside the shop: not found, and gone from the wishlist only when wanted (1509ms)
+PASS  goods-gone › no console errors (0ms)
+PASS  server-away › /: a message, then the goods after «try again» (898ms)
+PASS  server-away › /shop: a message, then the goods after «try again» (811ms)
+PASS  server-away › /category/rompers: a message, then the goods after «try again» (802ms)
+PASS  server-away › /search?q=%D8%B3%D8%B1%D9%87%D9%85%DB%8C: a message, then the goods after «try again» (774ms)
+PASS  server-away › /categories: a message, then the goods after «try again» (670ms)
+PASS  server-away › /product/mellow-bear-romper: a message, then the goods after «try again» (720ms)
+PASS  server-away › /wishlist: a message, then the goods after «try again» (704ms)
+PASS  server-away › 200 that is no answer of the API is a failure too (633ms)
+PASS  server-away › a server that asks for a moment gets it, once, and the visitor sees no failure (2104ms)
+PASS  server-away › a quick purchase that fails says so and adds nothing (547ms)
+PASS  server-away › no console errors (0ms)
+PASS  misc › contact page: no form that sends nothing, and it says where to write (796ms)
+PASS  misc › footer newsletter demo (97ms)
+PASS  misc › no-results search: chip retries search (572ms)
+PASS  misc › unknown route renders 404 inside store layout (159ms)
+PASS  misc › no console errors (0ms)
+
+72 passed, 0 failed, 0 skipped — 53.9s
+[04:36:07] SUITE texts-desktop
+[04:36:07]   → home: announcement, opening, benefits, services, Instagram
+[04:36:08]   ✓ home: announcement, opening, benefits, services, Instagram (1089ms)
+[04:36:08]   → product and contact page
+[04:36:09]   ✓ product and contact page (1073ms)
+[04:36:09]   → nothing is wider than the screen
+[04:36:10]   ✓ nothing is wider than the screen (653ms)
+[04:36:10] SUITE texts-mobile
+[04:36:10]   → home: announcement, opening, benefits, services, Instagram
+[04:36:11]   ✓ home: announcement, opening, benefits, services, Instagram (830ms)
+[04:36:11]   → product and contact page
+[04:36:12]   ✓ product and contact page (961ms)
+[04:36:12]   → nothing is wider than the screen
+[04:36:13]   ✓ nothing is wider than the screen (518ms)
+
+================ E2E REPORT ================
+PASS  texts-desktop › home: announcement, opening, benefits, services, Instagram (1089ms)
+PASS  texts-desktop › product and contact page (1073ms)
+PASS  texts-desktop › nothing is wider than the screen (653ms)
+PASS  texts-desktop › no console errors (0ms)
+PASS  texts-mobile › home: announcement, opening, benefits, services, Instagram (830ms)
+PASS  texts-mobile › product and contact page (961ms)
+PASS  texts-mobile › nothing is wider than the screen (518ms)
+PASS  texts-mobile › no console errors (0ms)
+
+8 passed, 0 failed, 0 skipped — 5.7s
