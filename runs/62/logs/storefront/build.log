@@ -1,0 +1,96 @@
+
+> fesgholi-front@0.0.0 lint
+> oxlint
+
+Found 0 warnings and 0 errors.
+Finished in 294ms on 77 files with 116 rules using 2 threads.
+
+> fesgholi-front@0.0.0 prebuild
+> node scripts/gen-icons.mjs
+
+icons: 91 written
+
+> fesgholi-front@0.0.0 build
+> tsc -b && vite build
+
+[36mvite v8.4.6 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 88 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                1.34 kB │ gzip:   0.61 kB
+dist/assets/vazirmatn-latin-ext-400-normal-BdGhO0lm.woff2     10.24 kB
+dist/assets/vazirmatn-latin-ext-300-normal-C0szevm-.woff2     10.34 kB
+dist/assets/vazirmatn-latin-ext-500-normal-CgxvvVrG.woff2     10.38 kB
+dist/assets/vazirmatn-latin-ext-900-normal-DFoB6cWj.woff2     10.38 kB
+dist/assets/vazirmatn-latin-ext-600-normal-CyxCUfFz.woff2     10.42 kB
+dist/assets/vazirmatn-latin-ext-700-normal-BfoXmNMx.woff2     10.43 kB
+dist/assets/vazirmatn-latin-ext-800-normal-BzH3Tiwu.woff2     10.44 kB
+dist/assets/vazirmatn-latin-ext-900-normal-5ssG3_7O.woff      13.91 kB
+dist/assets/vazirmatn-latin-ext-400-normal-DPxMaNjI.woff      14.00 kB
+dist/assets/vazirmatn-latin-ext-700-normal-DMYLqBto.woff      14.04 kB
+dist/assets/vazirmatn-latin-ext-800-normal-HbVXW2Kv.woff      14.05 kB
+dist/assets/vazirmatn-latin-ext-500-normal-4XgegWYb.woff      14.06 kB
+dist/assets/vazirmatn-latin-ext-600-normal-Di8rk35l.woff      14.06 kB
+dist/assets/vazirmatn-latin-ext-300-normal-e-3YDG27.woff      14.14 kB
+dist/assets/vazirmatn-latin-400-normal-BT_DHTc7.woff2         16.06 kB
+dist/assets/vazirmatn-latin-900-normal-DUUbkNfs.woff2         16.15 kB
+dist/assets/vazirmatn-latin-300-normal-BoU4YpvD.woff2         16.28 kB
+dist/assets/vazirmatn-latin-600-normal-D-zF-Oec.woff2         16.32 kB
+dist/assets/vazirmatn-latin-500-normal-6zZzgpg4.woff2         16.35 kB
+dist/assets/vazirmatn-latin-800-normal-e0EQwLmk.woff2         16.36 kB
+dist/assets/vazirmatn-latin-700-normal-9BlbvDRV.woff2         16.42 kB
+dist/assets/vazirmatn-latin-900-normal-BGmAvq1S.woff          20.70 kB
+dist/assets/vazirmatn-latin-400-normal-GKyMcI03.woff          20.77 kB
+dist/assets/vazirmatn-latin-800-normal-fM8Xz9cI.woff          20.88 kB
+dist/assets/vazirmatn-latin-500-normal-Bg_BALlD.woff          20.90 kB
+dist/assets/vazirmatn-latin-600-normal-BxJiDPKT.woff          20.90 kB
+dist/assets/vazirmatn-latin-700-normal-DrB0PBU6.woff          20.93 kB
+dist/assets/vazirmatn-latin-300-normal-C6mM4Yld.woff          20.96 kB
+dist/assets/vazirmatn-arabic-400-normal-DMZFCm7K.woff2        21.08 kB
+dist/assets/vazirmatn-arabic-900-normal-BVDx3pOU.woff2        21.25 kB
+dist/assets/vazirmatn-arabic-300-normal-BYd1kBEw.woff2        21.70 kB
+dist/assets/vazirmatn-arabic-700-normal-Dge_DOjm.woff2        21.72 kB
+dist/assets/vazirmatn-arabic-500-normal-C_lbnnKa.woff2        21.79 kB
+dist/assets/vazirmatn-arabic-600-normal-CPKvAnd1.woff2        21.79 kB
+dist/assets/vazirmatn-arabic-800-normal-Bwnt96zj.woff2        21.81 kB
+dist/assets/vazirmatn-arabic-400-normal-C4W5XURk.woff         27.30 kB
+dist/assets/vazirmatn-arabic-900-normal-DxDkRnCr.woff         27.36 kB
+dist/assets/vazirmatn-arabic-600-normal-CWYTfCgi.woff         27.88 kB
+dist/assets/vazirmatn-arabic-700-normal-B5nPuCFv.woff         27.88 kB
+dist/assets/vazirmatn-arabic-300-normal-DLHw88_k.woff         27.92 kB
+dist/assets/vazirmatn-arabic-800-normal-BH12s3-y.woff         27.99 kB
+dist/assets/vazirmatn-arabic-500-normal-Dqq3-xo3.woff         28.01 kB
+dist/assets/NeshanLocationPicker-B2k4QVOw.css                 69.80 kB │ gzip:  10.10 kB
+dist/assets/index-B-SNWktz.css                               120.20 kB │ gzip:  19.04 kB
+dist/assets/orders-xc9j7w2R.js                                 1.09 kB │ gzip:   0.69 kB
+dist/assets/dates-H5pYRNFu.js                                  1.26 kB │ gzip:   0.71 kB
+dist/assets/CategoriesPage-D0vWwTNl.js                         4.20 kB │ gzip:   1.69 kB
+dist/assets/LoginPage-BCbBkpYR.js                              6.36 kB │ gzip:   2.43 kB
+dist/assets/ContactPage-D8Rp-DS5.js                            6.55 kB │ gzip:   1.95 kB
+dist/assets/OtpPage-CJaw7v2B.js                                7.07 kB │ gzip:   2.79 kB
+dist/assets/OrdersPage-_M_ST6kE.js                             8.22 kB │ gzip:   2.55 kB
+dist/assets/SearchPage-BEBn2MvM.js                             9.69 kB │ gzip:   3.13 kB
+dist/assets/PersonalInfoPage-BfK-vvCC.js                       9.97 kB │ gzip:   2.87 kB
+dist/assets/AccountOverviewPage-ClNbGJuQ.js                   12.48 kB │ gzip:   3.07 kB
+dist/assets/CartPage-rNJ7fduc.js                              13.86 kB │ gzip:   3.64 kB
+dist/assets/AboutPage-C4n4t09k.js                             14.94 kB │ gzip:   4.13 kB
+dist/assets/PaymentResultPage-DAw14SyT.js                     15.12 kB │ gzip:   3.69 kB
+dist/assets/WishlistPage-Djs9jRiD.js                          15.46 kB │ gzip:   5.01 kB
+dist/assets/InvoicePage-rWerV7RS.js                           16.21 kB │ gzip:   4.27 kB
+dist/assets/OrderDetailsPage-Cx1ijfdZ.js                      16.51 kB │ gzip:   3.95 kB
+dist/assets/PaymentPage-0bjwEC4n.js                           16.83 kB │ gzip:   4.20 kB
+dist/assets/AddressesPage-xIzZzQ-d.js                         21.60 kB │ gzip:   5.73 kB
+dist/assets/ProductPage-CMDwnwwP.js                           25.52 kB │ gzip:   6.57 kB
+dist/assets/ShippingPage-BsqlOl6q.js                          25.86 kB │ gzip:   6.54 kB
+dist/assets/ShopPage-Cs8FGUYx.js                              37.50 kB │ gzip:   7.93 kB
+dist/assets/index-DMHS45-0.js                                421.77 kB │ gzip: 127.15 kB
+dist/assets/NeshanLocationPicker-BF_st1st.js               1,267.71 kB │ gzip: 333.29 kB
+
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[32m✓ built in 1.81s[39m
+found 0 vulnerabilities

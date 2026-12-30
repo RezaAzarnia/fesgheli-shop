@@ -1,0 +1,9 @@
+https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/52706223022
+phase-3/package-11-simple-signin dd8a70f62090cc43169f91bfba4889f2b03750e8
+secrets: success
+static-analysis: success
+api: success
+storefront: success
+panel: success
+docker: success
+windows-scripts: success
