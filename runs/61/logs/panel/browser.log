@@ -1,0 +1,16 @@
+
+> fesgheli-admin@0.0.0 test:browser
+> node e2e/with-api.mjs
+
+PASS  the first owner opens the link and sets a password; no phone is asked for (2388 ms)
+PASS  a wrong password is refused in words (983 ms)
+PASS  the owner signs in with e-mail and password alone; the cookies are kept on http://localhost (990 ms)
+PASS  an empty shop has zeros, no invented figures (100 ms)
+PASS  a draft is made from a name and a category (1303 ms)
+PASS  publishing an incomplete product names what is missing (334 ms)
+PASS  pictures are sent, prepared and put in order (4539 ms)
+PASS  a size system, two colours and two sizes make four variants at one price (650 ms)
+PASS  one variant has its own price, barcode and weight (665 ms)
+PASS  the buying price is kept, and what was not touched stays (315 ms)
+PASS  the first stock is recorded for all variants at once (571 ms)
+PASS  a correction needs a reason and leaves a movement (707 ms)

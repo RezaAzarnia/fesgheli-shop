@@ -1,0 +1,33 @@
+
+> fesgholi-front@0.0.0 test:browser
+> node e2e/with-api.mjs
+
+starter data written
+35 products, 115 variants and 44 pictures written as drafts; 0 products were there before and stay as they are
+35 goods are published in the test database
+[07:49:46] SUITE smoke
+[07:49:46]   → homepage loads with header, hero and footer
+[07:49:47]   ✓ homepage loads with header, hero and footer (827ms)
+[07:49:47]   → client-side navigation via header nav
+[07:49:48]   ✓ client-side navigation via header nav (632ms)
+
+================ E2E REPORT ================
+PASS  smoke › homepage loads with header, hero and footer (827ms)
+PASS  smoke › client-side navigation via header nav (632ms)
+PASS  smoke › no console errors (0ms)
+
+3 passed, 0 failed, 0 skipped — 4.0s
+[07:49:49] SUITE desktop-1440
+[07:49:49]   → /
+[07:49:50]   ✓ / (871ms)
+[07:49:50]   → /shop
+[07:49:50]   ✓ /shop (706ms)
+[07:49:50]   → /categories
+[07:49:51]   ✓ /categories (519ms)
+[07:49:51]   → /shop?discount=1
+[07:49:51]   ✓ /shop?discount=1 (621ms)
+[07:49:51]   → /category/girls
+[07:49:52]   ✓ /category/girls (563ms)
+[07:49:52]   → /category/unknown-slug
+[07:49:53]   ✓ /category/unknown-slug (643ms)
+[07:49:53]   → /product/mellow-bear-romper

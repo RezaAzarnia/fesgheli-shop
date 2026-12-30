@@ -1,0 +1,9 @@
+https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/52706033087
+phase-3/package-11-simple-signin b5994131f5fe71ecbe84d65bd5bea65fc2607af3
+secrets: failure
+static-analysis: cancelled
+api: cancelled
+storefront: cancelled
+panel: cancelled
+docker: cancelled
+windows-scripts: success

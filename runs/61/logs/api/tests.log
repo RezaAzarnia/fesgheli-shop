@@ -1,0 +1,45 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/home/runner/work/fesgheli-shop/fesgheli-shop/apps/api[39m
+
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/shop.test.ts[2m > [22mfilters[2m > [22mA-09: colour, size, price and stock must be true for one and the same variant[33m 439[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/staff.test.ts[2m > [22msign-in with e-mail and password[2m > [22mgives a strict, short session at once, and the mark of a known browser[33m 2060[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/staff.test.ts[2m > [22msign-in with e-mail and password[2m > [22ma new sign-in in the same browser ends the session before it[33m 1538[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/media.test.ts[2m > [22man uploaded picture[2m > [22mis written anew in every size, without a trace of the camera or of hidden data[33m 3740[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/media.test.ts[2m > [22man uploaded picture[2m > [22ma small one is never enlarged; PNG and WebP work, whatever the browser calls them[33m 445[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mproduct[2m > [22mbegins as an empty draft and keeps everything that is entered[33m 674[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mproduct[2m > [22mrefuses what does not fit, with the field[33m 788[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/shop.test.ts[2m > [22mfilters[2m > [22magrees with a plain calculation, for 80 random goods and 60 random questions, in the list, the order, the pages and every count[33m 5164[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mproduct[2m > [22mof ten edits at once one is saved; a used address is refused[33m 535[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/shop.test.ts[2m > [22mfilters[2m > [22mrefuses what is not a filter, and too many of them[32m 165[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/shop.test.ts[2m > [22msearch[2m > [22mA-08: Arabic letters, digits, marks and half-spaces make no difference[32m 260[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mproduct[2m > [22mis archived and comes back as a draft; an archived one is not edited, and nobody can publish yet[33m 447[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/media.test.ts[2m > [22man uploaded picture[2m > [22mA-03: whatever is not a picture is refused with the reason, and nothing is stored[33m 2023[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/media.test.ts[2m > [22man uploaded picture[2m > [22mdamage that only decoding shows is reported at the picture[32m 174[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mproduct[2m > [22mthe list filters, sorts and counts[33m 851[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mvariants[2m > [22mtwo colours and three sizes make six, with SKUs; again makes none, also twenty times at once[33m 730[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/shop.test.ts[2m > [22msearch[2m > [22mfinds brand, category and its parent, colour, attribute, codes and other words; what is in the name comes first[33m 1930[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mvariants[2m > [22man automatic SKU gives way to one written by hand[33m 533[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/shop.test.ts[2m > [22msearch[2m > [22ma new link to a brand that is being renamed at this moment gets the new name[33m 679[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mvariants[2m > [22mthe same SKU or barcode is taken once, also at the same moment[33m 577[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mvariants[2m > [22ma barcode: Persian digits, wrong check digit, empty[32m 228[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/media.test.ts[2m > [22man uploaded picture[2m > [22mA-17: a worker that stops half-way starts again and leaves one set of files[33m 2575[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/staff.test.ts[2m > [22msign-in with e-mail and password[2m > [22ma right password clears the count; four mistakes a day later do not lock anybody[33m 5982[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/shop.test.ts[2m > [22msearch[2m > [22ma new link to a color that is being renamed at this moment gets the new name[33m 576[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mvariants[2m > [22msizes of another system are refused, also by the database; the system is fixed after the first size[33m 381[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mprices[2m > [22mmany at once, all or nothing, with history: who, why, how much[33m 307[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/shop.test.ts[2m > [22msearch[2m > [22ma new link to a attribute that is being renamed at this moment gets the new name[33m 558[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/media.test.ts[2m > [22man uploaded picture[2m > [22ma file has an address only under its exact name[33m 916[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mprices[2m > [22mrefuses impossible prices with their place in the list[32m 276[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/shop.test.ts[2m > [22msearch[2m > [22ma new link to a category that is being renamed at this moment gets the new name[33m 596[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/staff.test.ts[2m > [22msign-in with e-mail and password[2m > [22mnothing opens if the account is suspended while the password is being checked[33m 1452[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mprices[2m > [22mtwo people who change the same goods in opposite order never block each other[33m 585[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/shop.test.ts[2m > [22msearch[2m > [22ma new link to a parent that is being renamed at this moment gets the new name[33m 583[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/shop.test.ts[2m > [22msearch[2m > [22ma hidden category is not found by its name, nor is what lies below it; shown again it is[32m 239[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/media.test.ts[2m > [22mpublishing[2m > [22mA-10: names everything that is missing, then works; the first date stays[33m 1762[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mprices[2m > [22mwho may write goods but not prices cannot make variants; an unknown error writes nothing[33m 1334[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/staff.test.ts[2m > [22msign-in with e-mail and password[2m > [22mnothing opens if the account is given a new password while the password is being checked[33m 1597[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mbuying prices (A-12)[2m > [22mare seen and written only with the right: in no answer, history, audit entry, error or log[33m 651[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mbuying prices (A-12)[2m > [22munknown stays unknown: never zero[33m 334[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/media.test.ts[2m > [22mpublishing[2m > [22ma pending or failed picture, a switched-off variant and an unchecked size are not enough[33m 2037[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/products.test.ts[2m > [22mfound by the independent review[2m > [22mhidden entries are not given to anything new, and stay where they are[33m 1292[2mms[22m[39m
+ [32m✓[39m [30m[43m auth [49m[39m test/auth/staff.test.ts[2m > [22msign-in with e-mail and password[2m > [22mnothing opens if the account is given a second factor while the password is being checked[33m 2308[2mms[22m[39m
