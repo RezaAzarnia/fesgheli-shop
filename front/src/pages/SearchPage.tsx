@@ -7,7 +7,7 @@ const POPULAR = ['سرهمی پنبه‌ای', 'بادی آستین بلند', '
 
 const SHORTCUTS = [
   { to: '/category/newborn', title: 'لباس نوزادی', text: 'از بدو تولد تا ۱۲ ماه', img: '/assets/images/pages/search-cat-newborn.jpg', alt: 'سرهمی بافت کرم نوزادی' },
-  { to: '/category/girls', title: 'لباس دخترانه', text: 'پیراهن، سارافون و ست‌های نخی', img: '/assets/images/pages/search-cat-girls.jpg', alt: 'پیراهن موسلین تراکوتا با دکمه‌های چوبی' },
+  { to: '/category/girls', title: 'لباس دخترانه', text: 'پیراهن، سارافون و ست‌های نخی', img: '/assets/images/pages/search-cat-girls.jpg', alt: 'پیراهن گلدار دخترانه' },
   { to: '/category/bodysuits', title: 'بادی و سرهمی', text: 'بادی، رامپر و سرهمی', img: '/assets/images/pages/search-cat-bodysuits.jpg', alt: 'بادی کبریتی' },
 ]
 

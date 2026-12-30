@@ -501,10 +501,14 @@ const suites = [
         t.expect((await page.locator('main form, main input, main textarea').count()) === 0, 'there is a form')
         t.expect(!(await page.locator('main').innerText()).includes('پیام شما'), 'it promises to read messages')
       }],
-      ['footer newsletter demo', async (t, page) => {
-        await page.fill('footer input', 'a@b.c')
-        await page.locator('footer button:has-text("عضویت")').click()
-        await t.visible('text=عضویت ثبت شد')
+      ['footer: no newsletter that records nothing', async (t, page) => {
+        await t.visible('footer >> text=خدمات مشتریان')
+        t.expect((await page.locator('footer form, footer input').count()) === 0, 'there is a form')
+        t.expect(!(await page.locator('footer').innerText()).includes('خبرنامه'), 'the newsletter is still named')
+      }],
+      ['fixed pictures: every one of a category, a shortcut and the pages is there and loads', async (t, page) => {
+        const bad = await page.evaluate(async (names) => { const out = []; for (const n of names) { const i = new Image(); i.src = `/assets/images/${n}.jpg`; await i.decode().catch(() => {}); if (i.naturalWidth < 400) out.push(n) } return out }, ['rompers', 'girls', 'boys', 'hospital-set', 'bodysuits', 'knitwear', 'pants', 'accessories', 'dresses', 'blankets'].map((n) => `categories/${n}`).concat(['newborn', 'girls', 'bodysuits'].map((n) => `pages/search-cat-${n}`), [1, 2, 3, 4, 5].map((n) => `home/community-${n}`), ['home/banner-gift-sets', 'about/collection-display']))
+        t.expect(bad.length === 0, `not there: ${bad}`)
       }],
       ['no-results search: chip retries search', async (t, page) => {
         await t.goto('/search?q=zzzz')

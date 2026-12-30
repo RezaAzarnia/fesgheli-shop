@@ -1,11 +1,9 @@
-import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Icon } from '../common/Icon'
 import type { IconName } from '../common/iconPaths'
 import { POINT_COLUMNS, POINT_ICONS } from '../common/shopPoints'
 import { useShopTexts } from '../../hooks/useShopTexts'
 import { cx } from '../../lib/format'
-import { useToast } from '../../context/toast'
 
 // FAQ and policy pages have no approved UI source yet; they route to the
 // contact page (see docs/archive/routes-map.md).
@@ -26,19 +24,10 @@ const SOCIAL: { icon: IconName; label: string }[] = [
   { icon: 'call', label: 'تلفن' },
 ]
 
-/** Global storefront footer — reproduced from ui/index/code.html. */
+/** Global storefront footer — reproduced from ui/index/code.html. The newsletter of that design comes when it really exists (D-41). */
 export function Footer() {
-  const { showToast } = useToast()
   const texts = useShopTexts()
   const services = texts?.services ?? []
-  const [contact, setContact] = useState('')
-
-  const subscribe = (e: FormEvent) => {
-    e.preventDefault()
-    if (!contact.trim()) return
-    setContact('')
-    showToast('عضویت ثبت شد (نسخه نمایشی — پیامی ارسال نمی‌شود).')
-  }
 
   return (
     <footer className="w-full bg-surface-footer border-t border-border-warm">
@@ -57,7 +46,7 @@ export function Footer() {
           </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-12 gap-space-xl py-space-lg">
-          <div className="md:col-span-4 flex flex-col gap-space-sm">
+          <div className="md:col-span-6 flex flex-col gap-space-sm">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-full bg-accent-terracotta text-on-primary flex items-center justify-center">
                 <Icon name="child_care" className="text-[18px]" />
@@ -80,7 +69,7 @@ export function Footer() {
               ))}
             </div>
           </div>
-          <div className="md:col-span-2 flex flex-col gap-space-sm">
+          <div className="md:col-span-3 flex flex-col gap-space-sm">
             <h5 className="font-title-card text-title-card text-text-espresso font-bold">دسترسی سریع</h5>
             <ul className="flex flex-col gap-space-xs">
               {QUICK_LINKS.map((l) => (
@@ -99,26 +88,6 @@ export function Footer() {
                 </li>
               ))}
             </ul>
-          </div>
-          <div className="md:col-span-3 flex flex-col gap-space-sm">
-            <h5 className="font-title-card text-title-card text-text-espresso font-bold">خبرنامه فسقلی</h5>
-            <p className="font-body-sm text-body-sm text-text-roasted leading-relaxed">عضویت در خبرنامه به‌زودی فعال می‌شود.</p>
-            <form className="flex items-center gap-2 mt-2" onSubmit={subscribe}>
-              <input
-                type="text"
-                value={contact}
-                onChange={(e) => setContact(e.target.value)}
-                aria-label="شماره تماس یا ایمیل"
-                placeholder="شماره تماس یا ایمیل شما..."
-                className="bg-surface-container-low flex-1 min-w-0 px-space-md py-2 rounded-full border border-border-warm font-body-sm text-body-sm text-text-espresso placeholder-text-cocoa focus:outline-none focus:ring-1 focus:ring-accent-terracotta"
-              />
-              <button
-                type="submit"
-                className="px-space-md py-2 bg-accent-terracotta-deep text-on-primary rounded-full font-label-md text-label-md hover:bg-primary transition-colors flex items-center justify-center font-medium shadow-sm"
-              >
-                عضویت
-              </button>
-            </form>
           </div>
         </div>
         <div className="pt-space-md mt-space-lg border-t border-border-warm flex flex-col sm:flex-row items-center justify-between text-text-cocoa font-caption text-caption gap-space-sm">

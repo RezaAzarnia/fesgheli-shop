@@ -66,6 +66,6 @@ State persists in `localStorage` (`fesgholi:*` keys). Clear site data to reset t
 - Payment: no gateway; «پرداخت و ثبت نهایی سفارش» creates a local order and opens the
   success page. `/payment/failed` shows the failure design for the current cart.
 - Promo codes: `GHAN1403`, `NOOR1403` (50,000 Toman).
-- Newsletter only shows a confirmation. The contact page has no form until one is really connected; it shows the phone, email and Instagram recorded in the panel.
+- There is no newsletter until one really exists. The contact page has no form until one is really connected; it shows the phone, email and Instagram recorded in the panel.
 
 See `../docs/archive/` for the UI inventory, routes map, asset report and visual QA notes.

@@ -10,7 +10,7 @@ run(
           await t.goto('/')
           await t.visible('header >> text=فسقلی')
           await t.visible('h1:has-text("دنیای لطیف لباس‌های")')
-          await t.visible('footer >> text=خبرنامه فسقلی')
+          await t.visible('footer >> text=خدمات مشتریان')
         }],
         ['client-side navigation via header nav', async (t, page) => {
           await page.locator('header nav a:has-text("فروشگاه")').click()

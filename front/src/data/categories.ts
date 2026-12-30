@@ -10,8 +10,8 @@ const IMAGES: Record<string, string> = {
   knitwear: img('categories/knitwear.jpg'),
   pants: img('categories/pants.jpg'),
   accessories: img('categories/accessories.jpg'),
-  dresses: img('products/velvet-bow-party-dress.jpg'),
-  blankets: img('products/merino-milk-blanket.jpg'),
+  dresses: img('categories/dresses.jpg'),
+  blankets: img('categories/blankets.jpg'),
   newborn: img('products/wooden-button-waffle-romper.jpg'),
   sleepwear: img('products/beige-footed-sleepsuit.jpg'),
 }
