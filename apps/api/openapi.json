@@ -402,7 +402,51 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CustomerDto"
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "customer account"
+        ]
+      },
+      "put": {
+        "operationId": "MeController_put_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
                 }
               }
             }
@@ -4989,6 +5033,125 @@
           "shop"
         ]
       }
+    },
+    "/api/v1/cart": {
+      "get": {
+        "operationId": "CartController_show_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CartDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "cart"
+        ]
+      }
+    },
+    "/api/v1/cart/items/{variantId}": {
+      "put": {
+        "operationId": "CartController_put_v1",
+        "parameters": [
+          {
+            "name": "variantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QtyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CartDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "cart"
+        ]
+      },
+      "delete": {
+        "operationId": "CartController_remove_v1",
+        "parameters": [
+          {
+            "name": "variantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CartDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "cart"
+        ]
+      }
     }
   },
   "info": {
@@ -5650,6 +5813,52 @@
           "authenticated",
           "customer",
           "csrfToken"
+        ]
+      },
+      "MeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "example": "+989120000000"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "memberSince": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "phone",
+          "firstName",
+          "lastName",
+          "memberSince"
+        ]
+      },
+      "ProfileDto": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName"
         ]
       },
       "DeviceDto": {
@@ -9651,6 +9860,139 @@
         },
         "required": [
           "toPath"
+        ]
+      },
+      "CartLineDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "colorName": {
+            "type": "string"
+          },
+          "sizeLabel": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "FEWER",
+              "OUT",
+              "GONE"
+            ],
+            "description": "FEWER: there are fewer than wanted. OUT: sold out. GONE: no longer for sale. OUT and GONE do not count in the totals"
+          },
+          "most": {
+            "type": "number",
+            "description": "The largest quantity possible now, never more than 10"
+          },
+          "priceIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "compareAtIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials",
+            "nullable": true
+          },
+          "earlierPriceIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "The price when the customer last changed this line, if it is another one now",
+            "nullable": true
+          },
+          "picture": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PictureDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "variantId",
+          "slug",
+          "name",
+          "colorName",
+          "sizeLabel",
+          "qty",
+          "state",
+          "most",
+          "priceIrr",
+          "compareAtIrr",
+          "earlierPriceIrr",
+          "picture"
+        ]
+      },
+      "CartDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CartLineDto"
+            }
+          },
+          "count": {
+            "type": "number",
+            "description": "Pieces in all lines"
+          },
+          "grossIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Before the discounts of the goods"
+          },
+          "discountIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "totalIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "Every line can be ordered as it is"
+          }
+        },
+        "required": [
+          "lines",
+          "count",
+          "grossIrr",
+          "discountIrr",
+          "totalIrr",
+          "ready"
+        ]
+      },
+      "QtyDto": {
+        "type": "object",
+        "properties": {
+          "qty": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "The new quantity of the line, not a difference"
+          }
+        },
+        "required": [
+          "qty"
         ]
       }
     }

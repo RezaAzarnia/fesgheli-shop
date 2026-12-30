@@ -32,6 +32,8 @@ import { CollectionsService } from './products/collections.service.js'
 import { CollectionsController, ProductsController } from './products/products.controller.js'
 import { ProductsService } from './products/products.service.js'
 import { VariantsService } from './products/variants.service.js'
+import { CartController } from './orders/cart.controller.js'
+import { CartService } from './orders/cart.service.js'
 import { RateLimitGuard } from './rate-limit/rate-limit.guard.js'
 import { RateLimiter } from './rate-limit/rate-limiter.js'
 import { DashboardController, DashboardService } from './dashboard/dashboard.controller.js'
@@ -59,14 +61,14 @@ export class AppModule {
       module: AppModule,
       global: true,
       imports: [LoggerModule.forRoot(loggerOptions(env, options.logStream)), DiscoveryModule, ...(options.imports ?? [])],
-      controllers: [HealthController, ShopTextsController, SettingsController, DashboardController, MetaController, AuthController, MeController, StaffAuthController, StaffController, CatalogController, ProductsController, CollectionsController, MediaController, MediaFilesController, InventoryController, ExcelController, ShopController],
+      controllers: [HealthController, ShopTextsController, SettingsController, DashboardController, MetaController, AuthController, MeController, StaffAuthController, StaffController, CatalogController, ProductsController, CollectionsController, MediaController, MediaFilesController, InventoryController, ExcelController, ShopController, CartController],
       providers: [
         { provide: ENV, useValue: env },
         PrismaService, ShopDb, CatalogueSnapshot,
         RedisService,
         RateLimiter,
         JobQueue,
-        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules, BaseLists, CatalogService, ShopTexts, DashboardService, ProductsService, VariantsService, CollectionsService, MediaService, InventoryService, ExcelService, ShopService,
+        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules, BaseLists, CatalogService, ShopTexts, DashboardService, ProductsService, VariantsService, CollectionsService, MediaService, InventoryService, ExcelService, ShopService, CartService,
         { provide: MEDIA_STORAGE, useFactory: () => (env.MEDIA_ROOT ? new FolderStorage(env.MEDIA_ROOT) : null) },
         { provide: SMS_PROVIDER, useFactory: () => createSmsProvider(env) },
         { provide: APP_FILTER, useClass: ProblemFilter },

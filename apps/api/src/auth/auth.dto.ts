@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { IsOptional, IsString, Matches, MaxLength } from 'class-validator'
+import { IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator'
+import { Clean } from '../catalog/catalog.dto.js'
 
 class PhoneDto {
   @ApiProperty({ example: '09120000000', description: 'Iranian mobile in any usual form, Persian digits too' }) @IsString() @MaxLength(40) phone!: string
@@ -23,6 +24,11 @@ export class CustomerDto {
   @ApiProperty({ type: String, nullable: true }) firstName!: string | null
   @ApiProperty({ type: String, nullable: true }) lastName!: string | null
 }
+export class ProfileDto {
+  @ApiProperty() @Clean() @IsString() @Length(1, 60) firstName!: string
+  @ApiProperty() @Clean() @IsString() @Length(1, 60) lastName!: string
+}
+export class MeDto extends CustomerDto { @ApiProperty() memberSince!: Date }
 export class CustomerSessionDto {
   @ApiProperty() authenticated!: boolean
   @ApiProperty({ type: CustomerDto, nullable: true }) customer!: CustomerDto | null

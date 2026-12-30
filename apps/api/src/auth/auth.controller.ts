@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Req, Res } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Put, Req, Res } from '@nestjs/common'
 import { ApiAcceptedResponse, ApiCookieAuth, ApiDefaultResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import type { Response } from 'express'
 import { type AppRequest, type CustomerActor, CustomerOnly, Info, MaybeCustomer, Me, Public, type RequestInfo } from '../access/access.js'
@@ -7,7 +7,7 @@ import { ProblemDto } from '../common/problem.dto.js'
 import { AppError } from '../common/problem.js'
 import { ENV, type Env } from '../config/env.js'
 import { RateLimit } from '../rate-limit/rate-limit.guard.js'
-import { CustomerDto, CustomerSessionDto, DeviceDto, OtpRequestDto, OtpSentDto, OtpVerifyDto, toDevice } from './auth.dto.js'
+import { CustomerDto, CustomerSessionDto, DeviceDto, MeDto, OtpRequestDto, OtpSentDto, OtpVerifyDto, ProfileDto, toDevice } from './auth.dto.js'
 import { CustomerAuth } from './customer-auth.js'
 import { CustomerSessions } from './customer-sessions.js'
 import { OTP, OtpService } from './otp.service.js'
@@ -69,10 +69,14 @@ export class AuthController {
 @CustomerOnly()
 @Controller({ path: 'me', version: '1' })
 export class MeController {
-  constructor(private readonly sessions: CustomerSessions) {}
+  constructor(private readonly sessions: CustomerSessions, private readonly auth: CustomerAuth) {}
 
-  @Get() @ApiOkResponse({ type: CustomerDto })
-  get(@Me() me: CustomerActor): CustomerDto { return view(me) }
+  @Get() @ApiOkResponse({ type: MeDto })
+  get(@Me() me: CustomerActor): Promise<MeDto> { return this.auth.profile(me.id) }
+
+  /** The number is not changed here: it is how the customer signs in. */
+  @Put() @ApiOkResponse({ type: MeDto })
+  put(@Me() me: CustomerActor, @Body() b: ProfileDto): Promise<MeDto> { return this.auth.profile(me.id, b) }
 
   @Get('sessions') @ApiOkResponse({ type: DeviceDto, isArray: true })
   async devices(@Me() me: CustomerActor): Promise<DeviceDto[]> { return (await this.sessions.list(me.id)).map(toDevice(me.sessionId)) }

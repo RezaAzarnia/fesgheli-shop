@@ -34,6 +34,13 @@ export class CustomerAuth {
     return result
   }
 
+  /** Reads the profile, or writes the names first. Only ever the row of the one who asks. */
+  async profile(id: string, names?: { firstName: string; lastName: string }) {
+    const select = { id: true, phone: true, firstName: true, lastName: true, createdAt: true } as const, where = { id }
+    const { phone, createdAt, ...rest } = names ? await this.db.customer.update({ where, data: { firstName: names.firstName, lastName: names.lastName }, select }) : await this.db.customer.findUniqueOrThrow({ where, select })
+    return { ...rest, phone: phone!, memberSince: createdAt }
+  }
+
   async signOut(me: CustomerActor, info: RequestInfo) {
     await this.sessions.end(me.id, me.sessionId, info)
   }

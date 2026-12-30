@@ -20,8 +20,9 @@ function readCookie(req: Request, name: string): string | undefined {
  * "This browser has signed in to this account before." It opens nothing. It only gives the browser its own counters,
  * so that a stranger who uses up the limits of an account does not keep its owner out.
  */
-const EXTRA = { shop: '__Host-fkb', admin: '__Host-fka', setup: '__Host-fset' } as const
-export function setExtraCookie(res: Response, kind: keyof typeof EXTRA, value: string, days: number) { res.cookie(EXTRA[kind], value, { httpOnly: true, secure: true, sameSite: kind === 'shop' ? 'lax' : 'strict', path: '/', maxAge: days * 86_400_000 }) }
+const EXTRA = { shop: '__Host-fkb', admin: '__Host-fka', setup: '__Host-fset', cart: '__Host-fcart' } as const
+export function setExtraCookie(res: Response, kind: keyof typeof EXTRA, value: string, days: number) { res.cookie(EXTRA[kind], value, { httpOnly: true, secure: true, sameSite: kind === 'shop' || kind === 'cart' ? 'lax' : 'strict', path: '/', maxAge: days * 86_400_000 }) }
+export const clearExtraCookie = (res: Response, kind: keyof typeof EXTRA) => res.clearCookie(EXTRA[kind], { httpOnly: true, secure: true, sameSite: 'lax', path: '/' })
 export const readExtraCookie = (req: Request, kind: keyof typeof EXTRA) => readCookie(req, EXTRA[kind])
 export const KNOWN_DAYS = 180
 /** "Stamp" is something that changes when old marks must stop working, such as the time of the last password change. */
