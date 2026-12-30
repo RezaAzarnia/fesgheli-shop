@@ -111,7 +111,9 @@ async function main() {
       await btn('انتشار').click(); await toast('محصول منتشر شد'); await see((p, status) => { expect(status === 200, `not back: ${status}`) })
     }],
     ['the owner turns the second factor on by choice', async () => {
-      await page.goto(`${PANEL}/account`); await btn('روشن کردن').click(); const d = page.getByRole('dialog'); phone = new Phone(await d.locator('.secret0').textContent()); await page.screenshot({ path: path.join(__dirname, 'artifacts/second-factor.png') }); await d.locator('input').fill(await phone.code()); await btn('روشن شود', d).click()
+      await page.goto(`${PANEL}/account`); await btn('روشن کردن').click(); const d = page.getByRole('dialog'); phone = new Phone(await d.locator('.secret0').textContent()); await page.screenshot({ path: path.join(__dirname, 'artifacts/second-factor.png') }); await d.locator('input').fill(await phone.code())
+      // The server does it, but its answer is lost: the page must not go on saying "off".
+      const at = '**/api/v1/admin/auth/second-factor/enable'; await page.route(at, async (r) => { await r.fetch(); await r.abort() }); await btn('روشن شود', d).click(); await main.getByText('روشن', { exact: true }).waitFor(); await main.getByText('پاسخی از سرور نرسید').waitFor(); await d.waitFor({ state: 'detached' }); await page.unroute(at); if (!process.env.BROWSER) expected(/ERR_FAILED/); await btn('ساختن کدهای تازه').click()
       const q = page.getByRole('dialog', { name: 'کدهای بازیابی' }); await q.locator('.codes li').first().waitFor(); codes = await q.locator('.codes li').allTextContents(); expect(codes.length >= 8, `only ${codes.length} recovery codes`); await btn('نوشتم', q).click(); await main.getByText('روشن', { exact: true }).waitFor()
     }],
     ['a sensitive change asks for the code, is then done, and is seen in the shop', async () => {

@@ -155,18 +155,27 @@ export class StaffAuth implements OnModuleInit {
     }
     const passwordHash = await this.busy(() => hashPassword(next))
     await this.db.$transaction(async (tx) => {
-      const { count } = await tx.staffUser.updateMany({ where: { id: me.id, status: 'ACTIVE', passwordHash: before.passwordHash }, data: { passwordHash, passwordChangedAt: new Date(), version: { increment: 1 } } })
+      const s = await this.lockMe(tx, me)
+      if (s.mfaEnrolledAt && !me.mfaEnabled) throw new AppError(403, 'REAUTH_REQUIRED', 'Confirm that it is you') // turned on while the password was being checked
+      const { count } = await tx.staffUser.updateMany({ where: { id: me.id, passwordHash: before.passwordHash }, data: { passwordHash, passwordChangedAt: new Date(), version: { increment: 1 } } })
       if (!count) throw new AppError(409, 'VERSION_CONFLICT', 'The account has changed meanwhile')
       await this.sessions.endAll(tx, me.id, 'PASSWORD_CHANGED')
       await this.audit.staff(tx, me, info, { action: 'staff.password_change', entityType: 'staff', entityId: me.id })
     })
   }
 
+  /** For every change to one's own sign-in. The guard looked at the session before; it may have been ended since, for example by turning the second factor on. */
+  private async lockMe(tx: Prisma.TransactionClient, me: StaffActor): Promise<StaffUser> {
+    const s = await lockStaff(tx, me.id)
+    if (s?.status !== 'ACTIVE' || !(await tx.staffSession.count({ where: { id: me.sessionId, revokedAt: null } }))) throw new AppError(401, 'UNAUTHENTICATED', 'Sign in first')
+    return s
+  }
+
   async renewRecoveryCodes(me: StaffActor, info: RequestInfo): Promise<string[]> {
     const { codes, hashes } = this.factor.newRecoveryCodes(me.id)
     await this.db.$transaction(async (tx) => {
-      const { count } = await tx.staffUser.updateMany({ where: { id: me.id, mfaEnrolledAt: { not: null } }, data: { recoveryCodeHashes: hashes } })
-      if (!count) throw new AppError(409, 'INVALID_STATE', 'The second factor is off')
+      if (!(await this.lockMe(tx, me)).mfaEnrolledAt) throw new AppError(409, 'INVALID_STATE', 'The second factor is off')
+      await tx.staffUser.update({ where: { id: me.id }, data: { recoveryCodeHashes: hashes }, select: { id: true } })
       await this.audit.staff(tx, me, info, { action: 'staff.recovery_codes_renewed', entityType: 'staff', entityId: me.id })
     })
     return codes
@@ -175,8 +184,7 @@ export class StaffAuth implements OnModuleInit {
   /** A new secret for the authenticator app. It opens and closes nothing until its first code has come back. */
   async beginSecondFactor(me: StaffActor, info: RequestInfo) {
     return this.db.$transaction(async (tx) => {
-      const s = await lockStaff(tx, me.id)
-      if (s?.status !== 'ACTIVE' || s.mfaEnrolledAt) throw new AppError(409, 'INVALID_STATE', 'The second factor is already on')
+      if ((await this.lockMe(tx, me)).mfaEnrolledAt) throw new AppError(409, 'INVALID_STATE', 'The second factor is already on')
       const secret = this.factor.newSecret(me.id)
       await tx.staffUser.update({ where: { id: me.id }, data: { totpSecretEnc: secret, totpLastStep: 0, recoveryCodeHashes: [] }, select: { id: true } })
       await this.audit.staff(tx, me, info, { action: 'staff.mfa_begin', entityType: 'staff', entityId: me.id })
@@ -188,14 +196,15 @@ export class StaffAuth implements OnModuleInit {
   async enableSecondFactor(me: StaffActor, code: string, info: RequestInfo): Promise<string[]> {
     await this.limitCodes(me.id, 'confirm', info)
     const codes = await this.db.$transaction(async (tx) => {
-      const s = await lockStaff(tx, me.id)
-      if (s?.status !== 'ACTIVE' || s.mfaEnrolledAt || !s.totpSecretEnc) throw new AppError(409, 'INVALID_STATE', 'Start again')
+      const s = await this.lockMe(tx, me)
+      if (s.mfaEnrolledAt || !s.totpSecretEnc) throw new AppError(409, 'INVALID_STATE', 'Start again')
       const step = matchTotp(this.factor.secretOf(s), code, Date.now())
       if (step === null) { await this.audit.staff(tx, me, info, { action: 'staff.mfa_enable', entityType: 'staff', entityId: me.id, result: 'FAILED', reason: 'wrong code' }); return null }
       const made = this.factor.newRecoveryCodes(me.id)
       await tx.staffUser.update({ where: { id: me.id }, data: { mfaEnrolledAt: new Date(), totpLastStep: step, recoveryCodeHashes: made.hashes, version: { increment: 1 } }, select: { id: true } })
       const ended = await this.sessions.endOthers(tx, me.id, me.sessionId)
       await this.audit.staff(tx, me, info, { action: 'staff.mfa_enable', entityType: 'staff', entityId: me.id, after: { ended } })
+      await this.audit.security(tx, info, { kind: 'staff_mfa_enabled', severity: 'WARNING', subject: { type: 'staff', id: me.id } })
       return made.codes
     })
     if (!codes) throw wrongCode()
@@ -205,8 +214,8 @@ export class StaffAuth implements OnModuleInit {
   async disableSecondFactor(me: StaffActor, code: string, info: RequestInfo) {
     await this.limitCodes(me.id, 'confirm', info)
     const done = await this.db.$transaction(async (tx) => {
-      const s = await lockStaff(tx, me.id)
-      if (s?.status !== 'ACTIVE' || !s.mfaEnrolledAt) throw new AppError(409, 'INVALID_STATE', 'The second factor is off')
+      const s = await this.lockMe(tx, me)
+      if (!s.mfaEnrolledAt) throw new AppError(409, 'INVALID_STATE', 'The second factor is off')
       if (!(await this.factor.consume(tx, s, code))) { await this.audit.staff(tx, me, info, { action: 'staff.mfa_disable', entityType: 'staff', entityId: me.id, result: 'FAILED', reason: 'wrong code' }); return false }
       await tx.staffUser.update({ where: { id: me.id }, data: { mfaEnrolledAt: null, totpSecretEnc: null, totpLastStep: 0, recoveryCodeHashes: [], version: { increment: 1 } }, select: { id: true } })
       await this.audit.staff(tx, me, info, { action: 'staff.mfa_disable', entityType: 'staff', entityId: me.id })

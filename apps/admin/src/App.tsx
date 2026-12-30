@@ -26,7 +26,7 @@ function Confirm({ phone, done, renew }: { phone: boolean; done: (ok: boolean) =
     try { setCsrf((await api<{ csrfToken: string }>('/admin/auth/reauth', { method: 'POST', body: phone ? { code } : { password }, quiet: true })).csrfToken) } catch (e) {
       if (e instanceof ApiError && e.code === 'UNAUTHENTICATED') void events.signedOut()
       // The phone was connected or taken off in another window: ask the other question.
-      if (e instanceof ApiError && e.code === (phone ? 'PASSWORD_WRONG' : 'MFA_INVALID')) renew()
+      if (e instanceof ApiError && e.code === (phone ? 'PASSWORD_WRONG' : 'MFA_INVALID')) { renew(); return }
       throw e
     }
     done(true)

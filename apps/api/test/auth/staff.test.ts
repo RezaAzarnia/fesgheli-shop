@@ -56,10 +56,11 @@ describe('sign-in with e-mail and password', () => {
   })
   it('an account from the time of the obligatory phone signs in with its password', async () => {
     const p = await w.staff('support', { phone: true }), sql = readFileSync('prisma/migrations/20261230120000_optional_second_factor/migration.sql', 'utf8')
-    const update = /^UPDATE staff_users .*;$/m.exec(sql)![0].replace(';', ` AND id='${p.id}'`); await asMigrator((c) => c.query(update))
+    const update = /^UPDATE staff_users .*;$/m.exec(sql)![0].replace(';', ` AND id='${p.id}'`), old = await w.freshTotp(p.id); await asMigrator((c) => c.query(update))
     const c = w.admin(); expect((await c.post('/admin/auth/login', { email: p.email, password: PASSWORD })).body.csrfToken).toBeTruthy()
-    // The old secret is still there and worth nothing, neither as a proof nor for turning it on.
-    expect((await c.post('/admin/auth/reauth', { code: await w.freshTotp(p.id) })).body.code).toBe('PASSWORD_WRONG')
+    // The old secret is gone: worth nothing as a proof, for turning it on or for turning it off.
+    expect((await c.post('/admin/auth/reauth', { code: old })).body.code).toBe('PASSWORD_WRONG')
+    expect((await c.post('/admin/auth/second-factor/enable', { code: old })).body.code).toBe('INVALID_STATE')
     expect((await c.post('/admin/auth/second-factor/disable', { code: p.recovery[0] })).body.code).toBe('INVALID_STATE')
   })
   it('the proof before a sensitive action is the password; a wrong one does not end the session, and ten are the limit', async () => {
@@ -166,8 +167,20 @@ describe('second factor', () => {
     const on = await p.client.post('/admin/auth/second-factor/enable', { code: await w.totp(p.id) }); expect(on.body.recoveryCodes).toHaveLength(10)
     expect([(await p.client.get('/admin/me')).body.mfaEnabled, (await other.get('/admin/me')).status]).toEqual([true, 401])
     expect((await w.admin().post('/admin/auth/login', { email: p.email, password: PASSWORD })).body.csrfToken).toBeUndefined()
+    expect(await events(p.id)).toContainEqual({ kind: 'staff_mfa_enabled', severity: 'WARNING' })
     // The secret in use cannot be replaced from an open session.
     for (const path of ['', '/enable']) expect((await p.client.post(`/admin/auth/second-factor${path}`, path ? { code: '123456' } : {})).body.code).toBe('INVALID_STATE')
+  })
+  it.each([['recovery-codes', {}], ['password', { currentPassword: PASSWORD, newPassword: 'copper-meadow-whistle-81' }], ['second-factor', {}], ['second-factor/enable', { code: '123456' }]])('a session that ends while its request waits changes nothing: %s', async (path, body) => {
+    const p = await w.staff('support'), late = w.admin(); await w.login(p, late); const was = await w.db.staffUser.findUniqueOrThrow({ where: { id: p.id } })
+    await asMigrator(async (q) => { // the owner of the account turns the phone on in the other browser, in the same moment
+      await q.query('BEGIN'); await q.query(`UPDATE staff_users SET totp_secret_enc='x', mfa_enrolled_at=now() WHERE id=$1`, [p.id])
+      await q.query(`UPDATE staff_sessions SET revoked_at=now(), revoked_reason='LOGOUT_ALL' WHERE staff_id=$1 AND id=(SELECT id FROM staff_sessions WHERE staff_id=$1 ORDER BY created_at DESC LIMIT 1)`, [p.id])
+      const going = late.post(`/admin/auth/${path}`, body)
+      for (let i = 0; !(await q.query('SELECT 1 FROM pg_locks WHERE NOT granted AND transactionid = pg_current_xact_id()::xid')).rowCount; i++) { if (i > 200) throw new Error('the request never waited'); await new Promise((d) => setTimeout(d, 20)) }
+      await q.query('COMMIT'); expect((await going).status).toBe(401)
+    })
+    expect(await w.db.staffUser.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ passwordHash: was.passwordHash, recoveryCodeHashes: [], totpSecretEnc: new Uint8Array(Buffer.from('x')) })
   })
   it('where it is on, the password is no proof', async () => {
     const p = await w.staff('support', { phone: true })
