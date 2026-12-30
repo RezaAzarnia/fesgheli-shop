@@ -1,80 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { useAccount } from '../context/account'
-import { useShop, type CheckoutInfo } from '../context/shop'
-import { isCheckoutComplete } from '../lib/checkout'
-import { buildOrder, deliveryLabel, fullAddress, NEW_ORDER_SHIPPING_METHOD } from '../lib/orders'
-import { cx, formatPhoneSpaced, formatPrice, toEn, toFa } from '../lib/format'
-
-type Method = CheckoutInfo['paymentMethod']
-
-const BANKS: { id: Method; title: string; subtitle: string; text: string; recommended?: boolean; logo: ReactNode }[] = [
-  {
-    id: 'pasargad',
-    title: 'درگاه بانک پاسارگاد',
-    subtitle: 'پرداخت امن پاسارگاد (پپکو)',
-    text: 'پرداخت آنلاین با کارت‌های شتاب',
-    recommended: true,
-    logo: (
-      <div className="w-10 h-10 rounded-xl bg-white/95 border border-border-warm/70 p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
-        <img
-          src="/assets/images/payment/pasargad.webp"
-          alt="بانک پاسارگاد"
-          className="w-full h-full object-contain"
-          loading="lazy"
-        />
-      </div>
-    ),
-  },
-  {
-    id: 'melli',
-    title: 'درگاه پرداخت سداد (بانک ملی)',
-    subtitle: 'پرداخت الکترونیک سداد ملی',
-    text: 'پرداخت آنلاین با کارت‌های شتاب',
-    logo: (
-      <div className="w-10 h-10 rounded-xl bg-white/95 border border-border-warm/70 p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
-        <img
-          src="/assets/images/payment/sadad.svg"
-          alt="پرداخت الکترونیک سداد (بانک ملی)"
-          className="w-full h-full object-contain"
-          loading="lazy"
-        />
-      </div>
-    ),
-  },
-  {
-    id: 'mellat',
-    title: 'درگاه به‌پرداخت ملت',
-    subtitle: 'پرداخت الکترونیک به‌پرداخت ملت',
-    text: 'پرداخت آنلاین با کارت‌های شتاب',
-    logo: (
-      <div className="w-10 h-10 rounded-xl bg-white/95 border border-border-warm/70 p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
-        <img
-          src="/assets/images/payment/mellat.svg"
-          alt="به‌پرداخت ملت"
-          className="w-full h-full object-contain"
-          loading="lazy"
-        />
-      </div>
-    ),
-  },
-  {
-    id: 'shetab',
-    title: 'درگاه جامع شاپرک / شتاب',
-    subtitle: 'کلیه کارت‌های عضو شتاب کشور',
-    text: 'پرداخت امن مستقیم با تمام کارت‌های بانکی عضو شتاب',
-    logo: (
-      <div className="w-10 h-10 rounded-xl bg-white/95 border border-border-warm/70 p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
-        <img
-          src="/assets/images/payment/shetab.png"
-          alt="شبکه پرداخت شتاب"
-          className="w-full h-full object-contain"
-          loading="lazy"
-        />
-      </div>
-    ),
-  },
-]
+import { QuietPage } from '../components/account/SignedIn'
+import { ServerAwayPage } from '../components/common/ServerAway'
+import { useMine } from '../context/account'
+import { useShop } from '../context/shop'
+import { ApiError } from '../lib/api'
+import { toman } from '../lib/catalog'
+import { dropOrderKey, goToPay, keepChoice, orderKey, readChoice } from '../lib/checkout'
+import { formatPhoneSpaced, formatPrice, toEn, toFa } from '../lib/format'
+import { fullAddress, gatewayName, localPhone } from '../lib/orders'
+import { call, explain, type CheckoutDto, type PlacedDto } from '../lib/server'
 
 const CHECK = (
   <svg className="w-4 h-4 text-[#4F7359]" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.2" viewBox="0 0 24 24">
@@ -87,31 +22,59 @@ function formatPostal(code: string) {
   return toFa(c.length === 10 ? `${c.slice(0, 5)}-${c.slice(5)}` : c)
 }
 
-/** «/checkout/payment» — ui/svg (step 3). Demo only: no payment gateway is contacted. */
+/** «/checkout/payment» — ui/svg (step 3). Everything on it, and above all the amount, is what the server says now. */
 export function PaymentPage() {
-  const { cart, totals, checkout, updateCheckout, clearCart } = useShop()
-  const { addOrder } = useAccount()
+  const { showCart, reloadCart } = useShop()
+  const { mine, mineFailed, loadMine } = useMine()
   const navigate = useNavigate()
-  const [stage, setStage] = useState<'idle' | 'processing'>('idle')
+  const [choice, setChoice] = useState(readChoice)
+  const [quote, setQuote] = useState<CheckoutDto | null>(null)
+  const [failed, setFailed] = useState<'away' | 'choice' | null>(null)
+  const [paying, setPaying] = useState(false)
   const [termsError, setTermsError] = useState(false)
-  const timer = useRef<number | undefined>(undefined)
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const [problem, setProblem] = useState('')
+  const addressId = choice?.addressId, methodId = choice?.methodId
 
-  if (cart.length === 0 && stage === 'idle') return <Navigate to="/cart" replace />
-  if (!isCheckoutComplete(checkout)) return <Navigate to="/checkout/shipping" replace />
+  const load = useCallback(async () => {
+    if (!addressId || !methodId) return
+    setFailed(null)
+    try {
+      const q = await call<CheckoutDto>('GET', `/checkout?${new URLSearchParams({ addressId, methodId })}`)
+      setQuote(q)
+      showCart(q.cart)
+    } catch (e) { setFailed(e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429 ? 'choice' : 'away') }
+  }, [addressId, methodId, showCart])
+  useEffect(() => { void load() }, [load])
 
-  const onPay = () => {
-    if (!checkout.agreed) {
-      setTermsError(true)
-      return
+  if (!choice || failed === 'choice') return <Navigate to="/checkout/shipping" replace />
+  if (failed === 'away' || (mineFailed && !mine)) return <ServerAwayPage retry={() => { void load(); void loadMine() }} />
+  if (!quote || !mine) return <QuietPage />
+  const address = mine.addresses.find((a) => a.id === addressId), method = quote.methods.find((m) => m.id === methodId)
+  if (!paying && (quote.cart.count === 0 || !quote.cart.ready)) return <Navigate to="/cart" replace />
+  if (!address || !method || quote.shippingIrr === null || quote.totalIrr === null) return <Navigate to="/checkout/shipping" replace />
+  const { totalIrr, provider } = quote
+  const count = quote.cart.count, discount = toman(quote.cart.discountIrr), shipping = toman(quote.shippingIrr)
+  const closed = !quote.open || provider === null
+
+  const onPay = async () => {
+    if (paying) return
+    if (!choice.terms) return setTermsError(true)
+    setPaying(true)
+    setProblem('')
+    const order = { addressId: choice.addressId, methodId: choice.methodId, expectedTotalIrr: totalIrr, termsAccepted: true }
+    try {
+      const placed = await call<PlacedDto>('POST', '/checkout/orders', order, { 'Idempotency-Key': orderKey(JSON.stringify(order)) })
+      dropOrderKey()
+      keepChoice(null)
+      goToPay(placed, navigate)
+      void reloadCart()
+    } catch (e) {
+      // A clear «no» made no order. Without an answer there may be one: the same key finds it the next time.
+      if (e instanceof ApiError && [400, 404, 409, 422].includes(e.status)) dropOrderKey()
+      setProblem(explain(e))
+      setPaying(false)
+      if (e instanceof ApiError && e.status === 409) void load()
     }
-    setStage('processing')
-    timer.current = window.setTimeout(() => {
-      const order = buildOrder(cart, totals, checkout)
-      addOrder(order)
-      clearCart()
-      navigate(`/payment/success?order=${order.id}`, { replace: true })
-    }, 1200)
   }
 
   return (
@@ -180,22 +143,22 @@ export function PaymentPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[13px] text-text-muted">
                 <div className="bg-surface-secondary rounded-xl p-3 border border-border-warm/60">
                   <span className="block text-[11px] text-text-muted/80 mb-0.5">تحویل‌گیرنده:</span>
-                  <strong className="text-text-espresso font-semibold text-[14px]">{checkout.recipient}</strong>
-                  <span className="block text-[12px] mt-0.5 font-medium text-right" dir="ltr">{formatPhoneSpaced(toEn(checkout.phone))}</span>
+                  <strong className="text-text-espresso font-semibold text-[14px]">{address.recipient}</strong>
+                  <span className="block text-[12px] mt-0.5 font-medium text-right" dir="ltr">{formatPhoneSpaced(localPhone(address.phone))}</span>
                 </div>
                 <div className="bg-surface-secondary rounded-xl p-3 border border-border-warm/60">
                   <span className="block text-[11px] text-text-muted/80 mb-0.5">روش ارسال:</span>
-                  <strong className="text-text-espresso font-semibold text-[14px]">{NEW_ORDER_SHIPPING_METHOD}</strong>
+                  <strong className="text-text-espresso font-semibold text-[14px]">{method.name}</strong>
                   <span className="block text-[12px] text-stock-in font-medium mt-0.5">
-                    {totals.freeShipping ? 'رایگان' : `${formatPrice(totals.shipping)} تومان`} • {deliveryLabel(checkout)}
+                    {shipping === 0 ? 'رایگان' : `${formatPrice(shipping)} تومان`}
                   </span>
                 </div>
                 <div className="bg-surface-secondary rounded-xl p-3 border border-border-warm/60 min-w-0">
                   <span className="block text-[11px] text-text-muted/80 mb-0.5">آدرس تحویل:</span>
-                  <p className="text-text-espresso font-medium leading-relaxed truncate" title={fullAddress(checkout)}>
-                    {fullAddress(checkout)}
+                  <p className="text-text-espresso font-medium leading-relaxed truncate" title={fullAddress(address)}>
+                    {fullAddress(address)}
                   </p>
-                  <span className="block text-[11px] text-text-muted mt-0.5">کد پستی: {formatPostal(checkout.postalCode)}</span>
+                  <span className="block text-[11px] text-text-muted mt-0.5">کد پستی: {formatPostal(address.postalCode)}</span>
                 </div>
               </div>
             </div>
@@ -208,56 +171,30 @@ export function PaymentPage() {
                       <rect height="14" rx="2" width="20" x="2" y="5"></rect>
                       <line x1="2" x2="22" y1="10" y2="10"></line>
                     </svg>
-                    <h2 className="text-[18px] font-bold text-text-espresso">انتخاب روش پرداخت</h2>
+                    <h2 className="text-[18px] font-bold text-text-espresso">روش پرداخت</h2>
                   </div>
-                  <p className="text-[13px] text-text-muted mt-1">کلیه کارت‌های بانکی عضو شبکه شتاب پشتیبانی می‌شوند</p>
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                {BANKS.map((b) => {
-                  const on = checkout.paymentMethod === b.id
-                  return (
-                    <label
-                      key={b.id}
-                      className={cx(
-                        'group relative flex items-center justify-between p-4 rounded-xl cursor-pointer transition-all duration-200',
-                        on ? 'border-2 border-primary bg-brand-terracotta-light' : 'border border-border-warm bg-surface-card hover:bg-surface-secondary',
-                      )}
-                    >
-                      <div className="flex items-center gap-3">
-                        <input
-                          checked={on}
-                          onChange={() => updateCheckout({ paymentMethod: b.id })}
-                          className="w-4 h-4 text-primary accent-primary cursor-pointer"
-                          name="bank_gateway"
-                          type="radio"
-                          value={b.id}
-                        />
-                        <div className="flex flex-col">
-                          {b.recommended ? (
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-bold text-[14px] text-text-espresso">{b.title}</span>
-                              <span className="text-[10px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded-full">پیشنهادی</span>
-                            </div>
-                          ) : (
-                            <span className="font-semibold text-[14px] text-text-espresso">{b.title}</span>
-                          )}
-                          <span className="text-[12px] text-text-muted mt-0.5">{b.text}</span>
-                        </div>
+                {provider && (
+                  <div className="relative flex items-center p-4 rounded-xl border-2 border-primary bg-brand-terracotta-light">
+                    <div className="flex items-center gap-3">
+                      <input checked readOnly className="w-4 h-4 text-primary accent-primary" name="bank_gateway" type="radio" value={provider} aria-label={gatewayName(provider)} />
+                      <div className="flex flex-col">
+                        <span className="font-bold text-[14px] text-text-espresso">{gatewayName(provider)}</span>
+                        <span className="text-[12px] text-text-muted mt-0.5">{provider === 'sandbox' ? 'فقط برای آزمایش؛ هیچ پولی جابه‌جا نمی‌شود' : 'پرداخت آنلاین با کارت‌های عضو شتاب'}</span>
                       </div>
-                      <div className="flex items-center justify-center shrink-0">
-                        {b.logo}
-                      </div>
-                    </label>
-                  )
-                })}
+                    </div>
+                  </div>
+                )}
+                {closed && <p className="text-[13px] text-primary font-medium" role="alert">ثبت سفارش هنوز باز نشده است.</p>}
               </div>
               <div className="mt-5 pt-3.5 border-t border-border-warm/70 flex items-center gap-2 text-[12px] text-text-muted">
                 <svg className="w-4 h-4 text-stock-in shrink-0" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                   <path d="m9 12 2 2 4-4"></path>
                 </svg>
-                <span>تمامی تراکنش‌ها در بستر رمزنگاری شاپرک انجام شده و اطلاعات کارت شما ذخیره نمی‌گردد.</span>
+                <span>پرداخت در صفحه‌ی درگاه انجام می‌شود و فروشگاه اطلاعات کارت شما را نمی‌بیند.</span>
               </div>
             </section>
           </div>
@@ -275,12 +212,12 @@ export function PaymentPage() {
                   </svg>
                   <h2 className="text-[17px] font-bold text-text-espresso">خلاصه فاکتور سفارش</h2>
                 </div>
-                <span className="text-[12px] bg-surface-container text-text-muted px-2.5 py-0.5 rounded-full font-semibold border border-border-warm/80">{toFa(totals.count)} کالا</span>
+                <span className="text-[12px] bg-surface-container text-text-muted px-2.5 py-0.5 rounded-full font-semibold border border-border-warm/80">{toFa(count)} کالا</span>
               </div>
               <div className="flex flex-col gap-2.5 text-[14px] py-1 border-b border-border-warm">
                 <div className="flex items-center justify-between text-text-muted">
-                  <span>قیمت کالاها ({toFa(totals.count)} قلم)</span>
-                  <span className="font-medium text-text-espresso">{formatPrice(totals.subtotal)} تومان</span>
+                  <span>قیمت کالاها ({toFa(count)} قلم)</span>
+                  <span className="font-medium text-text-espresso">{formatPrice(toman(quote.cart.grossIrr))} تومان</span>
                 </div>
                 <div className="flex items-center justify-between text-primary">
                   <span className="flex items-center gap-1.5">
@@ -292,30 +229,32 @@ export function PaymentPage() {
                     </svg>
                     <span>سود شما از خرید</span>
                   </span>
-                  <span className="font-bold">{formatPrice(totals.discount + totals.promo)}- تومان</span>
+                  <span className="font-bold">{formatPrice(discount)}- تومان</span>
                 </div>
                 <div className="flex items-center justify-between text-text-muted">
                   <span>هزینه ارسال</span>
-                  {totals.freeShipping ? (
-                    <span className="font-semibold text-stock-in bg-stock-in/10 px-2 py-0.5 rounded text-[12px]">رایگان (سفارش بالای ۸۰۰ ت)</span>
+                  {shipping === 0 ? (
+                    <span className="font-semibold text-stock-in bg-stock-in/10 px-2 py-0.5 rounded text-[12px]">رایگان</span>
                   ) : (
-                    <span className="font-medium text-text-espresso">{formatPrice(totals.shipping)} تومان</span>
+                    <span className="font-medium text-text-espresso">{formatPrice(shipping)} تومان</span>
                   )}
                 </div>
               </div>
               <div className="flex items-baseline justify-between pt-1">
                 <span className="text-[14px] font-medium text-text-muted">مبلغ نهایی قابل پرداخت:</span>
                 <div className="flex items-baseline gap-1">
-                  <span className="text-[24px] font-bold text-primary tracking-tight">{formatPrice(totals.total)}</span>
+                  <span className="text-[24px] font-bold text-primary tracking-tight">{formatPrice(toman(totalIrr))}</span>
                   <span className="text-[13px] text-text-espresso font-medium">تومان</span>
                 </div>
               </div>
               <div className="pt-1">
                 <label className="flex items-start gap-2 cursor-pointer text-[12px] text-text-muted leading-relaxed">
                   <input
-                    checked={checkout.agreed}
+                    checked={choice.terms}
                     onChange={(e) => {
-                      updateCheckout({ agreed: e.target.checked })
+                      const next = { ...choice, terms: e.target.checked }
+                      setChoice(next)
+                      keepChoice(next)
                       setTermsError(false)
                     }}
                     className="w-4 h-4 mt-0.5 rounded text-primary accent-primary cursor-pointer"
@@ -329,19 +268,20 @@ export function PaymentPage() {
                   </p>
                 )}
               </div>
+              {problem && <p className="text-[12px] text-primary font-medium" role="alert">{problem}</p>}
               <div className="flex flex-col gap-2 pt-1">
                 <button
                   className="w-full h-12 bg-primary hover:bg-accent-terracotta-deep text-on-primary rounded-full text-[15px] font-semibold flex items-center justify-center gap-2 shadow-md shadow-primary/20 transition-all duration-200 active:scale-[0.99] disabled:opacity-90"
                   type="button"
-                  disabled={stage === 'processing'}
-                  onClick={onPay}
+                  disabled={paying || closed}
+                  onClick={() => void onPay()}
                 >
-                  {stage === 'processing' ? (
+                  {paying ? (
                     <>
                       <svg className="w-4 h-4 animate-spin text-current" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24">
                         <path d="M21 12a9 9 0 1 1-6.219-8.56"></path>
                       </svg>
-                      <span>در حال ثبت سفارش (پرداخت نمایشی)...</span>
+                      <span>در حال ثبت سفارش...</span>
                     </>
                   ) : (
                     <>

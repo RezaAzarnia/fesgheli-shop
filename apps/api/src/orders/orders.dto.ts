@@ -4,6 +4,7 @@ import { Equals, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, M
 import { Clean, CleanOrNull, Small } from '../catalog/catalog.dto.js'
 import { PictureDto } from '../shop/shop.dto.js'
 import { CartDto } from './cart.dto.js'
+import { PROVINCES } from './delivery.dto.js'
 import { OUTCOMES, type Outcome } from './gateway.js'
 
 export const ORDER_STATES = ['PENDING_PAYMENT', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'EXPIRED', 'PAYMENT_REVIEW'] as const
@@ -18,6 +19,8 @@ class PageQueryDto {
 export class CheckoutQueryDto {
   @ApiProperty({ required: false, format: 'uuid' }) @IsOptional() @Small() @IsUUID() addressId?: string
   @ApiProperty({ required: false, format: 'uuid' }) @IsOptional() @Small() @IsUUID() methodId?: string
+  @ApiProperty({ required: false, enum: PROVINCES, description: 'Of an address that is not saved yet' }) @IsOptional() @Clean() @IsIn(PROVINCES) province?: string
+  @ApiProperty({ required: false, description: 'Belongs to province' }) @IsOptional() @Clean() @IsString() @MaxLength(60) city?: string
 }
 export class CheckoutMethodDto {
   @ApiProperty() id!: string
@@ -28,8 +31,9 @@ export class CheckoutMethodDto {
 }
 export class CheckoutDto {
   @ApiProperty({ description: 'false: nothing can be ordered yet, because there is no way to pay or to send' }) open!: boolean
+  @ApiProperty({ type: String, nullable: true, example: 'sandbox', description: 'The payment gateway. sandbox: a test, no money moves' }) provider!: string | null
   @ApiProperty({ type: CartDto }) cart!: CartDto
-  @ApiProperty({ type: [CheckoutMethodDto], description: 'Those that reach the address; without an address none' }) methods!: CheckoutMethodDto[]
+  @ApiProperty({ type: [CheckoutMethodDto], description: 'Those that reach the address or the place; without either none' }) methods!: CheckoutMethodDto[]
   @ApiProperty({ type: String, nullable: true, description: 'Rials. Of the chosen way' }) shippingIrr!: string | null
   @ApiProperty({ type: String, nullable: true, description: 'Rials. What is to be paid; send it back with the order' }) totalIrr!: string | null
 }
@@ -95,6 +99,7 @@ export class OrderDto extends OrderCardDto {
   @ApiProperty({ ...RIALS, description: 'Received and not kept: to be given back' }) refundDueIrr!: string
   @ApiProperty({ description: 'Until then it can be paid' }) payUntil!: Date
   @ApiProperty() canPay!: boolean
+  @ApiProperty({ description: 'The customer was sent to the gateway and it has not said yet how that ended' }) awaiting!: boolean
   @ApiProperty() canCancel!: boolean
   @ApiProperty({ type: OrderPaymentDto, nullable: true, description: 'Only a confirmed one' }) payment!: OrderPaymentDto | null
   @ApiProperty({ type: [StepDto] }) steps!: StepDto[]

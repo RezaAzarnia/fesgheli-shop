@@ -1,24 +1,28 @@
-import { createContext, useContext } from 'react'
-import type { Address, Order, Profile } from '../types'
+import { createContext, useContext, useEffect } from 'react'
+import { useLocation, useOutletContext } from 'react-router'
+import type { AddressDto, AddressInput } from '../lib/server'
+import type { Order, Profile } from '../types'
+
+/** Only what the server gave. It is asked for by the pages that show it. */
+export type Mine = { memberSince: string; addresses: AddressDto[]; orders: Order[]; orderCount: number }
 
 export type AccountState = {
-  /** Demo session flag. There is no backend: logging in only flips this locally. */
+  /** away: the server gave no answer, so nobody knows. */
+  status: 'asking' | 'guest' | 'in' | 'away'
   loggedIn: boolean
-  /** Number awaiting OTP verification (set on /auth/login, read on /auth/otp). */
-  pendingPhone: string
-  startLogin: (phone: string) => void
-  completeLogin: () => void
-  logout: () => void
+  /** The number a code was sent to, and until when no new one can be asked for. */
+  pending: { phone: string; challenge: string; again: number } | null
+  sendCode: (phone: string) => Promise<void>
+  confirmCode: (code: string) => Promise<void>
+  logout: () => Promise<void>
   profile: Profile
-  updateProfile: (patch: Partial<Profile>) => void
-  addresses: Address[]
-  defaultAddressId: string
-  saveAddress: (address: Address, makeDefault?: boolean) => void
-  deleteAddress: (id: string) => void
-  setDefaultAddress: (id: string) => void
-  orders: Order[]
-  getOrder: (id: string | undefined) => Order | undefined
-  addOrder: (order: Order) => void
+  updateProfile: (names: { firstName: string; lastName: string }) => Promise<void>
+  mine: Mine | null
+  mineFailed: boolean
+  loadMine: () => Promise<void>
+  saveAddress: (id: string | null, address: AddressInput) => Promise<AddressDto>
+  deleteAddress: (id: string) => Promise<void>
+  retry: () => void
 }
 
 export const AccountContext = createContext<AccountState | null>(null)
@@ -28,3 +32,14 @@ export function useAccount(): AccountState {
   if (!ctx) throw new Error('useAccount must be used inside <AccountProvider>')
   return ctx
 }
+
+/** For the pages of the account: afresh for each visit of a page, while the last answer stays on the screen. */
+export function useMine(): AccountState {
+  const account = useAccount(), { loggedIn, loadMine } = account
+  const { pathname } = useLocation()
+  useEffect(() => { if (loggedIn) void loadMine() }, [loggedIn, loadMine, pathname])
+  return account
+}
+
+/** Inside the account pages it is always there: AccountLayout waits for it. */
+export const useMineHere = () => useOutletContext<Mine>()

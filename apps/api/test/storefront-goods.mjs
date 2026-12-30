@@ -35,6 +35,7 @@ try {
   await db.query(`INSERT INTO url_redirects (from_path, to_path) VALUES ('/product/old-mellow-romper', '/product/mellow-bear-romper')`)
   const guide = (await db.query(`INSERT INTO size_guides (name, columns, rows, note) VALUES ('راهنمای سایز آزمایشی', $1, $2, 'فقط برای آزمون') RETURNING id`, [JSON.stringify(['سایز', 'قد']), JSON.stringify([['۰ تا ۳ ماه', '۵۶ آزمایشی'], ['۳ تا ۶ ماه', '۶۱ آزمایشی']])])).rows[0].id
   await db.query(`UPDATE products SET size_guide_id = $1 WHERE slug = 'mellow-bear-romper'`, [guide])
+  await db.query(`INSERT INTO shipping_methods (name, note, price_irr, free_over_irr, sort_order) VALUES ('پست آزمایشی', 'فقط برای آزمون', 450000, NULL, 1), ('ارسال رایگان آزمایشی', NULL, 900000, 10, 2)`)
   await db.query('COMMIT')
   process.stdout.write(`${(await db.query(`SELECT count(*)::int AS n FROM products WHERE status = 'PUBLISHED'`)).rows[0].n} goods are published in the test database\n`)
 } finally { await db.end() }

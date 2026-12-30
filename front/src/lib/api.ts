@@ -50,10 +50,16 @@ export class ApiError extends Error {
   readonly status: number
   /** Retry-After of a 429, or 0. */
   readonly waitSeconds: number
-  constructor(status: number, waitSeconds = 0) {
+  /** The answer of the API itself: its code, and what belongs to it. */
+  readonly body: Record<string, unknown>
+  constructor(status: number, waitSeconds = 0, body: Record<string, unknown> = {}) {
     super(`the server answered ${status}`)
     this.status = status
     this.waitSeconds = waitSeconds
+    this.body = body
+  }
+  get code(): string {
+    return String(this.body.code ?? '')
   }
 }
 

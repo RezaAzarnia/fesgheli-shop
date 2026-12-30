@@ -1,32 +1,25 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Icon } from '../components/common/Icon'
-import { FREE_SHIPPING_THRESHOLD, useShop } from '../context/shop'
+import { ServerAwayPage } from '../components/common/ServerAway'
+import { useShop } from '../context/shop'
 import { cx, formatPrice, toFa } from '../lib/format'
 
 /** «/cart» — ui/v2. */
 export function CartPage() {
-  const { cart, totals, setQty, removeLine, promoCode, applyPromo } = useShop()
+  const { cart, totals, cartReady, cartStatus, reloadCart, changeQty, removeLine } = useShop()
   const navigate = useNavigate()
-  const [code, setCode] = useState(promoCode ?? '')
-  const [codeError, setCodeError] = useState(false)
   const [removing, setRemoving] = useState<string | null>(null)
 
   const remove = (id: string) => {
     setRemoving(id)
     window.setTimeout(() => {
-      removeLine(id)
-      setRemoving(null)
+      void removeLine(id).then(() => setRemoving(null))
     }, 250)
   }
 
-  const onApply = () => {
-    if (code.trim().length < 2) return
-    setCodeError(!applyPromo(code))
-  }
-
-  const paid = totals.subtotal - totals.discount
-  const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - paid)
+  if (cartStatus === 'away') return <ServerAwayPage retry={() => void reloadCart()} />
+  if (cartStatus === 'asking') return <main className="theme-cart main-trim w-full min-h-[calc(100vh-280px)]" aria-busy="true" />
 
   return (
     <main className="theme-cart main-trim w-full pt-8 lg:pt-4 pb-20 min-h-[calc(100vh-280px)]">
@@ -80,19 +73,12 @@ export function CartPage() {
                 </Link>
               </div>
 
-              <div className="bg-surface-secondary/70 border border-border-warm/80 rounded-xl p-3.5 flex items-center justify-between gap-2 text-xs text-text-espresso">
-                <div className="flex items-center gap-2">
-                  <Icon name="verified" className="text-accent-terracotta text-[18px]" />
-                  <span>
-                    {totals.freeShipping
-                      ? 'ارسال این سفارش رایگان است (خرید بالای ۸۰۰ هزار تومان).'
-                      : `با ${formatPrice(remaining)} تومان خرید بیشتر، ارسال این سفارش رایگان می‌شود.`}
-                  </span>
+              {!cartReady && (
+                <div className="bg-surface-secondary/70 border border-border-warm/80 rounded-xl p-3.5 flex items-center gap-2 text-xs text-text-espresso" role="status">
+                  <Icon name="error_outline" className="text-badge-discount text-[18px]" />
+                  <span>موجودی بعضی از کالاها تغییر کرده است. برای ادامه، تعداد را کم کنید یا کالا را حذف کنید.</span>
                 </div>
-                {totals.freeShipping && (
-                  <span className="text-[11px] font-bold text-stock-in bg-stock-in-bg px-2.5 py-0.5 rounded-full border border-stock-in/20 shrink-0">ارسال رایگان</span>
-                )}
-              </div>
+              )}
 
               <div className="flex flex-col gap-3.5">
                 {cart.map((row) => {
@@ -117,10 +103,11 @@ export function CartPage() {
                               <span className="text-border-warm">•</span>
                               <span>سایز: {row.size}</span>
                             </div>
-                            <span className={cx('text-[12px] font-medium flex items-center gap-1 mt-0.5', row.product.inStock ? 'text-stock-in' : 'text-badge-discount')}>
-                              <span className={cx('w-1.5 h-1.5 rounded-full', row.product.inStock ? 'bg-stock-in' : 'bg-badge-discount')}></span>
-                              {row.product.inStock ? 'موجود' : 'ناموجود'}
+                            <span className={cx('text-[12px] font-medium flex items-center gap-1 mt-0.5', row.state === 'OK' ? 'text-stock-in' : 'text-badge-discount')}>
+                              <span className={cx('w-1.5 h-1.5 rounded-full', row.state === 'OK' ? 'bg-stock-in' : 'bg-badge-discount')}></span>
+                              {{ OK: 'موجود', FEWER: `فقط ${toFa(row.most)} عدد موجود است`, OUT: 'ناموجود', GONE: 'دیگر برای فروش نیست' }[row.state]}
                             </span>
+                            {row.earlier !== undefined && <span className="text-[11px] text-text-muted">قیمت از {formatPrice(row.earlier)} به {formatPrice(row.product.price)} تومان تغییر کرده است.</span>}
                           </div>
                         </div>
                         <div className="flex items-center justify-between sm:justify-end gap-4 w-full sm:w-auto pt-3 sm:pt-0 border-t sm:border-t-0 border-border-warm/50">
@@ -136,7 +123,7 @@ export function CartPage() {
                               aria-label="افزایش"
                               className="w-6 h-6 rounded-full bg-surface-card hover:bg-surface-page text-text-espresso flex items-center justify-center transition-all active:scale-95"
                               type="button"
-                              onClick={() => setQty(row.id, row.qty + 1)}
+                              onClick={() => changeQty(row.id, 1)}
                             >
                               <Icon name="add" className="text-[14px]" />
                             </button>
@@ -145,7 +132,7 @@ export function CartPage() {
                               aria-label="کاهش"
                               className="w-6 h-6 rounded-full bg-surface-card hover:bg-surface-page text-text-espresso flex items-center justify-center transition-all active:scale-95"
                               type="button"
-                              onClick={() => (row.qty <= 1 ? remove(row.id) : setQty(row.id, row.qty - 1))}
+                              onClick={() => (row.qty <= 1 ? remove(row.id) : changeQty(row.id, -1))}
                             >
                               <Icon name="remove" className="text-[14px]" />
                             </button>
@@ -179,29 +166,7 @@ export function CartPage() {
                   <h2 className="font-vazir-section-title text-[#38251E]">خلاصه فاکتور سفارش</h2>
                   <span className="bg-[#F7EDE2] text-[#38251E] font-medium text-[12px] px-2.5 py-0.5 rounded-full border border-[#E9D9CA]">{toFa(totals.count)} کالا</span>
                 </div>
-                <div className="mt-4 mb-5">
-                  <label className="block font-vazir-summary-label text-[#7A695C] mb-2" htmlFor="couponCodeInput">کد تخفیف دارید؟</label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      className="flex-1 min-w-0 bg-[#FAF2E9] border border-[#E9D9CA] rounded-xl px-3 py-2 text-[14px] text-[#38251E] placeholder-[#7A695C]/60 outline-none focus:border-[#AE6047]"
-                      id="couponCodeInput"
-                      placeholder="کد تخفیف خود را وارد کنید..."
-                      type="text"
-                      value={code}
-                      onChange={(e) => {
-                        setCode(e.target.value)
-                        setCodeError(false)
-                      }}
-                      onKeyDown={(e) => e.key === 'Enter' && onApply()}
-                    />
-                    <button className="bg-[#AE6047] text-white px-4 py-2 rounded-xl text-[14px] font-semibold hover:bg-[#8F3E29] transition-colors shrink-0" type="button" onClick={onApply}>
-                      اعمال
-                    </button>
-                  </div>
-                  {promoCode && !codeError && <div className="text-[12px] text-stock-in mt-2 font-medium">کد تخفیف ۵۰,۰۰۰ تومانی با موفقیت اعمال شد.</div>}
-                  {codeError && <div className="text-[12px] text-badge-discount mt-2 font-medium">این کد تخفیف معتبر نیست.</div>}
-                </div>
-                <div className="space-y-3 py-4 border-t border-[#E9D9CA]">
+                <div className="space-y-3 py-4">
                   <div className="flex items-center justify-between">
                     <span className="font-vazir-summary-label text-[#7A695C]">قیمت کالاها</span>
                     <span className="font-semibold text-[15px] text-[#38251E] whitespace-nowrap">
@@ -214,24 +179,14 @@ export function CartPage() {
                       <span className="price-num">{formatPrice(totals.discount)}-</span> تومان
                     </span>
                   </div>
-                  {totals.promo > 0 && (
-                    <div className="flex items-center justify-between">
-                      <span className="font-vazir-summary-label text-[#7A695C]">تخفیف کد تخفیف</span>
-                      <span className="font-semibold text-[15px] text-[#AE6047] whitespace-nowrap">{formatPrice(totals.promo)}- تومان</span>
-                    </div>
-                  )}
                   <div className="flex items-center justify-between">
                     <span className="font-vazir-summary-label text-[#7A695C]">هزینه ارسال</span>
-                    {totals.freeShipping ? (
-                      <span className="font-bold text-[#4F7359] bg-[#EFF5F1] px-2.5 py-0.5 rounded text-[13px]">رایگان (سفارش بالای ۸۰۰ ت)</span>
-                    ) : (
-                      <span className="font-semibold text-[15px] text-[#38251E] whitespace-nowrap">{formatPrice(totals.shipping)} تومان</span>
-                    )}
+                    <span className="font-semibold text-[13px] text-[#7A695C]">با انتخاب نشانی مشخص می‌شود</span>
                   </div>
                 </div>
                 <div className="pt-4 border-t border-[#E9D9CA] mb-5">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-bold text-[16px] text-[#38251E]">مبلغ نهایی قابل پرداخت:</span>
+                    <span className="font-bold text-[16px] text-[#38251E]">جمع کالاها:</span>
                     <div className="flex items-baseline gap-1.5 whitespace-nowrap">
                       <span className="font-vazir-final-amount text-[#AE6047] price-num">{formatPrice(totals.total)}</span>
                       <span className="text-[14px] font-medium text-[#38251E]">تومان</span>
@@ -240,8 +195,9 @@ export function CartPage() {
                 </div>
                 <div className="flex flex-col gap-2.5">
                   <button
-                    className="w-full bg-[#AE6047] hover:bg-[#8F3E29] text-white font-vazir-primary-btn py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-sm transition-colors"
+                    className="w-full bg-[#AE6047] hover:bg-[#8F3E29] text-white font-vazir-primary-btn py-3 px-4 rounded-xl flex items-center justify-center gap-2 shadow-sm transition-colors disabled:opacity-60"
                     type="button"
+                    disabled={!cartReady}
                     onClick={() => navigate('/checkout/shipping')}
                   >
                     <span>ادامه جهت تسویه‌حساب</span>

@@ -1,154 +1,100 @@
-import { useCallback, useMemo, useRef, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
-import { shownOf } from '../data/products'
-import { initialAddresses } from '../data/account'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { usePersistentState } from '../hooks/usePersistentState'
 import { useToast } from './toast'
-import { api, type ProductDto } from '../lib/api'
-import { firstToBuy, variantCard } from '../lib/catalog'
-import type { CartLine } from '../types'
-import {
-  FREE_SHIPPING_THRESHOLD,
-  PROMO_CODES,
-  STANDARD_SHIPPING_COST,
-  ShopContext,
-  type CartRow,
-  type CheckoutInfo,
-  type ShopState,
-} from './shop'
-
-
-const home = initialAddresses[0]
-const INITIAL_CHECKOUT: CheckoutInfo = {
-  addressId: home.id,
-  recipient: home.recipient,
-  phone: home.phone,
-  province: home.province,
-  city: home.city,
-  street: home.street,
-  postalCode: home.postalCode,
-  neighborhood: '',
-  dayIndex: 0,
-  slotIndex: 0,
-  courierNote: '',
-  paymentMethod: 'pasargad',
-  agreed: true,
-}
+import { api, ApiError, type ProductDto } from '../lib/api'
+import { firstToBuy, pictureUrl, prices, toman } from '../lib/catalog'
+import { call, explain, type CartDto, type CartLineDto } from '../lib/server'
+import { useAccount } from './account'
+import { ShopContext, type CartRow, type ShopState } from './shop'
 
 const MAX_QTY = 10
+const EMPTY: CartDto = { lines: [], count: 0, grossIrr: '0', discountIrr: '0', totalIrr: '0', ready: false }
+
+const rowOf = (l: CartLineDto): CartRow => ({
+  id: l.variantId, slug: l.slug, size: l.sizeLabel, color: l.colorName, qty: l.qty, state: l.state, most: l.most, earlier: l.earlierPriceIrr === null ? undefined : toman(l.earlierPriceIrr),
+  product: { slug: l.slug, name: l.name, caption: '', image: pictureUrl(l.picture ?? undefined, 320), ...prices(l), inStock: l.state === 'OK' || l.state === 'FEWER' },
+})
 
 export function ShopProvider({ children }: { children: ReactNode }) {
   const { showToast } = useToast()
+  const { status } = useAccount()
+  const { pathname } = useLocation()
   const navigate = useNavigate()
-  const [lines, setLines] = usePersistentState<CartLine[]>('cart', [])
+  const [said, setSaid] = useState<CartDto>(EMPTY)
+  const [cartStatus, setCartStatus] = useState<ShopState['cartStatus']>('asking')
   const [wishlist, setWishlist] = usePersistentState<string[]>('wishlist', [])
-  const [promoCode, setPromoCode] = usePersistentState<string | null>('promo', null)
-  const [checkout, setCheckout] = usePersistentState<CheckoutInfo>('checkout', INITIAL_CHECKOUT)
 
-  const cart = useMemo<CartRow[]>(
-    () =>
-      lines.flatMap((l) => {
-        const product = shownOf(l)
-        return product ? [{ ...l, product }] : []
-      }),
-    [lines],
-  )
+  // Answers can overtake each other; only that of the newest question is shown.
+  const turn = useRef(0)
+  /** What was asked for and is not answered yet: a second tap counts from there. */
+  const wanted = useRef(new Map<string, number>())
+  const showCart = useCallback((c: CartDto) => { turn.current++; setSaid(c); setCartStatus('known') }, [])
+  const reloadCart = useCallback(async () => {
+    const mine = ++turn.current
+    try { const c = await call<CartDto>('GET', '/cart'); if (mine === turn.current) { setSaid(c); setCartStatus('known') } } catch { if (mine === turn.current) setCartStatus((s) => (s === 'known' ? s : 'away')) }
+  }, [])
+  // At the start, and again after signing in (the guest's cart comes along) and out.
+  const known = status === 'in' || status === 'guest'
+  useEffect(() => { if (known) void reloadCart(); else if (status === 'away') setCartStatus((s) => (s === 'known' ? s : 'away')) }, [status, known, reloadCart])
+  const last = useRef(cartStatus)
+  useEffect(() => { last.current = cartStatus }, [cartStatus])
+  useEffect(() => { if (last.current === 'away') void reloadCart() }, [pathname, reloadCart])
 
-  const totals = useMemo(() => {
-    const count = cart.reduce((n, r) => n + r.qty, 0)
-    const subtotal = cart.reduce((s, r) => s + (r.product.compareAt ?? r.product.price) * r.qty, 0)
-    const paid = cart.reduce((s, r) => s + r.product.price * r.qty, 0)
-    const promo = promoCode && count > 0 ? Math.min(PROMO_CODES[promoCode] ?? 0, paid) : 0
-    const freeShipping = paid >= FREE_SHIPPING_THRESHOLD
-    const shipping = count === 0 || freeShipping ? 0 : STANDARD_SHIPPING_COST
-    return { count, subtotal, discount: subtotal - paid, promo, shipping, freeShipping, total: paid - promo + shipping }
-  }, [cart, promoCode])
+  const cart = useMemo(() => said.lines.map(rowOf), [said])
+  const totals = useMemo(() => ({ count: said.count, subtotal: toman(said.grossIrr), discount: toman(said.discountIrr), total: toman(said.totalIrr) }), [said])
+  const now = useRef(cart)
+  useEffect(() => { now.current = cart }, [cart])
 
-  const addToCart = useCallback<ShopState['addToCart']>(
-    ({ variantId, color, size, shown }, qty) =>
-      setLines((prev) => {
-        // The sample lines know no variant, but they are the same goods.
-        const same = (l: CartLine) => l.variantId === variantId || (!l.variantId && l.slug === shown.slug && l.size === size && l.color === color)
-        if (prev.some(same)) return prev.map((l) => (same(l) ? { ...l, variantId, shown, qty: Math.min(MAX_QTY, l.qty + qty) } : l))
-        return [...prev, { id: `l${Date.now().toString(36)}`, slug: shown.slug, size, color, qty, variantId, shown }]
-      }),
-    [setLines],
-  )
+  const put = useCallback(async (id: string, qty: number) => {
+    const mine = ++turn.current
+    wanted.current.set(id, qty)
+    try {
+      const c = await call<CartDto>('PUT', `/cart/items/${id}`, { qty })
+      if (mine === turn.current) { setSaid(c); setCartStatus('known') }
+    } finally {
+      if (wanted.current.get(id) === qty) wanted.current.delete(id)
+      // The server may have handled two taps in the other order; when both are answered, its cart is read once more.
+      if (mine !== turn.current && wanted.current.size === 0) void reloadCart()
+    }
+  }, [reloadCart])
+  const qtyOf = (id: string) => wanted.current.get(id) ?? now.current.find((r) => r.id === id)?.qty ?? 0
+
+  const addToCart = useCallback<ShopState['addToCart']>((id, qty) => put(id, Math.min(MAX_QTY, qtyOf(id) + qty)), [put])
+  const removeLine = useCallback(async (id: string) => {
+    const mine = ++turn.current
+    try { const c = await call<CartDto>('DELETE', `/cart/items/${id}`); if (mine === turn.current) setSaid(c) } catch (e) { showToast(explain(e)) }
+  }, [showToast])
+  const changeQty = useCallback((id: string, by: number) => {
+    const line = now.current.find((r) => r.id === id), from = qtyOf(id)
+    // Fewer than wanted are left: the first tap on «less» goes to what there is.
+    const next = by < 0 && line && line.most > 0 && from > line.most ? line.most : from + by
+    if (next > MAX_QTY) return showToast('از هر کالا حداکثر ۱۰ عدد در یک سفارش ثبت می‌شود.')
+    if (next < 1) return void removeLine(id)
+    put(id, next).catch((e: unknown) => { showToast(explain(e)); void reloadCart() })
+  }, [put, removeLine, reloadCart, showToast])
 
   const asking = useRef(new Set<string>())
-  const quickAdd = useCallback(
-    async (slug: string) => {
-      if (asking.current.has(slug)) return // a second tap while the first one waits
-      asking.current.add(slug)
-      try {
-        const p = await api<ProductDto>(`/products/${slug}`)
-        const v = firstToBuy(p)
-        if (!v) return showToast('این محصول فعلاً ناموجود است.')
-        // The customer chooses colour and size, never the shop.
-        if (p.variants.length > 1) {
-          showToast('رنگ و سایز را انتخاب کنید.')
-          return void navigate(`/product/${p.slug}`)
-        }
-        addToCart({ variantId: v.id, color: p.colors.find((c) => c.code === v.color)?.name ?? '', size: v.size, shown: variantCard(p, v) }, 1)
-        showToast('محصول به سبد خرید افزوده شد.')
-      } catch {
-        showToast('افزودن به سبد انجام نشد. لطفاً دوباره تلاش کنید.')
-      } finally {
-        asking.current.delete(slug)
-      }
-    },
-    [addToCart, showToast, navigate],
-  )
-
-  const setQty = useCallback(
-    (lineId: string, qty: number) => setLines((prev) => prev.map((l) => (l.id === lineId ? { ...l, qty: Math.max(1, Math.min(MAX_QTY, qty)) } : l))),
-    [setLines],
-  )
-  const removeLine = useCallback((lineId: string) => setLines((prev) => prev.filter((l) => l.id !== lineId)), [setLines])
-  const clearCart = useCallback(() => {
-    setLines([])
-    setPromoCode(null)
-  }, [setLines, setPromoCode])
-
-  const applyPromo = useCallback(
-    (code: string) => {
-      const normalized = code.trim().toUpperCase()
-      if (!(normalized in PROMO_CODES)) return false
-      setPromoCode(normalized)
-      return true
-    },
-    [setPromoCode],
-  )
+  const quickAdd = useCallback(async (slug: string) => {
+    if (asking.current.has(slug)) return // a second tap while the first one waits
+    asking.current.add(slug)
+    try {
+      const p = await api<ProductDto>(`/products/${slug}`), v = firstToBuy(p)
+      if (!v) return showToast('این محصول فعلاً ناموجود است.')
+      // The customer chooses colour and size, never the shop.
+      if (p.variants.length > 1) { showToast('رنگ و سایز را انتخاب کنید.'); return void navigate(`/product/${p.slug}`) }
+      await addToCart(v.id, 1)
+      showToast('محصول به سبد خرید افزوده شد.')
+    } catch (e) { showToast(e instanceof ApiError && e.status === 409 ? explain(e) : 'افزودن به سبد انجام نشد. لطفاً دوباره تلاش کنید.') } finally { asking.current.delete(slug) }
+  }, [addToCart, showToast, navigate])
 
   const isWished = useCallback((slug: string) => wishlist.includes(slug), [wishlist])
-  const toggleWish = useCallback(
-    (slug: string) => setWishlist((prev) => (prev.includes(slug) ? prev.filter((s) => s !== slug) : [slug, ...prev])),
-    [setWishlist],
-  )
+  const toggleWish = useCallback((slug: string) => setWishlist((prev) => (prev.includes(slug) ? prev.filter((s) => s !== slug) : [slug, ...prev])), [setWishlist])
   const removeWish = useCallback((slug: string) => setWishlist((prev) => prev.filter((s) => s !== slug)), [setWishlist])
 
-  const updateCheckout = useCallback((patch: Partial<CheckoutInfo>) => setCheckout((prev) => ({ ...prev, ...patch })), [setCheckout])
-
   const value = useMemo<ShopState>(
-    () => ({
-      cart,
-      totals,
-      addToCart,
-      quickAdd,
-      setQty,
-      removeLine,
-      clearCart,
-      promoCode,
-      applyPromo,
-      wishlist,
-      isWished,
-      toggleWish,
-      removeWish,
-      checkout,
-      updateCheckout,
-    }),
-    [cart, totals, addToCart, quickAdd, setQty, removeLine, clearCart, promoCode, applyPromo, wishlist, isWished, toggleWish, removeWish, checkout, updateCheckout],
+    () => ({ cart, totals, cartReady: said.ready, cartStatus, reloadCart, showCart, addToCart, quickAdd, changeQty, removeLine, wishlist, isWished, toggleWish, removeWish }),
+    [cart, totals, said.ready, cartStatus, reloadCart, showCart, addToCart, quickAdd, changeQty, removeLine, wishlist, isWished, toggleWish, removeWish],
   )
-
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>
 }

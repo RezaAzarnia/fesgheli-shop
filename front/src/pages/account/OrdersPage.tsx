@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { useAccount } from '../../context/account'
-import { orderStatusLabel, orderTotals } from '../../data/account'
-import { shownOf } from '../../data/products'
+import { useMineHere } from '../../context/account'
 import { itemVariant, orderDestination } from '../../lib/account'
 import { cx, formatPrice, toFa } from '../../lib/format'
+import { hasInvoice, orderStatusLabel } from '../../lib/orders'
 import type { Order, OrderStatus } from '../../types'
 
-type Filter = 'all' | OrderStatus
+type Filter = 'all' | 'ended' | OrderStatus
+const fits = (o: Order, f: Filter) => f === 'all' || (f === 'ended' ? o.status === 'cancelled' || o.status === 'expired' : f === 'awaiting-payment' ? o.status === f || o.status === 'review' : o.status === f)
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'همه سفارش‌ها' },
@@ -15,6 +15,7 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: 'delivered', label: 'تحویل‌شده' },
   { id: 'shipped', label: 'ارسال‌شده' },
   { id: 'awaiting-payment', label: 'در انتظار پرداخت' },
+  { id: 'ended', label: 'لغوشده و پایان‌یافته' },
 ]
 
 const DOC_ICON =
@@ -30,7 +31,7 @@ function OrderCard({ order }: { order: Order }) {
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border-warm/60">
         <div className="flex flex-wrap items-center gap-4 sm:gap-6">
           <div>
-            <span className="block text-[11px] text-text-cocoa mb-0.5">کد رهگیری</span>
+            <span className="block text-[11px] text-text-cocoa mb-0.5">شماره سفارش</span>
             <span className="text-xs sm:text-sm font-bold text-text-espresso font-mono">{toFa(order.id)}</span>
           </div>
           <div className="w-px h-6 bg-border-warm hidden sm:block"></div>
@@ -40,9 +41,9 @@ function OrderCard({ order }: { order: Order }) {
           </div>
           <div className="w-px h-6 bg-border-warm hidden sm:block"></div>
           <div>
-            <span className="block text-[11px] text-text-cocoa mb-0.5">مبلغ پرداختی</span>
+            <span className="block text-[11px] text-text-cocoa mb-0.5">مبلغ سفارش</span>
             <span className="text-xs sm:text-sm font-bold text-accent-terracotta">
-              {formatPrice(orderTotals(order).total)} <span className="text-[10px] font-normal text-text-cocoa">تومان</span>
+              {formatPrice(order.total)} <span className="text-[10px] font-normal text-text-cocoa">تومان</span>
             </span>
           </div>
         </div>
@@ -53,9 +54,11 @@ function OrderCard({ order }: { order: Order }) {
           </span>
         ) : (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-cream text-text-roasted text-xs font-semibold border border-border-warm">
-            <svg className="w-3.5 h-3.5 text-stock-sage stroke-current fill-none stroke-2" viewBox="0 0 24 24">
-              <path d="M4.5 12.75l6 6 9-13.5" strokeLinecap="round" strokeLinejoin="round"></path>
-            </svg>
+            {hasInvoice(order) && (
+              <svg className="w-3.5 h-3.5 text-stock-sage stroke-current fill-none stroke-2" viewBox="0 0 24 24">
+                <path d="M4.5 12.75l6 6 9-13.5" strokeLinecap="round" strokeLinejoin="round"></path>
+              </svg>
+            )}
             {orderStatusLabel[order.status]}
           </span>
         )}
@@ -65,17 +68,16 @@ function OrderCard({ order }: { order: Order }) {
         <span className="text-[11px] text-text-cocoa font-medium">اقلام سفارش ({toFa(count)} قلم کالا):</span>
         <div className={count >= 3 ? 'grid grid-cols-1 md:grid-cols-3 gap-3' : count === 2 ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'max-w-md'}>
           {order.items.map((item) => {
-            const p = shownOf(item)
             return (
               <Link
-                key={item.slug + item.size + item.color}
-                to={`/product/${item.slug}`}
+                key={item.key}
+                to={item.slug ? `/product/${item.slug}` : `/account/orders/${order.id}`}
                 className="flex items-center gap-3 p-2.5 rounded-xl bg-surface-cream/45 border border-border-warm/50"
               >
-                <img alt={p?.name} className="w-20 h-20 rounded-xl object-cover bg-surface-sand shrink-0 border border-border-warm/70 shadow-sm" src={p?.image} />
+                <img alt={item.name} className="w-20 h-20 rounded-xl object-cover bg-surface-sand shrink-0 border border-border-warm/70 shadow-sm" src={item.image} />
                 <div className="flex flex-col justify-between min-w-0 flex-1 py-0.5">
-                  <span className="text-xs font-bold text-text-espresso truncate" title={p?.name}>
-                    {p?.name}
+                  <span className="text-xs font-bold text-text-espresso truncate" title={item.name}>
+                    {item.name}
                   </span>
                   <span className="text-[11px] text-text-cocoa mt-0.5 truncate">{itemVariant(item)}</span>
                   <div className="flex items-center justify-between mt-1 text-[11px]">
@@ -103,11 +105,11 @@ function OrderCard({ order }: { order: Order }) {
             <svg className="w-3.5 h-3.5 text-accent-terracotta stroke-current fill-none stroke-2" viewBox="0 0 24 24">
               <path d={TRUCK_ICON} strokeLinecap="round" strokeLinejoin="round"></path>
             </svg>
-            <span>{order.deliveredNote ?? orderDestination(order)}</span>
+            <span>{order.trackingCode ? `کد رهگیری مرسوله: ${toFa(order.trackingCode)}` : `مقصد: ${orderDestination(order)}`}</span>
           </span>
         )}
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          {active && (
+          {hasInvoice(order) && (
             <Link
               to={`/invoice/${order.id}`}
               className="px-3.5 py-1.5 rounded-full border border-accent-terracotta text-accent-terracotta hover:bg-accent-terracotta/5 text-xs font-medium transition-colors flex items-center gap-1.5"
@@ -115,7 +117,7 @@ function OrderCard({ order }: { order: Order }) {
               <svg className="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
                 <path d={DOC_ICON} strokeLinecap="round" strokeLinejoin="round"></path>
               </svg>
-              <span>دانلود فاکتور رسمی</span>
+              <span>دانلود فاکتور</span>
             </Link>
           )}
           <Link
@@ -135,10 +137,10 @@ function OrderCard({ order }: { order: Order }) {
 
 /** «/account/orders» — ui/_15. */
 export function OrdersPage() {
-  const { orders } = useAccount()
+  const { orders, orderCount } = useMineHere()
   const [filter, setFilter] = useState<Filter>('all')
-  const count = (f: Filter) => (f === 'all' ? orders.length : orders.filter((o) => o.status === f).length)
-  const visible = filter === 'all' ? orders : orders.filter((o) => o.status === filter)
+  const count = (f: Filter) => orders.filter((o) => fits(o, f)).length
+  const visible = orders.filter((o) => fits(o, filter))
 
   return (
     <>
@@ -147,7 +149,7 @@ export function OrdersPage() {
           <div className="flex items-center gap-2.5">
             <span className="w-1.5 h-5 bg-accent-terracotta rounded-full"></span>
             <h1 className="text-lg sm:text-xl font-bold text-text-espresso">سفارش‌های من</h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-surface-cream text-accent-terracotta text-xs font-semibold border border-border-warm/70 mr-1">مجموع: {toFa(orders.length)} سفارش</span>
+            <span className="px-2.5 py-0.5 rounded-full bg-surface-cream text-accent-terracotta text-xs font-semibold border border-border-warm/70 mr-1">مجموع: {toFa(orderCount)} سفارش</span>
           </div>
           <p className="text-xs sm:text-sm text-text-cocoa leading-relaxed">سفارش‌هات رو ببین و از وضعیت هر کدوم باخبر شو.</p>
         </div>

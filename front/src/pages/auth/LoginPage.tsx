@@ -1,30 +1,40 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { Icon } from '../../components/common/Icon'
 import { useAccount } from '../../context/account'
+import { inside } from '../../lib/account'
 import { toEn } from '../../lib/format'
+import { explain } from '../../lib/server'
 
 /** «/auth/login» — ui/_13. Collects the mobile number; the OTP step is a separate page. */
 export function LoginPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const { pendingPhone, startLogin } = useAccount()
-  const [phone, setPhone] = useState(pendingPhone)
-  const [error, setError] = useState(false)
+  const { pending, sendCode, loggedIn } = useAccount()
+  const [phone, setPhone] = useState(pending?.phone ?? '')
+  const [error, setError] = useState('')
+  const [sending, setSending] = useState(false)
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (sending) return
     const digits = toEn(phone).replace(/\D/g, '')
     if (!/^09\d{9}$/.test(digits)) {
-      setError(true)
+      setError('لطفاً شماره موبایل معتبر (۱۱ رقم با ۰۹) وارد کنید.')
       return
     }
-    startLogin(digits)
+    // Back from the next page with the same number: the message that was sent is still good.
+    if (!(pending?.phone === digits && pending.again > Date.now())) {
+      setSending(true)
+      try { await sendCode(digits) } catch (err) { return setError(explain(err)) } finally { setSending(false) }
+    }
     const next = params.get('next')
     navigate(`/auth/otp${next ? `?next=${encodeURIComponent(next)}` : ''}`)
   }
 
   const goBack = () => (window.history.length > 1 ? navigate(-1) : navigate('/'))
+
+  if (loggedIn) return <Navigate to={inside(params.get('next'))} replace />
 
   return (
     <main className="main-trim w-full flex items-center justify-center">
@@ -85,9 +95,9 @@ export function LoginPage() {
                 value={phone}
                 onChange={(e) => {
                   setPhone(toEn(e.target.value).replace(/\D/g, ''))
-                  setError(false)
+                  setError('')
                 }}
-                aria-invalid={error}
+                aria-invalid={Boolean(error)}
                 aria-describedby={error ? 'error-message' : undefined}
                 className="w-full h-13 py-3 pr-11 pl-20 rounded-2xl bg-surface-container-low border border-border-warm text-text-espresso font-semibold text-base text-center tracking-widest placeholder:text-text-muted/40 placeholder:font-normal placeholder:tracking-normal outline-none focus:bg-surface-card focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-sm transition-all duration-200"
               />
@@ -101,15 +111,16 @@ export function LoginPage() {
             {error && (
               <p id="error-message" className="text-xs text-error flex items-center gap-1 mt-1.5 px-1" role="alert">
                 <Icon name="error" className="text-[15px]" />
-                <span>لطفاً شماره موبایل معتبر (۱۱ رقم با ۰۹) وارد کنید.</span>
+                <span>{error}</span>
               </p>
             )}
           </div>
           <button
             type="submit"
+            disabled={sending}
             className="w-full h-13 py-3.5 rounded-2xl bg-primary hover:bg-accent-terracotta-deep text-on-primary font-bold text-base shadow-md hover:shadow-lg active:scale-[0.99] transition-all duration-300 flex items-center justify-center gap-2 group cursor-pointer"
           >
-            <span>دریافت کد تأیید</span>
+            <span>{sending ? 'در حال ارسال کد...' : 'دریافت کد تأیید'}</span>
             <Icon name="arrow_back" className="text-[19px] transition-transform duration-200 group-hover:-translate-x-1" />
           </button>
         </form>

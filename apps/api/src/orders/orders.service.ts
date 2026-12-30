@@ -37,9 +37,9 @@ export class OrdersService {
     const own = await this.db.cart.findUnique({ where: { customerId }, select: { id: true } }), lines = own ? await readLines(this.db, own.id) : [], { total } = sums(lines)
     const [all, address] = await Promise.all([this.db.shippingMethod.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }), q.addressId ? this.db.customerAddress.findFirst({ where: { id: q.addressId, customerId } }) : null])
     if (q.addressId && !address) throw none()
-    const fit = address ? all.filter((m) => reaches(m, address)) : [], chosen = fit.find((m) => m.id === q.methodId), shipping = chosen ? shippingPrice(chosen, total) : null
+    const place = address ?? (q.province ? { province: q.province, city: q.city ?? '' } : null), fit = place ? all.filter((m) => reaches(m, place)) : [], chosen = fit.find((m) => m.id === q.methodId), shipping = chosen ? shippingPrice(chosen, total) : null
     return {
-      open: this.pay.gateway !== null && all.length > 0, cart: await this.cart.view(lines),
+      open: this.pay.gateway !== null && all.length > 0, provider: this.pay.gateway?.name ?? null, cart: await this.cart.view(lines),
       methods: fit.map((m) => ({ id: m.id, name: m.name, note: m.note, priceIrr: String(shippingPrice(m, total)), freeOverIrr: m.freeOverIrr === null ? null : String(m.freeOverIrr) })),
       shippingIrr: shipping === null ? null : String(shipping), totalIrr: shipping === null ? null : String(total + shipping),
     }
@@ -91,11 +91,11 @@ export class OrdersService {
   }
 
   async one(customerId: string, number: string): Promise<OrderDto> {
-    const o = await this.db.order.findFirst({ where: { number, customerId }, include: { ...WITH, history: { orderBy: { id: 'asc' } }, payments: { where: { status: 'SUCCEEDED' } } } }); if (!o) throw none()
-    const unpaid = o.status === 'PENDING_PAYMENT', p = o.payments[0]
+    const o = await this.db.order.findFirst({ where: { number, customerId }, include: { ...WITH, history: { orderBy: { id: 'asc' } }, payments: { where: { status: { in: ['SUCCEEDED', 'REDIRECTED'] } } } } }); if (!o) throw none()
+    const unpaid = o.status === 'PENDING_PAYMENT', p = o.payments.find((x) => x.status === 'SUCCEEDED')
     return {
       ...this.card(o, await this.cart.pictures(o.items)), itemsGrossIrr: String(o.itemsGrossIrr), discountIrr: String(o.productDiscountIrr), shippingIrr: String(o.shippingIrr), shippingName: o.shippingName, refundDueIrr: String(o.refundDueIrr),
-      payUntil: o.expiresAt, canPay: unpaid && o.expiresAt > new Date() && this.pay.gateway !== null, canCancel: unpaid,
+      payUntil: o.expiresAt, canPay: unpaid && o.expiresAt > new Date() && this.pay.gateway !== null, awaiting: o.payments.some((x) => x.status === 'REDIRECTED'), canCancel: unpaid,
       payment: p ? { provider: p.provider, reference: p.reference, maskedPan: p.maskedPan, paidAt: p.endedAt } : null, steps: o.history.map((h) => ({ status: h.toStatus as OrderState, at: h.createdAt })),
     }
   }

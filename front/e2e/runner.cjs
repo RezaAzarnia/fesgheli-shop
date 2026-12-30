@@ -7,19 +7,15 @@
 const browsers = require('playwright-core')
 const path = require('path')
 const fs = require('fs')
+const customer = require('./customer.cjs')
 
 const BASE = process.env.BASE || 'http://127.0.0.1:5173'
 const SHOTS = path.join(__dirname, 'artifacts')
 // BROWSER=firefox or webkit: Playwright's own build (PLAYWRIGHT_BROWSERS_PATH). Otherwise Chrome, or the program in CHROME_PATH, such as Edge.
 const OTHER = { firefox: browsers.firefox, webkit: browsers.webkit }[process.env.BROWSER]
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe'
-/** A cart and a wishlist to work with. A real visitor starts with neither (suite "first-visit"). */
+/** A wishlist to work with; the cart is on the server (customer.cjs). A real visitor starts with neither (suite "first-visit"). */
 const SAMPLE = {
-  'fesgholi:cart': JSON.stringify([
-    { id: 'l1', slug: 'wooden-button-waffle-romper', color: 'ماسه گرم', size: '۳ تا ۶ ماه', qty: 1 },
-    { id: 'l2', slug: 'hazelnut-bear-romper', color: 'کرم استخوانی', size: '۶ تا ۱۲ ماه', qty: 1 },
-    { id: 'l3', slug: 'velvet-bow-party-dress', color: 'صورتی ملایم', size: '۱۲ تا ۱۸ ماه', qty: 1 },
-  ]),
   'fesgholi:wishlist': JSON.stringify(['hazelnut-bear-romper', 'velvet-bow-party-dress', 'merino-milk-blanket', 'leather-lace-up-booties']),
 }
 fs.mkdirSync(SHOTS, { recursive: true })
@@ -41,7 +37,8 @@ function withTimeout(promise, ms, label) {
   ])
 }
 
-async function run(suites, { hardLimitMs = 120000, stepTimeoutMs = 15000 } = {}) {
+/** prepare(page): once before the suites; what it returns is given to `storage` and `session` when they are functions, and to every step as t.given. Suites with `signedIn` have the cookies of its page. */
+async function run(suites, { hardLimitMs = 120000, stepTimeoutMs = 15000, prepare } = {}) {
   const results = [] // { suite, step, status, ms, error, shot }
   let browser
   let finished = false
@@ -74,11 +71,24 @@ async function run(suites, { hardLimitMs = 120000, stepTimeoutMs = 15000 } = {})
 
   try {
     browser = await withTimeout(OTHER ? OTHER.launch() : browsers.chromium.launch({ executablePath: CHROME }), 20000, 'launch browser')
+    let given, cookies
+    if (prepare) {
+      const ctx = await browser.newContext(), page = await ctx.newPage()
+      await customer.stand(page, BASE)
+      given = await withTimeout(prepare(page), 30000, 'prepare')
+      cookies = await ctx.storageState()
+      await ctx.close()
+    }
+    const of = (x) => (typeof x === 'function' ? x(given) : (x ?? {}))
     for (const suite of suites) {
-      const ctx = await browser.newContext({ viewport: suite.viewport ?? { width: 1440, height: 900 } })
-      const storage = suite.empty ? {} : { ...SAMPLE, ...suite.storage }
-      await ctx.addInitScript((s) => { if (!sessionStorage.getItem('__seeded')) { localStorage.clear(); for (const k in s) localStorage.setItem(k, s[k]); sessionStorage.setItem('__seeded', '1') } }, storage)
+      const ctx = await browser.newContext({ viewport: suite.viewport ?? { width: 1440, height: 900 }, ...(suite.signedIn ? { storageState: cookies } : {}) })
+      const storage = suite.empty ? {} : { ...SAMPLE, ...of(suite.storage) }
+      await ctx.addInitScript(([s, session]) => { if (!sessionStorage.getItem('__seeded')) { localStorage.clear(); for (const k in s) localStorage.setItem(k, s[k]); for (const k in session) sessionStorage.setItem(k, session[k]); sessionStorage.setItem('__seeded', '1') } }, [storage, of(suite.session)])
       const page = await ctx.newPage()
+      if (suite.before || !(suite.empty || suite.signedIn)) {
+        await customer.stand(page, BASE)
+        await withTimeout((suite.before ?? customer.fillCart)(page), 20000, `${suite.name}: before`)
+      }
       page.setDefaultTimeout(5000)
       page.setDefaultNavigationTimeout(10000)
       const consoleErrors = []
@@ -89,7 +99,7 @@ async function run(suites, { hardLimitMs = 120000, stepTimeoutMs = 15000 } = {})
       // (docs/modules/storefront-connection.md). For the shop's own address it can mean nothing else: access control is about other addresses. It is said, not hidden.
       const left = (e) => process.env.BROWSER === 'webkit' && String(e).replace('http: /', 'http://').includes(`Fetch API cannot load ${BASE}/api/v1/`) && /due to access control checks\.?$/.test(String(e))
       page.on('pageerror', (e) => left(e) ? log(`  note: ${now} a question began while its page was being left`) : consoleErrors.push(`${now}: ${e}`))
-      const t = makeHelpers(page)
+      const t = { ...makeHelpers(page), given }
       let aborted = false
       log(`SUITE ${suite.name}`)
       for (const [name, fn] of suite.steps) {
@@ -154,4 +164,4 @@ function makeHelpers(page) {
   }
 }
 
-module.exports = { run, expect, BASE }
+module.exports = { run, expect, BASE, customer }

@@ -1,37 +1,41 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useAccount } from '../../context/account'
-import { formatPhone, toEn } from '../../lib/format'
+import { useAccount, useMineHere } from '../../context/account'
+import { fullName as nameOf } from '../../lib/account'
+import { formatPhone } from '../../lib/format'
+import { explain } from '../../lib/server'
 
 const INPUT = 'w-full bg-surface-sand/40 rounded-xl border border-border-warm/80 px-4 py-3 text-xs sm:text-sm text-text-espresso outline-none focus:border-accent-terracotta focus:bg-white transition-all'
 const CHECK_BADGE =
   'M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z'
 
-/** «/account/personal-info» — ui/_9 (view + edit). Changes are saved locally only. */
+/** «/account/personal-info» — ui/_9 (view + edit). */
 export function PersonalInfoPage() {
   const { profile, updateProfile } = useAccount()
+  const { memberSince } = useMineHere()
+  const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
-  const [form, setForm] = useState({ name: '', phone: '', email: '' })
+  const [form, setForm] = useState({ name: '' })
   const timer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
-  const fullName = `${profile.firstName} ${profile.lastName}`.trim()
+  const fullName = nameOf(profile)
 
   const startEdit = () => {
-    setForm({ name: fullName, phone: profile.phone, email: profile.email })
+    setForm({ name: fullName })
     setError('')
     setSaved(false)
     setEditing(true)
   }
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    const phone = toEn(form.phone).replace(/\D/g, '')
+    if (busy) return
     if (form.name.trim().split(/\s+/).length < 2) return setError('لطفاً نام و نام خانوادگی را کامل وارد کنید.')
-    if (!/^09\d{9}$/.test(phone)) return setError('شماره همراه باید ۱۱ رقم و با ۰۹ شروع شود.')
     const [firstName, ...rest] = form.name.trim().split(/\s+/)
-    updateProfile({ firstName, lastName: rest.join(' '), phone, email: form.email.trim() })
+    setBusy(true)
+    try { await updateProfile({ firstName, lastName: rest.join(' ') }) } catch (err) { return setError(explain(err)) } finally { setBusy(false) }
     setEditing(false)
     setSaved(true)
     window.clearTimeout(timer.current)
@@ -82,7 +86,7 @@ export function PersonalInfoPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-y-7 gap-x-8">
               <div className="flex flex-col gap-2 pb-5 border-b border-border-warm/40 md:border-b-0">
                 <span className="text-text-cocoa text-xs font-medium">نام و نام خانوادگی</span>
-                <span className="font-bold text-text-espresso text-base sm:text-lg">{fullName}</span>
+                <span className="font-bold text-text-espresso text-base sm:text-lg">{fullName || 'هنوز ثبت نشده است'}</span>
               </div>
               <div className="flex flex-col gap-2 pb-5 border-b border-border-warm/40 md:border-b-0">
                 <span className="text-text-cocoa text-xs font-medium">شماره تلفن همراه</span>
@@ -97,12 +101,8 @@ export function PersonalInfoPage() {
                 </div>
               </div>
               <div className="flex flex-col gap-2 pt-2">
-                <span className="text-text-cocoa text-xs font-medium">پست الکترونیک (ایمیل)</span>
-                <span className="font-medium text-text-espresso text-sm sm:text-base font-mono dir-ltr text-right">{profile.email || '—'}</span>
-              </div>
-              <div className="flex flex-col gap-2 pt-2">
-                <span className="text-text-cocoa text-xs font-medium">عضویت در باشگاه مشتریان</span>
-                <span className="font-medium text-text-espresso text-sm sm:text-base">{profile.memberSince}</span>
+                <span className="text-text-cocoa text-xs font-medium">عضویت از</span>
+                <span className="font-medium text-text-espresso text-sm sm:text-base">{memberSince}</span>
               </div>
             </div>
             <div className="mt-2 pt-6 border-t border-border-warm/60 flex items-center gap-2.5 text-xs text-text-cocoa">
@@ -113,7 +113,7 @@ export function PersonalInfoPage() {
                   strokeLinejoin="round"
                 ></path>
               </svg>
-              <span>اطلاعات هویتی و شماره همراه شما جهت ارسال مرسولات و صدور فاکتور رسمی محافظت می‌شود.</span>
+              <span>اطلاعات هویتی و شماره همراه شما جهت ارسال مرسولات و صدور فاکتور استفاده می‌شود.</span>
             </div>
           </div>
         ) : (
@@ -131,51 +131,12 @@ export function PersonalInfoPage() {
                   <span>نام و نام خانوادگی</span>
                   <span className="text-error">*</span>
                 </label>
-                <input className={INPUT} id="edit-fullname-input" required type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                <input className={INPUT} id="edit-fullname-input" required type="text" value={form.name} onChange={(e) => setForm({ name: e.target.value })} />
               </div>
               <div className="flex flex-col gap-2">
-                <label className="font-medium text-xs text-text-espresso flex items-center gap-1.5" htmlFor="edit-phone-input">
-                  <svg className="w-4 h-4 text-accent-terracotta stroke-current fill-none stroke-2" viewBox="0 0 24 24">
-                    <path
-                      d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    ></path>
-                  </svg>
-                  <span>شماره تلفن همراه</span>
-                  <span className="text-error">*</span>
-                </label>
-                <input
-                  className={`${INPUT} text-left font-mono`}
-                  dir="ltr"
-                  id="edit-phone-input"
-                  required
-                  type="tel"
-                  inputMode="numeric"
-                  value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                />
-                <span className="text-[11px] text-text-cocoa leading-relaxed">در صورت تغییر شماره همراه، کد تایید پیامکی ارسال خواهد شد.</span>
-              </div>
-              <div className="flex flex-col gap-2 md:col-span-2">
-                <label className="font-medium text-xs text-text-espresso flex items-center gap-1.5" htmlFor="edit-email-input">
-                  <svg className="w-4 h-4 text-accent-terracotta stroke-current fill-none stroke-2" viewBox="0 0 24 24">
-                    <path
-                      d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    ></path>
-                  </svg>
-                  <span>پست الکترونیک (ایمیل)</span>
-                </label>
-                <input
-                  className={`${INPUT} text-left font-mono`}
-                  dir="ltr"
-                  id="edit-email-input"
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                />
+                <span className="font-medium text-xs text-text-espresso">شماره تلفن همراه</span>
+                <span className={`${INPUT} font-mono dir-ltr opacity-70`}>{formatPhone(profile.phone)}</span>
+                <span className="text-[11px] text-text-cocoa leading-relaxed">ورود به حساب با این شماره انجام می‌شود و از اینجا تغییر نمی‌کند.</span>
               </div>
             </div>
             {error && (
@@ -194,6 +155,7 @@ export function PersonalInfoPage() {
               <button
                 className="px-6 py-2.5 rounded-full bg-accent-terracotta hover:bg-accent-terracotta-deep text-white text-xs font-bold shadow-boutique-sm transition-all flex items-center gap-1.5 hover:scale-[1.02]"
                 type="submit"
+                disabled={busy}
               >
                 <svg className="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
                   <path d="M4.5 12.75l6 6 9-13.5" strokeLinecap="round" strokeLinejoin="round"></path>

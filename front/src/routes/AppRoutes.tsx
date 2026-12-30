@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useParams } from 'react-router'
+import { SignedIn } from '../components/account/SignedIn'
 import { AccountLayout } from '../components/account/AccountLayout'
 import { AuthLayout } from '../components/layout/AuthLayout'
 import { StoreLayout } from '../components/layout/StoreLayout'
@@ -18,6 +19,7 @@ const CartPage = lazy(() => import('../pages/CartPage').then((m) => ({ default: 
 const ShippingPage = lazy(() => import('../pages/ShippingPage').then((m) => ({ default: m.ShippingPage })))
 const PaymentPage = lazy(() => import('../pages/PaymentPage').then((m) => ({ default: m.PaymentPage })))
 const PaymentResultPage = lazy(() => import('../pages/PaymentResultPage').then((m) => ({ default: m.PaymentResultPage })))
+const TestGatewayPage = lazy(() => import('../pages/TestGatewayPage').then((m) => ({ default: m.TestGatewayPage })))
 const AccountOverviewPage = lazy(() => import('../pages/account/AccountOverviewPage').then((m) => ({ default: m.AccountOverviewPage })))
 const OrdersPage = lazy(() => import('../pages/account/OrdersPage').then((m) => ({ default: m.OrdersPage })))
 const OrderDetailsPage = lazy(() => import('../pages/account/OrderDetailsPage').then((m) => ({ default: m.OrderDetailsPage })))
@@ -51,18 +53,18 @@ export function AppRoutes() {
         <Route path="about" element={<Page><AboutPage /></Page>} />
         <Route path="contact" element={<Page><ContactPage /></Page>} />
         <Route path="cart" element={<Page><CartPage /></Page>} />
-        <Route path="checkout/shipping" element={<Page><ShippingPage /></Page>} />
-        <Route path="checkout/payment" element={<Page><PaymentPage /></Page>} />
-        <Route path="payment/success" element={<Page><PaymentResultPage variant="success" /></Page>} />
-        <Route path="payment/failed" element={<Page><PaymentResultPage variant="failed" /></Page>} />
-        <Route path="account" element={<AccountLayout />}>
+        <Route path="checkout/shipping" element={<SignedIn><Page><ShippingPage /></Page></SignedIn>} />
+        <Route path="checkout/payment" element={<SignedIn><Page><PaymentPage /></Page></SignedIn>} />
+        <Route path="payment/test/:token" element={<Page><TestGatewayPage /></Page>} />
+        <Route path="payment/result" element={<SignedIn><Page><PaymentResultPage /></Page></SignedIn>} />
+        <Route path="account" element={<SignedIn><AccountLayout /></SignedIn>}>
           <Route index element={<Page><AccountOverviewPage /></Page>} />
           <Route path="orders" element={<Page><OrdersPage /></Page>} />
           <Route path="orders/:orderId" element={<Page><OrderDetailsPage /></Page>} />
           <Route path="addresses" element={<Page><AddressesPage /></Page>} />
           <Route path="personal-info" element={<Page><PersonalInfoPage /></Page>} />
         </Route>
-        <Route path="invoice/:orderId" element={<Page><InvoicePage /></Page>} />
+        <Route path="invoice/:orderId" element={<SignedIn><Page><InvoicePage /></Page></SignedIn>} />
         <Route path="404" element={<NotFoundPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

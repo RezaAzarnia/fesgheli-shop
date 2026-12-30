@@ -48,9 +48,9 @@ src/
     common/    Icon (+ generated iconPaths), Modal (portal)
   pages/       one component per route; account/ and auth/ sub-folders
   routes/      AppRoutes (lazy-loaded pages)
-  context/     ShopProvider (cart, wishlist, checkout), AccountProvider (session,
+  context/     ShopProvider (cart, wishlist), AccountProvider (session,
                profile, addresses, orders), ToastProvider
-  data/        products, categories, product copy, demo account/orders
+  data/        categories, product copy, and the sample goods for the import and the tests
   lib/         formatting (Persian digits/prices), catalogue filters, dates, orders
   styles/      index.css, theme.css, color-keys.json
 e2e/           hang-proof Playwright runner + smoke / routes / flows suites
@@ -58,14 +58,14 @@ scripts/       gen-icons.mjs, icons-extra/ (vendored glyphs)
 public/assets/images/   recovered Stitch photographs
 ```
 
-## Demo behaviour (no backend yet)
+## What the browser keeps
 
-State persists in `localStorage` (`fesgholi:*` keys). Clear site data to reset the demo.
+Goods, cart, account, addresses and orders are on the server (`../docs/modules/storefront-connection.md`, `../docs/modules/orders.md`).
 
-- Login/OTP: no SMS; any 11-digit `09…` number and any 5-digit code are accepted.
-- Payment: no gateway; «پرداخت و ثبت نهایی سفارش» creates a local order and opens the
-  success page. `/payment/failed` shows the failure design for the current cart.
-- Promo codes: `GHAN1403`, `NOOR1403` (50,000 Toman).
-- There is no newsletter until one really exists. The contact page has no form until one is really connected; it shows the phone, email and Instagram recorded in the panel.
+- `localStorage`: the wishlist and the theme.
+- `sessionStorage`, until the tab closes: the number a code was sent to, the ids of the chosen address and way of sending, and the key of an order that got no answer yet.
+- Session and cart are cookies that no script can read.
+
+Payment goes to the test gateway while the API runs with `PAYMENT_PROVIDER=sandbox`; no money moves. There is no newsletter and no contact form until one is really connected.
 
 See `../docs/archive/` for the UI inventory, routes map, asset report and visual QA notes.

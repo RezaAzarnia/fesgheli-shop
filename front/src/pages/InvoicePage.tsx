@@ -1,18 +1,12 @@
-import { Link, Navigate, useLocation, useParams } from 'react-router'
-import { useAccount } from '../context/account'
-import { orderTotals } from '../data/account'
-import { shownOf } from '../data/products'
+import { Link, useParams } from 'react-router'
+import { QuietPage } from '../components/account/SignedIn'
+import { ServerAwayPage } from '../components/common/ServerAway'
+import { useOrder } from '../hooks/useOrder'
 import { itemVariant } from '../lib/account'
 import { formatPercent, formatPhone, formatPrice, toFa } from '../lib/format'
 import { toPersianWords } from '../lib/numberWords'
 import { useShopTexts } from '../hooks/useShopTexts'
 import { NotFoundPage } from './NotFoundPage'
-
-// Decorative barcode from ui/_5 (x position, width).
-const BARS: [number, number][] = [
-  [0, 3], [5, 2], [10, 5], [18, 2], [23, 4], [30, 1], [34, 6], [43, 3], [49, 2], [54, 5], [62, 3], [68, 4],
-  [75, 2], [80, 6], [89, 2], [94, 4], [101, 2], [106, 5], [114, 3], [120, 4], [127, 2], [132, 5], [140, 2], [145, 4],
-]
 
 const CHECK_CIRCLE =
   'M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z'
@@ -24,14 +18,14 @@ const CHECK_CIRCLE =
  */
 export function InvoicePage() {
   const { orderId } = useParams()
-  const { pathname } = useLocation()
-  const { getOrder, loggedIn } = useAccount()
+  const { order, asking, missing, load } = useOrder(orderId)
   const texts = useShopTexts()
-  if (!loggedIn) return <Navigate to={`/auth/login?next=${encodeURIComponent(pathname)}`} replace />
-  const order = getOrder(orderId)
-  if (!order) return <NotFoundPage />
-
-  const t = orderTotals(order)
+  if (asking) return <QuietPage />
+  if (order && !order.payment) return <NotFoundPage />
+  if (missing) return <NotFoundPage />
+  if (!order?.payment) return <ServerAwayPage retry={() => void load()} />
+  const { payment } = order
+  const settled = order.status === 'cancelled' ? 'سفارش لغوشده' : 'تسویه‌شده'
 
   return (
     <main className="invoice-page tw-forms main-trim w-full bg-bg-canvas">
@@ -50,7 +44,7 @@ export function InvoicePage() {
               </Link>
               <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-stock-sage-bg text-stock-sage font-label-sm text-label-sm font-medium">
                 <span className="w-2 h-2 rounded-full bg-stock-sage"></span>
-                <span>فاکتور رسمی • تسویه‌شده</span>
+                <span>فاکتور فروش • {settled}</span>
               </div>
             </div>
             <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
@@ -90,7 +84,7 @@ export function InvoicePage() {
                 <div className="w-14 h-14 rounded-full bg-surface-sand flex items-center justify-center text-accent-terracotta shadow-sm shrink-0 font-extrabold text-base border border-border-warm">فسقلی</div>
                 <div className="flex flex-col gap-1">
                   <h1 className="font-headline-md text-headline-md text-text-espresso font-bold tracking-tight">فسقلی</h1>
-                  <p className="font-caption text-caption text-text-cocoa">پوشاک لطیف نوزاد و کودک • شناسه صنفی: ۸۴۹۲۹۳۴</p>
+                  <p className="font-caption text-caption text-text-cocoa">پوشاک لطیف نوزاد و کودک</p>
                 </div>
               </div>
               <div className="text-right md:text-center flex flex-col gap-1">
@@ -104,18 +98,11 @@ export function InvoicePage() {
                   <svg className="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20">
                     <path clipRule="evenodd" d={CHECK_CIRCLE} fillRule="evenodd"></path>
                   </svg>
-                  <span>پرداخت موفق و تسویه‌شده</span>
+                  <span>{order.status === 'cancelled' ? settled : 'پرداخت موفق و تسویه‌شده'}</span>
                 </div>
                 <div className="font-body-sm text-body-sm text-text-espresso">
                   <span>شماره فاکتور: </span>
                   <span className="font-bold tracking-wider font-mono">{toFa(order.id)}</span>
-                </div>
-                <div aria-label="بارکد رهگیری فاکتور" className="pt-1 opacity-80">
-                  <svg className="h-7 w-36 text-text-espresso" fill="currentColor" preserveAspectRatio="none" viewBox="0 0 150 30">
-                    {BARS.map(([x, w]) => (
-                      <rect key={x} height="30" width={w} x={x} y="0"></rect>
-                    ))}
-                  </svg>
                 </div>
               </div>
             </header>
@@ -159,7 +146,7 @@ export function InvoicePage() {
                   <span className="col-span-2 text-text-espresso leading-relaxed">{order.shipTo.address}</span>
                   <span className="text-text-cocoa">شیوه تحویل:</span>
                   <span className="col-span-2 text-accent-terracotta font-medium">
-                    {order.shippingMethod} ({order.deliverySlot})
+                    {order.shippingMethod}
                   </span>
                 </div>
               </div>
@@ -180,19 +167,17 @@ export function InvoicePage() {
                 </thead>
                 <tbody className="divide-y divide-border-subtle font-body-sm text-body-sm bg-white">
                   {order.items.map((item, i) => {
-                    const p = shownOf(item)
-                    const unit = item.unitCompareAt ?? item.unitPrice
+                    const unit = item.unitGross
                     const off = (unit - item.unitPrice) * item.qty
                     const percent = Math.round((1 - item.unitPrice / unit) * 100)
                     return (
-                      <tr key={item.slug + item.size + item.color} className="hover:bg-surface-cream/40 transition-colors">
+                      <tr key={item.key} className="hover:bg-surface-cream/40 transition-colors">
                         <td className="py-4 px-3.5 text-center text-text-cocoa">{toFa(i + 1)}</td>
                         <td className="py-4 px-4">
                           <div className="flex items-center gap-3.5">
-                            <img alt={p?.name} className="w-14 h-14 rounded-lg object-cover border border-[#E6DDD0] shrink-0 shadow-sm" src={p?.image} />
+                            <img alt={item.name} className="w-14 h-14 rounded-lg object-cover border border-[#E6DDD0] shrink-0 shadow-sm" src={item.image} />
                             <div className="flex flex-col gap-0.5">
-                              <span className="font-title-card text-title-card text-text-espresso font-semibold">{p?.name}</span>
-                              <span className="font-caption text-caption text-text-cocoa">{item.detail ?? p?.caption}</span>
+                              <span className="font-title-card text-title-card text-text-espresso font-semibold">{item.name}</span>
                             </div>
                           </div>
                         </td>
@@ -220,21 +205,19 @@ export function InvoicePage() {
                   </div>
                   <div className="grid grid-cols-3 gap-y-2 font-body-sm text-body-sm">
                     <span className="text-text-cocoa">درگاه پرداخت:</span>
-                    <span className="col-span-2 text-text-espresso font-medium">{order.payment.gateway}</span>
+                    <span className="col-span-2 text-text-espresso font-medium">{payment.gateway}</span>
                     <span className="text-text-cocoa">شماره پیگیری:</span>
-                    <span className="col-span-2 text-text-espresso font-mono font-bold">{toFa(order.payment.trackingCode)}</span>
-                    <span className="text-text-cocoa">شماره مرجع بانکی:</span>
-                    <span className="col-span-2 text-text-espresso font-mono">{toFa(order.payment.referenceCode)}</span>
-                    <span className="text-text-cocoa">شماره کارت واریز:</span>
-                    <span className="col-span-2 text-text-espresso font-mono">{toFa(order.payment.maskedCard)}</span>
+                    <span className="col-span-2 text-text-espresso font-mono">{toFa(payment.reference)}</span>
+                    <span className="text-text-cocoa">شماره کارت:</span>
+                    <span className="col-span-2 text-text-espresso font-mono dir-ltr text-right">{toFa(payment.maskedCard)}</span>
                     <span className="text-text-cocoa">زمان ثبت تراکنش:</span>
-                    <span className="col-span-2 text-text-espresso">{order.payment.paidAt}</span>
-                    <span className="text-text-cocoa">وضعیت حساب:</span>
+                    <span className="col-span-2 text-text-espresso">{payment.paidAt}</span>
+                    <span className="text-text-cocoa">وضعیت تراکنش:</span>
                     <span className="col-span-2 text-stock-sage font-medium flex items-center gap-1.5">
                       <svg className="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20">
                         <path clipRule="evenodd" d={CHECK_CIRCLE} fillRule="evenodd"></path>
                       </svg>
-                      <span>تراکنش تاییدشده و تسویه‌شده</span>
+                      <span>{payment.test ? 'پرداخت آزمایشی؛ پولی جابه‌جا نشده است' : 'تراکنش تأییدشده'}</span>
                     </span>
                   </div>
                 </div>
@@ -251,26 +234,32 @@ export function InvoicePage() {
                 </div>
                 <div className="flex justify-between items-center text-text-espresso">
                   <span className="text-text-cocoa">مجموع بهای اقلام:</span>
-                  <span className="font-mono">{formatPrice(t.subtotal)} تومان</span>
+                  <span className="font-mono">{formatPrice(order.subtotal)} تومان</span>
                 </div>
-                {t.discount > 0 && (
+                {order.discount > 0 && (
                   <div className="flex justify-between items-center text-badge-discount">
                     <span>مجموع تخفیف‌ها:</span>
-                    <span className="font-mono font-medium">{formatPrice(t.discount)}- تومان</span>
+                    <span className="font-mono font-medium">{formatPrice(order.discount)}- تومان</span>
                   </div>
                 )}
                 <div className="flex justify-between items-center text-text-espresso">
                   <span className="text-text-cocoa">هزینه ارسال:</span>
-                  <span className="font-mono">{t.shipping > 0 ? `${formatPrice(t.shipping)} تومان` : 'رایگان'}</span>
+                  <span className="font-mono">{order.shipping > 0 ? `${formatPrice(order.shipping)} تومان` : 'رایگان'}</span>
                 </div>
                 <div className="pt-3 border-t border-border-warm flex flex-col gap-1.5">
                   <div className="flex justify-between items-center">
                     <span className="font-headline-sm text-headline-sm text-text-espresso font-bold">مبلغ کل تسویه‌شده:</span>
                     <span className="font-price-hero text-price-hero text-accent-terracotta font-extrabold">
-                      {formatPrice(t.total)} <span className="font-caption text-caption text-text-roasted font-medium">تومان</span>
+                      {formatPrice(order.total)} <span className="font-caption text-caption text-text-roasted font-medium">تومان</span>
                     </span>
                   </div>
-                  <div className="text-left font-caption text-caption text-text-cocoa pt-0.5">به حروف: {toPersianWords(t.total)} تومان تمام</div>
+                  {order.refundDue > 0 && (
+                    <div className="flex justify-between items-center text-badge-discount">
+                      <span>مبلغ قابل بازگشت:</span>
+                      <span className="font-mono font-medium">{formatPrice(order.refundDue)} تومان</span>
+                    </div>
+                  )}
+                  <div className="text-left font-caption text-caption text-text-cocoa pt-0.5">به حروف: {toPersianWords(order.total)} تومان تمام</div>
                 </div>
               </div>
             </section>

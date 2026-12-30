@@ -77,3 +77,16 @@ Requirements P3-01 to P3-18 and their acceptance tests: [PHASE_3_PLAN_FA.md](PHA
 | Collections by hand and automatic (D-31) | `collections.service.ts`, `collection-rules.ts` | `auth/products.test.ts`, "collections" | API: tested, also in the public API |
 | Panel in design B with the menu on the right (D-12): sign-in, first page, goods, pictures, lists, stock, counting, Excel, settings, colleagues, audit | `apps/admin`, [sheet](modules/admin-panel.md) | `apps/admin/e2e/{flow,pages}.cjs`, `apps/admin/test` | Tested with the real API in Chrome, five widths; reviewed three times by somebody who did not write it, five high faults fixed ([report](PHASE_3_REPORT_FA.md)). In Edge and in Playwright's Firefox as well. Two later looks at the count found three medium faults, fixed (`test/count-run.test.ts`, `flow.cjs`); a last look found none of medium severity or higher. No real phone, no Safari. Remaining: a lost answer to a count can ask for a recount |
 | Many customers behind one address | `rate-limit.guard.ts`, `one-line.ts`, [numbers](SECURITY_ARCHITECTURE.md) | `security/limits.test.ts`, `speed/catalogue.test.ts`, `front/e2e/flows.cjs`, `server-away` | Tested on the development PC and reviewed; to be measured on the real server. Not against many addresses at once, nor a whole IPv6 /48 |
+
+## Phase 4
+
+Sheet: [orders.md](modules/orders.md). Decision: [ADR 0017](adr/0017-orders-and-payments.md). API tests in `apps/api/test/auth/orders.test.ts`, browser tests in `front/e2e/flows.cjs`.
+
+| Work | Where | Proof | Status |
+|---|---|---|---|
+| Cart on the server for guests and customers; the cart of a guest comes along at the sign-in | `src/orders/cart.service.ts`, `ShopProvider` | API tests; suite `checkout` | Tested |
+| Sign-in, names and addresses of customers | `src/auth`, `src/orders/delivery.service.ts`, `AccountProvider` | API tests; suites `account`, `sign-in-page` | Tested; real SMS: external, D-06 |
+| Price of sending, set by the owner (D-10) | `shipping_methods` | API tests; suite `checkout` | API and storefront: tested. The checkout stays closed until the owner sets one |
+| Order with held goods, one for each key, at the price that was shown (D-08) | `orders.service.ts`, triggers `reservations_apply`, `orders_rules` | API tests, "at the same moment"; suite `checkout-when-things-change` | Tested |
+| Payment: success, failure, silence, late and second payments | `payments.service.ts`, `gateway.ts`, `order-jobs.ts` | API tests; suites `checkout`, `checkout-when-things-change` | Tested with the test gateway only; a real one needs the approval of the owner |
+| Invoice without tax and economic number (D-16) | `InvoicePage` | suites `checkout`, `routes` | Tested; its legal form is for the owner to confirm |

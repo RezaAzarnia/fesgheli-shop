@@ -75,53 +75,27 @@ export type Card = {
   shortNote?: string
 }
 
-export type CartLine = {
-  id: string
-  slug: string
-  size: string
-  color: string
-  qty: number
-  /** Of real goods: the variant, and what to show of it. The lines of the demonstration have neither. */
-  variantId?: string
-  shown?: Card
-}
-
-export type OrderStatus = 'processing' | 'delivered' | 'shipped' | 'awaiting-payment'
+/** How a customer sees the states of an order (docs/modules/orders.md). */
+export type OrderStatus = 'awaiting-payment' | 'review' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'expired'
 
 export type OrderItem = {
-  slug: string
+  key: string
+  /** null: not in the shop any more, so there is no page to open. */
+  slug: string | null
+  name: string
+  image: string
   color: string
   size: string
   qty: number
-  /** Unit price paid and pre-discount unit price, frozen at purchase time. */
+  /** In toman, frozen when the order was made. */
   unitPrice: number
-  unitCompareAt?: number
-  /** Extra descriptive line shown on order/invoice rows. */
-  detail?: string
-  /** Real goods: what to show of them. Those of the demonstration are looked up by their address. */
-  shown?: Card
-}
-
-export type Address = {
-  id: string
-  title: string
-  subtitle: string
-  icon: 'home' | 'office'
-  recipient: string
-  phone: string
-  province: string
-  city: string
-  street: string
-  postalCode: string
-  note?: string
-  lat?: number
-  lng?: number
+  unitGross: number
 }
 
 export type ShipTo = {
   recipient: string
   phone: string
-  /** Full postal address line, e.g. «تهران، خیابان ملاصدرا، …» */
+  /** The whole address in one line, such as «تهران، خیابان ملاصدرا، …» */
   address: string
   postalCode: string
 }
@@ -132,25 +106,28 @@ export type Order = {
   time: string
   status: OrderStatus
   items: OrderItem[]
-  shippingMethod: string
-  shippingNote: string
-  shippingCost: number
-  deliverySlot: string
-  deliveredNote?: string
+  /** Pieces. */
+  count: number
+  total: number
+  trackingCode: string | null
   shipTo: ShipTo
-  payment: {
-    gateway: string
-    trackingCode: string
-    referenceCode: string
-    maskedCard: string
-    paidAt: string
-  }
 }
 
-export type Profile = {
-  firstName: string
-  lastName: string
-  phone: string
-  email: string
-  memberSince: string
+export type OrderDetails = Order & {
+  subtotal: number
+  discount: number
+  shipping: number
+  shippingMethod: string
+  refundDue: number
+  canPay: boolean
+  awaiting: boolean
+  canCancel: boolean
+  /** Until then the goods are held. */
+  payUntil: string
+  /** Only of a confirmed payment. */
+  payment: { gateway: string; test: boolean; reference: string; maskedCard: string; paidAt: string } | null
+  /** When the order reached a state, such as «۲۴ آبان — ۱۴:۳۵». */
+  reached: Partial<Record<'PAID' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED' | 'EXPIRED', string>>
 }
+
+export type Profile = { firstName: string; lastName: string; phone: string }

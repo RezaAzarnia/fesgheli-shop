@@ -1,4 +1,4 @@
-import type { Card, Product } from '../types'
+import type { Product } from '../types'
 
 const p = (f: string) => `/assets/images/products/${f}`
 
@@ -25,8 +25,7 @@ const toddlerSizes = ['۶ تا ۱۲ ماه', '۱۲ تا ۱۸ ماه', '۱۸ تا
 const oneSize = ['تک‌سایز']
 
 /**
- * The sample goods. The shop itself reads the server; these are left for the demonstration cart, orders and account
- * (until phase 4), for the test database, and as the file from which the goods are imported (scripts/storefront-products.mjs).
+ * The sample goods. The shop itself reads the server; these are left for the test database, and as the file from which the goods are imported (scripts/storefront-products.mjs).
  *
  * Array order = "جدیدترین" sort order; the first twelve are the twelve cards of the
  * approved shop grid (ui/_7) in their original order.
@@ -661,14 +660,3 @@ export const products: Product[] = [
     note: 'ست کلاه آفتابگیر و پیش‌بند هم‌رنگ از پنبه ارگانیک.',
   },
 ]
-
-const bySlug = new Map(products.map((p) => [p.slug, p]))
-
-export function getProduct(slug: string | undefined): Product | undefined {
-  return slug ? bySlug.get(slug) : undefined
-}
-
-/** Goods of a demonstration order or cart: real ones bring what they show with them. */
-export function shownOf(item: { slug: string; shown?: Card }): Card | undefined {
-  return item.shown ?? getProduct(item.slug)
-}

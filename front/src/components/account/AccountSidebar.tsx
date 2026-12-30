@@ -3,8 +3,10 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { Modal } from '../common/Modal'
 import { useAccount } from '../../context/account'
 import { useShop } from '../../context/shop'
-import { initials } from '../../lib/account'
+import { useToast } from '../../context/toast'
+import { fullName, initials } from '../../lib/account'
 import { formatPhone, toFa } from '../../lib/format'
+import { explain } from '../../lib/server'
 
 const ICONS: Record<string, ReactNode> = {
   overview: (
@@ -52,7 +54,9 @@ type Item = { key: string; label: string; to: string; active: boolean; badge?: R
 export function AccountSidebar() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const { profile, orders, addresses, logout } = useAccount()
+  const { profile, mine, logout } = useAccount()
+  const { showToast } = useToast()
+  const orderCount = toFa(mine?.orderCount ?? 0), addressCount = toFa(mine?.addresses.length ?? 0)
   const { wishlist } = useShop()
   const [logoutOpen, setLogoutOpen] = useState(false)
 
@@ -65,10 +69,10 @@ export function AccountSidebar() {
       active: pathname.startsWith('/account/orders'),
       badge: (
         <span className="px-2 py-0.5 rounded-full bg-surface-sand text-text-cocoa text-[11px] font-semibold border border-border-warm/40 group-hover:border-accent-terracotta/40">
-          {toFa(orders.length)}
+          {orderCount}
         </span>
       ),
-      activeBadge: toFa(orders.length),
+      activeBadge: orderCount,
     },
     {
       key: 'wishlist',
@@ -84,8 +88,8 @@ export function AccountSidebar() {
       label: 'آدرس‌های من',
       to: '/account/addresses',
       active: pathname === '/account/addresses',
-      badge: <span className="text-[11px] text-text-cocoa">{toFa(addresses.length)} نشانی</span>,
-      activeBadge: `${toFa(addresses.length)} نشانی`,
+      badge: <span className="text-[11px] text-text-cocoa">{addressCount} نشانی</span>,
+      activeBadge: `${addressCount} نشانی`,
     },
     {
       key: 'personal',
@@ -100,9 +104,9 @@ export function AccountSidebar() {
     },
   ]
 
-  const confirmLogout = () => {
+  const confirmLogout = async () => {
     setLogoutOpen(false)
-    logout()
+    try { await logout() } catch (e) { return showToast(explain(e)) }
     navigate('/auth/login', { replace: true })
   }
 
@@ -111,19 +115,19 @@ export function AccountSidebar() {
       <div className="bg-surface-ivory rounded-[20px] p-3.5 sm:p-5 border border-border-warm shadow-boutique flex flex-row lg:flex-col items-center text-right lg:text-center gap-3 sm:gap-4 relative overflow-hidden">
         <div className="w-12 h-12 lg:w-16 lg:h-16 rounded-full bg-gradient-to-b from-surface-cream to-border-warm/50 p-1 shrink-0 shadow-sm">
           <div className="w-full h-full rounded-full bg-surface-ivory flex items-center justify-center text-accent-terracotta-deep font-bold text-base lg:text-lg select-none border border-border-warm">
-            {initials(profile.firstName, profile.lastName)}
+            {initials(profile)}
           </div>
         </div>
         <div className="flex flex-col items-start lg:items-center">
           <h2 className="text-sm font-bold text-text-espresso mb-0.5">
-            {profile.firstName} {profile.lastName}
+            {fullName(profile) || 'مشتری فسقلی'}
           </h2>
           <span className="text-xs text-text-cocoa font-mono dir-ltr mb-1.5 lg:mb-3">{formatPhone(profile.phone)}</span>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 lg:px-3 lg:py-1 rounded-full bg-surface-cream text-accent-terracotta text-[10px] lg:text-[11px] font-medium border border-border-warm/70">
             <svg className="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
               <path d={BADGE_CHECK} strokeLinecap="round" strokeLinejoin="round"></path>
             </svg>
-            عضو باشگاه مشتریان فسقلی
+            عضو فسقلی
           </div>
         </div>
       </div>
@@ -228,7 +232,7 @@ export function AccountSidebar() {
             <button
               className="flex-1 py-2.5 px-4 rounded-xl bg-accent-terracotta hover:bg-accent-terracotta-deep text-white text-xs font-bold shadow-boutique-sm transition-all flex items-center justify-center gap-2 group"
               type="button"
-              onClick={confirmLogout}
+              onClick={() => void confirmLogout()}
             >
               <svg className="w-4 h-4 stroke-current fill-none stroke-2 transition-transform group-hover:-translate-x-0.5" viewBox="0 0 24 24">
                 <path d={LOGOUT_PATH} strokeLinecap="round" strokeLinejoin="round"></path>

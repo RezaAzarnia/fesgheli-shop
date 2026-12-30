@@ -11,7 +11,8 @@ Routes it reads: [shop-catalogue.md](shop-catalogue.md). The look is the approve
 | Categories: names, order, number of goods | The server. The storefront only knows a picture for some addresses; an unknown one gets a general picture |
 | `/category/girls`, `/category/boys`, `/category/newborn` | Not categories (D-38): the same page with the filter gender, or age 0 to 12 months. Their addresses are in the approved menu |
 | Filters | What the server says exists, with its counts. A ticked choice stays visible when it gives nothing |
-| Cart, checkout, orders, account | **Still a demonstration** in the browser, until phase 4. A line of the cart keeps the variant and a copy of name, picture and price only to show them; no order leaves the browser |
+| Cart, addresses, ways of sending, orders, payment, invoice, account | The server ([orders.md](orders.md)); `front/src/lib/server.ts`. The browser keeps ids, never an amount that is charged |
+| Wishlist | This browser only |
 | Star ratings and customer reviews | None. The server knows none, so none are shown; the tab of the reviews says that there are none yet |
 | What the shop says about itself: announcement, benefits, services, delivery line, telephone, e-mail, Instagram | [shop-texts.md](shop-texts.md). Nothing recorded: the place is hidden, or a neutral sentence stands there |
 | Links to a fixed category (banners, tab «sleepwear» of the home page) | Shown only while the category is visible and has goods |
@@ -41,7 +42,13 @@ Routes it reads: [shop-catalogue.md](shop-catalogue.md). The look is the approve
 | A price limit is only sent when the customer moved the slider, so dearer goods never vanish by themselves | `queryOf()` |
 | An answer that comes too late for an older question is dropped | `useApi()` |
 | The category of a page is itself a ticked choice. Another tick adds its goods, as in the approved sidebar; «clear all» leaves the category of the page | `ShopPage` |
-| No secret and no personal value is in an address or a message | there is none to send: only public routes |
+| No secret and no personal value is in an address, a message or the storage of the browser. Exception: the number a code was sent to, until the tab closes | `AccountProvider`, `lib/checkout.ts` |
+| The page never says that something is paid before the server says so; coming back from the gateway only makes it ask | `PaymentResultPage`, `useOrder()` |
+| An order that got no answer is sent again with the same key, also after a reload | `orderKey()` |
+| While the result of a payment is unknown, no second payment is offered | `PaymentResultPage` |
+| A test payment is called a test on every page that names it, also on the invoice | `gatewayName()`, `payment.test` |
+| After the sign-in only a page of this shop is opened | `inside()` |
+| No field for a discount code, no day or hour of delivery, no promise of free sending: nobody keeps them yet (coupons: phase 5) | `flows.cjs`, `routes.cjs` |
 
 ## Accepted when
 
@@ -52,6 +59,9 @@ Routes it reads: [shop-catalogue.md](shop-catalogue.md). The look is the approve
 | 3 | What the page shows is what the server says: price, number of goods, sold-out pair | `flows.cjs`, suite `real-data` |
 | 4 | No invented claim, star, review, sort, size guide or full cart on any page | `routes.cjs` (every address, three widths), `flows.cjs`, suites `product` and `first-visit` |
 | 5 | Recorded texts are shown, as text | `texts.cjs` |
+| 6 | From the cart of a guest to the paid order and its invoice, with a failed payment on the way, by hand and with one order at the end | `flows.cjs`, suite `checkout` |
+| 7 | Changed price, lost answer, silent gateway: nothing is ordered twice, charged differently or called paid | `flows.cjs`, suite `checkout-when-things-change` |
+| 8 | Orders, addresses, names, sign-in with a wrong and a right code, sign-out | `flows.cjs`, suites `account`, `sign-in-page` |
 
 All of it: `node front/e2e/with-api.mjs`. It needs an **empty** test database and refuses any other one.
 
@@ -60,7 +70,7 @@ All of it: `node front/e2e/with-api.mjs`. It needs an **empty** test database an
 | # | Item | Until |
 |---|---|---|
 | 1 | Names and descriptions of the 35 sample goods claim things nobody has proved (organic, hypoallergenic). They are drafts; the owner corrects each before publishing it | first publication |
-| 2 | Cart, checkout, orders, account and invoice are still a demonstration, with its prices for delivery and its free delivery above 800,000 toman | phase 4 |
+| 2 | WebKit on Windows refuses `Secure` cookies on http, so cart and sign-in can only be tried there with https. Chrome and Firefox accept them on 127.0.0.1 | a test address with https (phase 7) |
 | 3 | The sizes 30 to 50 are offered always (D-28), and none of the 35 sample goods has them | the sizes are read from the garments |
 | 4 | The limit of requests, measured on the real server | the server is set up |
 | 5 | Safari on a real iPhone has not been tried | before the launch |

@@ -2,43 +2,45 @@ import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type 
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { Icon } from '../../components/common/Icon'
 import { useAccount } from '../../context/account'
+import { useShopTexts } from '../../hooks/useShopTexts'
+import { ApiError } from '../../lib/api'
+import { inside } from '../../lib/account'
 import { toEn, toFa } from '../../lib/format'
+import { explain } from '../../lib/server'
 
-const LENGTH = 5
-const RESEND_SECONDS = 105
+const LENGTH = 6
+/** Until the code may be sent once more. */
+const waitOf = (again: number) => Math.max(0, Math.ceil((again - Date.now()) / 1000))
 
 function formatTimer(secs: number) {
   const pad = (n: number) => toFa(String(n).padStart(2, '0'))
   return `${pad(Math.floor(secs / 60))}:${pad(secs % 60)}`
 }
 
-/**
- * «/auth/otp» — ui/otp. Frontend demo: no SMS is sent and any 5-digit code is accepted;
- * a real verification call belongs to the future backend.
- */
+/** «/auth/otp» — ui/otp. The server sends the code and checks it. */
 export function OtpPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const { pendingPhone, completeLogin } = useAccount()
+  const { pending, sendCode, confirmCode } = useAccount()
+  const phone = useShopTexts()?.phone
   const [digits, setDigits] = useState<string[]>(Array(LENGTH).fill(''))
-  const [remaining, setRemaining] = useState(RESEND_SECONDS)
-  const [error, setError] = useState(false)
+  const [remaining, setRemaining] = useState(() => waitOf(pending?.again ?? 0))
+  const [error, setError] = useState('')
   const [stage, setStage] = useState<'idle' | 'verifying' | 'done'>('idle')
+  const [resending, setResending] = useState(false)
   const inputs = useRef<(HTMLInputElement | null)[]>([])
-  const timers = useRef<number[]>([])
 
   // At once, never after a delay: a late focus() pulls the cursor back while the code is being typed and loses digits.
   useEffect(() => inputs.current[0]?.focus(), [])
 
+  const again = pending?.again ?? 0
   useEffect(() => {
-    if (remaining <= 0) return
-    const t = window.setTimeout(() => setRemaining((s) => s - 1), 1000)
-    return () => window.clearTimeout(t)
-  }, [remaining])
+    setRemaining(waitOf(again))
+    const t = window.setInterval(() => setRemaining(waitOf(again)), 1000)
+    return () => window.clearInterval(t)
+  }, [again])
 
-  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), [])
-
-  if (!pendingPhone) return <Navigate to="/auth/login" replace />
+  if (!pending) return <Navigate to="/auth/login" replace />
 
   const loginHref = `/auth/login${params.get('next') ? `?next=${encodeURIComponent(params.get('next')!)}` : ''}`
 
@@ -51,7 +53,7 @@ export function OtpPage() {
         chars.forEach((c, i) => {
           if (idx + i < LENGTH) next[idx + i] = c
         })
-        if (next.every(Boolean)) setError(false)
+        if (next.every(Boolean)) setError('')
         return next
       })
       inputs.current[Math.min(idx + chars.length, LENGTH - 1)]?.focus()
@@ -61,7 +63,7 @@ export function OtpPage() {
     setDigits((prev) => {
       const next = [...prev]
       next[idx] = value
-      if (next.every(Boolean)) setError(false)
+      if (next.every(Boolean)) setError('')
       return next
     })
     if (value && idx < LENGTH - 1) {
@@ -86,28 +88,35 @@ export function OtpPage() {
     inputs.current[Math.min(pasted.length, LENGTH - 1)]?.focus()
   }
 
-  const resend = () => {
+  const resend = async () => {
+    if (resending) return
+    setResending(true)
     setDigits(Array(LENGTH).fill(''))
-    setRemaining(RESEND_SECONDS)
+    setError('')
+    try { await sendCode(pending.phone) } catch (e) { setError(explain(e)) } finally { setResending(false) }
     inputs.current[0]?.focus()
   }
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (stage !== 'idle') return
     if (digits.some((d) => !d)) {
-      setError(true)
+      setError('لطفاً تمامی ارقام کد تأیید را وارد کنید.')
       inputs.current[digits.findIndex((d) => !d)]?.focus()
       return
     }
-    setError(false)
+    setError('')
     setStage('verifying')
-    timers.current.push(
-      window.setTimeout(() => setStage('done'), 800),
-      window.setTimeout(() => {
-        completeLogin()
-        navigate(params.get('next') || '/account', { replace: true })
-      }, 1400),
-    )
+    try {
+      await confirmCode(digits.join(''))
+      setStage('done')
+      navigate(inside(params.get('next')), { replace: true })
+    } catch (err) {
+      setStage('idle')
+      const wrong = err instanceof ApiError && err.code === 'OTP_INVALID'
+      setError(wrong ? 'کد واردشده درست نیست یا زمان آن تمام شده است.' : explain(err))
+      if (wrong) { setDigits(Array(LENGTH).fill('')); inputs.current[0]?.focus() }
+    }
   }
 
   return (
@@ -135,7 +144,7 @@ export function OtpPage() {
             <h1 className="font-bold text-xl sm:text-2xl text-text-espresso mb-2">تأیید شماره موبایل</h1>
             <div className="text-xs sm:text-sm text-text-muted leading-relaxed flex items-center justify-center gap-1.5 flex-wrap">
               <span>کد پیامک‌شده به شماره</span>
-              <span className="font-bold text-text-espresso tracking-wider dir-ltr inline-block">{toFa(pendingPhone)}</span>
+              <span className="font-bold text-text-espresso tracking-wider dir-ltr inline-block">{toFa(pending.phone)}</span>
               <span>را وارد کنید.</span>
               <Link
                 to={loginHref}
@@ -147,7 +156,7 @@ export function OtpPage() {
             </div>
           </div>
           <form className="w-full flex flex-col gap-6" onSubmit={onSubmit} noValidate>
-            <div className="flex justify-center items-center gap-1.5 sm:gap-3 w-full" dir="ltr">
+            <div className="flex justify-center items-center gap-1.5 sm:gap-2.5 w-full" dir="ltr">
               {digits.map((d, i) => (
                 <input
                   key={i}
@@ -156,7 +165,7 @@ export function OtpPage() {
                   }}
                   autoComplete={i === 0 ? 'one-time-code' : 'off'}
                   aria-label={`رقم ${toFa(i + 1)} کد تأیید`}
-                  className="otp-digit w-10 sm:w-14 h-12 sm:h-14 rounded-xl sm:rounded-2xl bg-surface-container-low border border-border-warm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 text-center font-bold text-xl sm:text-2xl text-text-espresso shadow-sm transition-all"
+                  className="otp-digit w-10 sm:w-[52px] h-12 sm:h-14 rounded-xl sm:rounded-2xl bg-surface-container-low border border-border-warm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 text-center font-bold text-xl sm:text-2xl text-text-espresso shadow-sm transition-all"
                   maxLength={1}
                   inputMode="numeric"
                   type="text"
@@ -170,10 +179,9 @@ export function OtpPage() {
             </div>
             {error && (
               <p className="text-xs text-error -mt-3" role="alert">
-                لطفاً تمامی ارقام کد تأیید را وارد کنید.
+                {error}
               </p>
             )}
-            <p className="text-[11px] text-text-muted -mt-3">نسخه نمایشی: پیامکی ارسال نمی‌شود و هر کد ۵ رقمی پذیرفته می‌شود.</p>
             <div className="flex items-center justify-center gap-1.5 text-xs text-text-muted py-0.5">
               {remaining > 0 ? (
                 <div className="inline-flex items-center gap-1.5">
@@ -184,7 +192,7 @@ export function OtpPage() {
                   </span>
                 </div>
               ) : (
-                <button type="button" onClick={resend} className="inline-flex items-center gap-1 text-primary hover:underline font-semibold cursor-pointer">
+                <button type="button" onClick={() => void resend()} disabled={resending} className="inline-flex items-center gap-1 text-primary hover:underline font-semibold cursor-pointer">
                   <Icon name="refresh" className="text-[15px]" />
                   <span>ارسال مجدد پیامک</span>
                 </button>
@@ -215,12 +223,12 @@ export function OtpPage() {
               )}
             </button>
           </form>
-          <div className="mt-7 pt-5 border-t border-border-warm w-full flex items-center justify-center gap-1 text-xs text-text-muted">
+          {phone && <div className="mt-7 pt-5 border-t border-border-warm w-full flex items-center justify-center gap-1 text-xs text-text-muted">
             <span>کد تأیید را دریافت نکردید؟</span>
-            <a href="tel:02188990011" className="text-primary hover:underline font-semibold">
+            <a href={`tel:${toEn(phone).replace(/[^\d+]/g, '')}`} className="text-primary hover:underline font-semibold">
               پشتیبانی تلفنی فسقلی
             </a>
-          </div>
+          </div>}
         </div>
       </div>
     </main>

@@ -1,11 +1,9 @@
 import { Link } from 'react-router'
-import { useAccount } from '../../context/account'
+import { useAccount, useMineHere } from '../../context/account'
 import { useShop } from '../../context/shop'
-import { orderStatusLabel, orderTotals } from '../../data/account'
-import { shownOf } from '../../data/products'
 import { orderDestination } from '../../lib/account'
 import { cx, formatPrice, toFa } from '../../lib/format'
-import type { OrderItem } from '../../types'
+import { hasInvoice, orderStatusLabel } from '../../lib/orders'
 
 const ARROW = <path d="M19.5 12h-15m0 0l6.75 6.75M4.5 12l6.75-6.75" strokeLinecap="round" strokeLinejoin="round"></path>
 const CHEVRON = (
@@ -18,14 +16,10 @@ const CHEVRON = (
 const CARD =
   'bg-surface-ivory hover:bg-surface-cream/45 rounded-[20px] p-4 border border-border-warm shadow-boutique-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-accent-terracotta/40 flex flex-col justify-between gap-3 group relative overflow-hidden'
 
-/** Secondary line under an item in the «آخرین سفارش من» preview. */
-function previewLine(item: OrderItem) {
-  return item.size.startsWith('ابعاد') ? (item.detail ?? item.size) : `سایز: ${item.size}`
-}
-
 /** «/account» — ui/_12. */
 export function AccountOverviewPage() {
-  const { profile, orders, addresses } = useAccount()
+  const { profile } = useAccount()
+  const { orders, addresses, orderCount } = useMineHere()
   const { wishlist } = useShop()
   const latest = orders[0]
   const processing = orders.filter((o) => o.status === 'processing').length
@@ -39,12 +33,12 @@ export function AccountOverviewPage() {
               <span className="w-1.5 h-1.5 rounded-full bg-accent-terracotta"></span>
               <span className="text-[11px] font-semibold text-accent-terracotta tracking-wide">حساب کاربری فسقلی</span>
             </div>
-            <h1 className="text-base sm:text-lg font-bold text-text-espresso leading-snug">سلام، {profile.firstName} عزیز! خوش اومدی به فسقلی</h1>
+            <h1 className="text-base sm:text-lg font-bold text-text-espresso leading-snug">{profile.firstName ? `سلام، ${profile.firstName} عزیز! خوش اومدی به فسقلی` : 'سلام! خوش اومدی به فسقلی'}</h1>
             <p className="text-xs text-text-cocoa leading-relaxed">مدیریت سفارش‌ها، کالکشن‌های دلخواه و نشانی‌های شما در یک نگاه آرام.</p>
           </div>
           <div className="pt-2">
             <Link to="/account/orders" className="inline-flex items-center gap-1.5 text-xs font-bold text-accent-terracotta hover:text-accent-terracotta-deep transition-colors group">
-              <span>مشاهده همه سفارش‌ها ({toFa(orders.length)})</span>
+              <span>مشاهده همه سفارش‌ها ({toFa(orderCount)})</span>
               <svg className="w-3.5 h-3.5 stroke-current fill-none stroke-2 transition-transform group-hover:-translate-x-1" viewBox="0 0 24 24">
                 {ARROW}
               </svg>
@@ -74,7 +68,7 @@ export function AccountOverviewPage() {
           <div>
             <span className="text-xs font-bold text-text-espresso block mb-1 group-hover:text-accent-terracotta transition-colors">سفارش‌های من</span>
             <div className="flex items-center gap-1.5 text-[11px] text-text-cocoa">
-              <span className="font-medium text-text-espresso">{toFa(orders.length)} سفارش فعال</span>
+              <span className="font-medium text-text-espresso">{toFa(orderCount)} سفارش</span>
               {processing > 0 && (
                 <>
                   <span>•</span>
@@ -141,7 +135,7 @@ export function AccountOverviewPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border-warm/60">
               <div className="flex flex-wrap items-center gap-4 sm:gap-6">
                 <div>
-                  <span className="block text-[11px] text-text-cocoa mb-0.5">کد رهگیری سفارش</span>
+                  <span className="block text-[11px] text-text-cocoa mb-0.5">شماره سفارش</span>
                   <span className="text-xs sm:text-sm font-bold text-text-espresso font-mono dir-ltr">{toFa(latest.id)}</span>
                 </div>
                 <div className="w-px h-6 bg-border-warm hidden sm:block"></div>
@@ -172,17 +166,16 @@ export function AccountOverviewPage() {
               </div>
               <div className={cx('grid grid-cols-1 gap-3', latest.items.length >= 3 ? 'sm:grid-cols-3' : latest.items.length === 2 ? 'sm:grid-cols-2' : '')}>
                 {latest.items.slice(0, 3).map((item) => {
-                  const p = shownOf(item)
                   return (
                     <Link
-                      key={item.slug + item.size}
-                      to={`/product/${item.slug}`}
+                      key={item.key}
+                      to={item.slug ? `/product/${item.slug}` : `/account/orders/${latest.id}`}
                       className="flex items-center gap-3 p-2.5 rounded-xl bg-surface-cream/45 border border-border-warm/60 hover:bg-surface-cream/70 transition-colors"
                     >
-                      <img src={p?.image} alt={p?.name} className="w-[72px] h-[72px] rounded-xl object-cover bg-surface-sand shrink-0 border border-border-warm/80 shadow-boutique-sm" />
+                      <img src={item.image} alt={item.name} className="w-[72px] h-[72px] rounded-xl object-cover bg-surface-sand shrink-0 border border-border-warm/80 shadow-boutique-sm" />
                       <div className="flex flex-col min-w-0 justify-center gap-1">
-                        <span className="text-xs font-bold text-text-espresso truncate">{p?.name}</span>
-                        <span className="text-[11px] text-text-cocoa font-medium">{previewLine(item)}</span>
+                        <span className="text-xs font-bold text-text-espresso truncate">{item.name}</span>
+                        <span className="text-[11px] text-text-cocoa font-medium">سایز: {item.size}</span>
                         <span className="text-[11px] text-accent-terracotta font-semibold">{formatPrice(item.unitPrice * item.qty)} تومان</span>
                       </div>
                     </Link>
@@ -194,23 +187,25 @@ export function AccountOverviewPage() {
               <div className="flex items-baseline gap-2">
                 <span className="text-xs text-text-cocoa font-medium">مبلغ نهایی سفارش:</span>
                 <span className="text-base sm:text-lg font-bold text-accent-terracotta font-sans">
-                  {formatPrice(orderTotals(latest).total)} <span className="text-xs font-normal text-text-cocoa mr-1">تومان</span>
+                  {formatPrice(latest.total)} <span className="text-xs font-normal text-text-cocoa mr-1">تومان</span>
                 </span>
               </div>
               <div className="flex items-center gap-2.5">
-                <Link
-                  to={`/invoice/${latest.id}`}
-                  className="px-3.5 py-2 rounded-full border border-border-warm hover:border-accent-terracotta text-text-cocoa hover:text-accent-terracotta text-xs font-medium transition-colors flex items-center gap-1.5 bg-surface-cream/30"
-                >
-                  <svg className="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
-                    <path
-                      d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    ></path>
-                  </svg>
-                  <span>دانلود فاکتور</span>
-                </Link>
+                {hasInvoice(latest) && (
+                  <Link
+                    to={`/invoice/${latest.id}`}
+                    className="px-3.5 py-2 rounded-full border border-border-warm hover:border-accent-terracotta text-text-cocoa hover:text-accent-terracotta text-xs font-medium transition-colors flex items-center gap-1.5 bg-surface-cream/30"
+                  >
+                    <svg className="w-3.5 h-3.5 stroke-current fill-none stroke-2" viewBox="0 0 24 24">
+                      <path
+                        d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      ></path>
+                    </svg>
+                    <span>دانلود فاکتور</span>
+                  </Link>
+                )}
                 <Link
                   to={`/account/orders/${latest.id}`}
                   className="px-5 py-2 rounded-full bg-accent-terracotta hover:bg-accent-terracotta-deep text-white text-xs font-semibold shadow-boutique-sm transition-all duration-200 flex items-center gap-1.5 group"

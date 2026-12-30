@@ -1,18 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { Modal } from '../../components/common/Modal'
 import { NeshanLocationPicker } from '../../components/map/NeshanLocationPicker'
-import { useAccount } from '../../context/account'
+import { useAccount, useMineHere } from '../../context/account'
+import { useToast } from '../../context/toast'
+import { CITIES, PROVINCES, provinceOf, validateDestination } from '../../lib/checkout'
 import { cx, formatPhone, toEn, toFa } from '../../lib/format'
-import type { Address } from '../../types'
-
-const PROVINCES = ['تهران', 'اصفهان', 'فارس', 'خراسان رضوی', 'البرز']
-const CITIES: Record<string, string[]> = {
-  تهران: ['تهران', 'تجریش', 'شهر ری', 'لواسان'],
-  اصفهان: ['اصفهان', 'کاشان', 'نجف‌آباد'],
-  فارس: ['شیراز', 'مرودشت', 'کازرون'],
-  'خراسان رضوی': ['مشهد', 'نیشابور', 'سبزوار'],
-  البرز: ['کرج', 'فردیس', 'نظرآباد'],
-}
+import { localPhone } from '../../lib/orders'
+import { explain, type AddressDto, type AddressInput } from '../../lib/server'
 
 const FIELD = 'w-full bg-surface-sand/50 rounded-xl border border-border-warm/80 px-3 py-2 text-text-espresso outline-none focus:border-accent-terracotta focus:bg-white transition-all'
 const PIN = (
@@ -43,9 +37,11 @@ type Draft = {
   lat?: number
   lng?: number
 }
-const EMPTY: Draft = { recipient: '', phone: '', province: 'تهران', city: 'تهران', street: '', postalCode: '', title: '', isDefault: false, lat: 35.6892, lng: 51.389 }
+const EMPTY: Draft = { recipient: '', phone: '', province: '', city: '', street: '', postalCode: '', title: '', isDefault: false }
 
-function AddressCard({ address, isDefault, onEdit, onDelete, onDefault }: { address: Address; isDefault: boolean; onEdit: () => void; onDelete: () => void; onDefault: () => void }) {
+const inputOf = (a: AddressDto): AddressInput => ({ title: a.title, recipient: a.recipient, phone: a.phone, province: a.province, city: a.city, street: a.street, postalCode: a.postalCode, note: a.note, lat: a.lat, lng: a.lng })
+
+function AddressCard({ address, isDefault, onEdit, onDelete, onDefault }: { address: AddressDto; isDefault: boolean; onEdit: () => void; onDelete: () => void; onDefault: () => void }) {
   return (
     <div
       className={cx(
@@ -57,12 +53,11 @@ function AddressCard({ address, isDefault, onEdit, onDelete, onDefault }: { addr
         <div className="flex items-center gap-3">
           <div className={cx('w-10 h-10 rounded-2xl bg-surface-cream flex items-center justify-center border border-border-warm/70 shrink-0 shadow-sm', isDefault ? 'text-accent-terracotta' : 'text-text-cocoa')}>
             <svg className="w-5 h-5 stroke-current fill-none stroke-[1.8]" viewBox="0 0 24 24">
-              <path d={address.icon === 'office' ? OFFICE_ICON : HOME_ICON} strokeLinecap="round" strokeLinejoin="round"></path>
+              <path d={/کار|دفتر|شرکت/.test(address.title) ? OFFICE_ICON : HOME_ICON} strokeLinecap="round" strokeLinejoin="round"></path>
             </svg>
           </div>
           <div>
             <h2 className="text-sm sm:text-base font-bold text-text-espresso">{address.title}</h2>
-            <span className="text-[11px] text-text-cocoa">{address.subtitle}</span>
           </div>
         </div>
         {isDefault ? (
@@ -91,7 +86,7 @@ function AddressCard({ address, isDefault, onEdit, onDelete, onDefault }: { addr
           </div>
           <div className="flex items-center gap-1.5 bg-surface-sand/50 px-2.5 py-1 rounded-lg border border-border-warm/40">
             <span className="text-text-cocoa/70">شماره تماس:</span>
-            <span className="font-mono dir-ltr text-text-espresso font-semibold">{formatPhone(address.phone)}</span>
+            <span className="font-mono dir-ltr text-text-espresso font-semibold">{formatPhone(localPhone(address.phone))}</span>
           </div>
           <div className="flex items-center gap-1.5 bg-surface-sand/50 px-2.5 py-1 rounded-lg border border-border-warm/40">
             <span className="text-text-cocoa/70">استان و شهر:</span>
@@ -111,7 +106,7 @@ function AddressCard({ address, isDefault, onEdit, onDelete, onDefault }: { addr
           {address.lat && address.lng && (
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-stock-sage-bg text-stock-sage font-medium border border-stock-sage/20">
               <span>📍</span>
-              <span>موقعیت تأییدشده روی نقشه پارسی‌مپ</span>
+              <span>موقعیت روی نقشه ثبت شده است</span>
             </span>
           )}
         </div>
@@ -121,7 +116,7 @@ function AddressCard({ address, isDefault, onEdit, onDelete, onDefault }: { addr
           {isDefault ? (
             <span className="text-[11px] text-stock-sage flex items-center gap-1.5 font-medium">
               <span className="w-2 h-2 rounded-full bg-stock-sage animate-pulse"></span>
-              سفارش‌های جدید به‌طور خودکار به این آدرس ارسال می‌شوند
+              هنگام خرید، این نشانی از پیش انتخاب شده است
             </span>
           ) : address.note ? (
             <span className="text-[11px] text-text-cocoa flex items-center gap-1.5 font-medium">
@@ -162,67 +157,66 @@ function AddressCard({ address, isDefault, onEdit, onDelete, onDefault }: { addr
 
 /** «/account/addresses» — ui/_10. */
 export function AddressesPage() {
-  const { addresses, defaultAddressId, saveAddress, deleteAddress, setDefaultAddress } = useAccount()
+  const { saveAddress, deleteAddress } = useAccount()
+  const { addresses } = useMineHere()
+  const { showToast } = useToast()
+  const [busy, setBusy] = useState(false)
+  const [map, setMap] = useState(0)
   const [editing, setEditing] = useState<{ id: string | null; draft: Draft } | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   const [error, setError] = useState('')
 
   // Default address first, as in the approved layout.
-  const sorted = [...addresses].sort((a, b) => Number(b.id === defaultAddressId) - Number(a.id === defaultAddressId))
+  const sorted = [...addresses].sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
 
   const openAdd = () => {
     setError('')
     setEditing({ id: null, draft: { ...EMPTY, isDefault: addresses.length === 0 } })
   }
-  const openEdit = (a: Address) => {
+  const openEdit = (a: AddressDto) => {
     setError('')
     setEditing({
       id: a.id,
       draft: {
         recipient: a.recipient,
-        phone: a.phone,
+        phone: localPhone(a.phone),
         province: a.province,
         city: a.city,
         street: a.street,
         postalCode: a.postalCode,
         title: a.title,
-        isDefault: a.id === defaultAddressId,
-        lat: a.lat ?? 35.6892,
-        lng: a.lng ?? 51.389,
+        isDefault: a.isDefault,
+        lat: a.lat ?? undefined,
+        lng: a.lng ?? undefined,
       },
     })
   }
   const setDraft = (patch: Partial<Draft>) => setEditing((e) => (e ? { ...e, draft: { ...e.draft, ...patch } } : e))
 
-  const onSubmit = (e: FormEvent) => {
+  /** Another town: the point on the map is not there any more. */
+  const move = (patch: Partial<Draft>) => { setDraft({ ...patch, lat: undefined, lng: undefined }); setMap((n) => n + 1) }
+
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!editing) return
+    if (!editing || busy) return
     const d = editing.draft
     const phone = toEn(d.phone).replace(/\D/g, '')
     const postal = toEn(d.postalCode).replace(/\D/g, '')
     if (!/^09\d{9}$/.test(phone)) return setError('شماره همراه باید ۱۱ رقم و با ۰۹ شروع شود.')
     if (!/^\d{10}$/.test(postal)) return setError('کد پستی باید ۱۰ رقم باشد.')
-    const existing = addresses.find((a) => a.id === editing.id)
-    const title = d.title.trim() || `آدرس ${d.city}`
-    saveAddress(
-      {
-        id: editing.id ?? `addr-${Date.now().toString(36)}`,
-        title,
-        subtitle: existing?.subtitle ?? 'افزوده‌شده توسط شما',
-        icon: existing?.icon ?? (/کار|دفتر|محل کار/.test(title) ? 'office' : 'home'),
-        recipient: d.recipient.trim(),
-        phone,
-        province: d.province,
-        city: d.city,
-        street: d.street.trim(),
-        postalCode: postal,
-        note: existing?.note,
-        lat: d.lat,
-        lng: d.lng,
-      },
-      d.isDefault,
-    )
-    setEditing(null)
+    const bad = validateDestination({ ...d, phone, postalCode: postal, note: '' })
+    if (bad.recipient) return setError('نام تحویل‌گیرنده را کامل وارد کنید.')
+    if (bad.province || bad.city) return setError('استان و شهر را وارد کنید.')
+    if (bad.street) return setError('نشانی را کامل‌تر وارد کنید.')
+    setBusy(true)
+    setError('')
+    try {
+      await saveAddress(editing.id, {
+        title: d.title.trim() || `آدرس ${d.city.trim()}`.slice(0, 40), recipient: d.recipient.trim(), phone, province: d.province, city: d.city.trim(), street: d.street.trim(), postalCode: postal,
+        note: addresses.find((a) => a.id === editing.id)?.note ?? null, lat: d.lat ?? null, lng: d.lng ?? null, isDefault: d.isDefault,
+      })
+      setEditing(null)
+    } catch (err) { setError(explain(err)) } finally { setBusy(false) }
   }
 
   return (
@@ -263,10 +257,10 @@ export function AddressesPage() {
             <AddressCard
               key={a.id}
               address={a}
-              isDefault={a.id === defaultAddressId}
+              isDefault={a.isDefault}
               onEdit={() => openEdit(a)}
               onDelete={() => setDeleting(a.id)}
-              onDefault={() => setDefaultAddress(a.id)}
+              onDefault={() => void saveAddress(a.id, { ...inputOf(a), isDefault: true }).catch((e: unknown) => showToast(explain(e)))}
             />
           ))}
         </div>
@@ -360,9 +354,11 @@ export function AddressesPage() {
                   <select
                     className={FIELD}
                     id="input-province"
+                    required
                     value={editing.draft.province}
-                    onChange={(e) => setDraft({ province: e.target.value, city: (CITIES[e.target.value] ?? [''])[0] })}
+                    onChange={(e) => move({ province: e.target.value, city: '' })}
                   >
+                    <option value="" disabled>انتخاب کنید</option>
                     {PROVINCES.map((p) => (
                       <option key={p} value={p}>
                         {p}
@@ -374,13 +370,12 @@ export function AddressesPage() {
                   <label className="font-medium text-text-espresso" htmlFor="input-city">
                     شهر <span className="text-error">*</span>
                   </label>
-                  <select className={FIELD} id="input-city" value={editing.draft.city} onChange={(e) => setDraft({ city: e.target.value })}>
-                    {(CITIES[editing.draft.province] ?? [editing.draft.city]).map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
+                  <input className={FIELD} id="input-city" type="text" list="input-cities" required maxLength={60} value={editing.draft.city} onChange={(e) => move({ city: e.target.value })} />
+                  <datalist id="input-cities">
+                    {(CITIES[editing.draft.province] ?? []).map((c) => (
+                      <option key={c} value={c} />
                     ))}
-                  </select>
+                  </datalist>
                 </div>
               </div>
               <div className="flex flex-col gap-1.5">
@@ -402,16 +397,18 @@ export function AddressesPage() {
               <div className="flex flex-col gap-1.5">
                 <NeshanLocationPicker
                   heading="موقعیت نشانی روی نقشه"
+                  key={map}
                   lat={editing.draft.lat}
                   lng={editing.draft.lng}
-                  initialProvince={editing.draft.province}
-                  initialCity={editing.draft.city}
+                  initialProvince={editing.draft.province || undefined}
+                  initialCity={editing.draft.city || undefined}
                   address={editing.draft.street}
                   onChange={({ lat, lng, province, city, address }) => {
+                    const known = provinceOf(province)
                     setDraft({
                       lat,
                       lng,
-                      ...(province ? { province } : {}),
+                      ...(known ? { province: known } : {}),
                       ...(city ? { city } : {}),
                       ...(address ? { street: address } : {}),
                     })
@@ -438,7 +435,7 @@ export function AddressesPage() {
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="font-medium text-text-espresso" htmlFor="input-title">عنوان آدرس (اختیاری)</label>
-                  <input className={FIELD} id="input-title" placeholder="مثال: منزل، محل کار، خانه مادربزرگ" type="text" value={editing.draft.title} onChange={(e) => setDraft({ title: e.target.value })} />
+                  <input className={FIELD} id="input-title" maxLength={40} placeholder="مثال: منزل، محل کار، خانه مادربزرگ" type="text" value={editing.draft.title} onChange={(e) => setDraft({ title: e.target.value })} />
                 </div>
               </div>
               <label className="flex items-center gap-2 pt-1 cursor-pointer select-none text-text-roasted">
@@ -463,7 +460,7 @@ export function AddressesPage() {
                 >
                   انصراف
                 </button>
-                <button className="px-6 py-2 rounded-full bg-accent-terracotta hover:bg-accent-terracotta-deep text-white text-xs font-bold shadow-boutique-sm transition-all cursor-pointer" type="submit">
+                <button className="px-6 py-2 rounded-full bg-accent-terracotta hover:bg-accent-terracotta-deep text-white text-xs font-bold shadow-boutique-sm transition-all cursor-pointer" type="submit" disabled={busy}>
                   ذخیره نشانی
                 </button>
               </div>
@@ -498,7 +495,7 @@ export function AddressesPage() {
               className="w-1/2 py-2 rounded-full bg-error hover:bg-red-700 text-white text-xs font-bold shadow-boutique-sm transition-colors cursor-pointer"
               type="button"
               onClick={() => {
-                if (deleting) deleteAddress(deleting)
+                if (deleting) deleteAddress(deleting).catch((e: unknown) => showToast(explain(e)))
                 setDeleting(null)
               }}
             >

@@ -1,21 +1,17 @@
-import { Fragment, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
+import { QuietPage } from '../components/account/SignedIn'
 import { Icon } from '../components/common/Icon'
+import { ServerAwayPage } from '../components/common/ServerAway'
 import { NeshanLocationPicker } from '../components/map/NeshanLocationPicker'
-import { useAccount } from '../context/account'
-import { useShop, type CheckoutInfo } from '../context/shop'
-import { DELIVERY_SLOTS, validateCheckout } from '../lib/checkout'
-import { upcomingDeliveryDays } from '../lib/dates'
+import { useAccount, useMine, type Mine } from '../context/account'
+import { useShop } from '../context/shop'
+import { fullName } from '../lib/account'
+import { toman } from '../lib/catalog'
+import { CITIES, keepChoice, PROVINCES, provinceOf, readChoice, validateDestination, type Destination } from '../lib/checkout'
 import { cx, formatPrice, toEn, toFa } from '../lib/format'
-
-const PROVINCES = ['تهران', 'اصفهان', 'خراسان رضوی', 'فارس', 'مازندران']
-const CITIES: Record<string, string[]> = {
-  تهران: ['تهران', 'تجریش', 'ری', 'اسلامشهر'],
-  اصفهان: ['اصفهان', 'کاشان', 'نجف‌آباد'],
-  'خراسان رضوی': ['مشهد', 'نیشابور', 'سبزوار'],
-  فارس: ['شیراز', 'مرودشت', 'کازرون'],
-  مازندران: ['ساری', 'بابل', 'آمل'],
-}
+import { localPhone } from '../lib/orders'
+import { call, explain, type AddressDto, type CheckoutDto } from '../lib/server'
 
 const INPUT = 'w-full bg-surface-container-low border border-brand-border rounded-xl py-2.5 px-3.5 pl-10 text-sm text-brand-dark focus:border-brand-terracotta focus:ring-1 focus:ring-brand-terracotta'
 const INVALID = '!border-rose-400'
@@ -32,70 +28,78 @@ const TRUCK = (
   </>
 )
 
-const SLOT_ICONS = [
-  <Fragment key="morning">
-    <circle cx="12" cy="12" r="4" strokeWidth="1.75"></circle>
-    <path strokeLinecap="round" strokeWidth="1.75" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
-  </Fragment>,
-  <circle key="noon" cx="12" cy="12" r="5" strokeWidth="1.75"></circle>,
-  <path
-    key="afternoon"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    strokeWidth="1.75"
-    d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"
-  ></path>,
-  <path key="night" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>,
-]
+const formOf = (a: AddressDto): Destination => ({ recipient: a.recipient, phone: localPhone(a.phone), province: a.province, city: a.city, street: a.street, postalCode: a.postalCode, note: a.note ?? '', lat: a.lat ?? undefined, lng: a.lng ?? undefined })
+const samePlace = (a: Destination, b: Destination) => (['recipient', 'phone', 'province', 'city', 'street', 'postalCode', 'lat', 'lng'] as const).every((k) => a[k] === b[k])
 
 /** «/checkout/shipping» — ui/v3_2 (step 2). */
 export function ShippingPage() {
-  const { cart, totals, checkout, updateCheckout, promoCode, applyPromo } = useShop()
-  const { addresses } = useAccount()
+  const { mine, mineFailed, loadMine } = useMine()
+  const { cart, cartReady, cartStatus, reloadCart } = useShop()
+  if (cartStatus === 'away' || (mineFailed && !mine)) return <ServerAwayPage retry={() => { void reloadCart(); void loadMine() }} />
+  if (cartStatus === 'asking' || !mine) return <QuietPage />
+  if (cart.length === 0 || !cartReady) return <Navigate to="/cart" replace />
+  return <ShippingForm addresses={mine.addresses} />
+}
+
+function ShippingForm({ addresses }: { addresses: Mine['addresses'] }) {
+  const { cart, totals } = useShop()
+  const { profile, saveAddress } = useAccount()
   const navigate = useNavigate()
-  const days = useMemo(() => upcomingDeliveryDays(4), [])
+  const [before] = useState(readChoice)
+  const [saved, setSaved] = useState<AddressDto | null>(() => addresses.find((a) => a.id === before?.addressId) ?? addresses.find((a) => a.isDefault) ?? null)
+  const [form, setForm] = useState<Destination>(() => (saved ? formOf(saved) : { recipient: fullName(profile), phone: profile.phone, province: '', city: '', street: '', postalCode: '', note: '' }))
+  const [neighborhood, setNeighborhood] = useState('')
+  const [methodId, setMethodId] = useState(before?.methodId ?? '')
+  const [terms, setTerms] = useState(before?.terms ?? false)
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [code, setCode] = useState(promoCode ?? '')
-  const [codeState, setCodeState] = useState<'idle' | 'ok' | 'bad'>(promoCode ? 'ok' : 'idle')
   const [showErrors, setShowErrors] = useState(false)
+  const [problem, setProblem] = useState('')
+  const [busy, setBusy] = useState(false)
+  /** The map keeps what was picked on it; another address starts a new one. */
+  const [map, setMap] = useState(0)
 
-  if (cart.length === 0) return <Navigate to="/cart" replace />
+  // Which ways of sending reach this place, and what they cost for this cart.
+  const place = form.province && form.city.trim().length > 1 ? new URLSearchParams({ province: form.province, city: form.city.trim() }).toString() : null
+  const [answer, setAnswer] = useState<{ place: string; said: CheckoutDto | null } | null>(null)
+  const [turn, setTurn] = useState(0)
+  useEffect(() => {
+    if (!place) return
+    let here = true
+    const timer = window.setTimeout(() => {
+      call<CheckoutDto>('GET', `/checkout?${place}`).then((said) => here && setAnswer({ place, said }), () => here && setAnswer({ place, said: null }))
+    }, 400)
+    return () => { here = false; window.clearTimeout(timer) }
+  }, [place, turn])
+  const known = answer && answer.place === place ? answer : null
+  const quote = known?.said ?? null
+  const method = quote?.methods.find((m) => m.id === methodId) ?? quote?.methods[0]
+  const shipping = method ? toman(method.priceIrr) : null
 
-  const errors = validateCheckout(checkout)
+  const note = [neighborhood.trim(), form.note.trim()].filter(Boolean).join(' — ')
+  const errors = validateDestination({ ...form, note })
   const hasErrors = Object.values(errors).some(Boolean)
-  const set = (patch: Partial<CheckoutInfo>) => updateCheckout({ ...patch, addressId: patch.addressId ?? null })
+  const set = (patch: Partial<Destination>) => { setForm((f) => ({ ...f, ...patch })); setProblem('') }
+  /** Another town: the point on the map is not there any more. */
+  const move = (patch: Partial<Destination>) => { set({ ...patch, lat: undefined, lng: undefined }); setMap((n) => n + 1) }
 
-  const chooseAddress = (id: string) => {
-    const a = addresses.find((x) => x.id === id)
-    if (!a) return
-    updateCheckout({
-      addressId: a.id,
-      recipient: a.recipient,
-      phone: a.phone,
-      province: a.province,
-      city: a.city,
-      street: a.street,
-      postalCode: a.postalCode,
-      lat: a.lat,
-      lng: a.lng,
-    })
-    setPickerOpen(false)
+  const chooseAddress = (a: AddressDto) => { setSaved(a); setForm(formOf(a)); setNeighborhood(''); setMap((n) => n + 1); setPickerOpen(false); setProblem('') }
+
+  const onContinue = async () => {
+    if (busy) return
+    if (hasErrors || !method || !terms || !quote?.open) return setShowErrors(true)
+    setBusy(true)
+    setProblem('')
+    try {
+      const clean: Destination = { ...form, recipient: form.recipient.trim(), phone: toEn(form.phone).replace(/\s/g, ''), city: form.city.trim(), street: form.street.trim(), postalCode: toEn(form.postalCode), note }
+      const input = { ...clean, note: note || null, lat: clean.lat ?? null, lng: clean.lng ?? null }
+      // An address of the customer is never changed from here, except for the note; anything else becomes a new one.
+      const kept = saved && samePlace(formOf(saved), clean) ? saved : null
+      const a = kept && (kept.note ?? '') === note ? kept : await saveAddress(kept?.id ?? null, { ...input, title: kept?.title ?? `آدرس ${clean.city}`.slice(0, 40) })
+      setSaved(a); setForm(formOf(a)); setNeighborhood('')
+      keepChoice({ addressId: a.id, methodId: method.id, terms: true })
+      navigate('/checkout/payment')
+    } catch (e) { setProblem(explain(e)) } finally { setBusy(false) }
   }
-
-  const onContinue = () => {
-    if (hasErrors || !checkout.agreed) {
-      setShowErrors(true)
-      return
-    }
-    navigate('/checkout/payment')
-  }
-
-  const onApply = () => {
-    if (code.trim().length < 2) return
-    setCodeState(applyPromo(code) ? 'ok' : 'bad')
-  }
-
-  const cities = CITIES[checkout.province] ?? [checkout.city]
 
   return (
     <main className="theme-shipping tw-forms max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-12 w-full">
@@ -152,10 +156,10 @@ export function ShippingPage() {
                     <button
                       key={a.id}
                       type="button"
-                      onClick={() => chooseAddress(a.id)}
+                      onClick={() => chooseAddress(a)}
                       className={cx(
                         'w-full text-right p-3 rounded-xl border transition-colors',
-                        checkout.addressId === a.id ? 'border-brand-terracotta bg-brand-terracotta-light' : 'border-transparent hover:bg-surface-container',
+                        saved?.id === a.id ? 'border-brand-terracotta bg-brand-terracotta-light' : 'border-transparent hover:bg-surface-container',
                       )}
                     >
                       <span className="block text-xs font-bold text-brand-dark">{a.title}</span>
@@ -176,7 +180,7 @@ export function ShippingPage() {
                     نام و نام خانوادگی تحویل‌گیرنده <span className="text-rose-600">*</span>
                   </label>
                   <div className="relative">
-                    <input className={cx(INPUT, showErrors && errors.recipient && INVALID)} id="full_name" type="text" value={checkout.recipient} onChange={(e) => set({ recipient: e.target.value })} />
+                    <input className={cx(INPUT, showErrors && errors.recipient && INVALID)} id="full_name" type="text" value={form.recipient} onChange={(e) => set({ recipient: e.target.value })} />
                     <Icon name="badge" className="absolute left-3 top-2.5 text-brand-muted text-lg pointer-events-none" />
                   </div>
                 </div>
@@ -191,7 +195,7 @@ export function ShippingPage() {
                       id="phone"
                       type="tel"
                       inputMode="numeric"
-                      value={checkout.phone}
+                      value={form.phone}
                       onChange={(e) => set({ phone: toEn(e.target.value) })}
                     />
                     <Icon name="call" className="absolute left-3 top-2.5 text-brand-muted text-lg pointer-events-none" />
@@ -204,7 +208,8 @@ export function ShippingPage() {
                     استان <span className="text-rose-600">*</span>
                   </label>
                   <div className="relative">
-                    <select className={INPUT} id="province" value={checkout.province} onChange={(e) => set({ province: e.target.value, city: (CITIES[e.target.value] ?? [''])[0] })}>
+                    <select className={cx(INPUT, showErrors && errors.province && INVALID)} id="province" value={form.province} onChange={(e) => move({ province: e.target.value, city: '' })}>
+                      <option value="" disabled>انتخاب کنید</option>
                       {PROVINCES.map((p) => (
                         <option key={p}>{p}</option>
                       ))}
@@ -216,11 +221,12 @@ export function ShippingPage() {
                     شهر <span className="text-rose-600">*</span>
                   </label>
                   <div className="relative">
-                    <select className={INPUT} id="city" value={checkout.city} onChange={(e) => set({ city: e.target.value })}>
-                      {cities.map((c) => (
-                        <option key={c}>{c}</option>
+                    <input className={cx(INPUT, showErrors && errors.city && INVALID)} id="city" type="text" list="cities" maxLength={60} value={form.city} onChange={(e) => move({ city: e.target.value })} />
+                    <datalist id="cities">
+                      {(CITIES[form.province] ?? []).map((c) => (
+                        <option key={c} value={c} />
                       ))}
-                    </select>
+                    </datalist>
                   </div>
                 </div>
               </div>
@@ -229,7 +235,7 @@ export function ShippingPage() {
                   نشانی دقیق پستی (شامل خیابان، کوچه، پلاک و واحد) <span className="text-rose-600">*</span>
                 </label>
                 <div className="relative">
-                  <input className={cx(INPUT, showErrors && errors.street && INVALID)} id="address" type="text" value={checkout.street} onChange={(e) => set({ street: e.target.value })} />
+                  <input className={cx(INPUT, showErrors && errors.street && INVALID)} id="address" type="text" value={form.street} onChange={(e) => set({ street: e.target.value })} />
                   <Icon name="home_pin" className="absolute left-3 top-2.5 text-brand-muted text-lg pointer-events-none" />
                 </div>
               </div>
@@ -238,20 +244,16 @@ export function ShippingPage() {
               <div className="pt-1">
                 <NeshanLocationPicker
                   heading="موقعیت تحویل روی نقشه"
-                  lat={checkout.lat || (checkout.city === 'تهران' ? 35.6892 : undefined)}
-                  lng={checkout.lng || (checkout.city === 'تهران' ? 51.389 : undefined)}
-                  initialProvince={checkout.province}
-                  initialCity={checkout.city}
-                  address={checkout.street}
-                  onChange={({ lat, lng, province, city, address, neighborhood }) => {
-                    updateCheckout({
-                      lat,
-                      lng,
-                      ...(province ? { province } : {}),
-                      ...(city ? { city } : {}),
-                      ...(address ? { street: address } : {}),
-                      ...(neighborhood && !checkout.neighborhood ? { neighborhood } : {}),
-                    })
+                  key={map}
+                  lat={form.lat}
+                  lng={form.lng}
+                  initialProvince={form.province || undefined}
+                  initialCity={form.city || undefined}
+                  address={form.street}
+                  onChange={({ lat, lng, province, city, address, neighborhood: near }) => {
+                    const known = provinceOf(province)
+                    set({ lat, lng, ...(known ? { province: known } : {}), ...(city ? { city } : {}), ...(address ? { street: address } : {}) })
+                    if (near) setNeighborhood((n) => n || near)
                   }}
                 />
               </div>
@@ -269,7 +271,7 @@ export function ShippingPage() {
                       type="text"
                       inputMode="numeric"
                       maxLength={10}
-                      value={checkout.postalCode}
+                      value={form.postalCode}
                       onChange={(e) => set({ postalCode: toEn(e.target.value).replace(/\D/g, '') })}
                     />
                     <Icon name="markunread_mailbox" className="absolute left-3 top-2.5 text-brand-muted text-lg pointer-events-none" />
@@ -278,7 +280,7 @@ export function ShippingPage() {
                 <div>
                   <label className="block text-xs font-semibold text-brand-dark mb-1.5" htmlFor="neighborhood">محله یا پلاک همسایه (اختیاری)</label>
                   <div className="relative">
-                    <input className={INPUT} id="neighborhood" type="text" value={checkout.neighborhood} placeholder="روبروی داروخانه مهر" onChange={(e) => updateCheckout({ neighborhood: e.target.value })} />
+                    <input className={INPUT} id="neighborhood" type="text" maxLength={60} value={neighborhood} placeholder="روبروی داروخانه مهر" onChange={(e) => setNeighborhood(e.target.value)} />
                     <Icon name="explore" className="absolute left-3 top-2.5 text-brand-muted text-lg pointer-events-none" />
                   </div>
                 </div>
@@ -286,7 +288,7 @@ export function ShippingPage() {
             </form>
           </div>
 
-          {/* SECTION B: Shipping Methods & Delivery Slots */}
+          {/* SECTION B: Shipping Methods */}
           <div className="bg-brand-card border border-brand-border rounded-3xl p-6 sm:p-7 shadow-sm">
             <div className="pb-4 border-b border-brand-border/60 mb-5">
               <div className="flex items-center gap-3">
@@ -296,115 +298,53 @@ export function ShippingPage() {
                   </svg>
                 </div>
                 <div>
-                  <h2 className="text-lg sm:text-xl font-bold text-brand-dark">شیوه و زمان ارسال سفارش</h2>
-                  <p className="text-xs text-brand-muted mt-0.5">روش و روز تحویل را انتخاب کنید.</p>
+                  <h2 className="text-lg sm:text-xl font-bold text-brand-dark">شیوه ارسال سفارش</h2>
+                  <p className="text-xs text-brand-muted mt-0.5">روش ارسال را انتخاب کنید.</p>
                 </div>
               </div>
             </div>
-            <div className="relative border-2 border-brand-terracotta bg-brand-terracotta-light rounded-2xl p-4 shadow-sm flex items-center justify-between mb-6 transition-all">
-              <div className="flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-xl bg-brand-terracotta text-white flex items-center justify-center shadow-sm flex-shrink-0">
-                  <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    {TRUCK}
-                  </svg>
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-bold text-sm text-brand-dark">ارسال عادی</span>
-                    <span className="bg-brand-terracotta/10 text-brand-terracotta text-[11px] font-semibold px-2.5 py-0.5 rounded-full">سفیر اختصاصی و پست پیشتاز</span>
-                  </div>
-                  <p className="text-xs text-brand-muted mt-1 flex items-center gap-1.5">
-                    <svg className="w-3.5 h-3.5 text-brand-sage flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                      <path
-                        fillRule="evenodd"
-                        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                        clipRule="evenodd"
-                      ></path>
-                    </svg>
-                    تحویل در روز و بازه انتخابی شما در آدرس ثبت‌شده
-                  </p>
-                </div>
-              </div>
-              <div className="text-left font-bold text-brand-dark text-sm whitespace-nowrap mr-2">
-                {totals.freeShipping ? (
-                  'رایگان'
-                ) : (
-                  <>
-                    {formatPrice(totals.shipping)} <span className="text-xs font-normal text-brand-muted">تومان</span>
-                  </>
-                )}
-              </div>
-            </div>
-            <div className="mb-5">
-              <span className="block text-xs font-bold text-brand-dark mb-2.5 flex items-center gap-1.5">
-                <svg className="w-4 h-4 text-brand-terracotta" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                </svg>
-                انتخاب روز تحویل:
-              </span>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" role="radiogroup" aria-label="روز تحویل">
-                {days.map((d, i) =>
-                  i === checkout.dayIndex ? (
-                    <button
-                      key={d.label}
-                      type="button"
-                      role="radio"
-                      aria-checked
-                      className="py-2.5 px-3 rounded-2xl border-2 border-brand-terracotta bg-brand-terracotta-light text-center shadow-sm relative group cursor-pointer text-right flex flex-col justify-center items-center"
-                    >
-                      <span className="text-[11px] font-semibold text-brand-terracotta">{d.weekday}</span>
-                      <span className="text-sm font-extrabold text-brand-dark mt-0.5">{d.date}</span>
-                      <span className={cx('mt-1 text-[10px] px-2 py-0.5 rounded-full font-medium', i === 0 ? 'bg-brand-terracotta text-white' : 'text-brand-terracotta')}>{i === 0 ? 'سریع‌ترین' : 'عادی'}</span>
-                    </button>
-                  ) : (
-                    <button
-                      key={d.label}
-                      type="button"
-                      role="radio"
-                      aria-checked={false}
-                      onClick={() => updateCheckout({ dayIndex: i })}
-                      className="py-2.5 px-3 rounded-2xl border border-brand-border bg-surface-container-low hover:bg-brand-card hover:border-brand-terracotta/50 text-center transition-all cursor-pointer flex flex-col justify-center items-center"
-                    >
-                      <span className="text-[11px] font-medium text-brand-muted">{d.weekday}</span>
-                      <span className="text-sm font-bold text-brand-dark mt-0.5">{d.date}</span>
-                      <span className="mt-1 text-[10px] text-brand-muted/70 px-2 py-0.5">{i === 0 ? 'سریع‌ترین' : 'عادی'}</span>
-                    </button>
-                  ),
-                )}
-              </div>
-            </div>
-            <div className="pt-4 border-t border-brand-border/60 mb-5">
-              <span className="block text-xs font-bold text-brand-dark mb-2.5 flex items-center gap-1.5">
-                <svg className="w-4 h-4 text-brand-terracotta" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <circle cx="12" cy="12" r="9" strokeWidth="1.75"></circle>
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M12 7v5l3 3"></path>
-                </svg>
-                بازه زمانی تحویل:
-              </span>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" role="radiogroup" aria-label="بازه زمانی تحویل">
-                {DELIVERY_SLOTS.map((slot, i) => {
-                  const on = i === checkout.slotIndex
-                  return (
-                    <button
-                      key={slot}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      onClick={() => updateCheckout({ slotIndex: i })}
-                      className={
-                        on
-                          ? 'py-2 px-3 rounded-xl border-2 border-brand-terracotta bg-brand-terracotta text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm shadow-brand-terracotta/20 cursor-pointer'
-                          : 'py-2 px-3 rounded-xl border border-brand-border bg-surface-container-low hover:bg-brand-sand text-brand-dark font-medium text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer'
-                      }
-                    >
-                      <svg className={cx('w-4 h-4', on ? 'text-white' : 'text-brand-muted')} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        {SLOT_ICONS[i]}
-                      </svg>
-                      <span>{slot}</span>
-                    </button>
-                  )
-                })}
-              </div>
+            <div className="space-y-3 mb-5" role="radiogroup" aria-label="روش ارسال" aria-busy={place !== null && !known}>
+              {!place && <p className="text-xs text-brand-muted">ابتدا استان و شهر را وارد کنید تا روش‌های ارسال و هزینه‌ی آن‌ها نشان داده شود.</p>}
+              {place && !known && <p className="text-xs text-brand-muted">در حال محاسبه‌ی هزینه‌ی ارسال...</p>}
+              {known && !quote && (
+                <p className="text-xs text-rose-700" role="alert">
+                  هزینه‌ی ارسال دریافت نشد.{' '}
+                  <button className="font-bold underline" type="button" onClick={() => { setAnswer(null); setTurn((n) => n + 1) }}>
+                    تلاش دوباره
+                  </button>
+                </p>
+              )}
+              {quote && !quote.open && <p className="text-xs text-rose-700" role="alert">ثبت سفارش هنوز باز نشده است.</p>}
+              {quote?.open && quote.methods.length === 0 && <p className="text-xs text-rose-700" role="alert">در حال حاضر به این شهر ارسال نداریم.</p>}
+              {quote?.methods.map((m) => {
+                const on = m.id === method?.id, price = toman(m.priceIrr)
+                return (
+                  <label
+                    key={m.id}
+                    className={cx(
+                      'relative border-2 rounded-2xl p-4 flex items-center justify-between transition-all cursor-pointer focus-within:ring-2 focus-within:ring-brand-terracotta/40',
+                      on ? 'border-brand-terracotta bg-brand-terracotta-light shadow-sm' : 'border-brand-border bg-surface-container-low hover:border-brand-terracotta/50',
+                    )}
+                  >
+                    <input className="sr-only" type="radio" name="shipping_method" value={m.id} checked={on} onChange={() => setMethodId(m.id)} />
+                    <div className="flex items-center gap-3.5">
+                      <div className={cx('w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0', on ? 'bg-brand-terracotta text-white shadow-sm' : 'bg-brand-sand text-brand-muted')}>
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          {TRUCK}
+                        </svg>
+                      </div>
+                      <div>
+                        <span className="font-bold text-sm text-brand-dark">{m.name}</span>
+                        {m.note && <p className="text-xs text-brand-muted mt-1">{m.note}</p>}
+                        {m.freeOverIrr && price > 0 && <p className="text-xs text-brand-sage mt-1">برای خرید از {formatPrice(toman(m.freeOverIrr))} تومان به بالا رایگان است.</p>}
+                      </div>
+                    </div>
+                    <div className="text-left font-bold text-brand-dark text-sm whitespace-nowrap mr-2">
+                      {price === 0 ? 'رایگان' : <>{formatPrice(price)} <span className="text-xs font-normal text-brand-muted">تومان</span></>}
+                    </div>
+                  </label>
+                )
+              })}
             </div>
             <div>
               <label className="block text-xs font-semibold text-brand-dark mb-1.5 flex items-center gap-1.5" htmlFor="courier_note">
@@ -423,8 +363,9 @@ export function ShippingPage() {
                 id="courier_note"
                 placeholder="مثال: لطفاً قبل از حرکت هماهنگ شود یا زنگ واحد ۳ خراب است."
                 type="text"
-                value={checkout.courierNote}
-                onChange={(e) => updateCheckout({ courierNote: e.target.value })}
+                maxLength={130}
+                value={form.note}
+                onChange={(e) => set({ note: e.target.value })}
               />
             </div>
           </div>
@@ -440,53 +381,31 @@ export function ShippingPage() {
               </div>
               <span className="text-xs bg-brand-sand text-brand-terracotta font-bold px-2.5 py-1 rounded-full">{toFa(totals.count)} کالا</span>
             </div>
-            <div className="pt-4">
-              <label className="block text-xs font-semibold text-brand-dark mb-1.5" htmlFor="promo">کد تخفیف یا کارت هدیه</label>
-              <div className="flex gap-2">
-                <input
-                  id="promo"
-                  className="flex-1 min-w-0 bg-surface-container-low border border-brand-border rounded-xl py-2 px-3 text-xs text-brand-dark uppercase placeholder:text-brand-muted/70 focus:border-brand-terracotta focus:ring-1 focus:ring-brand-terracotta"
-                  placeholder="مثال: NOOR1403"
-                  type="text"
-                  value={code}
-                  onChange={(e) => {
-                    setCode(e.target.value)
-                    setCodeState('idle')
-                  }}
-                  onKeyDown={(e) => e.key === 'Enter' && onApply()}
-                />
-                <button className="bg-brand-sand hover:bg-brand-border/70 text-brand-dark font-bold text-xs px-4 py-2 rounded-xl transition-colors" type="button" onClick={onApply}>
-                  اعمال
-                </button>
-              </div>
-              {codeState === 'ok' && <p className="text-[11px] text-brand-sage mt-1.5 font-medium">کد تخفیف ۵۰,۰۰۰ تومانی اعمال شد.</p>}
-              {codeState === 'bad' && <p className="text-[11px] text-rose-700 mt-1.5 font-medium">این کد تخفیف معتبر نیست.</p>}
-            </div>
-            <div className="mt-4 space-y-2.5 text-xs pt-4 border-t border-brand-border/60">
+            <div className="space-y-2.5 text-xs pt-4">
               <div className="flex justify-between items-center text-brand-muted">
                 <span>قیمت کالاها ({toFa(totals.count)} قلم):</span>
                 <span className="font-bold text-brand-dark text-sm">{formatPrice(totals.subtotal)} تومان</span>
               </div>
               <div className="flex justify-between items-center text-rose-700">
                 <span>سود شما از تخفیف:</span>
-                <span className="font-bold text-sm">{formatPrice(totals.discount + totals.promo)}- تومان</span>
+                <span className="font-bold text-sm">{formatPrice(totals.discount)}- تومان</span>
               </div>
               <div className="flex justify-between items-center text-brand-muted">
-                <span>هزینه ارسال استاندارد:</span>
-                <span className="font-bold text-brand-dark text-sm">{totals.freeShipping ? 'رایگان' : `${formatPrice(totals.shipping)} تومان`}</span>
+                <span>هزینه ارسال:</span>
+                <span className="font-bold text-brand-dark text-sm">{shipping === null ? 'با انتخاب نشانی مشخص می‌شود' : shipping === 0 ? 'رایگان' : `${formatPrice(shipping)} تومان`}</span>
               </div>
               <div className="pt-3.5 mt-3 border-t-2 border-dashed border-brand-border/80 flex justify-between items-baseline">
                 <span className="font-extrabold text-sm text-brand-dark">مبلغ نهایی و قابل پرداخت:</span>
                 <div className="text-right">
-                  <span className="font-black text-2xl text-brand-terracotta">{formatPrice(totals.total)}</span> <span className="text-xs font-medium text-brand-muted mr-1">تومان</span>
+                  <span className="font-black text-2xl text-brand-terracotta">{formatPrice(totals.total + (shipping ?? 0))}</span> <span className="text-xs font-medium text-brand-muted mr-1">تومان</span>
                 </div>
               </div>
             </div>
             <div className="mt-4 pt-3.5 border-t border-brand-border/40">
               <label className="flex items-start gap-2 text-xs text-brand-muted cursor-pointer">
                 <input
-                  checked={checkout.agreed}
-                  onChange={(e) => updateCheckout({ agreed: e.target.checked })}
+                  checked={terms}
+                  onChange={(e) => setTerms(e.target.checked)}
                   className="mt-0.5 rounded text-brand-terracotta focus:ring-brand-terracotta border-brand-border bg-white"
                   type="checkbox"
                 />
@@ -503,14 +422,24 @@ export function ShippingPage() {
               <button
                 className="w-full bg-brand-terracotta hover:bg-brand-terracotta-hover active:scale-[0.99] text-white py-3.5 px-6 rounded-2xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 shadow-lg shadow-brand-terracotta/25 transition-all duration-200"
                 type="button"
-                onClick={onContinue}
+                disabled={busy}
+                onClick={() => void onContinue()}
               >
-                <span>ادامه به پرداخت نهایی</span>
+                <span>{busy ? 'در حال ثبت نشانی...' : 'ادامه به پرداخت نهایی'}</span>
                 <Icon name="arrow_back" className="text-xl" />
               </button>
-              {showErrors && (hasErrors || !checkout.agreed) && (
+              {(problem || (showErrors && (hasErrors || !method || !terms || !quote?.open))) && (
                 <p className="text-[11px] text-rose-700 mt-2 text-center font-medium" role="alert">
-                  {hasErrors ? 'لطفاً فیلدهای ستاره‌دار را کامل و صحیح وارد کنید (موبایل ۱۱ رقمی و کد پستی ۱۰ رقمی).' : 'برای ادامه، پذیرش قوانین لازم است.'}
+                  {problem ||
+                    (errors.note
+                      ? 'یادداشت طولانی است؛ آن را کوتاه‌تر کنید.'
+                      : hasErrors
+                        ? 'لطفاً فیلدهای ستاره‌دار را کامل و صحیح وارد کنید (موبایل ۱۱ رقمی و کد پستی ۱۰ رقمی).'
+                        : quote && !quote.open
+                          ? 'ثبت سفارش هنوز باز نشده است.'
+                          : !method
+                            ? 'برای ادامه، روش ارسال را انتخاب کنید.'
+                            : 'برای ادامه، پذیرش قوانین لازم است.')}
                 </p>
               )}
             </div>

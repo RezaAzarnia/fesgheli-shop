@@ -1,63 +1,43 @@
 import { createContext, useContext } from 'react'
-import type { Card, CartLine } from '../types'
+import type { CartDto, LineState } from '../lib/server'
+import type { Card } from '../types'
 
-export const FREE_SHIPPING_THRESHOLD = 800000
-export const STANDARD_SHIPPING_COST = 42000
-/** Codes accepted by the demo discount field (GHAN1403 appears in the cart reference, NOOR1403 in ui/v3_2). */
-export const PROMO_CODES: Record<string, number> = { GHAN1403: 50000, NOOR1403: 50000 }
-
-export type CartRow = CartLine & { product: Card }
-
-export type CartTotals = {
-  /** Number of pieces (sum of quantities). */
-  count: number
-  /** Sum of pre-discount prices. */
-  subtotal: number
-  /** Product discounts ("سود شما از خرید"). */
-  discount: number
-  /** Promo-code discount. */
-  promo: number
-  shipping: number
-  freeShipping: boolean
-  total: number
+export type CartRow = {
+  /** The variant: a cart has each of them once. */
+  id: string
+  slug: string
+  size: string
+  color: string
+  qty: number
+  state: LineState
+  most: number
+  /** The price when the customer last changed the line, if it is another one now. In toman. */
+  earlier?: number
+  product: Card
 }
 
-export type CheckoutInfo = {
-  addressId: string | null
-  recipient: string
-  phone: string
-  province: string
-  city: string
-  street: string
-  postalCode: string
-  neighborhood: string
-  dayIndex: number
-  slotIndex: number
-  courierNote: string
-  paymentMethod: 'pasargad' | 'melli' | 'mellat' | 'shetab'
-  agreed: boolean
-  lat?: number
-  lng?: number
-}
+/** All of it from the server, in toman. What sending costs is known only with an address. */
+export type CartTotals = { count: number; subtotal: number; discount: number; total: number }
 
 export type ShopState = {
   cart: CartRow[]
   totals: CartTotals
-  /** Without a message: the product page shows its own. */
-  addToCart: (line: { variantId: string; color: string; size: string; shown: Card }, qty: number) => void
+  /** false: something in it must be changed before it can be ordered. */
+  cartReady: boolean
+  cartStatus: 'asking' | 'known' | 'away'
+  reloadCart: () => Promise<void>
+  showCart: (cart: CartDto) => void
+  /** Adds to what is there already. Fails with the answer of the server. */
+  addToCart: (variantId: string, qty: number) => Promise<void>
   /** One tap on a card: asks the server for the first variant that can be bought now, and says how it went. */
   quickAdd: (slug: string) => void
-  setQty: (lineId: string, qty: number) => void
-  removeLine: (lineId: string) => void
-  clearCart: () => void
-  promoCode: string | null
-  applyPromo: (code: string) => boolean
+  /** Down to nothing removes the line. */
+  changeQty: (id: string, by: number) => void
+  removeLine: (id: string) => Promise<void>
   wishlist: string[]
   isWished: (slug: string) => boolean
   toggleWish: (slug: string) => void
   removeWish: (slug: string) => void
-  checkout: CheckoutInfo
-  updateCheckout: (patch: Partial<CheckoutInfo>) => void
 }
 
 export const ShopContext = createContext<ShopState | null>(null)

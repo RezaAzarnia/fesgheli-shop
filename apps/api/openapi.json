@@ -5486,6 +5486,57 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "province",
+            "required": false,
+            "in": "query",
+            "description": "Of an address that is not saved yet",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "آذربایجان شرقی",
+                "آذربایجان غربی",
+                "اردبیل",
+                "اصفهان",
+                "البرز",
+                "ایلام",
+                "بوشهر",
+                "تهران",
+                "چهارمحال و بختیاری",
+                "خراسان جنوبی",
+                "خراسان رضوی",
+                "خراسان شمالی",
+                "خوزستان",
+                "زنجان",
+                "سمنان",
+                "سیستان و بلوچستان",
+                "فارس",
+                "قزوین",
+                "قم",
+                "کردستان",
+                "کرمان",
+                "کرمانشاه",
+                "کهگیلویه و بویراحمد",
+                "گلستان",
+                "گیلان",
+                "لرستان",
+                "مازندران",
+                "مرکزی",
+                "هرمزگان",
+                "همدان",
+                "یزد"
+              ]
+            }
+          },
+          {
+            "name": "city",
+            "required": false,
+            "in": "query",
+            "description": "Belongs to province",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -7897,6 +7948,10 @@
           "canPay": {
             "type": "boolean"
           },
+          "awaiting": {
+            "type": "boolean",
+            "description": "The customer was sent to the gateway and it has not said yet how that ended"
+          },
           "canCancel": {
             "type": "boolean"
           },
@@ -7933,6 +7988,7 @@
           "refundDueIrr",
           "payUntil",
           "canPay",
+          "awaiting",
           "canCancel",
           "payment",
           "steps"
@@ -11526,11 +11582,17 @@
             "type": "boolean",
             "description": "false: nothing can be ordered yet, because there is no way to pay or to send"
           },
+          "provider": {
+            "type": "string",
+            "nullable": true,
+            "example": "sandbox",
+            "description": "The payment gateway. sandbox: a test, no money moves"
+          },
           "cart": {
             "$ref": "#/components/schemas/CartDto"
           },
           "methods": {
-            "description": "Those that reach the address; without an address none",
+            "description": "Those that reach the address or the place; without either none",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CheckoutMethodDto"
@@ -11549,6 +11611,7 @@
         },
         "required": [
           "open",
+          "provider",
           "cart",
           "methods",
           "shippingIrr",

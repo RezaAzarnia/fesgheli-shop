@@ -1,5 +1,6 @@
-import { Link, Navigate, Outlet, useLocation } from 'react-router'
-import { useAccount } from '../../context/account'
+import { Link, Outlet, useLocation } from 'react-router'
+import { useMine } from '../../context/account'
+import { ServerAway } from '../common/ServerAway'
 import { AccountSidebar } from './AccountSidebar'
 
 const CRUMBS: [RegExp, string][] = [
@@ -12,12 +13,11 @@ const CRUMBS: [RegExp, string][] = [
 
 /**
  * Account shell shared by ui/_12, _15, _10, _9 and _4: breadcrumb, 2-column grid and the
- * approved AccountSidebar. Redirects to /auth/login when the demo session is signed out.
+ * approved AccountSidebar. Its pages are shown only when the data of the customer is there.
  */
 export function AccountLayout() {
-  const { loggedIn } = useAccount()
+  const { mine, mineFailed, loadMine } = useMine()
   const { pathname } = useLocation()
-  if (!loggedIn) return <Navigate to={`/auth/login?next=${encodeURIComponent(pathname)}`} replace />
 
   const crumb = CRUMBS.find(([re]) => re.test(pathname))?.[1] ?? 'نمای کلی حساب'
 
@@ -49,7 +49,7 @@ export function AccountLayout() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
           <AccountSidebar />
           <div className="lg:col-span-8 xl:col-span-8.5 flex flex-col gap-6 min-w-0">
-            <Outlet />
+            {mine ? <Outlet context={mine} /> : mineFailed ? <ServerAway retry={() => void loadMine()} /> : <div className="min-h-[420px] rounded-[20px] bg-surface-sand/60 animate-pulse" aria-busy="true" />}
           </div>
         </div>
       </div>

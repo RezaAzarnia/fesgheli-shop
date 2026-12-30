@@ -38,7 +38,7 @@ export function Header() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const { totals, wishlist } = useShop()
-  const { loggedIn } = useAccount()
+  const { loggedIn, status } = useAccount()
   const announcement = useShopTexts()?.announcement
   const [query, setQuery] = useState(() => (pathname === '/search' ? (params.get('q') ?? '') : ''))
   const [menuOpen, setMenuOpen] = useState(false)
@@ -278,7 +278,7 @@ export function Header() {
 
               {/* Desktop Account & Wishlist */}
               <Link
-                to={loggedIn ? '/account' : '/auth/login'}
+                to={status === 'guest' ? '/auth/login' : '/account'}
                 className="hidden xl:flex p-2 text-text-espresso hover:text-accent-terracotta hover:bg-surface-container rounded-full transition-colors items-center justify-center"
                 title="حساب کاربری"
               >
@@ -396,7 +396,7 @@ export function Header() {
             {/* Drawer Footer Quick Actions */}
             <div className="p-4 border-t border-border-warm/70 bg-surface-container/40 grid grid-cols-3 gap-2 text-center text-xs">
               <Link
-                to={loggedIn ? '/account' : '/auth/login'}
+                to={status === 'guest' ? '/auth/login' : '/account'}
                 onClick={() => setMenuOpen(false)}
                 className="flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-surface-ivory text-text-espresso transition-colors"
               >

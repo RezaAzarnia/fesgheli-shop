@@ -48,9 +48,10 @@ describe('from the cart to the paid order', () => {
     const g = await putGoods(w.db, [{ price: 900_000, former: 1_000_000, cost: 543_217, onHand: 4 }]), v = g.variants[0]!, b = await buyer([v.id, 3]), total = 2_700_000 + SHIPPING
     expect((await b.client.get('/checkout')).body).toMatchObject({ open: true, methods: [], totalIrr: null, cart: { totalIrr: '2700000', ready: true } })
     const quote = await b.client.get(`/checkout?addressId=${b.address}&methodId=${method}`); expect(quote.body).toMatchObject({ open: true, shippingIrr: String(SHIPPING), totalIrr: String(total) }); expect(quote.body.methods.some((m: { id: string }) => m.id === method)).toBe(true); expect(await stock(v.id)).toEqual([4, 0])
+    const place = (await b.client.get(`/checkout?province=${encodeURIComponent('یزد')}&methodId=${method}`)).body; expect([place.provider, place.totalIrr]).toEqual(['sandbox', String(total)]); expect((await b.client.get('/checkout?province=x')).status).toBe(422)
     const r = await order(b, total); expect(r.status, r.text).toBe(200); expect(r.body.number).toMatch(/^FES-\d{6,}$/); expect(await stock(v.id)).toEqual([4, 3]); expect((await b.client.get('/cart')).body.lines).toEqual([])
     const token = r.body.payUrl.split('/').pop(); expect((await w.shop().get(`/payments/test-gateway/${token}`)).body).toEqual({ amountIrr: String(total), orderNumber: r.body.number, outcome: 'PENDING', open: true })
-    const path = `/me/orders/${r.body.number}`; expect((await b.client.get(path)).body).toMatchObject({ status: 'PENDING_PAYMENT', canPay: true, canCancel: true, payment: null })
+    const path = `/me/orders/${r.body.number}`; expect((await b.client.get(path)).body).toMatchObject({ status: 'PENDING_PAYMENT', canPay: true, awaiting: true, canCancel: true, payment: null })
     expect((await bank(token, 'PAID')).status).toBe(204); expect((await bank(token, 'FAILED')).body.code).toBe('INVALID_STATE')
     expect((await b.client.get(path)).body.status).toBe('PENDING_PAYMENT') // until the server itself has asked
     const done = await b.client.post(`${path}/payment/check`); expect(done.status, done.text).toBe(200)
@@ -155,7 +156,7 @@ describe('money that does not fit', () => {
     expect((await owner.get(`/admin/orders?owed=true&q=${p.number}`)).body.items).toHaveLength(1)
   })
   it('a second payment of one order is owed; a failed attempt may be followed by a new one', async () => {
-    const p = await placed(); await bank(p.token, 'FAILED'); expect((await p.client.post(`${p.path}/payment/check`)).body).toMatchObject({ status: 'PENDING_PAYMENT', canPay: true })
+    const p = await placed(); await bank(p.token, 'FAILED'); expect((await p.client.post(`${p.path}/payment/check`)).body).toMatchObject({ status: 'PENDING_PAYMENT', canPay: true, awaiting: false })
     const again = await p.client.post(`${p.path}/payment`), t2 = again.body.payUrl.split('/').pop(); expect(t2).not.toBe(p.token); expect((await p.client.post(`${p.path}/payment`)).body.payUrl).toBe(again.body.payUrl)
     await bank(t2, 'PAID'); expect((await p.client.post(`${p.path}/payment/check`)).body.status).toBe('PAID'); const [first] = (await row(p.orderId)).payments.filter((a) => a.token === p.token)
     await says(p.token, 'PAID'); await pay()['record'](first!, await ask(w.app.get<Gateway>(GATEWAY), p.token, { warn: vi.fn() } as never))

@@ -1,65 +1,70 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
-import { initialAddresses, initialOrders, initialProfile } from '../data/account'
-import { usePersistentState } from '../hooks/usePersistentState'
-import type { Address, Order, Profile } from '../types'
-import { AccountContext, type AccountState } from './account'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
+import { formatPersianDate } from '../lib/dates'
+import { localPhone, orderOf } from '../lib/orders'
+import { call, requestCode, session, signOut, verifyCode, whenSignedOut, type AddressDto, type AddressInput, type CustomerDto, type MeDto, type OrderCardDto } from '../lib/server'
+import type { Profile } from '../types'
+import { AccountContext, type AccountState, type Mine } from './account'
+
+const NOBODY: Profile = { firstName: '', lastName: '', phone: '' }
+const profileOf = (c: CustomerDto): Profile => ({ firstName: c.firstName ?? '', lastName: c.lastName ?? '', phone: localPhone(c.phone) })
+
+/** A reload while waiting for the message must not cost a second message. It ends with the tab. */
+const PENDING = 'fesgholi:code'
+function readPending(): AccountState['pending'] { try { return JSON.parse(window.sessionStorage.getItem(PENDING) ?? 'null') as AccountState['pending'] } catch { return null } }
+function keepPending(p: AccountState['pending']) { try { if (p) window.sessionStorage.setItem(PENDING, JSON.stringify(p)); else window.sessionStorage.removeItem(PENDING) } catch { /* only in memory then */ } }
+// What the demonstration left behind in this browser: a cart, orders and a person that never existed.
+try { for (const k of ['session', 'pending-phone', 'profile', 'addresses', 'default-address', 'orders', 'cart', 'promo', 'checkout']) window.localStorage.removeItem(`fesgholi:${k}`) } catch { /* nothing is stored then */ }
 
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const [loggedIn, setLoggedIn] = usePersistentState('session', true)
-  const [pendingPhone, setPendingPhone] = usePersistentState('pending-phone', '')
-  const [profile, setProfile] = usePersistentState<Profile>('profile', initialProfile)
-  const [addresses, setAddresses] = usePersistentState<Address[]>('addresses', initialAddresses)
-  const [defaultAddressId, setDefaultAddressId] = usePersistentState('default-address', initialAddresses[0].id)
-  const [orders, setOrders] = usePersistentState<Order[]>('orders', initialOrders)
+  const { pathname } = useLocation()
+  const [status, setStatus] = useState<AccountState['status']>('asking')
+  const [profile, setProfile] = useState<Profile>(NOBODY)
+  const [pending, setPendingState] = useState(readPending)
+  const [mine, setMine] = useState<Mine | null>(null)
+  const [mineFailed, setMineFailed] = useState(false)
+  const asking = useRef(false)
 
-  const startLogin = useCallback((phone: string) => setPendingPhone(phone), [setPendingPhone])
-  const completeLogin = useCallback(() => {
-    setLoggedIn(true)
-    if (pendingPhone) setProfile((p) => ({ ...p, phone: pendingPhone }))
-  }, [pendingPhone, setLoggedIn, setProfile])
-  const logout = useCallback(() => setLoggedIn(false), [setLoggedIn])
+  const leave = useCallback(() => { setStatus('guest'); setProfile(NOBODY); setMine(null) }, [])
+  const ask = useCallback(async () => {
+    if (asking.current) return
+    asking.current = true
+    try {
+      const s = await session()
+      if (s.customer) { setProfile(profileOf(s.customer)); setStatus('in') } else leave()
+    } catch { setStatus('away') } finally { asking.current = false }
+  }, [leave])
+  useEffect(() => { whenSignedOut(leave); void ask() }, [ask, leave])
+  // After a failure the next page asks again.
+  const last = useRef(status)
+  useEffect(() => { last.current = status }, [status])
+  useEffect(() => { if (last.current === 'away') void ask() }, [pathname, ask])
 
-  const updateProfile = useCallback((patch: Partial<Profile>) => setProfile((p) => ({ ...p, ...patch })), [setProfile])
+  const setPending = useCallback((p: AccountState['pending']) => { keepPending(p); setPendingState(p) }, [])
+  const sendCode = useCallback(async (phone: string) => { const s = await requestCode(phone); setPending({ phone, challenge: s.challenge, again: Date.now() + s.resendAfterSeconds * 1000 }) }, [setPending])
+  const confirmCode = useCallback(async (code: string) => {
+    if (!pending) return
+    const c = await verifyCode(pending.phone, pending.challenge, code)
+    setProfile(profileOf(c)); setMine(null); setStatus('in')
+  }, [pending])
+  const logout = useCallback(async () => { await signOut(); setPending(null); leave() }, [leave, setPending])
 
-  const saveAddress = useCallback(
-    (address: Address, makeDefault = false) => {
-      setAddresses((prev) => (prev.some((a) => a.id === address.id) ? prev.map((a) => (a.id === address.id ? address : a)) : [...prev, address]))
-      if (makeDefault) setDefaultAddressId(address.id)
-    },
-    [setAddresses, setDefaultAddressId],
-  )
-  const deleteAddress = useCallback(
-    (id: string) => {
-      const next = addresses.filter((a) => a.id !== id)
-      setAddresses(next)
-      if (id === defaultAddressId && next[0]) setDefaultAddressId(next[0].id)
-    },
-    [addresses, defaultAddressId, setAddresses, setDefaultAddressId],
-  )
-
-  const getOrder = useCallback((id: string | undefined) => orders.find((o) => o.id === id), [orders])
-  const addOrder = useCallback((order: Order) => setOrders((prev) => [order, ...prev.filter((o) => o.id !== order.id)]), [setOrders])
+  const loadMine = useCallback(async () => {
+    setMineFailed(false)
+    try {
+      const [me, addresses, orders] = await Promise.all([call<MeDto>('GET', '/me'), call<AddressDto[]>('GET', '/me/addresses'), call<{ items: OrderCardDto[]; total: number }>('GET', '/me/orders?pageSize=100')])
+      setProfile(profileOf(me))
+      setMine({ memberSince: formatPersianDate(new Date(me.memberSince)), addresses, orders: orders.items.map(orderOf), orderCount: orders.total })
+    } catch { setMineFailed(true) }
+  }, [])
+  const updateProfile = useCallback(async (names: { firstName: string; lastName: string }) => setProfile(profileOf(await call<MeDto>('PUT', '/me', names))), [])
+  const readAddresses = useCallback(async () => { const addresses = await call<AddressDto[]>('GET', '/me/addresses'); setMine((m) => m && { ...m, addresses }) }, [])
+  const saveAddress = useCallback(async (id: string | null, a: AddressInput) => { const saved = await (id ? call<AddressDto>('PUT', `/me/addresses/${id}`, a) : call<AddressDto>('POST', '/me/addresses', a)); await readAddresses(); return saved }, [readAddresses])
+  const deleteAddress = useCallback(async (id: string) => { await call<null>('DELETE', `/me/addresses/${id}`); await readAddresses() }, [readAddresses])
 
   const value = useMemo<AccountState>(
-    () => ({
-      loggedIn,
-      pendingPhone,
-      startLogin,
-      completeLogin,
-      logout,
-      profile,
-      updateProfile,
-      addresses,
-      defaultAddressId,
-      saveAddress,
-      deleteAddress,
-      setDefaultAddress: setDefaultAddressId,
-      orders,
-      getOrder,
-      addOrder,
-    }),
-    [loggedIn, pendingPhone, startLogin, completeLogin, logout, profile, updateProfile, addresses, defaultAddressId, saveAddress, deleteAddress, setDefaultAddressId, orders, getOrder, addOrder],
+    () => ({ status, loggedIn: status === 'in', pending, sendCode, confirmCode, logout, profile, updateProfile, mine, mineFailed, loadMine, saveAddress, deleteAddress, retry: () => void ask() }),
+    [status, pending, sendCode, confirmCode, logout, profile, updateProfile, mine, mineFailed, loadMine, saveAddress, deleteAddress, ask],
   )
-
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>
 }

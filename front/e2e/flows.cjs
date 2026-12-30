@@ -1,6 +1,21 @@
 // Full interaction suite (hang-proof: see runner.js). Each suite starts from a fresh
-// browser context with the app's demo seed data.
-const { run } = require('./runner.cjs')
+// browser context from the state its first lines name; a guest with three goods when they name none.
+const { run, customer } = require('./runner.cjs')
+
+const ONE = [['hazelnut-bear-romper', 'کرم استخوانی', '۶ تا ۱۲ ماه']]
+const phones = { checkout: customer.newPhone(), account: customer.newPhone(), typed: customer.newPhone(), edited: customer.newPhone() }
+/** By hand, from the page of the number to the page of the code. */
+async function askForCode(t, page, phone) {
+  await page.fill('#mobile-input', phone)
+  await page.locator('button:has-text("دریافت کد تأیید")').click()
+  await page.waitForURL(/auth\/otp/)
+}
+async function typeCode(page, code) {
+  await page.locator('input.otp-digit').first().click()
+  await page.keyboard.type(code)
+  await page.locator('button:has-text("تأیید و ورود به فسقلی")').click()
+}
+const orders = (page) => customer.ask(page, 'GET', '/me/orders').then((x) => x.total)
 
 const suites = [
   {
@@ -19,8 +34,7 @@ const suites = [
         t.expect((await t.badge('سبد خرید')) === '۳', 'something was added without a choice')
         await page.locator('main button.size-btn:enabled').first().click()
         await page.locator('main button:has-text("افزودن به سبد خرید")').click()
-        await page.waitForFunction(() => document.querySelector('header')?.innerText.includes('۴'), null, { timeout: 3000 })
-        t.expect((await t.badge('سبد خرید')) === '۴', 'cart badge should be ۴')
+        await t.visible('header a[title="سبد خرید"] span.absolute:has-text("۴")', 'cart badge should be ۴')
         await t.goto('/')
         await t.visible('main button:has-text("خرید")')
       }],
@@ -196,85 +210,174 @@ const suites = [
         await page.locator('button[aria-label="حذف"]').last().click()
         await page.waitForFunction(() => document.querySelectorAll('button[aria-label="حذف"]').length === 2, null, { timeout: 3000 })
         await page.locator('button[aria-label="افزایش"]').first().click()
-        t.expect((await t.badge('سبد خرید')) === '۳', 'cart badge should be ۳')
+        await t.visible('header a[title="سبد خرید"] span.absolute:has-text("۳")', 'cart badge should be ۳') // the server counts
       }],
-      ['promo: invalid code rejected, GHAN1403 accepted', async (t, page) => {
-        await page.fill('#couponCodeInput', 'WRONG')
-        await page.locator('button:has-text("اعمال")').click()
-        await t.visible('text=این کد تخفیف معتبر نیست.')
-        await page.fill('#couponCodeInput', 'GHAN1403')
-        await page.locator('button:has-text("اعمال")').click()
-        await t.visible('text=کد تخفیف ۵۰,۰۰۰ تومانی با موفقیت اعمال شد.')
+      ['no field for a code that nobody accepts yet, and no promise of free sending', async (t, page) => {
+        t.expect((await page.locator('#couponCodeInput, #promo').count()) === 0, 'there is a field for a discount code')
+        t.expect(!/کد تخفیف|ارسال رایگان/.test(await page.locator('main').innerText()), 'it speaks of a code or of free sending')
       }],
-      ['shipping: validation then continue', async (t, page) => {
+      ['a guest signs in on the way, and the cart comes along', async (t, page) => {
         await page.locator('button:has-text("ادامه جهت تسویه‌حساب")').click()
-        await page.waitForURL(/checkout\/shipping/)
-        await page.locator('[role=radiogroup][aria-label="بازه زمانی تحویل"] button').nth(2).click()
+        await page.waitForURL(/auth\/login\?next=/)
+        await askForCode(t, page, phones.checkout)
+        await typeCode(page, await customer.codeFor(phones.checkout))
+        await page.waitForURL(/checkout\/shipping$/)
+        await t.visible('text=مشخصات گیرنده و نشانی پستی')
+        t.expect((await t.badge('سبد خرید')) === '۳', 'the cart of the guest is lost')
+      }],
+      ['shipping: validation, two ways of sending, then continue', async (t, page) => {
+        t.expect((await page.inputValue('#phone')) === phones.checkout, 'the number is not filled in')
+        await page.fill('#full_name', 'مریم آزمایشی')
+        await page.selectOption('#province', 'یزد')
+        await page.fill('#city', 'میبد')
+        await page.fill('#address', 'خیابان آزمایشی، پلاک ۲')
         await page.fill('#postal_code', '123')
+        await page.locator('label:has-text("ارسال رایگان آزمایشی")').click()
+        const goods = t.num(await page.locator('aside span.font-black').textContent())
+        await page.locator('label:has-text("پست آزمایشی")').click()
+        t.expect(t.num(await page.locator('aside span.font-black').textContent()) === goods + 45000, 'the price of sending is not in the total')
+        await page.locator('aside input[type=checkbox]').check()
         await page.locator('button:has-text("ادامه به پرداخت نهایی")').click()
         await t.visible('[role=alert]')
-        await page.fill('#postal_code', '1991734512')
+        t.expect(/checkout\/shipping/.test(page.url()), 'a wrong postal code was accepted')
+        await page.fill('#postal_code', '۸۹۶۱۷۳۴۵۱۲')
         await page.locator('button:has-text("ادامه به پرداخت نهایی")').click()
         await page.waitForURL(/checkout\/payment/)
       }],
-      ['payment: choose gateway, pay (demo) -> success', async (t, page) => {
-        await page.locator('label:has-text("درگاه به‌پرداخت ملت")').click()
-        await page.locator('button:has-text("پرداخت و ثبت نهایی سفارش")').click()
-        await page.waitForURL(/payment\/success\?order=/, { timeout: 6000 })
-        await page.locator('a:has-text("مشاهده و چاپ فاکتور")').waitFor() // the address changes before the page does, and the name of the gateway is on both
-        await t.visible('main >> text=درگاه به‌پرداخت ملت')
+      ['payment: two taps make one order, and the gateway asks for the amount that was shown', async (t, page) => {
+        await t.visible('text=یزد، میبد، خیابان آزمایشی، پلاک ۲')
+        const total = t.num(await page.locator('aside span.text-\\[24px\\]').textContent())
+        await page.locator('button:has-text("پرداخت و ثبت نهایی سفارش")').dblclick()
+        await page.waitForURL(/payment\/test\//)
+        t.expect(t.num(await page.locator('main dl dd').last().textContent()) === total, 'another amount')
         t.expect((await t.badge('سبد خرید')) === null, 'cart should be empty after order')
+        t.expect((await orders(page)) === 1, 'not exactly one order')
+      }],
+      ['a failed payment keeps the order; the second one pays it', async (t, page) => {
+        await page.locator('button:has-text("پرداخت ناموفق")').click()
+        await page.waitForURL(/payment\/result\?order=/)
+        await t.visible('text=پرداخت شما ناموفق بود')
+        await t.visible('text=برای شما نگه داشته شده‌اند')
+        await page.locator('button:has-text("تلاش مجدد برای پرداخت")').click()
+        await page.waitForURL(/payment\/test\//)
+        await page.locator('button:has-text("پرداخت موفق")').click()
+        await t.visible('text=سفارش شما با موفقیت ثبت شد!')
+        await t.visible('text=این پرداخت آزمایشی بود و هیچ پولی جابه‌جا نشده است.')
+        t.expect((await orders(page)) === 1, 'the second payment made a second order')
       }],
       ['new order reachable: invoice, orders list, details', async (t, page) => {
         const id = new URL(page.url()).searchParams.get('order')
         await page.locator('a:has-text("مشاهده و چاپ فاکتور")').click()
         await page.waitForURL(/invoice/)
         await t.visible('text=فاکتور فروش کالا و خدمات')
+        t.expect((await page.locator('#printable-invoice tbody tr').count()) === 2, 'the invoice does not list the two goods')
+        await t.visible('text=پرداخت آزمایشی؛ پولی جابه‌جا نشده است')
         await t.goto('/account/orders')
-        await t.visible('text=مجموع: ۴ سفارش')
+        await t.visible('text=مجموع: ۱ سفارش')
         await t.goto('/account/orders/' + id)
         await t.visible('text=روند اجرای سفارش')
+        t.expect((await page.locator('button:has-text("لغو سفارش")').count()) === 0, 'a paid order offers to be cancelled')
       }],
       ['empty cart guards checkout', async (t, page) => {
         await t.goto('/checkout/shipping')
         await page.waitForURL(/\/cart$/)
         await t.visible('text=سبد خرید شما در حال حاضر خالی است')
       }],
+      ['an unpaid order is cancelled by the customer', async (t, page) => {
+        await customer.fillCart(page, ONE)
+        const { number } = await customer.order(page, (await customer.ask(page, 'GET', '/me/addresses'))[0].id)
+        await t.goto('/account/orders/' + number)
+        await page.locator('button:has-text("لغو سفارش")').click()
+        await page.locator('[role=dialog] button:has-text("بله، لغو کن")').click()
+        await t.visible('text=این سفارش لغو شده است.')
+        await t.goto(`/payment/result?order=${number}`)
+        await t.visible('text=این سفارش پایان یافته است')
+      }],
+    ],
+  },
+  {
+    name: 'checkout-when-things-change',
+    expectsRefusals: true,
+    before: async (page) => { await customer.signIn(page); await customer.saveAddress(page); await customer.fillCart(page, ONE) },
+    steps: [
+      ['another price than the one that was shown is not charged', async (t, page) => {
+        await t.goto('/checkout/shipping')
+        await t.visible('label:has-text("پست آزمایشی")')
+        await page.locator('aside input[type=checkbox]').check()
+        await page.locator('button:has-text("ادامه به پرداخت نهایی")').click()
+        await page.waitForURL(/checkout\/payment/)
+        await page.locator('button:has-text("پرداخت و ثبت نهایی سفارش")').waitFor()
+        // One more piece from another window.
+        await customer.ask(page, 'PUT', `/cart/items/${(await customer.ask(page, 'GET', '/cart')).lines[0].variantId}`, { qty: 2 })
+        const before = t.num(await page.locator('aside span.text-\\[24px\\]').textContent())
+        await page.locator('button:has-text("پرداخت و ثبت نهایی سفارش")').click()
+        await t.visible('text=مبلغ سفارش تغییر کرده است.')
+        await page.waitForFunction((b) => document.querySelector('aside span.text-\\[24px\\]').textContent !== b, before.toLocaleString('fa-IR'))
+        t.expect((await orders(page)) === 0, 'an order was made')
+      }],
+      ['an answer that is lost on the way: the second try finds the same order', async (t, page) => {
+        let lost = 0
+        await page.route('**/api/v1/checkout/orders', async (r) => { if (lost++) return r.fallback(); const said = await r.fetch(); t.expect(said.status() === 200, `the first request was answered with ${said.status()}`); await r.abort() })
+        await page.locator('button:has-text("پرداخت و ثبت نهایی سفارش")').click()
+        await t.visible('text=ارتباط با فروشگاه برقرار نشد')
+        t.expect((await orders(page)) === 1, 'the first request made no order')
+        await page.locator('button:has-text("پرداخت و ثبت نهایی سفارش")').click()
+        await page.waitForURL(/payment\/test\//)
+        t.expect(lost === 2 && (await orders(page)) === 1, 'a second order')
+      }],
+      ['a silent gateway: no word of failure, and no way to pay twice', async (t, page) => {
+        await page.locator('button:has-text("قطع ارتباط با درگاه")').click()
+        await t.visible('text=نتیجه‌ی پرداخت هنوز مشخص نیست')
+        t.expect((await page.locator('button:has-text("تلاش مجدد برای پرداخت")').count()) === 0, 'it offers a second payment')
+      }],
     ],
   },
   {
     name: 'account',
+    expectsRefusals: true, // a wrong code is answered with 401
+    before: async (page) => {
+      await customer.signIn(page, phones.account)
+      const { id } = await customer.saveAddress(page)
+      for (const outcome of ['PAID', 'FAILED']) { await customer.fillCart(page, ONE); await customer.order(page, id, outcome) }
+    },
     steps: [
       ['orders filter pills', async (t, page) => {
         await t.goto('/account/orders')
-        await page.locator('[role=tab]:has-text("تحویل‌شده")').click()
-        t.expect((await page.locator('main a:has-text("مشاهده جزئیات سفارش")').count()) === 2, 'expected 2 delivered orders')
+        for (const [pill, n] of [['در حال آماده‌سازی', 1], ['در انتظار پرداخت', 1], ['تحویل‌شده', 0], ['همه سفارش‌ها', 2]]) {
+          await page.locator(`[role=tab]:has-text("${pill}")`).click()
+          t.expect((await page.locator('main a:has-text("مشاهده جزئیات سفارش")').count()) === n, `expected ${n}: ${pill}`)
+        }
       }],
       ['addresses: add, set default, delete', async (t, page) => {
         await t.goto('/account/addresses')
         await page.locator('button:has-text("افزودن آدرس جدید")').first().click()
         await page.fill('#input-recipient', 'مریم تست')
         await page.fill('#input-phone', '09121112233')
+        await page.selectOption('#input-province', 'گیلان')
+        await page.fill('#input-city', 'رشت')
         await page.fill('#input-address-detail', 'خیابان آزمایشی، پلاک ۱')
         await page.fill('#input-postal', '1234567890')
         await page.locator('button:has-text("ذخیره نشانی")').click()
-        await t.visible('text=۳ نشانی ثبت‌شده')
+        await t.visible('text=۲ نشانی ثبت‌شده')
         await page.locator('button:has-text("انتخاب به‌عنوان پیش‌فرض")').first().click()
+        await page.locator('.address-card:first-child:has-text("مریم تست") .default-badge').waitFor()
         await page.locator('main button:has-text("حذف")').last().click()
         await page.locator('button:has-text("بله، حذف کن")').click()
-        await t.visible('text=۲ نشانی ثبت‌شده')
+        await t.visible('text=۱ نشانی ثبت‌شده')
+        t.expect((await page.locator('.address-card:has-text("مریم تست")').count()) === 1, 'the wrong one is gone')
       }],
       ['personal info edit + validation', async (t, page) => {
         await t.goto('/account/personal-info')
         await page.locator('button:has-text("ویرایش اطلاعات")').click()
-        await page.fill('#edit-phone-input', '123')
+        await page.fill('#edit-fullname-input', 'سارا')
         await page.locator('button:has-text("ذخیره تغییرات")').click()
         await t.visible('[role=alert]')
-        await page.fill('#edit-phone-input', '09123456789')
         await page.fill('#edit-fullname-input', 'سارا احمدی‌نیا')
         await page.locator('button:has-text("ذخیره تغییرات")').click()
         await t.visible('text=اطلاعات کاربری با موفقیت به‌روزرسانی شد.')
         await t.visible('aside >> text=سارا احمدی‌نیا')
+        await t.goto('/account')
+        await t.visible('text=سلام، سارا عزیز')
       }],
       ['logout modal -> login, account guarded', async (t, page) => {
         await page.locator('aside button:has-text("خروج از حساب")').click()
@@ -294,35 +397,49 @@ const suites = [
         await page.fill('#mobile-input', '0912')
         await page.locator('button:has-text("دریافت کد تأیید")').click()
         await t.visible('[role=alert]')
-        await page.fill('#mobile-input', '09351234567')
-        await page.locator('button:has-text("دریافت کد تأیید")').click()
-        await page.waitForURL(/auth\/otp/)
-        await t.visible('text=۰۹۳۵۱۲۳۴۵۶۷')
+        await askForCode(t, page, phones.typed)
+        await t.visible(`text=${phones.typed.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d])}`)
         await t.visible('text=ارسال مجدد کد تا')
         await page.locator('button:has-text("تأیید و ورود به فسقلی")').click()
         await t.visible('text=لطفاً تمامی ارقام کد تأیید را وارد کنید.')
-        await page.locator('input.otp-digit').first().click()
-        await page.keyboard.type('12345')
-        await page.locator('button:has-text("تأیید و ورود به فسقلی")').click()
+        const code = await customer.codeFor(phones.typed)
+        await typeCode(page, code.replace(/^./, (d) => String((Number(d) + 1) % 10)))
+        await t.visible('text=کد واردشده درست نیست')
+        await typeCode(page, code)
         await page.waitForURL(/\/account\/orders$/, { timeout: 6000 })
+        await t.visible('text=سفارشی در این وضعیت وجود ندارد.')
       }],
+      ['signed in: the page of the number leads on', async (t, page) => {
+        await t.goto('/auth/login?next=/account/addresses')
+        await page.waitForURL(/\/account\/addresses$/)
+        await t.goto('/auth/login?next=//example.com/')
+        await page.waitForURL(/\/account$/)
+      }],
+    ],
+  },
+  {
+    name: 'sign-in-page',
+    expectsRefusals: true,
+    empty: true,
+    steps: [
       ['OTP typed the moment the page opens keeps every digit', async (t, page) => {
         await t.goto('/auth/login')
-        await page.fill('#mobile-input', '09121234567')
+        await page.fill('#mobile-input', phones.edited)
         await page.locator('button:has-text("دریافت کد تأیید")').click()
         await page.locator('input.otp-digit').first().focus()
-        await page.keyboard.type('12345', { delay: 60 }) // 300 ms in all, so a late focus() falls into it
+        await page.keyboard.type('123456', { delay: 60 }) // 360 ms in all, so a late focus() falls into it
         const typed = await page.locator('input.otp-digit').evaluateAll((all) => all.map((i) => i.value).join(''))
-        t.expect(typed === '12345', `typed 12345, the page holds "${typed}"`)
+        t.expect(typed === '123456', `typed 123456, the page holds "${typed}"`)
       }],
-      ['OTP "edit number" returns to login with number kept', async (t, page) => {
-        await t.goto('/auth/login')
-        await page.fill('#mobile-input', '09121234567')
-        await page.locator('button:has-text("دریافت کد تأیید")').click()
-        await page.waitForURL(/auth\/otp/)
+      ['OTP "edit number" returns to login with number kept; the same number costs no second message', async (t, page) => {
         await page.locator('a:has-text("ویرایش شماره")').click()
         await page.waitForURL(/auth\/login/)
-        t.expect((await page.inputValue('#mobile-input')) === '09121234567', 'number not kept')
+        t.expect((await page.inputValue('#mobile-input')) === phones.edited, 'number not kept')
+        let asked = 0
+        page.on('request', (r) => { if (r.url().endsWith('/auth/otp/request')) asked++ })
+        await page.locator('button:has-text("دریافت کد تأیید")').click()
+        await page.waitForURL(/auth\/otp/)
+        t.expect(asked === 0, 'a second message was asked for')
       }],
     ],
   },
@@ -359,7 +476,7 @@ const suites = [
         t.expect(n > 0 && n < 12, `${n} accessories`)
       }],
       ['a shop without goods says so on every page', async (t, page) => {
-        await page.route('**/api/v1/**', (r) => r.fulfill({ json: r.request().url().includes('/products') ? { items: [], total: 0, facets: null } : [{ slug: 'rompers', name: 'سرهمی و رامپر', productCount: 0, children: [] }] }))
+        await page.route('**/api/v1/**', (r) => /\/(cart|auth)\b/.test(r.request().url()) ? r.fallback() : r.fulfill({ json: r.request().url().includes('/products') ? { items: [], total: 0, facets: null } : [{ slug: 'rompers', name: 'سرهمی و رامپر', productCount: 0, children: [] }] }))
         for (const route of ['/', '/shop', '/categories', '/category/rompers']) {
           await t.goto(route)
           await t.visible('main >> text=به‌زودی با محصولات تازه برمی‌گردیم.', `${route}: no word about the empty shop`)

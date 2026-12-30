@@ -5,9 +5,11 @@ import { Modal } from '../components/common/Modal'
 import { RelatedProductCard } from '../components/products/RelatedProductCard'
 import { CardsWaiting, ServerAwayPage } from '../components/common/ServerAway'
 import { useShop } from '../context/shop'
+import { useToast } from '../context/toast'
+import { explain } from '../lib/server'
 import { useShopTexts } from '../hooks/useShopTexts'
 import { useApi, type CardDto, type ProductDto } from '../lib/api'
-import { cardOf, pictureUrl, prices, variantCard } from '../lib/catalog'
+import { cardOf, pictureUrl, prices } from '../lib/catalog'
 import { cx, formatPercent, formatPrice, toFa } from '../lib/format'
 import { NotFoundPage } from './NotFoundPage'
 
@@ -41,6 +43,8 @@ function ProductAt({ slug }: { slug: string }) {
 
 function ProductView({ product }: { product: ProductDto }) {
   const { addToCart, isWished, toggleWish } = useShop()
+  const { showToast } = useToast()
+  const adding = useRef(false)
   const [params, setParams] = useSearchParams()
   const others = useApi<CardDto[]>(`/products/${product.slug}/related`)
   const productNote = useShopTexts()?.productNote
@@ -115,8 +119,10 @@ function ProductView({ product }: { product: ProductDto }) {
     setParams(next, { replace: true })
   }
 
-  const onAdd = () => {
-    addToCart({ variantId: chosen.id, color: color?.name ?? '', size, shown: variantCard(product, chosen) }, qty)
+  const onAdd = async () => {
+    if (adding.current) return
+    adding.current = true
+    try { await addToCart(chosen.id, qty) } catch (e) { return showToast(explain(e)) } finally { adding.current = false }
     setAdded(true)
     window.clearTimeout(addedTimer.current)
     addedTimer.current = window.setTimeout(() => setAdded(false), 2000)

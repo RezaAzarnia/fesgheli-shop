@@ -14,7 +14,7 @@ if (settings && existsSync(settings)) loadEnvFile(settings)
 delete process.env.MIGRATE_DATABASE_URL // the API refuses to start with it
 const API = 3110, SHOP = 3112, work = mkdtempSync(join(process.env.FESGHELI_TMP ?? tmpdir(), 'storefront-')), media = join(work, 'media'); mkdirSync(media)
 // All customers of this run have one address, and here the API also gives out the pictures: the ordinary limit is for one person.
-const env = { ...process.env, MEDIA_ROOT: media, PORT: String(API), HOST: '127.0.0.1', LOG_LEVEL: 'warn', RATE_LIMIT_PER_MINUTE: '10000', SHOP_READS_PER_10_SECONDS: '10000', API_URL: `http://127.0.0.1:${API}`, BASE: `http://127.0.0.1:${SHOP}`, VITE_CACHE_DIR: join(work, 'vite') }
+const env = { ...process.env, MEDIA_ROOT: media, PORT: String(API), HOST: '127.0.0.1', LOG_LEVEL: 'warn', RATE_LIMIT_PER_MINUTE: '10000', SHOP_READS_PER_10_SECONDS: '10000', PAYMENT_PROVIDER: 'sandbox', SMS_PROVIDER: 'sandbox', SMS_SANDBOX_FILE: join(work, 'sms.log'), CORS_ORIGINS: `http://127.0.0.1:${SHOP}`, API_URL: `http://127.0.0.1:${API}`, BASE: `http://127.0.0.1:${SHOP}`, VITE_CACHE_DIR: join(work, 'vite') }
 const step = (cwd, ...args) => { const r = spawnSync(process.execPath, args, { cwd, env, stdio: 'inherit' }); return r.status === 0 }
 const started = []
 const start = (cwd, name, ...args) => { const log = join(work, `${name}.log`), out = openSync(log, 'w'), p = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', out, out] }); started.push({ p, log, name }); return p }
@@ -34,7 +34,7 @@ try {
   if (!step(api, 'test/storefront-goods.mjs')) throw new Error('the goods could not be written')
   await ready(`http://127.0.0.1:${API}/health/ready`, start(api, 'api', 'dist/main.js'))
   await ready(`http://127.0.0.1:${SHOP}/`, start(front, 'shop', 'node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(SHOP), '--strictPort'))
-  if (stay) { process.stdout.write(`the shop with test goods: http://127.0.0.1:${SHOP}\n`); await new Promise((r) => { process.once('SIGINT', r); process.once('SIGTERM', r) }); ok = true }
+  if (stay) { process.stdout.write(`the shop with test goods: http://127.0.0.1:${SHOP}\nthe codes to sign in: ${join(work, 'sms.log')}\n`); await new Promise((r) => { process.once('SIGINT', r); process.once('SIGTERM', r) }); ok = true }
   else {
     ok = ['smoke', 'routes', 'flows'].map((s) => step(front, `e2e/${s}.cjs`)).every(Boolean)
     // First a shop that recorded nothing about itself, then one that did.

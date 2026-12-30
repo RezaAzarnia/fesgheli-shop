@@ -1,58 +1,45 @@
-import type { CartRow, CartTotals, CheckoutInfo } from '../context/shop'
-import type { Order } from '../types'
-import { DELIVERY_SLOTS, PAYMENT_METHODS } from './checkout'
-import { formatPersianDate, formatTime, upcomingDeliveryDays } from './dates'
-import { toEn } from './format'
+import type { Order, OrderDetails, OrderItem, OrderStatus } from '../types'
+import { pictureUrl, toman } from './catalog'
+import { formatPersianDate, formatTime } from './dates'
+import type { OrderCardDto, OrderDto, OrderState } from './server'
 
-export const NEW_ORDER_SHIPPING_METHOD = 'ارسال عادی'
-
-export function fullAddress(c: Pick<CheckoutInfo, 'province' | 'city' | 'street'>) {
-  return c.province === c.city ? `${c.city}، ${c.street}` : `${c.province}، ${c.city}، ${c.street}`
+const STATUS: Record<OrderState, OrderStatus> = {
+  PENDING_PAYMENT: 'awaiting-payment', PAYMENT_REVIEW: 'review', PAID: 'processing', PROCESSING: 'processing', SHIPPED: 'shipped', DELIVERED: 'delivered', CANCELLED: 'cancelled', EXPIRED: 'expired',
+}
+export const orderStatusLabel: Record<OrderStatus, string> = {
+  'awaiting-payment': 'در انتظار پرداخت', review: 'در حال بررسی پرداخت', processing: 'در حال آماده‌سازی و بسته‌بندی لطیف', shipped: 'ارسال‌شده', delivered: 'تحویل داده شده', cancelled: 'لغوشده', expired: 'پرداخت‌نشده و پایان‌یافته',
 }
 
-export function deliveryLabel(c: Pick<CheckoutInfo, 'dayIndex' | 'slotIndex'>) {
-  const day = upcomingDeliveryDays(4)[c.dayIndex] ?? upcomingDeliveryDays(1)[0]
-  return `${day.label}، ${DELIVERY_SLOTS[c.slotIndex] ?? DELIVERY_SLOTS[0]}`
+/** A paid order of the lists. One that was paid and cancelled shows its invoice on its own page. */
+export const hasInvoice = (o: Order) => ['processing', 'shipped', 'delivered'].includes(o.status)
+
+/** Shown wherever a payment is named. A test is always called a test. */
+export const gatewayName = (provider: string) => (provider === 'sandbox' ? 'درگاه آزمایشی' : 'درگاه پرداخت اینترنتی')
+
+/** +989123456789 → 09123456789 */
+export const localPhone = (phone: string) => phone.replace(/^\+98/, '0')
+
+export function fullAddress(a: { province: string; city: string; street: string }) {
+  return a.province === a.city ? `${a.city}، ${a.street}` : `${a.province}، ${a.city}، ${a.street}`
 }
 
-/**
- * Builds an order record from the current cart and checkout details. Used by the demo
- * payment flow only — no payment gateway is contacted.
- */
-export function buildOrder(cart: CartRow[], totals: CartTotals, checkout: CheckoutInfo, now = new Date()): Order {
-  const id = `FES-${String(now.getTime()).slice(-8)}`
-  const promoShare = totals.promo / Math.max(1, totals.count)
+const moment = (iso: string) => { const d = new Date(iso); return `${formatPersianDate(d).split(' ').slice(0, 2).join(' ')} — ${formatTime(d)}` }
+
+export function orderOf(d: OrderCardDto): Order {
+  const at = new Date(d.placedAt)
   return {
-    id,
-    date: formatPersianDate(now),
-    time: formatTime(now),
-    status: 'processing',
-    items: cart.map((r) => ({
-      slug: r.slug,
-      color: r.color,
-      size: r.size,
-      qty: r.qty,
-      // A promo code is spread evenly over the pieces so item totals still add up.
-      unitPrice: Math.round(r.product.price - promoShare),
-      unitCompareAt: r.product.compareAt ?? r.product.price,
-      shown: r.shown,
-    })),
-    shippingMethod: NEW_ORDER_SHIPPING_METHOD,
-    shippingNote: 'سفیر اختصاصی و پست پیشتاز',
-    shippingCost: totals.shipping,
-    deliverySlot: deliveryLabel(checkout),
-    shipTo: {
-      recipient: checkout.recipient,
-      phone: toEn(checkout.phone),
-      address: fullAddress(checkout),
-      postalCode: toEn(checkout.postalCode),
-    },
-    payment: {
-      gateway: PAYMENT_METHODS[checkout.paymentMethod],
-      trackingCode: `TR-${String(now.getTime()).slice(-10)}`,
-      referenceCode: String(now.getTime() * 7).slice(-10),
-      maskedCard: '****-****-****-****',
-      paidAt: `${formatPersianDate(now)} — ساعت ${formatTime(now, true)}`,
-    },
+    id: d.number, date: formatPersianDate(at), time: formatTime(at), status: STATUS[d.status], count: d.count, total: toman(d.totalIrr), trackingCode: d.trackingCode,
+    items: d.items.map((i): OrderItem => ({ key: i.variantId, slug: i.slug, name: i.name, image: pictureUrl(i.picture ?? undefined, 320), color: i.colorName, size: i.sizeLabel, qty: i.qty, unitPrice: toman(i.unitPriceIrr), unitGross: toman(i.unitGrossIrr) })),
+    shipTo: { recipient: d.shipTo.recipient, phone: localPhone(d.shipTo.phone), address: fullAddress(d.shipTo), postalCode: d.shipTo.postalCode },
+  }
+}
+
+export function detailsOf(d: OrderDto): OrderDetails {
+  const paid = d.payment?.paidAt ? new Date(d.payment.paidAt) : null
+  return {
+    ...orderOf(d), subtotal: toman(d.itemsGrossIrr), discount: toman(d.discountIrr), shipping: toman(d.shippingIrr), shippingMethod: d.shippingName, refundDue: toman(d.refundDueIrr),
+    canPay: d.canPay, awaiting: d.awaiting, canCancel: d.canCancel, payUntil: formatTime(new Date(d.payUntil)),
+    payment: d.payment && { gateway: gatewayName(d.payment.provider), test: d.payment.provider === 'sandbox', reference: d.payment.reference ?? '—', maskedCard: d.payment.maskedPan ?? '—', paidAt: paid ? `${formatPersianDate(paid)} — ساعت ${formatTime(paid, true)}` : '—' },
+    reached: Object.fromEntries(d.steps.map((s) => [s.status, moment(s.at)])),
   }
 }
