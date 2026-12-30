@@ -1,0 +1,71 @@
+PASS notices in a script: || true
+PASS notices in a script: || :
+PASS notices in a script: set +e
+PASS notices in a script: no pipefail
+PASS notices in a script: exit 0
+PASS notices in a script: exit
+PASS notices in a script: exit # done
+PASS notices in a script: exit $?
+PASS notices in a script: exit '0'
+PASS notices in a script: exit > file
+PASS notices in a script: exec true
+PASS notices in a script: exit in case
+PASS notices in a script: exit $? in case
+PASS notices in a script: exit "0" in case
+PASS notices in a script: builtin exit
+PASS notices in a script: command exit $?
+PASS notices in a script: eval exit
+PASS notices in a script: \exit
+PASS notices in a script: exit 256
+PASS notices in a script: A=1 exit
+PASS notices in a script: x && echo
+PASS notices in a script: if x
+PASS notices in a script: ! x
+PASS notices in a script: while x
+PASS notices in a script: echo $( )
+PASS notices in a script: [ -z $( ) ]
+PASS notices in a script: x &
+PASS notices in a script: <( )
+PASS notices in a script: -exec
+PASS notices in a script: local x=$( )
+PASS notices: job defaults without bash
+PASS notices: no workflow default
+PASS notices: no canary
+PASS notices: continue-on-error
+PASS notices: || true
+PASS notices: set +e
+PASS notices: shell without pipefail
+PASS notices: || true in the middle of a line
+PASS notices: || /bin/true
+PASS notices: || printf
+PASS notices: a command in the background
+PASS notices: a command as a condition
+PASS notices: a step switched off
+PASS notices: a job switched off
+PASS notices: a fault in a job with a comment
+PASS notices: a job in another form
+PASS notices: a failure before &&
+PASS notices: a failure inside echo
+PASS notices: a failure inside <( )
+PASS notices: a quoted command
+PASS notices: set +ue
+PASS notices: trap
+PASS notices: a quoted key
+PASS notices: a known condition in another place
+PASS notices: a scan that never fails
+PASS notices: a failure inside [ ]
+PASS notices: a failure inside export
+PASS notices: a failure inside case
+PASS notices: a failure before && at the end of a loop
+PASS notices: find -exec
+PASS notices: sh -c with two commands
+PASS notices: exit 0 with more spaces
+PASS notices: a bare exit
+PASS notices: exit with a quoted 0
+PASS notices: exit with a sum
+PASS notices: exec true
+PASS notices: tests only listed
+PASS notices: a check replaced by echo
+PASS notices: a Redis check that no longer fails
+PASS notices a script that checks nothing any more
+every check is in place, and no known way to hide a failure was found: 1 workflow file(s), 4 scripts
