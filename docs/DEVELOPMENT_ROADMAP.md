@@ -35,9 +35,9 @@ In the tables below "Phase 5" and "Phase 6" of older decisions mean the running 
 | D-05 | People and their roles, second owner | Two owners. Eight roles as in [PERMISSION_MATRIX.md](PERMISSION_MATRIX.md); check what each may do | Phase 5, launch |
 | D-06 | SMS provider | Choose by delivery rate and template approval | Real SMS |
 | D-07 | Payment gateway(s) | One gateway at launch | Real payment |
-| D-08 | Stock hold time | 15 minutes, longer if the gateway session is longer | Phase 4 |
+| D-08 | Stock hold time | **Built with the proposed 15 minutes**; the owner may change it. Longer if the session of the real gateway is longer | |
 | D-09 | Refunds with one manager | Second approval above a set amount | Phase 4 |
-| D-10 | Shipping methods, prices, slots, free limit (now 800,000 toman) | Needs your carrier data | Phase 4 |
+| D-10 | Shipping methods, prices, free limit | The owner sets them in the panel. None is made by us; until then the checkout is closed. No delivery slots | The first order |
 | D-11 | Return rules (site now says 7 days) | Confirm with a lawyer | Phase 4, 6 |
 | D-12 | Approve the admin pages of Phase 3 | **Decided on 2026-12-29:** design B (glass) with the main menu as a sidebar on the right: [ADMIN_DESIGN_CHOICE_FA.md](ADMIN_DESIGN_CHOICE_FA.md). Built in `apps/admin`: [sheet](modules/admin-panel.md) | Every panel page of Phase 3 |
 | D-13 | Approve the homepage and shopping path prototypes | Approve or comment | Phase 6 |

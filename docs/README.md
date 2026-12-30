@@ -7,7 +7,7 @@
 | Decisions, release gates | [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md) |
 | **How to use the panel and the shop, for the owner** | [OWNER_GUIDE_FA.md](OWNER_GUIDE_FA.md) |
 | Phase 3: plan, report | [PHASE_3_PLAN_FA.md](PHASE_3_PLAN_FA.md), [PHASE_3_REPORT_FA.md](PHASE_3_REPORT_FA.md) |
-| Plan of the next phase, not started | [PHASE_4_PLAN_FA.md](PHASE_4_PLAN_FA.md) |
+| Phase 4: plan, report | [PHASE_4_PLAN_FA.md](PHASE_4_PLAN_FA.md), [PHASE_4_REPORT_FA.md](PHASE_4_REPORT_FA.md) |
 | Daily work on this PC | [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md) |
 
 ## The shop
