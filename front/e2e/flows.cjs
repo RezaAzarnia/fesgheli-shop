@@ -495,14 +495,11 @@ const suites = [
   {
     name: 'misc',
     steps: [
-      ['contact form demo submit', async (t, page) => {
+      ['contact page: no form that sends nothing, and it says where to write', async (t, page) => {
         await t.goto('/contact')
-        await page.fill('#fullName', 'تست')
-        await page.fill('#contactInfo', '09120000000')
-        await page.selectOption('#subjectSelect', 'other')
-        await page.fill('#messageBody', 'سلام')
-        await page.locator('button:has-text("ارسال پیام")').click()
-        await t.visible('text=پیام شما ثبت شد (نسخه نمایشی')
+        await t.visible('main >> text=راه‌های ارتباط با ما')
+        t.expect((await page.locator('main form, main input, main textarea').count()) === 0, 'there is a form')
+        t.expect(!(await page.locator('main').innerText()).includes('پیام شما'), 'it promises to read messages')
       }],
       ['footer newsletter demo', async (t, page) => {
         await page.fill('footer input', 'a@b.c')
