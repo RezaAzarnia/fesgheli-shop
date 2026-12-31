@@ -1,5 +1,5 @@
 // The daily business: buying goods, suppliers, expenses. Started by with-api.mjs after orders.cjs.
-const path = require('node:path'), { createRequire } = require('node:module'), { launch, watch, steps, expect } = require('./kit.cjs')
+const path = require('node:path'), { createRequire } = require('node:module'), { launch, watch, steps, expect, expected } = require('./kit.cjs')
 const pg = createRequire(path.join(__dirname, '../../api/package.json'))('pg'), { PANEL, STATE_FILE } = process.env
 
 async function main() {
@@ -25,7 +25,7 @@ async function main() {
     }],
     ['the answer to a purchase is lost: the same request goes again, and it is booked once', async () => {
       const start = (await now())[0]; await page.goto(`${PANEL}/purchases/new`); await main.getByRole('searchbox', { name: 'پیدا کردن کالا' }).fill(sku); await main.locator('.found li').first().getByRole('button').waitFor(); await main.getByRole('searchbox', { name: 'پیدا کردن کالا' }).press('Enter'); await main.locator('.lines li').waitFor(); await box('تعداد', main.locator('.lines li')).fill('3')
-      await page.route('**/api/v1/admin/purchases', async (r) => { if (r.request().method() !== 'POST') return r.continue(); await r.fetch(); await r.abort() }, { times: 1 }); await main.getByRole('button', { name: /^ثبت خرید/ }).click(); await main.getByText('معلوم نیست ثبت شده باشد').waitFor(); await btn('بررسی دوباره').click(); await toast('خرید ثبت شد')
+      await page.route('**/api/v1/admin/purchases', async (r) => { if (r.request().method() !== 'POST') return r.continue(); await r.fetch(); await r.abort() }, { times: 1 }); await main.getByRole('button', { name: /^ثبت خرید/ }).click(); await main.getByText('معلوم نیست ثبت شده باشد').waitFor(); await btn('بررسی دوباره').click(); await toast('خرید ثبت شد'); if (!process.env.BROWSER) expected(/ERR_FAILED/)
       const got = (await now())[0]; expect(got === start + 3, `expected ${start + 3}, got ${got} (booked twice or never)`)
     }],
     ['a purchase by mistake is taken back with a reason', async () => {
