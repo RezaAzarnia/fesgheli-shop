@@ -1,0 +1,117 @@
+
+added 410 packages, and audited 411 packages in 15s
+
+found 0 vulnerabilities
+npm warn install-scripts 3 packages have install scripts not yet covered by allowScripts:
+npm warn install-scripts   @prisma/engines@7.10.1 (postinstall: node scripts/postinstall.js)
+npm warn install-scripts   @scarf/scarf@1.4.0 (postinstall: node ./report.js)
+npm warn install-scripts   prisma@7.10.1 (preinstall: node scripts/preinstall-entry.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+
+> fesgheli-api@0.1.0 build
+> prisma generate && tsc -p tsconfig.build.json
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+
+✔ Generated Prisma Client (7.10.1) to ./src/generated/prisma in 475ms
+
+
+> fesgheli-api@0.1.0 migrate
+> prisma migrate deploy && node dist/jobs/install-cli.js
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "fesgheli_test", schema "public" at "127.0.0.1:5434"
+
+23 migrations found in prisma/migrations
+
+Applying migration `20261226000000_foundation`
+Applying migration `20261226150000_job_queue`
+Applying migration `20261226160000_identity`
+Applying migration `20261226170000_identity_review`
+Applying migration `20261227180000_catalogue_basics`
+Applying migration `20261227200000_products`
+Applying migration `20261227220000_media`
+Applying migration `20261227230000_size_system_change`
+Applying migration `20261228000000_stock`
+Applying migration `20261228100000_search`
+Applying migration `20261228110000_media_review`
+Applying migration `20261229000000_counted`
+Applying migration `20261229010000_active_variants`
+Applying migration `20261230000000_movements_by_day`
+Applying migration `20261230120000_optional_second_factor`
+Applying migration `20261231000000_carts`
+Applying migration `20261231010000_addresses_shipping`
+Applying migration `20261231020000_orders`
+Applying migration `20261231030000_shipping_price_rules`
+Applying migration `20261231100000_purchases_expenses`
+Applying migration `20261231110000_daily_business`
+Applying migration `20261231120000_in_store_grants`
+Applying migration `20261231130000_backup_check_rules`
+
+┌─────────────────────────────────────────────────────────┐
+│  Update available 7.10.1 -> 8.0.2                       │
+│                                                         │
+│  This is a major update - please follow the guide at    │
+│  https://pris.ly/d/major-version-upgrade                │
+│                                                         │
+│  Run the following to update                            │
+│    npm i --save-dev prisma@latest                       │
+│    npm i @prisma/client@latest                          │
+└─────────────────────────────────────────────────────────┘
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261226000000_foundation/
+    └─ migration.sql
+  └─ 20261226150000_job_queue/
+    └─ migration.sql
+  └─ 20261226160000_identity/
+    └─ migration.sql
+  └─ 20261226170000_identity_review/
+    └─ migration.sql
+  └─ 20261227180000_catalogue_basics/
+    └─ migration.sql
+  └─ 20261227200000_products/
+    └─ migration.sql
+  └─ 20261227220000_media/
+    └─ migration.sql
+  └─ 20261227230000_size_system_change/
+    └─ migration.sql
+  └─ 20261228000000_stock/
+    └─ migration.sql
+  └─ 20261228100000_search/
+    └─ migration.sql
+  └─ 20261228110000_media_review/
+    └─ migration.sql
+  └─ 20261229000000_counted/
+    └─ migration.sql
+  └─ 20261229010000_active_variants/
+    └─ migration.sql
+  └─ 20261230000000_movements_by_day/
+    └─ migration.sql
+  └─ 20261230120000_optional_second_factor/
+    └─ migration.sql
+  └─ 20261231000000_carts/
+    └─ migration.sql
+  └─ 20261231010000_addresses_shipping/
+    └─ migration.sql
+  └─ 20261231020000_orders/
+    └─ migration.sql
+  └─ 20261231030000_shipping_price_rules/
+    └─ migration.sql
+  └─ 20261231100000_purchases_expenses/
+    └─ migration.sql
+  └─ 20261231110000_daily_business/
+    └─ migration.sql
+  └─ 20261231120000_in_store_grants/
+    └─ migration.sql
+  └─ 20261231130000_backup_check_rules/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+job queues ready: 6
