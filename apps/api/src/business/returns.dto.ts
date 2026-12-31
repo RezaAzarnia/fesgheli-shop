@@ -72,7 +72,36 @@ export class ReturnDto {
   @ApiProperty({ type: String, nullable: true }) decisionNote!: string | null
   @ApiProperty() createdAt!: Date
   @ApiProperty({ type: Date, nullable: true }) decidedAt!: Date | null
+  @ApiPropertyOptional({ type: String, nullable: true }) exchangeOrderId?: string | null
   @ApiProperty({ type: [ReturnItemDto] }) items!: ReturnItemDto[]
+}
+
+export class ExchangeLineInputDto {
+  @ApiProperty({ format: 'uuid' }) @Small() @IsUUID() variantId!: string
+  @ApiProperty() @IsInt() @Min(1) @Max(100) qty!: number
+}
+
+export class ExchangeInputDto {
+  @ApiProperty({ enum: ['CASH', 'CARD_TERMINAL'], description: 'How any extra balance above the return credit is paid' }) @IsIn(['CASH', 'CARD_TERMINAL']) method!: 'CASH' | 'CARD_TERMINAL'
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @CleanOrNull() @IsString() @Length(1, 300) note?: string | null
+  @ApiProperty({ type: [ExchangeLineInputDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @ArrayUnique((i: { variantId?: string }) => i?.variantId)
+  @ValidateNested({ each: true })
+  @Type(() => ExchangeLineInputDto)
+  items!: ExchangeLineInputDto[]
+}
+
+export class ExchangeResultDto {
+  @ApiProperty({ type: ReturnDto }) ret!: ReturnDto
+  @ApiProperty() exchangeOrderId!: string
+  @ApiProperty() exchangeOrderNumber!: string
+  @ApiProperty(RIALS) exchangeTotalIrr!: string
+  @ApiProperty(RIALS) creditAppliedIrr!: string
+  @ApiProperty(RIALS) differenceToCollectIrr!: string
+  @ApiProperty(RIALS) remainingRefundDueIrr!: string
 }
 
 export class ReturnPageDto {

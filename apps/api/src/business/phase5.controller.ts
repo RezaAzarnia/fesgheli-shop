@@ -14,7 +14,7 @@ import { SmsOverviewDto, SmsTemplateDto, SmsTemplateUpdateDto } from './order-sm
 import { OrderSmsService } from './order-sms.service.js'
 import { ReportQueryDto, SalesReportDto } from './reports.dto.js'
 import { ReportsService } from './reports.service.js'
-import { RefundDto, RefundInputDto, ReturnDecisionDto, ReturnDto, ReturnInputDto, ReturnPageDto, ReturnsQueryDto } from './returns.dto.js'
+import { ExchangeInputDto, ExchangeResultDto, RefundDto, RefundInputDto, ReturnDecisionDto, ReturnDto, ReturnInputDto, ReturnPageDto, ReturnsQueryDto } from './returns.dto.js'
 import { ReturnsService } from './returns.service.js'
 
 const KEY = { name: 'Idempotency-Key', required: true, description: 'A new UUID for each entry; the same one when it is sent again' }
@@ -56,6 +56,8 @@ export class Phase5Controller {
   requestReturn(@MeStaff() me: StaffActor, @Headers('idempotency-key') key: string | undefined, @Body() b: ReturnInputDto, @Info() info: RequestInfo): Promise<ReturnDto> { return this.returns.request(me, key, b, info) }
   @Post('returns/:id/decide') @HttpCode(200) @Staff('returns.manage') @ApiOkResponse({ type: ReturnDto })
   decideReturn(@MeStaff() me: StaffActor, @Param('id', ParseUUIDPipe) id: string, @Body() b: ReturnDecisionDto, @Info() info: RequestInfo): Promise<ReturnDto> { return this.returns.decide(me, id, b, info) }
+  @Post('returns/:id/exchange') @HttpCode(200) @Staff('returns.manage', { also: 'orders.create' }) @ApiHeader(KEY) @ApiOkResponse({ type: ExchangeResultDto })
+  exchangeReturn(@MeStaff() me: StaffActor, @Param('id', ParseUUIDPipe) id: string, @Headers('idempotency-key') key: string | undefined, @Body() b: ExchangeInputDto, @Info() info: RequestInfo): Promise<ExchangeResultDto> { return this.returns.exchange(me, id, key, b, info) }
   @Get('refunds') @Staff('payments.read') @ApiOkResponse({ type: [RefundDto] })
   listRefunds(@Query('orderId') orderId?: string): Promise<RefundDto[]> { return this.returns.refunds(orderId) }
   @Post('refunds') @HttpCode(200) @Staff('refunds.approve') @ApiHeader(KEY) @ApiOkResponse({ type: RefundDto })

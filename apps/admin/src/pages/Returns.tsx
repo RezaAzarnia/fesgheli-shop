@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { api } from '../lib/api'
-import { fa, momentOf, tomanToIrr } from '../lib/format'
+import { fa, momentOf, tomanToIrr, whole } from '../lib/format'
 import { UNCLEAR, useBooking } from '../lib/once'
 import { useSession } from '../lib/session'
-import type { ReturnPage, ReturnRow } from '../lib/types'
+import type { Goods, ReturnPage, ReturnRow } from '../lib/types'
 import { useApi, useWork } from '../lib/use'
 import { useTitle } from '../ui/guard'
 import { Modal } from '../ui/layers'
-import { Area, Btn, Empty, Failed, Head, Inp, Loading, Money, Pager, Sel, Tag } from '../ui/parts'
+import { Area, Btn, Empty, Failed, Head, Ib, Inp, Loading, Money, Pager, Sel, Tag } from '../ui/parts'
+import { GoodsPicker } from './goods-picker'
 
 const PER = 25
 const STATUS = { PENDING: ['warn', 'در انتظار بررسی'], APPROVED: ['ok', 'تأییدشده'], REJECTED: ['mute', 'ردشده'] } as const
@@ -19,6 +20,7 @@ export default function Returns() {
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState('')
   const [deciding, setDeciding] = useState<{ row: ReturnRow; decision: 'APPROVED' | 'REJECTED' } | null>(null)
+  const [exchanging, setExchanging] = useState<ReturnRow | null>(null)
   const [refunding, setRefunding] = useState<ReturnRow | null>(null)
   const list = useApi<ReturnPage>(`/admin/returns?pageSize=${PER}&page=${page}${status ? `&status=${status}` : ''}`)
   const l = list.data
@@ -46,6 +48,7 @@ export default function Returns() {
                     {r.status === 'PENDING' && (
                       <div className="row">
                         <Btn k="s" onClick={() => setDeciding({ row: r, decision: 'APPROVED' })}>تأیید</Btn>
+                        {can('orders.create') && <Btn k="s soft" onClick={() => setExchanging(r)}>تعویض</Btn>}
                         <Btn k="t" onClick={() => setDeciding({ row: r, decision: 'REJECTED' })}>رد</Btn>
                       </div>
                     )}
@@ -62,8 +65,42 @@ export default function Returns() {
       </>
     ) : <div className="card"><Empty i="box" title="درخواست مرجوعی ثبت نشده است" /></div>}
     {deciding && <DecideModal {...deciding} close={() => { setDeciding(null); void list.reload() }} />}
+    {exchanging && <ExchangeModal row={exchanging} close={() => { setExchanging(null); void list.reload() }} />}
     {refunding && <RefundModal row={refunding} close={() => { setRefunding(null); void list.reload() }} />}
   </>
+}
+
+function ExchangeModal({ row, close }: { row: ReturnRow; close: () => void }) {
+  const [items, setItems] = useState<{ g: Goods; qty: string }[]>([])
+  const [method, setMethod] = useState<'CASH' | 'CARD_TERMINAL'>('CARD_TERMINAL')
+  const [note, setNote] = useState('')
+  const work = useWork()
+  const book = useBooking(`/admin/returns/${row.id}/exchange`)
+  const bad = !items.length || items.some((x) => !whole(x.qty))
+  const save = () => work.run(() => book.send({ method, note: note.trim() || null, items: items.map((x) => ({ variantId: x.g.variantId, qty: whole(x.qty) })) }), 'تعویض در یک مرحله ثبت شد').then((ok) => { if (ok) close() })
+  return (
+    <Modal title={`تعویض مرجوعی ${row.number}`} yes={book.open ? 'بررسی دوباره' : 'ثبت تعویض'} busy={work.busy} off={bad} error={work.text && (book.open ? UNCLEAR : work.text)} close={close} save={save}>
+      <fieldset className="plainset" disabled={book.open}>
+        <p className="mu sm">اعتبار این مرجوعی: <Money irr={row.refundIrr} /> — کالای جایگزین را انتخاب کنید تا مرجوعی تأیید و سفارش تعویضی هم‌زمان ثبت شوند.</p>
+        <GoodsPicker sale price chosen={new Set(items.map((x) => x.g.variantId))} add={(g) => setItems((cur) => [...cur, { g, qty: '۱' }])} />
+        {items.length > 0 && (
+          <ul className="lines">
+            {items.map((x) => (
+              <li key={x.g.variantId}>
+                <div className="cut"><b>{x.g.productName}</b><small className="mu blk">{x.g.colorName}، {x.g.sizeLabel}</small></div>
+                <Inp label="تعداد" inputMode="numeric" maxLength={5} value={x.qty} set={(v) => setItems((cur) => cur.map((r) => r.g.variantId === x.g.variantId ? { ...r, qty: v } : r))} />
+                <Ib name="حذف" i="x" onClick={() => setItems((cur) => cur.filter((r) => r !== x))} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="g2">
+          <Sel label="روش پرداخت مابه‌التفاوت" value={method} set={(v) => setMethod(v as typeof method)} options={[['CARD_TERMINAL', 'کارت‌خوان'], ['CASH', 'نقد']]} />
+          <Inp label="یادداشت (اختیاری)" maxLength={300} value={note} set={setNote} />
+        </div>
+      </fieldset>
+    </Modal>
+  )
 }
 
 function DecideModal({ row, decision, close }: { row: ReturnRow; decision: 'APPROVED' | 'REJECTED'; close: () => void }) {

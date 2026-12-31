@@ -5580,6 +5580,70 @@
         ]
       }
     },
+    "/api/v1/admin/returns/{id}/exchange": {
+      "post": {
+        "operationId": "Phase5Controller_exchangeReturn_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A new UUID for each entry; the same one when it is sent again",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExchangeInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExchangeResultDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
     "/api/v1/admin/refunds": {
       "get": {
         "operationId": "Phase5Controller_listRefunds_v1",
@@ -8011,6 +8075,31 @@
           "answer"
         ]
       },
+      "ShopBannerDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "imageUrl": {
+            "type": "string",
+            "description": "Relative /assets/... path or https:// URL"
+          },
+          "linkTo": {
+            "type": "string",
+            "description": "Internal relative storefront link starting with /"
+          }
+        },
+        "required": [
+          "title",
+          "imageUrl",
+          "linkTo"
+        ]
+      },
       "ShopTextsDto": {
         "type": "object",
         "properties": {
@@ -8121,6 +8210,14 @@
             "items": {
               "$ref": "#/components/schemas/ShopFaqDto"
             }
+          },
+          "banners": {
+            "maxItems": 4,
+            "description": "Optional homepage banners",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopBannerDto"
+            }
           }
         },
         "required": [
@@ -8140,7 +8237,8 @@
           "returnTerms",
           "seoTitle",
           "seoDescription",
-          "faqs"
+          "faqs",
+          "banners"
         ]
       },
       "AdminShopTextsDto": {
@@ -8254,6 +8352,14 @@
               "$ref": "#/components/schemas/ShopFaqDto"
             }
           },
+          "banners": {
+            "maxItems": 4,
+            "description": "Optional homepage banners",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopBannerDto"
+            }
+          },
           "version": {
             "type": "number",
             "description": "The version that was being looked at; 0 when nothing was recorded yet"
@@ -8277,6 +8383,7 @@
           "seoTitle",
           "seoDescription",
           "faqs",
+          "banners",
           "version"
         ]
       },
@@ -8389,6 +8496,14 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ShopFaqDto"
+            }
+          },
+          "banners": {
+            "maxItems": 4,
+            "description": "Optional homepage banners",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopBannerDto"
             }
           },
           "version": {
@@ -12979,6 +13094,10 @@
             "type": "string",
             "nullable": true
           },
+          "exchangeOrderId": {
+            "type": "string",
+            "nullable": true
+          },
           "items": {
             "type": "array",
             "items": {
@@ -13086,6 +13205,92 @@
         },
         "required": [
           "decision"
+        ]
+      },
+      "ExchangeLineInputDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "qty": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "variantId",
+          "qty"
+        ]
+      },
+      "ExchangeInputDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD_TERMINAL"
+            ],
+            "description": "How any extra balance above the return credit is paid"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExchangeLineInputDto"
+            }
+          }
+        },
+        "required": [
+          "method",
+          "items"
+        ]
+      },
+      "ExchangeResultDto": {
+        "type": "object",
+        "properties": {
+          "ret": {
+            "$ref": "#/components/schemas/ReturnDto"
+          },
+          "exchangeOrderId": {
+            "type": "string"
+          },
+          "exchangeOrderNumber": {
+            "type": "string"
+          },
+          "exchangeTotalIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "creditAppliedIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "differenceToCollectIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "remainingRefundDueIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          }
+        },
+        "required": [
+          "ret",
+          "exchangeOrderId",
+          "exchangeOrderNumber",
+          "exchangeTotalIrr",
+          "creditAppliedIrr",
+          "differenceToCollectIrr",
+          "remainingRefundDueIrr"
         ]
       },
       "RefundDto": {

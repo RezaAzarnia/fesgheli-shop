@@ -137,6 +137,24 @@ export function HomePage() {
           </div>
         </section>
 
+        {/* Owner-managed banners (hidden when none are configured in the panel) */}
+        {(texts?.banners?.length ?? 0) > 0 && (
+          <section className="w-full max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop pb-space-xl">
+            <div className={cx('grid grid-cols-1 gap-space-md', texts!.banners!.length > 1 && 'md:grid-cols-2')}>
+              {texts!.banners!.map((b) => (
+                <Link key={`${b.title}-${b.linkTo}`} to={b.linkTo} className="group relative rounded-3xl overflow-hidden bg-surface-sand aspect-[16/9] shadow-sm">
+                  <img loading="lazy" src={b.imageUrl} alt={b.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-text-espresso/70 via-text-espresso/20 to-transparent" />
+                  <div className="absolute bottom-5 right-5 left-5 text-on-primary">
+                    <h2 className="font-headline-md text-headline-md font-bold">{b.title}</h2>
+                    {b.subtitle && <p className="font-body-sm text-body-sm opacity-90 mt-1">{b.subtitle}</p>}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* 2. Minimal Circular Categories Strip */}
         <section id="categories" hidden={categories.data?.length !== undefined && categories.tiles.length === 0} className="w-full max-w-[80rem] mx-auto px-margin md:px-margin-tablet lg:px-margin-desktop py-space-xl">
           <div className="flex items-center justify-between mb-space-lg">

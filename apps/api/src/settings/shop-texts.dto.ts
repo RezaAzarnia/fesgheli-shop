@@ -17,6 +17,13 @@ export class ShopFaqDto {
   @ApiProperty() @Clean() @IsString() @Length(3, 1000) answer!: string
 }
 
+export class ShopBannerDto {
+  @ApiProperty() @Clean() @IsString() @Length(2, 80) title!: string
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @CleanOrNull() @IsString() @MaxLength(160) subtitle?: string | null
+  @ApiProperty({ description: 'Relative /assets/... path or https:// URL' }) @Clean() @IsString() @Matches(/^(?:\/[A-Za-z0-9/_.-]+|https:\/\/[^\s"'<>]+)$/) @MaxLength(300) imageUrl!: string
+  @ApiProperty({ description: 'Internal relative storefront link starting with /' }) @Clean() @IsString() @Matches(/^\/[A-Za-z0-9/_?=&%-]*$/) @MaxLength(160) linkTo!: string
+}
+
 const Line = (max: number, description: string): PropertyDecorator => (target, key) => {
   for (const d of [ApiPropertyOptional({ type: String, nullable: true, maxLength: max, description }), IsOptional(), CleanOrNull(), IsString(), MaxLength(max)]) d(target, key as string)
 }
@@ -42,6 +49,7 @@ export class ShopTextsUpdateDto {
   @Line(80, 'Default SEO meta title') seoTitle?: string | null
   @Line(200, 'Default SEO meta description') seoDescription?: string | null
   @ApiPropertyOptional({ type: [ShopFaqDto], maxItems: 15, description: 'Frequently asked questions' }) @IsOptional() @IsArray() @ArrayMaxSize(15) @IsObject({ each: true }) @ValidateNested({ each: true }) @Type(() => ShopFaqDto) faqs?: ShopFaqDto[]
+  @ApiPropertyOptional({ type: [ShopBannerDto], maxItems: 4, description: 'Optional homepage banners' }) @IsOptional() @IsArray() @ArrayMaxSize(4) @IsObject({ each: true }) @ValidateNested({ each: true }) @Type(() => ShopBannerDto) banners?: ShopBannerDto[]
   @ApiProperty({ description: 'The version that was being looked at; 0 when nothing was recorded yet' }) @IsInt() @Min(0) @Max(2_147_483_647) version!: number
 }
 export class AdminShopTextsDto extends ShopTextsUpdateDto {
@@ -60,5 +68,6 @@ export class AdminShopTextsDto extends ShopTextsUpdateDto {
   @ApiProperty({ type: String, nullable: true }) declare seoTitle: string | null
   @ApiProperty({ type: String, nullable: true }) declare seoDescription: string | null
   @ApiProperty({ type: [ShopFaqDto] }) declare faqs: ShopFaqDto[]
+  @ApiProperty({ type: [ShopBannerDto] }) declare banners: ShopBannerDto[]
 }
 export class ShopTextsDto extends OmitType(AdminShopTextsDto, ['version']) {}

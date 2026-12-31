@@ -101,6 +101,33 @@ describe('returns and refunds (ADR 0018, 8-9)', () => {
     expect(ref.status, ref.text).toBe(200)
     expect(ref.body.amountIrr).toBe('300000')
   })
+
+  it('performs one-step exchange atomically: restocks returned, sells replacement, credits EXCHANGE refund', async () => {
+    const g = await putGoods(w.db, [{ onHand: 3, price: 200_000, cost: 100_000 }, { onHand: 2, price: 250_000, cost: 120_000 }])
+    const [oldVar, newVar] = g.variants.map((v) => v.id) as [string, string]
+    const sale = await owner.post('/admin/in-store-sales', { method: 'CASH', items: [{ variantId: oldVar, qty: 1 }] }, { 'Idempotency-Key': randomUUID() })
+    expect(sale.status).toBe(200)
+    const ret = await support.client.post('/admin/returns', {
+      orderId: sale.body.id,
+      reason: 'تعویض سایز',
+      items: [{ variantId: oldVar, qty: 1, sellable: true }],
+    }, { 'Idempotency-Key': randomUUID() })
+    expect(ret.status).toBe(200)
+
+    const exKey = randomUUID()
+    const ex = await owner.post(`/admin/returns/${ret.body.id}/exchange`, { method: 'CARD_TERMINAL', items: [{ variantId: newVar, qty: 1 }] }, { 'Idempotency-Key': exKey })
+    expect(ex.status, ex.text).toBe(200)
+    expect(ex.body).toMatchObject({ exchangeTotalIrr: '250000', creditAppliedIrr: '200000', differenceToCollectIrr: '50000', remainingRefundDueIrr: '0' })
+    expect(ex.body.ret.status).toBe('APPROVED')
+    expect((await stock(oldVar)).onHand).toBe(3)
+    expect((await stock(newVar)).onHand).toBe(1)
+
+    // Repeat with same key returns same exchange order without double stock deduction.
+    const exAgain = await owner.post(`/admin/returns/${ret.body.id}/exchange`, { method: 'CARD_TERMINAL', items: [{ variantId: newVar, qty: 1 }] }, { 'Idempotency-Key': exKey })
+    expect(exAgain.status).toBe(200)
+    expect(exAgain.body.exchangeOrderId).toBe(ex.body.exchangeOrderId)
+    expect((await stock(newVar)).onHand).toBe(1)
+  })
 })
 
 describe('reports, SMS templates, and customers', () => {

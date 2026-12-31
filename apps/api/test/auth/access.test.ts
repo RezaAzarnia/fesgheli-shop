@@ -44,7 +44,7 @@ const NEEDS: Record<string, Permission> = {
   ...Object.fromEntries(['get /admin/expenses', 'post /admin/expenses', `put /admin/expenses/${ID}`, `post /admin/expenses/${ID}/void`].map((r) => [r, 'expenses.manage' as Permission])),
   'get /admin/coupons': 'coupons.manage', 'post /admin/coupons': 'coupons.manage', [`put /admin/coupons/${ID}`]: 'coupons.manage',
   'get /admin/in-store-sales': 'orders.read', 'post /admin/in-store-sales': 'orders.create', [`post /admin/in-store-sales/${ID}/void`]: 'orders.cancel',
-  'get /admin/returns': 'returns.manage', 'post /admin/returns': 'returns.manage', [`post /admin/returns/${ID}/decide`]: 'returns.manage',
+  'get /admin/returns': 'returns.manage', 'post /admin/returns': 'returns.manage', [`post /admin/returns/${ID}/decide`]: 'returns.manage', [`post /admin/returns/${ID}/exchange`]: 'returns.manage',
   'get /admin/refunds': 'payments.read', 'post /admin/refunds': 'refunds.approve',
   'get /admin/reports/sales': 'reports.read', 'get /admin/reports/sales/export': 'reports.export',
   'get /admin/sms': 'messages.manage', 'put /admin/sms/templates/{event}': 'messages.manage',

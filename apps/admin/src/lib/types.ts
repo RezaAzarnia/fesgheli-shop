@@ -37,7 +37,8 @@ export type Device = { id: string; current: boolean; userAgent: string | null; i
 export type AuditEntry = { id: string; at: string; staffId: string | null; action: string; entityType: string; entityId: string; before: unknown; after: unknown; result: 'SUCCESS' | 'DENIED' | 'FAILED'; reason: string | null; ip: string | null; requestId: string }
 export type ShopPoint = { icon: string; title: string; text: string }
 export type ShopFaq = { question: string; answer: string }
-export type ShopTexts = Record<'announcement' | 'heroBadge' | 'heroText' | 'productNote' | 'footerAbout' | 'phone' | 'phoneHours' | 'email' | 'instagram' | 'telegram' | 'shippingTerms' | 'returnTerms' | 'seoTitle' | 'seoDescription', string | null> & { benefits: ShopPoint[]; services: ShopPoint[]; faqs?: ShopFaq[]; version: number }
+export type ShopBanner = { title: string; subtitle: string | null; imageUrl: string; linkTo: string }
+export type ShopTexts = Record<'announcement' | 'heroBadge' | 'heroText' | 'productNote' | 'footerAbout' | 'phone' | 'phoneHours' | 'email' | 'instagram' | 'telegram' | 'shippingTerms' | 'returnTerms' | 'seoTitle' | 'seoDescription', string | null> & { benefits: ShopPoint[]; services: ShopPoint[]; faqs?: ShopFaq[]; banners?: ShopBanner[]; version: number }
 export type Dashboard = {
   products: { published: number; draft: number; archived: number }
   stock: { onHand: number; low: number; out: number; uncounted: number; days: { date: string; in: number; out: number }[]; categories: { name: string | null; onHand: number }[] } | null
@@ -68,7 +69,7 @@ export type InStoreSale = { id: string; number: string; status: string; method: 
 export type InStoreSalePage = { items: InStoreSale[]; total: number }
 export type Coupon = { id: string; code: string; kind: 'PERCENT' | 'FIXED'; percent: number | null; amountIrr: string | null; minGoodsIrr: string; maxDiscountIrr: string | null; maxUses: number | null; maxUsesPerCustomer: number | null; startsAt: string; endsAt: string; isActive: boolean; note: string | null; usedCount: number; version: number }
 export type ReturnItem = { variantId: string; productName: string; colorName: string; sizeLabel: string; qty: number; sellable: boolean; refundIrr: string }
-export type ReturnRow = { id: string; number: string; orderId: string; orderNumber: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; reason: string; note: string | null; refundIrr: string; requestedByName: string; decidedByName: string | null; decisionNote: string | null; createdAt: string; decidedAt: string | null; items: ReturnItem[] }
+export type ReturnRow = { id: string; number: string; orderId: string; orderNumber: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; reason: string; note: string | null; refundIrr: string; requestedByName: string; decidedByName: string | null; decisionNote: string | null; exchangeOrderId?: string | null; createdAt: string; decidedAt: string | null; items: ReturnItem[] }
 export type ReturnPage = { items: ReturnRow[]; total: number }
 export type ChannelSummary = { orders: number; pieces: number; goodsIrr: string; shippingIrr: string; discountsIrr: string; refundsIrr: string; netSalesIrr: string }
 export type BestSeller = { variantId: string; productName: string; colorName: string; sizeLabel: string; sku: string; pieces: number; revenueIrr: string }
