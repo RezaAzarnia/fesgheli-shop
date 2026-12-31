@@ -1,0 +1,9 @@
+https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/53001619756
+phase-7/production-readiness 9032003e9ff6ce845da7af9d60a38a70618d0e3d
+secrets: success
+static-analysis: success
+api: failure
+storefront: success
+panel: failure
+docker: success
+windows-scripts: success

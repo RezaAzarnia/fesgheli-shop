@@ -1,0 +1,74 @@
+
+> fesgheli-admin@0.0.0 test:browser
+> node e2e/with-api.mjs
+
+PASS  the first owner opens the link and sets a password; no phone is asked for (754 ms)
+PASS  a wrong password is refused in words (380 ms)
+PASS  the owner signs in with e-mail and password alone; the cookies are kept on http://localhost (523 ms)
+PASS  an empty shop has zeros, no invented figures (114 ms)
+PASS  a draft is made from a name and a category (1276 ms)
+PASS  publishing an incomplete product names what is missing (323 ms)
+PASS  pictures are sent, prepared and put in order (4500 ms)
+PASS  a size system, two colours and two sizes make four variants at one price (450 ms)
+PASS  one variant has its own price, barcode and weight (500 ms)
+PASS  the buying price is kept, and what was not touched stays (172 ms)
+PASS  the first stock is recorded for all variants at once (544 ms)
+PASS  a correction needs a reason and leaves a movement (620 ms)
+PASS  the answer to a booking gets lost: the same press again books nothing twice (1237 ms)
+PASS  a typed price that is not saved keeps the product back and is said (468 ms)
+PASS  doubt about the sizes keeps it back; confirmed and with a description still unsaved, it is published (438 ms)
+PASS  a customer sees it, with name, price, colours and picture, and no buying price (906 ms)
+PASS  taken back, it is gone from the shop; published again, it is there (697 ms)
+PASS  two people edit: other fields go together, the same field is asked about and nothing typed is lost (4702 ms)
+PASS  a colleague changes a price while another one writes the barcode: the new price stays (2451 ms)
+PASS  the session ends in the middle of a text: signed in again, it is there and is saved (752 ms)
+PASS  leaving with unsaved text asks first (439 ms)
+PASS  base lists: a category, a colour, a size and a guide are made (6913 ms)
+PASS  a collection by rule shows its goods before it is saved, and is published (2487 ms)
+PASS  stocktaking: counted without the figure of the system, difference applied (4956 ms)
+PASS  Excel: out, and the same file in changes nothing (1309 ms)
+PASS  price, stock and publishing reach the shop: an Excel file that asks for the password, an empty shelf, one taken back in, gone and there again (6763 ms)
+PASS  the owner turns the second factor on by choice (1659 ms)
+PASS  a sensitive change asks for the code, is then done, and is seen in the shop (4919 ms)
+PASS  a colleague without the right sees no buying price and no page that is not theirs (5683 ms)
+PASS  the colleague signs in in another window of the same browser: nothing the owner has begun goes on in their name (5178 ms)
+PASS  a suspended colleague is out at once (1578 ms)
+PASS  all of it is in the audit trail (920 ms)
+PASS  a connection that breaks is said, and "again" brings the page back (777 ms)
+PASS  a recovery code signs in after signing out, and another one turns the second factor off (2939 ms)
+passed in 68 s
+PASS  without a way of sending the page says that nobody can buy; an empty price is not "free" (2284 ms)
+PASS  a customer buys, and the order stands in the panel with the money of the server (1817 ms)
+PASS  searching: a number with Persian digits, a name; the text stays out of the address (1680 ms)
+PASS  the invoice on paper has the goods, the address and nothing of the panel (903 ms)
+PASS  a step whose answer is lost is done once, and the page shows where the order stands (407 ms)
+PASS  two people at one order: the second is told, and nothing is done twice (3492 ms)
+PASS  the tracking code is written later, the customer sees it, and the order is delivered (871 ms)
+FAIL  a paid order is cancelled: the goods are back once, and what is owed is said
+  → locator.waitFor: Timeout 10000ms exceeded. | Call log: |   - waiting for locator('#view').getByText('باید به مشتری برگردد') to be visible
+FAILED in 23 s
+--- shop
+
+  [32m[1mVITE[22m v8.4.6[39m  [2mready in [0m[1m556[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://127.0.0.1:[1m3117[22m/[39m
+
+--- panel
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://127.0.0.1:[1m3116[22m/[39m
+
+--- worker
+
+--- api
+onseTime":10,"msg":"request completed"}
+{"level":"warn","time":"2026-12-31T16:43:22.475Z","service":"fesgheli-api","env":"test","req":{"id":"req_jWp_Ajv_mlaC","method":"PUT","path":"/api/v1/admin/shop-texts","ip":"127.0.0.1"},"res":{"statusCode":403},"responseTime":5,"msg":"request completed"}
+{"level":"warn","time":"2026-12-31T16:43:22.500Z","service":"fesgheli-api","env":"test","req":{"id":"req_4r29Vhzu2dgf","method":"PUT","path":"/api/v1/admin/shop-texts","ip":"127.0.0.1"},"res":{"statusCode":409},"responseTime":7,"msg":"request completed"}
+{"level":"warn","time":"2026-12-31T16:43:24.175Z","service":"fesgheli-api","env":"test","req":{"id":"req_cJGwQp5epqFb","method":"POST","path":"/api/v1/admin/auth/setup/info","ip":"127.0.0.1"},"res":{"statusCode":409},"responseTime":7,"msg":"request completed"}
+{"level":"warn","time":"2026-12-31T16:43:24.212Z","service":"fesgheli-api","env":"test","req":{"id":"req_6LKKbhZRymN8","method":"POST","path":"/api/v1/admin/auth/setup/info","ip":"127.0.0.1"},"res":{"statusCode":404},"responseTime":9,"msg":"request completed"}
+{"level":"warn","time":"2026-12-31T16:43:24.869Z","service":"fesgheli-api","env":"test","req":{"id":"req__xpiSbI_N8Mj","method":"GET","path":"/api/v1/admin/me","ip":"127.0.0.1"},"res":{"statusCode":401},"responseTime":2,"msg":"request completed"}
+{"level":"warn","time":"2026-12-31T16:43:26.878Z","service":"fesgheli-api","env":"test","req":{"id":"req_GWm1n9gbjFhm","method":"GET","path":"/api/v1/admin/staff","ip":"127.0.0.1"},"res":{"statusCode":403},"responseTime":7,"msg":"request completed"}
+{"level":"warn","time":"2026-12-31T16:43:31.773Z","service":"fesgheli-api","env":"test","req":{"id":"req_JOXHZIMTnvgD","method":"PUT","path":"/api/v1/admin/products/c922bdcf-e5d5-457b-8856-372e5ed6f0f4/status","ip":"127.0.0.1"},"res":{"statusCode":422},"responseTime":8,"msg":"request completed"}
+{"level":"warn","time":"2026-12-31T16:43:32.706Z","service":"fesgheli-api","env":"test","req":{"id":"req_sbUWRXonA8RP","method":"PUT","path":"/api/v1/admin/products/c922bdcf-e5d5-457b-8856-372e5ed6f0f4/status","ip":"127.0.0.1"},"res":{"statusCode":403},"responseTime":6,"msg":"request completed"}
+{"level":"warn","time":"2026-12-31T16:43:34.933Z","service":"fesgheli-api","env":"test","req":{"id":"req_VePiVT2zxgA5","method":"GET","path":"/api/v1/admin/me","ip":"127.0.0.1"},"res":{"statusCode":401},"responseTime":9,"msg":"request completed"}
+{"level":"warn","time":"2026-12-31T16:43:50.909Z","service":"fesgheli-api","env":"test","req":{"id":"req_ZbVKEHEHO907","method":"POST","path":"/api/v1/admin/orders/e1cc1dbf-d54b-47c6-8bd8-7402ceeda08a/steps","ip":"127.0.0.1"},"res":{"statusCode":409},"responseTime":8,"msg":"request completed"}
+{"level":"warn","time":"2026-12-31T16:43:51.339Z","service":"fesgheli-api","env":"test","req":{"id":"req_dsaxiW8rDXGq","method":"POST","path":"/api/v1/admin/orders/e1cc1dbf-d54b-47c6-8bd8-7402ceeda08a/steps","ip":"127.0.0.1"},"res":{"statusCode":422},"responseTime":6,"msg":"request completed"}
+
