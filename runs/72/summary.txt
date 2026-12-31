@@ -1,0 +1,9 @@
+https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/53001620201
+phase-5/daily-business 00b1f3b47a93011fa146301fab1a43ee25d7665c
+secrets: success
+static-analysis: success
+api: failure
+storefront: success
+panel: failure
+docker: success
+windows-scripts: success
