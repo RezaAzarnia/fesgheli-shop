@@ -5085,6 +5085,862 @@
         ]
       }
     },
+    "/api/v1/admin/coupons": {
+      "get": {
+        "operationId": "Phase5Controller_listCoupons_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CouponDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      },
+      "post": {
+        "operationId": "Phase5Controller_addCoupon_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CouponInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouponDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/coupons/{id}": {
+      "put": {
+        "operationId": "Phase5Controller_changeCoupon_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CouponUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouponDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/in-store-sales": {
+      "get": {
+        "operationId": "Phase5Controller_listInStore_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "method",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CASH",
+                "CARD_TERMINAL"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InStoreSalePageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      },
+      "post": {
+        "operationId": "Phase5Controller_recordInStore_v1",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A new UUID for each entry; the same one when it is sent again",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InStoreSaleInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InStoreSaleDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/in-store-sales/{id}/void": {
+      "post": {
+        "operationId": "Phase5Controller_voidInStore_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InStoreVoidDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InStoreSaleDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/returns": {
+      "get": {
+        "operationId": "Phase5Controller_listReturns_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      },
+      "post": {
+        "operationId": "Phase5Controller_requestReturn_v1",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A new UUID for each entry; the same one when it is sent again",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/returns/{id}/decide": {
+      "post": {
+        "operationId": "Phase5Controller_decideReturn_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/refunds": {
+      "get": {
+        "operationId": "Phase5Controller_listRefunds_v1",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RefundDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      },
+      "post": {
+        "operationId": "Phase5Controller_recordRefund_v1",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A new UUID for each entry; the same one when it is sent again",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefundDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/reports/sales": {
+      "get": {
+        "operationId": "Phase5Controller_salesReport_v1",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesReportDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/reports/sales/export": {
+      "get": {
+        "operationId": "Phase5Controller_exportReport_v1",
+        "parameters": [
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/sms": {
+      "get": {
+        "operationId": "Phase5Controller_smsOverview_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmsOverviewDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/sms/templates/{event}": {
+      "put": {
+        "operationId": "Phase5Controller_updateSmsTemplate_v1",
+        "parameters": [
+          {
+            "name": "event",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SmsTemplateUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SmsTemplateDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/customers": {
+      "get": {
+        "operationId": "Phase5Controller_listCustomers_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
     "/api/v1/admin/excel/products": {
       "get": {
         "operationId": "ExcelController_export_v1",
@@ -5708,6 +6564,30 @@
         ]
       }
     },
+    "/api/v1/sitemap.xml": {
+      "get": {
+        "operationId": "ShopController_sitemap_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "shop"
+        ]
+      }
+    },
     "/api/v1/cart": {
       "get": {
         "operationId": "CartController_show_v1",
@@ -6208,6 +7088,15 @@
             "required": false,
             "in": "query",
             "description": "Belongs to province",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "couponCode",
+            "required": false,
+            "in": "query",
+            "description": "Optional coupon code",
             "schema": {
               "type": "string"
             }
@@ -7107,6 +7996,21 @@
           "text"
         ]
       },
+      "ShopFaqDto": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ]
+      },
       "ShopTextsDto": {
         "type": "object",
         "properties": {
@@ -7179,6 +8083,44 @@
             "nullable": true,
             "maxLength": 30,
             "description": "Instagram name, without @"
+          },
+          "telegram": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32,
+            "description": "Telegram username, without @"
+          },
+          "shippingTerms": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "Shipping terms shown on the FAQ/info page"
+          },
+          "returnTerms": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "Return and exchange rules shown on the FAQ/info page"
+          },
+          "seoTitle": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80,
+            "description": "Default SEO meta title"
+          },
+          "seoDescription": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "Default SEO meta description"
+          },
+          "faqs": {
+            "maxItems": 15,
+            "description": "Frequently asked questions",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopFaqDto"
+            }
           }
         },
         "required": [
@@ -7192,7 +8134,13 @@
           "phone",
           "phoneHours",
           "email",
-          "instagram"
+          "instagram",
+          "telegram",
+          "shippingTerms",
+          "returnTerms",
+          "seoTitle",
+          "seoDescription",
+          "faqs"
         ]
       },
       "AdminShopTextsDto": {
@@ -7268,6 +8216,44 @@
             "maxLength": 30,
             "description": "Instagram name, without @"
           },
+          "telegram": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32,
+            "description": "Telegram username, without @"
+          },
+          "shippingTerms": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "Shipping terms shown on the FAQ/info page"
+          },
+          "returnTerms": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "Return and exchange rules shown on the FAQ/info page"
+          },
+          "seoTitle": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80,
+            "description": "Default SEO meta title"
+          },
+          "seoDescription": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "Default SEO meta description"
+          },
+          "faqs": {
+            "maxItems": 15,
+            "description": "Frequently asked questions",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopFaqDto"
+            }
+          },
           "version": {
             "type": "number",
             "description": "The version that was being looked at; 0 when nothing was recorded yet"
@@ -7285,6 +8271,12 @@
           "phoneHours",
           "email",
           "instagram",
+          "telegram",
+          "shippingTerms",
+          "returnTerms",
+          "seoTitle",
+          "seoDescription",
+          "faqs",
           "version"
         ]
       },
@@ -7360,6 +8352,44 @@
             "nullable": true,
             "maxLength": 30,
             "description": "Instagram name, without @"
+          },
+          "telegram": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32,
+            "description": "Telegram username, without @"
+          },
+          "shippingTerms": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "Shipping terms shown on the FAQ/info page"
+          },
+          "returnTerms": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "Return and exchange rules shown on the FAQ/info page"
+          },
+          "seoTitle": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80,
+            "description": "Default SEO meta title"
+          },
+          "seoDescription": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "Default SEO meta description"
+          },
+          "faqs": {
+            "maxItems": 15,
+            "description": "Frequently asked questions",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopFaqDto"
+            }
           },
           "version": {
             "type": "number",
@@ -8597,6 +9627,16 @@
             "description": "Rials"
           },
           "discountIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "orderDiscountIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "refundedIrr": {
             "type": "string",
             "example": "4500000",
             "description": "Rials"
@@ -11463,6 +12503,1091 @@
           "version"
         ]
       },
+      "CouponDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PERCENT",
+              "FIXED"
+            ]
+          },
+          "percent": {
+            "type": "number",
+            "nullable": true
+          },
+          "amountIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only",
+            "nullable": true
+          },
+          "minGoodsIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "maxDiscountIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only",
+            "nullable": true
+          },
+          "maxUses": {
+            "type": "number",
+            "nullable": true
+          },
+          "maxUsesPerCustomer": {
+            "type": "number",
+            "nullable": true
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "usedCount": {
+            "type": "number",
+            "description": "Active orders using this coupon (excluding cancelled and expired)"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "kind",
+          "percent",
+          "amountIrr",
+          "minGoodsIrr",
+          "maxDiscountIrr",
+          "maxUses",
+          "maxUsesPerCustomer",
+          "startsAt",
+          "endsAt",
+          "isActive",
+          "note",
+          "usedCount",
+          "version"
+        ]
+      },
+      "CouponInputDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "YAS10"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PERCENT",
+              "FIXED"
+            ]
+          },
+          "percent": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 90
+          },
+          "amountIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only",
+            "nullable": true
+          },
+          "minGoodsIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "maxDiscountIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only",
+            "nullable": true
+          },
+          "maxUses": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "maxUsesPerCustomer": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "startsAt": {
+            "type": "string",
+            "example": "2026-12-30T00:00:00.000Z"
+          },
+          "endsAt": {
+            "type": "string",
+            "example": "2027-01-30T23:59:59.000Z"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "code",
+          "kind",
+          "startsAt",
+          "endsAt",
+          "isActive"
+        ]
+      },
+      "CouponUpdateDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "YAS10"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PERCENT",
+              "FIXED"
+            ]
+          },
+          "percent": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 90
+          },
+          "amountIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only",
+            "nullable": true
+          },
+          "minGoodsIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "maxDiscountIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only",
+            "nullable": true
+          },
+          "maxUses": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "maxUsesPerCustomer": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "startsAt": {
+            "type": "string",
+            "example": "2026-12-30T00:00:00.000Z"
+          },
+          "endsAt": {
+            "type": "string",
+            "example": "2027-01-30T23:59:59.000Z"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "code",
+          "kind",
+          "startsAt",
+          "endsAt",
+          "isActive",
+          "version"
+        ]
+      },
+      "InStoreSaleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD_TERMINAL"
+            ]
+          },
+          "count": {
+            "type": "number"
+          },
+          "itemsGrossIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "discountIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "totalIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "placedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "recordedByName": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status",
+          "method",
+          "count",
+          "itemsGrossIrr",
+          "discountIrr",
+          "totalIrr",
+          "placedAt",
+          "recordedByName",
+          "version"
+        ]
+      },
+      "InStoreSalePageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InStoreSaleDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
+      "InStoreLineInputDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "unitPriceIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Optional override price per piece; defaults to current selling price",
+            "nullable": true
+          }
+        },
+        "required": [
+          "variantId",
+          "qty"
+        ]
+      },
+      "InStoreSaleInputDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD_TERMINAL"
+            ]
+          },
+          "discountIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Whole-order discount in rials (whole tomans)"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InStoreLineInputDto"
+            }
+          }
+        },
+        "required": [
+          "method",
+          "items"
+        ]
+      },
+      "InStoreVoidDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "reason",
+          "version"
+        ]
+      },
+      "ReturnItemDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "colorName": {
+            "type": "string"
+          },
+          "sizeLabel": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "sellable": {
+            "type": "boolean"
+          },
+          "refundIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          }
+        },
+        "required": [
+          "variantId",
+          "productName",
+          "colorName",
+          "sizeLabel",
+          "qty",
+          "sellable",
+          "refundIrr"
+        ]
+      },
+      "ReturnDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "requestedByName": {
+            "type": "string"
+          },
+          "decidedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "decisionNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReturnItemDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "orderId",
+          "orderNumber",
+          "status",
+          "reason",
+          "note",
+          "refundIrr",
+          "requestedByName",
+          "decidedByName",
+          "decisionNote",
+          "createdAt",
+          "decidedAt",
+          "items"
+        ]
+      },
+      "ReturnPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReturnDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
+      "ReturnLineInputDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "sellable": {
+            "type": "boolean",
+            "description": "true: back into sellable stock; false: damaged, stays out of stock"
+          }
+        },
+        "required": [
+          "variantId",
+          "qty",
+          "sellable"
+        ]
+      },
+      "ReturnInputDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReturnLineInputDto"
+            }
+          }
+        },
+        "required": [
+          "orderId",
+          "reason",
+          "items"
+        ]
+      },
+      "ReturnDecisionDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "RefundDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "amountIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CARD_TO_CARD",
+              "CASH",
+              "GATEWAY",
+              "EXCHANGE"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "approvedByName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "orderNumber",
+          "amountIrr",
+          "method",
+          "reference",
+          "note",
+          "approvedByName",
+          "createdAt"
+        ]
+      },
+      "RefundInputDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "returnId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "amountIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CARD_TO_CARD",
+              "CASH",
+              "GATEWAY",
+              "EXCHANGE"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "orderId",
+          "amountIrr",
+          "method"
+        ]
+      },
+      "ChannelSummaryDto": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "number"
+          },
+          "pieces": {
+            "type": "number"
+          },
+          "goodsIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "shippingIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "discountsIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "refundsIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "netSalesIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          }
+        },
+        "required": [
+          "orders",
+          "pieces",
+          "goodsIrr",
+          "shippingIrr",
+          "discountsIrr",
+          "refundsIrr",
+          "netSalesIrr"
+        ]
+      },
+      "DailySalesDto": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "example": "2026-12-30"
+          },
+          "orders": {
+            "type": "number"
+          },
+          "netSalesIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          }
+        },
+        "required": [
+          "day",
+          "orders",
+          "netSalesIrr"
+        ]
+      },
+      "BestSellerDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "colorName": {
+            "type": "string"
+          },
+          "sizeLabel": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "pieces": {
+            "type": "number"
+          },
+          "revenueIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          }
+        },
+        "required": [
+          "variantId",
+          "productName",
+          "colorName",
+          "sizeLabel",
+          "sku",
+          "pieces",
+          "revenueIrr"
+        ]
+      },
+      "SalesReportDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "orders": {
+            "type": "number"
+          },
+          "pieces": {
+            "type": "number"
+          },
+          "goodsGrossIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "discountsIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "shippingIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "refundsIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "netSalesIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "expensesIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "cogsIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Only with costs.read",
+            "nullable": true
+          },
+          "unknownCostLines": {
+            "type": "number",
+            "description": "Lines sold without a known buying price; never treated as zero. Only with costs.read"
+          },
+          "grossProfitIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Only with costs.read",
+            "nullable": true
+          },
+          "netProfitIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Only with costs.read",
+            "nullable": true
+          },
+          "online": {
+            "$ref": "#/components/schemas/ChannelSummaryDto"
+          },
+          "inStore": {
+            "$ref": "#/components/schemas/ChannelSummaryDto"
+          },
+          "byDay": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailySalesDto"
+            }
+          },
+          "bestSellers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BestSellerDto"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "orders",
+          "pieces",
+          "goodsGrossIrr",
+          "discountsIrr",
+          "shippingIrr",
+          "refundsIrr",
+          "netSalesIrr",
+          "expensesIrr",
+          "online",
+          "inStore",
+          "byDay",
+          "bestSellers"
+        ]
+      },
+      "SmsTemplateDto": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "ORDER_PAID",
+              "ORDER_SHIPPED",
+              "ORDER_CANCELLED",
+              "RETURN_APPROVED"
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "number"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event",
+          "body",
+          "isActive",
+          "version",
+          "updatedAt"
+        ]
+      },
+      "SmsLogDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "ORDER_PAID",
+              "ORDER_SHIPPED",
+              "ORDER_CANCELLED",
+              "RETURN_APPROVED"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "SENT",
+              "FAILED",
+              "SKIPPED"
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string",
+            "nullable": true
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sentAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "orderNumber",
+          "event",
+          "status",
+          "body",
+          "createdAt"
+        ]
+      },
+      "SmsOverviewDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "Current SMS provider configured on the server; real SMS is disabled until configured and approved by the owner"
+          },
+          "templates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SmsTemplateDto"
+            }
+          },
+          "logs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SmsLogDto"
+            }
+          }
+        },
+        "required": [
+          "provider",
+          "templates",
+          "logs"
+        ]
+      },
+      "SmsTemplateUpdateDto": {
+        "type": "object",
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "body",
+          "isActive",
+          "version"
+        ]
+      },
+      "CustomerRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "description": "Masked unless caller has customers.pii"
+          },
+          "fullName": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          },
+          "orderCount": {
+            "type": "number"
+          },
+          "totalSpentIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "phone",
+          "fullName",
+          "status",
+          "orderCount",
+          "totalSpentIrr",
+          "createdAt"
+        ]
+      },
+      "CustomerPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerRowDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
       "RowChangeDto": {
         "type": "object",
         "properties": {
@@ -12862,6 +14987,17 @@
             "type": "string",
             "nullable": true,
             "description": "Rials. What is to be paid; send it back with the order"
+          },
+          "couponCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "couponDiscountIrr": {
+            "type": "string"
+          },
+          "couponError": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -12892,6 +15028,10 @@
           "termsAccepted": {
             "type": "boolean",
             "description": "Must be true"
+          },
+          "couponCode": {
+            "type": "string",
+            "description": "Optional coupon code"
           }
         },
         "required": [
@@ -13573,6 +15713,24 @@
             "type": "string",
             "example": "4500000",
             "description": "Rials"
+          },
+          "orderDiscountIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "refundedIrr": {
+            "type": "string",
+            "example": "4500000",
+            "description": "Rials"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "ONLINE",
+              "IN_STORE",
+              "EXCHANGE"
+            ]
           },
           "shippingIrr": {
             "type": "string",
