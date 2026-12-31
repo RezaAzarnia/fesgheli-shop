@@ -1,0 +1,134 @@
+# Production Docker Compose template for Fesgheli Shop.
+# Do NOT start publicly until the owner resolves open launch gates in docs/DEVELOPMENT_ROADMAP.md (D-05, D-06, D-07, D-19, D-22, D-23).
+# Usage (outside repo env file): docker compose --env-file /etc/fesgheli/prod.env -f infra/docker/compose.prod.yml up -d --build
+name: fesgheli-prod
+
+x-app: &app
+  image: fesgheli-api:prod
+  environment:
+    NODE_ENV: production
+    HOST: 0.0.0.0
+    PORT: 3100
+    LOG_LEVEL: info
+    DATABASE_URL: postgresql://fesgheli_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD}@postgres:5432/fesgheli_prod
+    REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
+    REDIS_KEY_PREFIX: "fes:prod:"
+    CORS_ORIGINS: ${CORS_ORIGINS:?set https storefront origin}
+    ADMIN_ORIGINS: ${ADMIN_ORIGINS:?set https admin origin}
+    AUTH_SECRET: ${AUTH_SECRET:?set 64 hex chars}
+    DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?set 64 hex chars}
+    TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+    TRUSTED_PROXIES: ${TRUSTED_PROXIES:?set proxy IP/CIDR}
+    SWAGGER_ENABLED: "false"
+    # Keep real providers off until owner contracts and approves cutover (D-06, D-07).
+    SMS_PROVIDER: "none"
+    PAYMENT_PROVIDER: "none"
+    # MEDIA_ROOT is intentionally omitted until D-19 storage decision is approved.
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 512m
+  cpus: 1
+  pids_limit: 200
+  restart: unless-stopped
+  stop_grace_period: 30s
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:18.7-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?set MIGRATOR_DB_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - ../postgres:/setup:ro
+    networks: [data]
+    mem_limit: 1g
+    shm_size: 128m
+    stop_grace_period: 60s
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "psql -h 127.0.0.1 -U postgres -d fesgheli_prod -c 'SELECT 1' >/dev/null"]
+      interval: 10s
+      retries: 20
+
+  redis:
+    image: redis:8-bookworm@sha256:af882a19a8c1a631440473ac3442aa399d0c3440a8f2634e74f3e8926d8038a8
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    command: ["sh", "-c", "umask 077; printf 'requirepass %s\\nappendonly yes\\nmaxmemory 256mb\\nmaxmemory-policy noeviction\\ndir /data\\n' \"$$REDIS_PASSWORD\" > /tmp/redis.conf; exec redis-server /tmp/redis.conf"]
+    user: redis
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes: ["redis:/data"]
+    networks: [data]
+    mem_limit: 400m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      retries: 20
+
+  migrate:
+    build: { context: ../../apps/api, target: migrate }
+    environment:
+      MIGRATE_DATABASE_URL: postgresql://fesgheli_migrator:${MIGRATOR_DB_PASSWORD:?set MIGRATOR_DB_PASSWORD}@postgres:5432/fesgheli_prod
+    networks: [data]
+    depends_on: { postgres: { condition: service_healthy } }
+
+  api:
+    <<: *app
+    build: { context: ../../apps/api, target: runtime }
+    networks: [data, edge]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 4
+
+  worker:
+    <<: *app
+    command: ["node", "dist/worker.js"]
+    networks: [data, edge]
+    healthcheck:
+      test: ["CMD", "node", "dist/jobs/worker-health.js"]
+      interval: 15s
+      timeout: 8s
+      start_period: 20s
+      retries: 4
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.prod.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${TLS_CERT_DIR:?set TLS cert directory}:/etc/nginx/certs:ro
+      - ../../front/dist:/usr/share/nginx/shop:ro
+      - ../../apps/admin/dist:/usr/share/nginx/admin:ro
+    networks:
+      edge:
+        ipv4_address: 172.28.0.10
+
+networks:
+  data: { internal: true }
+  edge:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  postgres: {}
+  redis: {}
