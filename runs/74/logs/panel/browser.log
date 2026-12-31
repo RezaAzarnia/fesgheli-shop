@@ -1,0 +1,79 @@
+
+> fesgheli-admin@0.0.0 test:browser
+> node e2e/with-api.mjs
+
+PASS  the first owner opens the link and sets a password; no phone is asked for (916 ms)
+PASS  a wrong password is refused in words (289 ms)
+PASS  the owner signs in with e-mail and password alone; the cookies are kept on http://localhost (439 ms)
+PASS  an empty shop has zeros, no invented figures (86 ms)
+PASS  a draft is made from a name and a category (1173 ms)
+PASS  publishing an incomplete product names what is missing (229 ms)
+PASS  pictures are sent, prepared and put in order (4497 ms)
+PASS  a size system, two colours and two sizes make four variants at one price (409 ms)
+PASS  one variant has its own price, barcode and weight (502 ms)
+PASS  the buying price is kept, and what was not touched stays (160 ms)
+PASS  the first stock is recorded for all variants at once (450 ms)
+PASS  a correction needs a reason and leaves a movement (538 ms)
+PASS  the answer to a booking gets lost: the same press again books nothing twice (1181 ms)
+PASS  a typed price that is not saved keeps the product back and is said (471 ms)
+PASS  doubt about the sizes keeps it back; confirmed and with a description still unsaved, it is published (407 ms)
+PASS  a customer sees it, with name, price, colours and picture, and no buying price (829 ms)
+PASS  taken back, it is gone from the shop; published again, it is there (613 ms)
+PASS  two people edit: other fields go together, the same field is asked about and nothing typed is lost (4512 ms)
+PASS  a colleague changes a price while another one writes the barcode: the new price stays (1484 ms)
+PASS  the session ends in the middle of a text: signed in again, it is there and is saved (651 ms)
+PASS  leaving with unsaved text asks first (424 ms)
+PASS  base lists: a category, a colour, a size and a guide are made (6641 ms)
+PASS  a collection by rule shows its goods before it is saved, and is published (2485 ms)
+PASS  stocktaking: counted without the figure of the system, difference applied (4754 ms)
+PASS  Excel: out, and the same file in changes nothing (1250 ms)
+PASS  price, stock and publishing reach the shop: an Excel file that asks for the password, an empty shelf, one taken back in, gone and there again (6281 ms)
+PASS  the owner turns the second factor on by choice (1540 ms)
+PASS  a sensitive change asks for the code, is then done, and is seen in the shop (4662 ms)
+PASS  a colleague without the right sees no buying price and no page that is not theirs (5152 ms)
+PASS  the colleague signs in in another window of the same browser: nothing the owner has begun goes on in their name (4866 ms)
+PASS  a suspended colleague is out at once (1525 ms)
+PASS  all of it is in the audit trail (909 ms)
+PASS  a connection that breaks is said, and "again" brings the page back (676 ms)
+PASS  a recovery code signs in after signing out, and another one turns the second factor off (2778 ms)
+passed in 64 s
+PASS  without a way of sending the page says that nobody can buy; an empty price is not "free" (2131 ms)
+PASS  a customer buys, and the order stands in the panel with the money of the server (1548 ms)
+PASS  searching: a number with Persian digits, a name; the text stays out of the address (1664 ms)
+PASS  the invoice on paper has the goods, the address and nothing of the panel (901 ms)
+PASS  a step whose answer is lost is done once, and the page shows where the order stands (156 ms)
+PASS  two people at one order: the second is told, and nothing is done twice (3452 ms)
+PASS  the tracking code is written later, the customer sees it, and the order is delivered (758 ms)
+PASS  a paid order is cancelled: the goods are back once, and what is owed is said (2169 ms)
+PASS  no answer of the gateway: cancelling needs a second, plain decision (1334 ms)
+PASS  money that arrives after that is not lost: the order waits for a person, who accepts it (1691 ms)
+PASS  the store room prepares and sends, and sees neither payments nor "cancel" (1827 ms)
+PASS  somebody without the right to personal data sees no phone, no street and no invoice (1776 ms)
+PASS  a way of sending that is switched off is not offered any more, and all of it is in the audit trail (2107 ms)
+passed in 22 s
+PASS  a supplier is written down and can be chosen (1330 ms)
+PASS  a purchase raises the stock and averages the buying price (1817 ms)
+FAIL  the answer to a purchase is lost: the same request goes again, and it is booked once
+  → booked twice or never
+FAILED in 5 s
+--- shop
+
+  [32m[1mVITE[22m v8.4.6[39m  [2mready in [0m[1m553[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://127.0.0.1:[1m3117[22m/[39m
+
+--- panel
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://127.0.0.1:[1m3116[22m/[39m
+
+--- worker
+
+--- api
+vice.js:240:23)\n    at async file:///home/runner/work/fesgheli-shop/fesgheli-shop/apps/api/node_modules/@nestjs/core/router/router-execution-context.js:98:48"},"msg":"the payment gateway gave no answer"}
+{"level":"warn","time":"2026-12-31T16:50:18.594Z","service":"fesgheli-api","env":"test","req":{"id":"req_XUiod-r9Kld0","method":"POST","path":"/api/v1/admin/orders/13ea340c-61e3-4829-aa86-14e95e146d7e/cancel","ip":"127.0.0.1"},"res":{"statusCode":409},"responseTime":13,"msg":"request completed"}
+{"level":"warn","time":"2026-12-31T16:50:18.671Z","service":"fesgheli-api","env":"test","req":{"id":"req_9i4SN_CgrnCT","method":"POST","path":"/api/v1/admin/orders/13ea340c-61e3-4829-aa86-14e95e146d7e/cancel","ip":"127.0.0.1"},"context":"Payments","err":{"type":"Error","message":"the test gateway was told to be silent","stack":"Error: the test gateway was told to be silent\n    at TestGateway.ask (file:///home/runner/work/fesgheli-shop/fesgheli-shop/apps/api/dist/orders/gateway.js:39:19)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async ask (file:///home/runner/work/fesgheli-shop/fesgheli-shop/apps/api/dist/orders/gateway.js:10:16)\n    at async PaymentsService.check (file:///home/runner/work/fesgheli-shop/fesgheli-shop/apps/api/dist/orders/payments.service.js:95:32)\n    at async OrdersService.cancel (file:///home/runner/work/fesgheli-shop/fesgheli-shop/apps/api/dist/orders/orders.service.js:240:23)\n    at async file:///home/runner/work/fesgheli-shop/fesgheli-shop/apps/api/node_modules/@nestjs/core/router/router-execution-context.js:98:48"},"msg":"the payment gateway gave no answer"}
+{"level":"warn","time":"2026-12-31T16:50:18.749Z","service":"fesgheli-api","env":"test","req":{"id":"req_Zhjcc8kvY1Lk","method":"POST","path":"/api/v1/admin/orders/13ea340c-61e3-4829-aa86-14e95e146d7e/payment/check","ip":"127.0.0.1"},"context":"Payments","order":"FES-100003","msg":"a payment arrived late: a person must decide"}
+{"level":"warn","time":"2026-12-31T16:50:20.678Z","service":"fesgheli-api","env":"test","req":{"id":"req_mqOqow7uItxf","method":"POST","path":"/api/v1/admin/auth/setup/info","ip":"127.0.0.1"},"res":{"statusCode":409},"responseTime":3,"msg":"request completed"}
+{"level":"warn","time":"2026-12-31T16:50:21.032Z","service":"fesgheli-api","env":"test","req":{"id":"req_5qFkOIs-f6Xd","method":"GET","path":"/api/v1/admin/me","ip":"127.0.0.1"},"res":{"statusCode":401},"responseTime":1,"msg":"request completed"}
+{"level":"warn","time":"2026-12-31T16:50:22.496Z","service":"fesgheli-api","env":"test","req":{"id":"req_B6vw1QSWtqYP","method":"POST","path":"/api/v1/admin/auth/setup/info","ip":"127.0.0.1"},"res":{"statusCode":409},"responseTime":13,"msg":"request completed"}
+{"level":"warn","time":"2026-12-31T16:50:22.882Z","service":"fesgheli-api","env":"test","req":{"id":"req_GPmk6Z2PelTQ","method":"GET","path":"/api/v1/admin/me","ip":"127.0.0.1"},"res":{"statusCode":401},"responseTime":1,"msg":"request completed"}
+
