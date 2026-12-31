@@ -1,0 +1,11 @@
+
+> fesgheli-api@0.1.0 check:schema
+> node test/schema-drift.mjs
+
+the database does not match schema.prisma (exit 2):
+Loaded Prisma config from prisma.config.ts.
+
+
+[*] Changed the `coupons` table
+  [*] Renamed index `coupons_active_idx` to `coupons_is_active_ends_at_idx`
+
