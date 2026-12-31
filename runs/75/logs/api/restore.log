@@ -1,0 +1,15 @@
+/tmp/tmp.C9LA1sDWVp/age.tgz: OK
+{"ok":"check-key","file":"key","tables":0,"rows":0}
+PASS refused: does not open the backups
+{"ok":"create","file":"ci.dump.age","created":"2026-12-31T17:12:29.508Z","bytes":1032560,"dataMark":"7a96e85956c9d5b5","tables":63,"rows":20004}
+{"ok":"verify","file":"ci.dump.age","created":"2026-12-31T17:12:29.508Z","bytes":1032560,"dataMark":"7a96e85956c9d5b5","tables":63,"rows":20004}
+PASS encrypted, nothing readable left behind
+PASS refused: nothing to back up
+PASS refused: the key pack has no private key
+PASS refused: no identity matched
+PASS refused: the description was changed
+PASS refused: the checksum does not match
+{"ok":"restore","file":"ci.dump.age","created":"2026-12-31T17:12:29.508Z","bytes":1032560,"dataMark":"7a96e85956c9d5b5","tables":63,"rows":20004}
+PASS refused: the target database is not empty
+original 590c4c8ab99a4fe68207f266fbb0b2ff, restored 0f2eff8070d138915beacae80f3f900f
+FAIL the restored database differs
