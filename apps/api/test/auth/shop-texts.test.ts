@@ -3,7 +3,7 @@ import { asApp, asMigrator } from '../helpers/app.js'
 import { age, type Client, type Person, World } from '../helpers/auth.js'
 
 let w: World, owner: Person, me: Client
-const P = '/admin/shop-texts', NOTHING = { announcement: null, heroBadge: null, heroText: null, benefits: [], services: [], productNote: null, footerAbout: null, phone: null, phoneHours: null, email: null, instagram: null }
+const P = '/admin/shop-texts', NOTHING = { announcement: null, heroBadge: null, heroText: null, benefits: [], services: [], productNote: null, footerAbout: null, phone: null, phoneHours: null, email: null, instagram: null, telegram: null, shippingTerms: null, returnTerms: null, seoTitle: null, seoDescription: null, faqs: [] }
 const point = { icon: 'exchange', title: 'تعویض', text: 'سه روز پس از تحویل' }
 const forget = () => asMigrator((c) => c.query(`DELETE FROM store_settings WHERE key = 'shop.texts'`))
 const version = async () => (await me.get(P)).body.version as number

@@ -24,9 +24,9 @@ async function main() {
       expect(n === before[0] + 10 && BigInt(cost) === want, `stock ${before[0]} -> ${n}, buying price ${cost} instead of ${want}`)
     }],
     ['the answer to a purchase is lost: the same request goes again, and it is booked once', async () => {
-      const start = (await now())[0]; await page.goto(`${PANEL}/purchases/new`); await main.getByRole('searchbox', { name: 'پیدا کردن کالا' }).fill(sku); await main.locator('.found').getByRole('button').first().click(); await box('تعداد', main.locator('.lines li')).fill('3')
+      const start = (await now())[0]; await page.goto(`${PANEL}/purchases/new`); await main.getByRole('searchbox', { name: 'پیدا کردن کالا' }).fill(sku); await main.locator('.found li').first().getByRole('button').waitFor(); await main.getByRole('searchbox', { name: 'پیدا کردن کالا' }).press('Enter'); await main.locator('.lines li').waitFor(); await box('تعداد', main.locator('.lines li')).fill('3')
       await page.route('**/api/v1/admin/purchases', async (r) => { if (r.request().method() !== 'POST') return r.continue(); await r.fetch(); await r.abort() }, { times: 1 }); await main.getByRole('button', { name: /^ثبت خرید/ }).click(); await main.getByText('معلوم نیست ثبت شده باشد').waitFor(); await btn('بررسی دوباره').click(); await toast('خرید ثبت شد')
-      expect((await now())[0] === start + 3, 'booked twice or never')
+      const got = (await now())[0]; expect(got === start + 3, `expected ${start + 3}, got ${got} (booked twice or never)`)
     }],
     ['a purchase by mistake is taken back with a reason', async () => {
       await page.goto(`${PANEL}/purchases`); await main.locator('.orders tbody tr').nth(1).locator('button.link').click(); await dialog.getByText('با هزینه‌ها').waitFor(); await btn('لغو این خرید', dialog).click(); const ask = page.getByRole('dialog', { name: 'لغو خرید' }); await box('دلیل', ask).fill('اشتباه ثبت شد'); await btn('خرید لغو شود', ask).click(); await toast('خرید لغو شد')
