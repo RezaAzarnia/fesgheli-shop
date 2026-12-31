@@ -869,7 +869,7 @@ model Coupon {
   carts              Cart[]
   orders             Order[]
 
-  @@index([isActive, endsAt(sort: Desc)])
+  @@index([isActive, endsAt(sort: Desc)], map: "coupons_active_idx")
   @@map("coupons")
 }
 
