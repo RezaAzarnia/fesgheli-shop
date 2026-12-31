@@ -36,7 +36,8 @@ export type Role = { code: string; name: string; staffCount: number; permissions
 export type Device = { id: string; current: boolean; userAgent: string | null; ip: string | null; createdAt: string; lastSeenAt: string }
 export type AuditEntry = { id: string; at: string; staffId: string | null; action: string; entityType: string; entityId: string; before: unknown; after: unknown; result: 'SUCCESS' | 'DENIED' | 'FAILED'; reason: string | null; ip: string | null; requestId: string }
 export type ShopPoint = { icon: string; title: string; text: string }
-export type ShopTexts = Record<'announcement' | 'heroBadge' | 'heroText' | 'productNote' | 'footerAbout' | 'phone' | 'phoneHours' | 'email' | 'instagram', string | null> & { benefits: ShopPoint[]; services: ShopPoint[]; version: number }
+export type ShopFaq = { question: string; answer: string }
+export type ShopTexts = Record<'announcement' | 'heroBadge' | 'heroText' | 'productNote' | 'footerAbout' | 'phone' | 'phoneHours' | 'email' | 'instagram' | 'telegram' | 'shippingTerms' | 'returnTerms' | 'seoTitle' | 'seoDescription', string | null> & { benefits: ShopPoint[]; services: ShopPoint[]; faqs?: ShopFaq[]; version: number }
 export type Dashboard = {
   products: { published: number; draft: number; archived: number }
   stock: { onHand: number; low: number; out: number; uncounted: number; days: { date: string; in: number; out: number }[]; categories: { name: string | null; onHand: number }[] } | null

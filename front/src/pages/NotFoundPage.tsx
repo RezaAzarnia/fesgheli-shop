@@ -1,8 +1,10 @@
 import { Link } from 'react-router'
 import { Icon } from '../components/common/Icon'
+import { useSeo } from '../lib/seo'
 
 /** «/404» and every unknown route — ui/_11. */
 export function NotFoundPage() {
+  useSeo({ title: 'صفحه پیدا نشد | فسقلی', noindex: true })
   return (
     <main className="main-trim w-full bg-bg-canvas min-h-screen">
       <section className="relative w-full overflow-hidden bg-[#FEF8F3] py-12 lg:py-16 flex items-center justify-center">

@@ -15,11 +15,8 @@
 - **`phase-4/orders`:** **`c6d79c1`** (ارسال‌شده به GitHub) — **CI Run 70 سبز روی هر ۷ Job:**
   - لینک: `https://github.com/RezaAzarnia/fesgheli-shop/actions/runs/52743063955`
   - `secrets`, `static-analysis`, `api` (957/957، Redis 8.2.13 probe 60/60), `storefront` (206/206), `panel` (56/56), `docker`, `windows-scripts`: همه `success`
-- **شاخه فعال:** **`phase-5/daily-business`** (منشعب از `c6d79c1`) — شامل تغییرات ثبت‌نشده (uncommitted) فاز ۵.
-- **نکته مهم درباره Tag بازگشت:** ایجاد `checkpoint/pre-phase-5-20261231` روی `c6d79c1` در داخل sandbox به دلیل مجوز فقط-خواندنی `.git/objects` انجام نشد؛ باید قبل از commit در محیط خارج از sandbox اجرا شود:
-  ```powershell
-  git tag -a checkpoint/pre-phase-5-20261231 c6d79c1 -m "Safe rollback point at verified Phase 4 HEAD (CI run 70 green)"
-  ```
+- **شاخه فعال:** **`phase-6/storefront-completion`** (منشعب از `phase-5/daily-business` کامیت `00b1f3b`)
+- **تگ بازگشت امن:** `checkpoint/pre-phase-5-20261231` روی `c6d79c1` (ثبت‌شده به صورت محلی)
 
 ## ۳. وضعیت فازها
 | فاز | وضعیت واقعی | شاخه / کامیت |
@@ -27,8 +24,8 @@
 | فاز ۰ تا ۲ | تکمیل و در `master` | `master` |
 | فاز ۳ (کاتالوگ، انبار، پنل طرح B، ورود ساده) | تکمیل، تست و ارسال‌شده؛ منتظر تأیید مالک برای merge | `phase-3/catalogue-and-stock` (`12a4ff0`) |
 | فاز ۴ (سبد خرید، سفارش، پرداخت آزمایشی، پنل سفارش‌ها) | تکمیل، تست‌شده در CI Run 70 (هر ۷ Job سبز)؛ منتظر خرید آزمایشی و تأیید مالک برای merge | `phase-4/orders` (`c6d79c1`) |
-| فاز ۵ (مدیریت تجاری و مالی) | **کدنویسی اصلی انجام شده (ثبت‌نشده)** — Unit/Lint/Typecheck/Build سبز؛ آزمون‌های DB/E2E و CI هنوز اجرا نشده‌اند | `phase-5/daily-business` (uncommitted) |
-| فاز ۶ (محتوا، سئو، حذف داده‌های ساختگی) | آغاز نشده | — |
+| فاز ۵ (مدیریت تجاری و مالی) | **کدنویسی تکمیل و کامیت‌شده (منتظر DB/CI)** — Unit/Lint/Typecheck/Build سبز | `phase-5/daily-business` (`00b1f3b`) |
+| فاز ۶ (محتوا، سئو، حذف داده‌های ساختگی) | **کدنویسی اصلی انجام شده (منتظر DB/CI و اطلاعات واقعی مالک)** | `phase-6/storefront-completion` |
 | فاز ۷ (آماده‌سازی Production) | آغاز نشده | — |
 
 ## ۴. پیشرفت فاز ۵ (روی شاخه `phase-5/daily-business`)

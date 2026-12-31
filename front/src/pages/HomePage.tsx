@@ -9,6 +9,7 @@ import { useCategories } from '../hooks/useCategories'
 import { retryFailed, useApi, type ListDto } from '../lib/api'
 import { cardOf } from '../lib/catalog'
 import { cx, toFa } from '../lib/format'
+import { useSeo } from '../lib/seo'
 
 type TabId = 'latest' | 'discounts' | 'sleepwear'
 const TABS: { id: TabId; label: string; more: string }[] = [
@@ -38,6 +39,27 @@ const COMMUNITY = [
 export function HomePage() {
   const [tab, setTab] = useState<TabId>('latest')
   const texts = useShopTexts()
+  useSeo({
+    title: texts?.seoTitle || 'فسقلی | بوتیک پوشاک نوزاد و کودک',
+    description: texts?.seoDescription || texts?.footerAbout || 'فروشگاه اینترنتی پوشاک نوزاد و کودک فسقلی؛ خرید آنلاین با سایزبندی دقیق.',
+    path: '/',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: 'فروشگاه فسقلی',
+      url: typeof window !== 'undefined' ? window.location.origin : '',
+      ...(texts?.phone ? { telephone: texts.phone } : {}),
+      ...(texts?.email ? { email: texts.email } : {}),
+      ...(texts?.instagram || texts?.telegram
+        ? {
+            sameAs: [
+              ...(texts.instagram ? [`https://instagram.com/${texts.instagram}`] : []),
+              ...(texts.telegram ? [`https://t.me/${texts.telegram}`] : []),
+            ],
+          }
+        : {}),
+    },
+  })
   const newest = useApi<ListDto>(`/products?pageSize=${NEW_ARRIVALS + IN_A_TAB}&facets=true`)
   const categories = useCategories(newest.data?.facets?.genders)
   // A link to a category that is hidden or has no goods is not shown. Before the answer nothing is taken away.

@@ -43,7 +43,8 @@ export type ProductDto = Named & {
 }
 
 export type ShopPoint = { icon: 'leaf' | 'sewing' | 'colour' | 'exchange' | 'delivery' | 'shield' | 'support' | 'gift'; title: string; text: string }
-export type ShopTextsDto = Record<'announcement' | 'heroBadge' | 'heroText' | 'productNote' | 'footerAbout' | 'phone' | 'phoneHours' | 'email' | 'instagram', string | null> & { benefits: ShopPoint[]; services: ShopPoint[] }
+export type ShopFaq = { question: string; answer: string }
+export type ShopTextsDto = Record<'announcement' | 'heroBadge' | 'heroText' | 'productNote' | 'footerAbout' | 'phone' | 'phoneHours' | 'email' | 'instagram', string | null> & { telegram?: string | null; shippingTerms?: string | null; returnTerms?: string | null; seoTitle?: string | null; seoDescription?: string | null; benefits: ShopPoint[]; services: ShopPoint[]; faqs?: ShopFaq[] }
 
 /** status 0: no usable answer at all (no connection, too slow, or something that is not from the API). */
 export class ApiError extends Error {

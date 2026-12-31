@@ -11,6 +11,7 @@ import { useShopTexts } from '../hooks/useShopTexts'
 import { useApi, type CardDto, type ProductDto } from '../lib/api'
 import { cardOf, pictureUrl, prices } from '../lib/catalog'
 import { cx, formatPercent, formatPrice, toFa } from '../lib/format'
+import { useSeo } from '../lib/seo'
 import { NotFoundPage } from './NotFoundPage'
 
 /** Lines of the specifications that belong into the box about washing. */
@@ -49,6 +50,30 @@ function ProductView({ product }: { product: ProductDto }) {
   const others = useApi<CardDto[]>(`/products/${product.slug}/related`)
   const productNote = useShopTexts()?.productNote
   const gallery = product.pictures
+  const minOffer = product.variants.reduce((m, v) => (BigInt(v.priceIrr) < BigInt(m.priceIrr) ? v : m), product.variants[0])
+  const anyInStock = product.variants.some((v) => v.stock !== 'OUT')
+  const firstPic = gallery[0] ? pictureUrl(gallery[0], 800) : null
+  useSeo({
+    title: `${product.name} | فسقلی`,
+    description: product.subtitle || product.description?.slice(0, 160) || `خرید ${product.name} از فروشگاه پوشاک کودک فسقلی`,
+    path: `/product/${product.slug}`,
+    type: 'product',
+    image: firstPic,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.name,
+      ...(product.description ? { description: product.description.slice(0, 300) } : {}),
+      ...(firstPic ? { image: firstPic.startsWith('http') ? firstPic : `${window.location.origin}${firstPic}` } : {}),
+      offers: {
+        '@type': 'Offer',
+        priceCurrency: 'IRR',
+        price: minOffer.priceIrr,
+        availability: anyInStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+        url: `${window.location.origin}/product/${product.slug}`,
+      },
+    },
+  })
 
   const pair = (color: string, size: string) => product.variants.find((v) => v.color === color && v.size === size)
   const toBuy = (color: string, size: string) => { const v = pair(color, size); return v !== undefined && v.stock !== 'OUT' }

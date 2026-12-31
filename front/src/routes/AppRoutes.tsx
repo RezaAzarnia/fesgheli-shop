@@ -15,6 +15,7 @@ const SearchPage = lazy(() => import('../pages/SearchPage').then((m) => ({ defau
 const WishlistPage = lazy(() => import('../pages/WishlistPage').then((m) => ({ default: m.WishlistPage })))
 const AboutPage = lazy(() => import('../pages/AboutPage').then((m) => ({ default: m.AboutPage })))
 const ContactPage = lazy(() => import('../pages/ContactPage').then((m) => ({ default: m.ContactPage })))
+const FaqPage = lazy(() => import('../pages/FaqPage').then((m) => ({ default: m.FaqPage })))
 const CartPage = lazy(() => import('../pages/CartPage').then((m) => ({ default: m.CartPage })))
 const ShippingPage = lazy(() => import('../pages/ShippingPage').then((m) => ({ default: m.ShippingPage })))
 const PaymentPage = lazy(() => import('../pages/PaymentPage').then((m) => ({ default: m.PaymentPage })))
@@ -52,6 +53,7 @@ export function AppRoutes() {
         <Route path="wishlist" element={<Page><WishlistPage /></Page>} />
         <Route path="about" element={<Page><AboutPage /></Page>} />
         <Route path="contact" element={<Page><ContactPage /></Page>} />
+        <Route path="faq" element={<Page><FaqPage /></Page>} />
         <Route path="cart" element={<Page><CartPage /></Page>} />
         <Route path="checkout/shipping" element={<SignedIn><Page><ShippingPage /></Page></SignedIn>} />
         <Route path="checkout/payment" element={<SignedIn><Page><PaymentPage /></Page></SignedIn>} />

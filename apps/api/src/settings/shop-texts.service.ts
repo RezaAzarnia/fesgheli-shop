@@ -9,7 +9,7 @@ import type { AdminShopTextsDto, ShopTextsDto, ShopTextsUpdateDto } from './shop
 
 const KEY = 'shop.texts'
 /** Nothing is claimed before somebody records it: docs/modules/shop-texts.md. */
-const NOTHING: ShopTextsDto = { announcement: null, heroBadge: null, heroText: null, benefits: [], services: [], productNote: null, footerAbout: null, phone: null, phoneHours: null, email: null, instagram: null }
+const NOTHING: ShopTextsDto = { announcement: null, heroBadge: null, heroText: null, benefits: [], services: [], productNote: null, footerAbout: null, phone: null, phoneHours: null, email: null, instagram: null, telegram: null, shippingTerms: null, returnTerms: null, seoTitle: null, seoDescription: null, faqs: [] }
 
 @Injectable()
 export class ShopTexts {

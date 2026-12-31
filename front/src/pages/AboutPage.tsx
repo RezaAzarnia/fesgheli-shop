@@ -1,8 +1,10 @@
 import { Link } from 'react-router'
 import { Icon } from '../components/common/Icon'
+import { useSeo } from '../lib/seo'
 
 /** «/about» — ui/_16. */
 export function AboutPage() {
+  useSeo({ title: 'درباره ما | فسقلی', description: 'داستان فروشگاه پوشاک نوزاد و کودک فسقلی و نگاه ما به طراحی لباس کودک.', path: '/about' })
   return (
       <main className="main-trim w-full bg-bg-canvas min-h-screen">
         <div className="flex flex-col w-full">
@@ -38,7 +40,7 @@ export function AboutPage() {
               {/* Left: Atmospheric Lifestyle Hero Photograph */}
               <div className="lg:col-span-5 relative order-1 lg:order-2">
                 <div className="relative w-full aspect-[4/5] rounded-[2rem] overflow-hidden bg-surface-sand shadow-[0_12px_36px_rgba(56,37,30,0.08)] group">
-                  <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" alt="Editorial portrait of a newborn baby fast asleep in a natural light nursery, wrapped in warm oat-milk and terracotta organic cotton knit blanket, quiet neutral Scandinavian and Mediterranean earthy tones, soft morning glow, magazine cover quality, warm cozy atmosphere." src="/assets/images/about/hero-sleeping-newborn.jpg" />
+                  <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" alt="نوزاد خوابیده در پتوی بافتنی گرم فروشگاه پوشاک کودک فسقلی" src="/assets/images/about/hero-sleeping-newborn.jpg" />
                   {' '}
                   <div className="absolute inset-0 bg-gradient-to-t from-text-espresso/35 via-transparent to-transparent"></div>
                   {/* Overlapping Float Pill */}
@@ -66,7 +68,7 @@ export function AboutPage() {
                 {/* Large Macro Texture Photograph */}
                 <div className="lg:col-span-5 relative">
                   <div className="w-full aspect-[4/5] rounded-[1.75rem] overflow-hidden bg-surface-cream shadow-md group">
-                    <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" alt="Macro close-up shot of hand-knitted baby cardigan in soft sand and burnt sienna yarn, natural wooden coconut shell buttons, delicate tactile wool weave, organic texture, shallow depth of field, warm artisanal aesthetic, Bonpoint style children luxury clothing." src="/assets/images/about/knit-cardigan-macro.jpg" />
+                    <img loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" alt="نمای نزدیک بافت لباس کودک و دکمه‌های چوبی" src="/assets/images/about/knit-cardigan-macro.jpg" />
                   </div>
                   {' '}
                   <div className="hidden sm:block absolute -bottom-5 -left-4 bg-surface-sand/90 backdrop-blur-sm p-4 rounded-xl shadow-sm text-text-roasted max-w-[200px]">
@@ -113,7 +115,7 @@ export function AboutPage() {
               {/* Panel 1: انتخاب‌های متنوع */}
               <div className="relative rounded-[2rem] overflow-hidden bg-surface-ivory shadow-[0_8px_30px_rgba(56,37,30,0.06)] flex flex-col group">
                 <div className="w-full aspect-[16/11] overflow-hidden bg-surface-sand relative">
-                  <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" alt="Editorial flatlay and hanging display of diverse stylish baby outfits, neutral tones, terracotta rompers, dusty rose dresses, organic linen overalls, cozy minimalist aesthetic, natural window lighting, chic modern baby boutique display." src="/assets/images/about/collection-display.jpg" />
+                  <img loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" alt="چیدمان کالکشن فصلی پوشاک نوزاد و کودک در رنگ‌های خنثی" src="/assets/images/about/collection-display.jpg" />
                   {' '}
                   <div className="absolute top-4 right-4 bg-surface-ivory/90 backdrop-blur-md px-3 py-1.5 rounded-full font-label-sm text-label-sm text-text-espresso font-medium">
                     کالکشن فصلی
@@ -129,7 +131,7 @@ export function AboutPage() {
               {/* Panel 2: خریدی ساده و دل‌نشین */}
               <div className="relative rounded-[2rem] overflow-hidden bg-surface-ivory shadow-[0_8px_30px_rgba(56,37,30,0.06)] flex flex-col group">
                 <div className="w-full aspect-[16/11] overflow-hidden bg-surface-sand relative">
-                  <img className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" alt="Artistic aesthetic flat-lay arrangement of neatly folded baby apparel, soft cotton booties, natural packaging tied with twine, soft warm shadow, minimalist high-end unboxing presentation, soft oat and caramel beige palette." src="/assets/images/about/gift-flatlay.jpg" />
+                  <img loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out" alt="بسته‌بندی مرتب لباس نوزاد و پاپوش کودک" src="/assets/images/about/gift-flatlay.jpg" />
                   {' '}
                   <div className="absolute top-4 right-4 bg-surface-ivory/90 backdrop-blur-md px-3 py-1.5 rounded-full font-label-sm text-label-sm text-text-espresso font-medium">
                     تجربه خرید آرام

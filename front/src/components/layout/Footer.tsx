@@ -14,9 +14,9 @@ const QUICK_LINKS = [
   { label: 'راهنمای ست هدیه نوزاد', to: '/category/hospital-set' },
 ]
 const SERVICE_LINKS = [
-  { label: 'پرسش‌های متداول', to: '/contact' },
-  { label: 'رویه‌های ارسال و رهگیری', to: '/contact' },
-  { label: 'شرایط تعویض و مرجوعی', to: '/contact' },
+  { label: 'پرسش‌های متداول', to: '/faq' },
+  { label: 'رویه‌های ارسال و رهگیری', to: '/faq#shipping' },
+  { label: 'شرایط تعویض و مرجوعی', to: '/faq#returns' },
 ]
 const SOCIAL: { icon: IconName; label: string }[] = [
   { icon: 'alternate_email', label: 'اینستاگرام' },

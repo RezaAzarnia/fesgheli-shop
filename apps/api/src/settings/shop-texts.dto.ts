@@ -12,6 +12,11 @@ export class ShopPointDto {
   @ApiProperty() @Clean() @IsString() @Length(1, 160) text!: string
 }
 
+export class ShopFaqDto {
+  @ApiProperty() @Clean() @IsString() @Length(3, 180) question!: string
+  @ApiProperty() @Clean() @IsString() @Length(3, 1000) answer!: string
+}
+
 const Line = (max: number, description: string): PropertyDecorator => (target, key) => {
   for (const d of [ApiPropertyOptional({ type: String, nullable: true, maxLength: max, description }), IsOptional(), CleanOrNull(), IsString(), MaxLength(max)]) d(target, key as string)
 }
@@ -31,6 +36,12 @@ export class ShopTextsUpdateDto {
   @Line(80, 'When the telephone is answered') phoneHours?: string | null
   @Line(100, 'E-mail of the shop') @IsEmail() email?: string | null
   @Line(30, 'Instagram name, without @') @Matches(/^[A-Za-z0-9._]+$/) instagram?: string | null
+  @Line(32, 'Telegram username, without @') @Matches(/^[A-Za-z0-9_]{5,32}$/) telegram?: string | null
+  @Line(2000, 'Shipping terms shown on the FAQ/info page') shippingTerms?: string | null
+  @Line(2000, 'Return and exchange rules shown on the FAQ/info page') returnTerms?: string | null
+  @Line(80, 'Default SEO meta title') seoTitle?: string | null
+  @Line(200, 'Default SEO meta description') seoDescription?: string | null
+  @ApiPropertyOptional({ type: [ShopFaqDto], maxItems: 15, description: 'Frequently asked questions' }) @IsOptional() @IsArray() @ArrayMaxSize(15) @IsObject({ each: true }) @ValidateNested({ each: true }) @Type(() => ShopFaqDto) faqs?: ShopFaqDto[]
   @ApiProperty({ description: 'The version that was being looked at; 0 when nothing was recorded yet' }) @IsInt() @Min(0) @Max(2_147_483_647) version!: number
 }
 export class AdminShopTextsDto extends ShopTextsUpdateDto {
@@ -43,5 +54,11 @@ export class AdminShopTextsDto extends ShopTextsUpdateDto {
   @ApiProperty({ type: String, nullable: true }) declare phoneHours: string | null
   @ApiProperty({ type: String, nullable: true }) declare email: string | null
   @ApiProperty({ type: String, nullable: true }) declare instagram: string | null
+  @ApiProperty({ type: String, nullable: true }) declare telegram: string | null
+  @ApiProperty({ type: String, nullable: true }) declare shippingTerms: string | null
+  @ApiProperty({ type: String, nullable: true }) declare returnTerms: string | null
+  @ApiProperty({ type: String, nullable: true }) declare seoTitle: string | null
+  @ApiProperty({ type: String, nullable: true }) declare seoDescription: string | null
+  @ApiProperty({ type: [ShopFaqDto] }) declare faqs: ShopFaqDto[]
 }
 export class ShopTextsDto extends OmitType(AdminShopTextsDto, ['version']) {}

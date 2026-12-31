@@ -1,13 +1,15 @@
 import { Link } from 'react-router'
 import { Icon } from '../components/common/Icon'
 import { useShopTexts } from '../hooks/useShopTexts'
+import { useSeo } from '../lib/seo'
 
 const latin = (phone: string) => phone.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[ -]/g, '')
 
 /** «/contact» — ui/_18. Its form comes back when a message really arrives somewhere: until then only the ways that work are shown. */
 export function ContactPage() {
   const texts = useShopTexts()
-  const reach = texts?.phone || texts?.email || texts?.instagram
+  useSeo({ title: 'تماس با ما | فسقلی', description: 'راه‌های ارتباط با پشتیبانی فروشگاه پوشاک کودک فسقلی.', path: '/contact' })
+  const reach = texts?.phone || texts?.email || texts?.instagram || texts?.telegram
 
   return (
     <main className="main-trim w-full bg-bg-canvas min-h-screen">
@@ -92,6 +94,17 @@ export function ContactPage() {
                       <span className="font-caption text-caption text-text-cocoa">اینستاگرام فسقلی</span>
                       <span className="font-title-card text-title-card text-text-espresso font-bold" dir="ltr">@{texts.instagram}</span>
                       <span className="font-caption text-caption text-text-roasted mt-0.5">مشاهده عکس‌های روز و استوری‌ها</span>
+                    </div>
+                  </a>
+                )}
+                {texts?.telegram && (
+                  <a className="flex items-center gap-space-md p-space-md rounded-xl hover:bg-surface-cream transition-colors group" href={`https://t.me/${texts.telegram}`} rel="noopener noreferrer" target="_blank">
+                    <div className="w-12 h-12 rounded-full bg-surface-cream group-hover:bg-primary group-hover:text-on-primary text-primary flex items-center justify-center transition-all flex-shrink-0 shadow-sm">
+                      <Icon name="chat" className="text-[22px]" />
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="font-caption text-caption text-text-cocoa">تلگرام فسقلی</span>
+                      <span className="font-title-card text-title-card text-text-espresso font-bold" dir="ltr">@{texts.telegram}</span>
                     </div>
                   </a>
                 )}

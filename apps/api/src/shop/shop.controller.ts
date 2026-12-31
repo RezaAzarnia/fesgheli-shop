@@ -1,8 +1,9 @@
-import { Controller, Get, Header, Param, Query, Res, UseInterceptors } from '@nestjs/common'
+import { Controller, Get, Header, Inject, Param, Query, Res, UseInterceptors } from '@nestjs/common'
 import { ApiDefaultResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger'
 import type { Response } from 'express'
 import { Public } from '../access/access.js'
 import { ProblemDto } from '../common/problem.dto.js'
+import { ENV, type Env } from '../config/env.js'
 import { OneLine } from '../rate-limit/one-line.js'
 import { CardDto, RedirectDto, RedirectQueryDto, ShopCollectionDto, ShopPageDto, ShopProductDto, ShopQueryDto, ShopTopCategoryDto } from './shop.dto.js'
 import { ShopService } from './shop.service.js'
@@ -16,7 +17,7 @@ const Brief = () => Header('Cache-Control', 'public, max-age=60')
 @Controller({ version: '1' })
 @UseInterceptors(OneLine)
 export class ShopController {
-  constructor(private readonly shop: ShopService) {}
+  constructor(private readonly shop: ShopService, @Inject(ENV) private readonly env: Env) {}
 
   @Get('products') @Public() @Brief() @ApiOkResponse({ type: ShopPageDto })
   async list(@Query() q: ShopQueryDto, @Res({ passthrough: true }) res: Response): Promise<ShopPageDto> {
@@ -38,4 +39,10 @@ export class ShopController {
   /** For a page that no longer exists under its address. */
   @Get('redirects') @Public() @Brief() @ApiOkResponse({ type: RedirectDto })
   redirect(@Query() { path }: RedirectQueryDto): Promise<RedirectDto> { return this.shop.redirect(path) }
+  /** Dynamic XML sitemap of real published storefront URLs. */
+  @Get('sitemap.xml') @Public() @Header('Content-Type', 'application/xml; charset=utf-8') @Header('Cache-Control', 'public, max-age=300')
+  async sitemap(): Promise<string> {
+    const origin = this.env.CORS_ORIGINS[0] ?? 'http://localhost:3102'
+    return this.shop.sitemap(origin)
+  }
 }

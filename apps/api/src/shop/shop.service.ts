@@ -141,6 +141,25 @@ export class ShopService {
     const { width, height, sources } = this.media.view(m.asset)
     return { altText: m.altText, color: m.color?.code ?? null, width: width!, height: height!, sources }
   }
+
+  /** Dynamic XML sitemap from real published products, visible categories, and published collections only. */
+  async sitemap(origin: string): Promise<string> {
+    const base = origin.replace(/\/+$/, '')
+    const [products, categories, collections] = await Promise.all([
+      this.db.product.findMany({ where: { status: 'PUBLISHED' }, select: { slug: true, updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 5000 }),
+      this.db.category.findMany({ where: { isVisible: true }, select: { slug: true } }),
+      this.db.collection.findMany({ where: open(), select: { slug: true, updatedAt: true } }),
+    ])
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
+    const entry = (path: string, lastmod?: Date) => `<url><loc>${esc(base + path)}</loc>${lastmod ? `<lastmod>${lastmod.toISOString().slice(0, 10)}</lastmod>` : ''}</url>`
+    const urls = [
+      ...['/', '/shop', '/categories', '/about', '/contact', '/faq'].map((p) => entry(p)),
+      ...categories.map((c) => entry(`/category/${encodeURIComponent(c.slug)}`)),
+      ...collections.map((c) => entry(`/shop?collection=${encodeURIComponent(c.slug)}`, c.updatedAt)),
+      ...products.map((p) => entry(`/product/${encodeURIComponent(p.slug)}`, p.updatedAt)),
+    ]
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`
+  }
 }
 
 const GUIDE = { name: true, columns: true, rows: true, note: true, isActive: true } as const
