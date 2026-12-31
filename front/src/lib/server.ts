@@ -14,7 +14,7 @@ export type CartDto = { lines: CartLineDto[]; count: number; grossIrr: string; d
 export type AddressInput = { title: string; recipient: string; phone: string; province: string; city: string; street: string; postalCode: string; note: string | null; lat: number | null; lng: number | null; isDefault?: boolean }
 export type AddressDto = AddressInput & { id: string; isDefault: boolean }
 export type MethodDto = { id: string; name: string; note: string | null; priceIrr: string; freeOverIrr: string | null }
-export type CheckoutDto = { open: boolean; provider: string | null; cart: CartDto; methods: MethodDto[]; shippingIrr: string | null; totalIrr: string | null }
+export type CheckoutDto = { open: boolean; provider: string | null; cart: CartDto; methods: MethodDto[]; shippingIrr: string | null; totalIrr: string | null; couponCode?: string | null; couponDiscountIrr?: string; couponError?: string | null }
 export type PlacedDto = { number: string; payUrl: string | null }
 export type OrderState = 'PENDING_PAYMENT' | 'PAID' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED' | 'EXPIRED' | 'PAYMENT_REVIEW'
 export type OrderCardDto = {
@@ -97,6 +97,7 @@ export function explain(e: unknown): string {
     NOT_FOR_SALE: 'این کالا دیگر برای فروش نیست.', OUT_OF_STOCK: 'این کالا فعلاً ناموجود است.', CART_FULL: 'سبد خرید پر است. ابتدا سفارش فعلی را ثبت کنید.', CART_EMPTY: 'سبد خرید خالی است.',
     TOO_MANY_ADDRESSES: 'بیشتر از ۲۰ نشانی ثبت نمی‌شود. یکی از نشانی‌های قبلی را حذف کنید.', TOO_MANY_UNPAID: 'چند سفارش پرداخت‌نشده دارید. ابتدا آن‌ها را پرداخت یا لغو کنید.',
     CHECKOUT_CLOSED: 'ثبت سفارش هنوز باز نشده است.', METHOD_UNAVAILABLE: 'این شیوه‌ی ارسال برای نشانی شما در دسترس نیست. شیوه‌ی دیگری انتخاب کنید.', PRICE_CHANGED: 'مبلغ سفارش تغییر کرده است. مبلغ جدید را ببینید و دوباره تأیید کنید.',
+    COUPON_INVALID: 'کد تخفیف نامعتبر یا منقضی است.', COUPON_MIN_NOT_MET: 'مبلغ سفارش کمتر از حداقل خرید این کد تخفیف است.', COUPON_EXHAUSTED: 'سقف استفاده از این کد تخفیف پر شده است.', COUPON_LIMIT_REACHED: 'شما قبلاً از این کد تخفیف استفاده کرده‌اید.', COUPON_NOT_APPLICABLE: 'این کد تخفیف روی این سفارش قابل اعمال نیست.',
     PAYMENT_UNKNOWN: 'درگاه هنوز نتیجه‌ی پرداخت را اعلام نکرده است. چند دقیقه‌ی دیگر دوباره تلاش کنید.', TOO_MANY_ATTEMPTS: 'تعداد تلاش‌های پرداخت این سفارش زیاد شده است.', INVALID_STATE: 'وضعیت این سفارش تغییر کرده است.', VALIDATION_FAILED: 'بعضی از اطلاعات درست وارد نشده است.',
   }
   if (e.code === 'NOT_ENOUGH_STOCK') return `از این کالا فقط ${Number(e.body.most).toLocaleString('fa-IR')} عدد موجود است.`

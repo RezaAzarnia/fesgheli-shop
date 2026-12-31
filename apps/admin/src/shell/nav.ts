@@ -11,15 +11,19 @@ export const SECTIONS: Section[] = [
     { to: '/colors', title: 'رنگ‌ها', need: 'catalog.read' }, { to: '/sizes', title: 'سایز و راهنما', need: 'catalog.read', words: 'سایزها اندازه' }, { to: '/attributes', title: 'ویژگی‌ها', need: 'catalog.read', words: 'پارچه فصل مناسبت' },
   ] },
   { key: 'stock', title: 'انبار', icon: 'box', pages: [
-    { to: '/stock', title: 'موجودی', need: 'inventory.read' }, { to: '/stock/moves', title: 'گردش کالا', need: 'inventory.read', words: 'حرکت سابقه' }, { to: '/stock/count', title: 'انبارگردانی', need: 'inventory.adjust', words: 'شمارش' }, { to: '/excel', title: 'ورود و خروج اکسل', need: 'catalog.import', words: 'excel فایل قیمت گروهی' },
+    { to: '/stock', title: 'موجودی', need: 'inventory.read' }, { to: '/purchases', title: 'خرید کالا', need: 'purchases.manage', words: 'ورود جنس رسید فاکتور خرید' }, { to: '/suppliers', title: 'تأمین‌کنندگان', need: 'purchases.manage', words: 'بنکدار تولیدی' }, { to: '/stock/moves', title: 'گردش کالا', need: 'inventory.read', words: 'حرکت سابقه' }, { to: '/stock/count', title: 'انبارگردانی', need: 'inventory.adjust', words: 'شمارش' }, { to: '/excel', title: 'ورود و خروج اکسل', need: 'catalog.import', words: 'excel فایل قیمت گروهی' },
   ] },
-  { key: 'orders', title: 'سفارش‌ها', icon: 'bag', pages: [{ to: '/orders', title: 'فهرست سفارش‌ها', need: 'orders.read', words: 'فروش بسته‌بندی ارسال پرداخت' }] },
-  { key: 'customers', title: 'مشتریان', icon: 'users', later: true },
-  { key: 'discounts', title: 'تخفیف‌ها', icon: 'percent', later: true },
-  { key: 'money', title: 'امور مالی', icon: 'coins', later: true },
-  { key: 'reports', title: 'گزارش‌ها', icon: 'chart', later: true },
+  { key: 'orders', title: 'سفارش‌ها', icon: 'bag', pages: [
+    { to: '/orders', title: 'فهرست سفارش‌ها', need: 'orders.read', words: 'فروش بسته‌بندی ارسال پرداخت' },
+    { to: '/in-store', title: 'فروش حضوری', need: 'orders.create', words: 'صندوق نقد کارتخوان مغازه' },
+    { to: '/returns', title: 'مرجوعی و بازپرداخت', need: 'returns.manage', words: 'برگشت کالا عودت پول' },
+  ] },
+  { key: 'customers', title: 'مشتریان', icon: 'users', pages: [{ to: '/customers', title: 'فهرست مشتریان', need: 'customers.read', words: 'خریداران شماره' }] },
+  { key: 'discounts', title: 'تخفیف‌ها', icon: 'percent', pages: [{ to: '/coupons', title: 'کدهای تخفیف', need: 'coupons.manage', words: 'کوپن درصد' }] },
+  { key: 'money', title: 'امور مالی', icon: 'coins', pages: [{ to: '/expenses', title: 'هزینه‌ها', need: 'expenses.manage', words: 'اجاره حقوق خرج' }] },
+  { key: 'reports', title: 'گزارش‌ها', icon: 'chart', pages: [{ to: '/reports', title: 'فروش و سود', need: 'reports.read', words: 'گزارش اکسل پرفروش' }] },
   { key: 'settings', title: 'تنظیمات', icon: 'gear', pages: [
-    { to: '/settings', title: 'فروشگاه', need: 'settings.write', words: 'متن تماس تلفن اینستاگرام' }, { to: '/settings/shipping', title: 'روش‌های ارسال', need: 'settings.write', words: 'پست پیک هزینه' }, { to: '/staff', title: 'کاربران و دسترسی', need: 'staff.manage', words: 'همکار نقش' }, { to: '/audit', title: 'سابقه‌ی کارها', need: 'audit.read', words: 'امنیت' }, { to: '/account', title: 'حساب من', need: '', words: 'گذرواژه دستگاه' },
+    { to: '/settings', title: 'فروشگاه', need: 'settings.write', words: 'متن تماس تلفن اینستاگرام' }, { to: '/settings/shipping', title: 'روش‌های ارسال', need: 'settings.write', words: 'پست پیک هزینه' }, { to: '/settings/messages', title: 'پیامک سفارش‌ها', need: 'messages.manage', words: 'sms اطلاع‌رسانی' }, { to: '/staff', title: 'کاربران و دسترسی', need: 'staff.manage', words: 'همکار نقش' }, { to: '/audit', title: 'سابقه‌ی کارها', need: 'audit.read', words: 'امنیت' }, { to: '/account', title: 'حساب من', need: '', words: 'گذرواژه دستگاه' },
   ] },
 ]
 export const allowed = (can: (p: string) => boolean) => SECTIONS.flatMap((s): Section[] => {

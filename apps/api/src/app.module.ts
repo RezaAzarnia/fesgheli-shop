@@ -5,6 +5,16 @@ import type { DestinationStream } from 'pino'
 import { AccessGuard } from './access.guard.js'
 import { RouteRules } from './access/access.js'
 import { AuditService } from './audit/audit.service.js'
+import { BusinessController } from './business/business.controller.js'
+import { CouponsService } from './business/coupons.service.js'
+import { AdminCustomersService } from './business/customers.service.js'
+import { ExpensesService } from './business/expenses.service.js'
+import { InStoreSalesService } from './business/in-store.service.js'
+import { OrderSmsService } from './business/order-sms.service.js'
+import { Phase5Controller } from './business/phase5.controller.js'
+import { PurchasesService } from './business/purchases.service.js'
+import { ReportsService } from './business/reports.service.js'
+import { ReturnsService } from './business/returns.service.js'
 import { AuthController, MeController } from './auth/auth.controller.js'
 import { CustomerAuth } from './auth/customer-auth.js'
 import { CustomerSessions } from './auth/customer-sessions.js'
@@ -67,14 +77,14 @@ export class AppModule {
       module: AppModule,
       global: true,
       imports: [LoggerModule.forRoot(loggerOptions(env, options.logStream)), DiscoveryModule, ...(options.imports ?? [])],
-      controllers: [HealthController, ShopTextsController, SettingsController, DashboardController, MetaController, AuthController, MeController, StaffAuthController, StaffController, CatalogController, ProductsController, CollectionsController, MediaController, MediaFilesController, InventoryController, ExcelController, ShopController, CartController, AddressesController, ShippingController, CheckoutController, TestGatewayController, AdminOrdersController],
+      controllers: [HealthController, ShopTextsController, SettingsController, DashboardController, MetaController, AuthController, MeController, StaffAuthController, StaffController, CatalogController, ProductsController, CollectionsController, MediaController, MediaFilesController, InventoryController, BusinessController, Phase5Controller, ExcelController, ShopController, CartController, AddressesController, ShippingController, CheckoutController, TestGatewayController, AdminOrdersController],
       providers: [
         { provide: ENV, useValue: env },
         PrismaService, ShopDb, CatalogueSnapshot,
         RedisService,
         RateLimiter,
         JobQueue,
-        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules, BaseLists, CatalogService, ShopTexts, DashboardService, ProductsService, VariantsService, CollectionsService, MediaService, InventoryService, ExcelService, ShopService, CartService, DeliveryService, OrdersService, PaymentsService,
+        AuditService, CustomerAuth, CustomerSessions, OtpService, SmsService, LoginThrottle, SecondFactor, StaffAdmin, StaffAuth, StaffSessions, RouteRules, BaseLists, CatalogService, ShopTexts, DashboardService, ProductsService, VariantsService, CollectionsService, MediaService, InventoryService, PurchasesService, ExpensesService, CouponsService, InStoreSalesService, ReturnsService, ReportsService, OrderSmsService, AdminCustomersService, ExcelService, ShopService, CartService, DeliveryService, OrdersService, PaymentsService,
         { provide: GATEWAY, inject: [PrismaService], useFactory: (db: PrismaService) => createGateway(env, db) },
         { provide: MEDIA_STORAGE, useFactory: () => (env.MEDIA_ROOT ? new FolderStorage(env.MEDIA_ROOT) : null) },
         { provide: SMS_PROVIDER, useFactory: () => createSmsProvider(env) },

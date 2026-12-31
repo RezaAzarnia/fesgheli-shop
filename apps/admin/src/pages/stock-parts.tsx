@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react'
-import { api, ApiError, unclear } from '../lib/api'
+import { useState } from 'react'
+import { api } from '../lib/api'
 import { fa, whole } from '../lib/format'
 import { say } from '../lib/messages'
+import { UNCLEAR, useBooking } from '../lib/once'
 import type { Color, Reason, Stock } from '../lib/types'
 import { useWork } from '../lib/use'
 import { Drawer, Modal } from '../ui/layers'
@@ -16,25 +17,9 @@ export function StockMatrix({ items, colors, pick }: { items: Stock[]; colors: C
   return <div className="mxw"><table className="mx"><thead><tr><th>رنگ</th>{zs.map((z) => <th key={z}>{z}</th>)}</tr></thead><tbody>{cs.map((c) => <tr key={c}><th scope="row"><Swatch hex={colors?.find((x) => x.name === c)?.hex ?? '#ddd'} /> {c}</th>{zs.map((z) => { const x = items.find((i) => i.colorName === c && i.sizeLabel === z); return <td key={z}>{x ? <button type="button" disabled={!pick} className={`${tone(x)} ${x.isActive ? '' : 'off0'}`} onClick={() => pick?.(x)} aria-label={`${c}، ${z}: ${fa(x.onHand)} عدد${x.isActive ? '' : '، فروخته نمی‌شود'}${pick ? '. اصلاح موجودی' : ''}`}><em>{z}</em><b>{fa(x.onHand)}</b></button> : <span className="mu">ندارد</span>}</td> })}</tr>)}</tbody></table></div>
 }
 
-/**
- * A booking whose answer got lost may be done all the same. Until that is known, exactly the same request is sent again under the same key,
- * whatever the fields say meanwhile: anything else could book the goods twice.
- */
-function useBooking() {
-  const [open, setOpen] = useState(false), held = useRef<{ body: unknown; key: string } | null>(null)
-  const send = async (body: unknown) => {
-    const was = held.current, now = was ?? { body, key: crypto.randomUUID() }, hold = (x: typeof was) => { held.current = x; setOpen(!!x) }
-    try { await api('/admin/inventory/adjustments', { method: 'POST', ...now }); hold(null) } catch (e) {
-      // Once in doubt, only the store room itself can end the doubt (409, 422). "Too many requests" or "no right" come from the door and say nothing about the first time.
-      hold(unclear(e) || (was && e instanceof ApiError && e.status !== 409 && e.status !== 422) ? now : null); throw e
-    }
-  }
-  return { send, open, unsure: () => !!held.current }
-}
-const UNCLEAR = 'پاسخ سرور نرسید و معلوم نیست ثبت شده باشد. «بررسی دوباره» همان درخواست را می‌فرستد؛ چیزی دو بار ثبت نمی‌شود.'
 const WHY: Record<'in' | 'out', readonly (readonly [Reason, string])[]> = { in: [['RECEIPT', 'رسیدن کالا'], ['ADJUSTMENT', 'پیدا شدن یا اصلاح اشتباه']], out: [['DAMAGE', 'آسیب یا گم‌شدن'], ['ADJUSTMENT', 'اصلاح اشتباه']] }
 export function Adjust({ item, close, done }: { item: Stock; close: () => void; done: () => Promise<void> }) {
-  const first = !item.counted, [dir, setDir] = useState<'in' | 'out'>(item.onHand ? 'out' : 'in'), [text, setText] = useState('۱'), [why, setWhy] = useState<Reason | ''>(first ? 'INITIAL' : ''), [note, setNote] = useState(''), [limit, setLimit] = useState(String(item.lowStockThreshold)), work = useWork(), book = useBooking()
+  const first = !item.counted, [dir, setDir] = useState<'in' | 'out'>(item.onHand ? 'out' : 'in'), [text, setText] = useState('۱'), [why, setWhy] = useState<Reason | ''>(first ? 'INITIAL' : ''), [note, setNote] = useState(''), [limit, setLimit] = useState(String(item.lowStockThreshold)), work = useWork(), book = useBooking('/admin/inventory/adjustments')
   const n = whole(text) ?? 0, delta = dir === 'in' ? n : -n, after = item.onHand + delta, must = why === 'ADJUSTMENT' || why === 'DAMAGE', low = whole(limit), list = dir === 'in' && first ? [['INITIAL', 'موجودی اولیه'] as const, ...WHY.in] : WHY[dir]
   const wrong = !n ? 'تعداد را بنویسید.' : !why ? 'دلیل را انتخاب کنید؛ بدون دلیل موجودی عوض نمی‌شود.' : after < item.reserved ? 'موجودی نمی‌تواند کمتر از صفر یا کمتر از تعداد رزروشده شود.' : must && note.trim().length < 3 ? 'برای این دلیل یک یادداشت کوتاه بنویسید.' : null
   const save = async () => {
@@ -59,7 +44,7 @@ export function Adjust({ item, close, done }: { item: Stock; close: () => void; 
 
 /** Many at once: the first stock, or a delivery. Adds, never replaces. */
 export function Receive({ items, close, done }: { items: Stock[]; close: () => void; done: () => Promise<void> }) {
-  const [n, setN] = useState<Record<string, string>>({}), [note, setNote] = useState(''), work = useWork(), book = useBooking(), tell = useToast()
+  const [n, setN] = useState<Record<string, string>>({}), [note, setNote] = useState(''), work = useWork(), book = useBooking('/admin/inventory/adjustments'), tell = useToast()
   const lines = items.flatMap((x) => { const v = whole(n[x.variantId] ?? ''); return v ? [{ variantId: x.variantId, delta: v, expectedOnHand: x.onHand }] : [] }), bad = Object.values(n).some((t) => t.trim() !== '' && whole(t) === null) || lines.some((l) => l.delta > 100_000), sum = lines.reduce((a, l) => a + l.delta, 0)
   const reason = lines.every((l) => !items.find((x) => x.variantId === l.variantId)!.counted) ? 'INITIAL' : 'RECEIPT'
   const save = async () => {

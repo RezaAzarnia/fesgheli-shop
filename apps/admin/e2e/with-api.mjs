@@ -1,6 +1,6 @@
 // The panel in a real browser, on the real server:  node apps/admin/e2e/with-api.mjs [--stay]
 // Needs the built API and an EMPTY test database. Starts an API, a worker, the built panel and the storefront of its own beside those of development,
-// makes the first owner with the command of the server, runs flow.cjs, orders.cjs and pages.cjs, and stops what it started.
+// makes the first owner with the command of the server, runs flow.cjs, orders.cjs, business.cjs and pages.cjs, and stops what it started.
 // --stay: no pages, everything stays open after the flow, to look at it. Ctrl+C ends it.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs'
@@ -41,7 +41,7 @@ try {
   const a = start(api, 'api', {}, 'dist/main.js'); start(api, 'worker', {}, 'dist/worker.js')
   const p = start(admin, 'panel', {}, vite, 'preview', '--bypass-lock', '--outDir', dist, '--port', String(PANEL), '--strictPort'), s = start(front, 'shop', { VITE_CACHE_DIR: join(work, 'vite-shop') }, 'node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(SHOP), '--strictPort')
   await ready(`${env.API_URL}/health/ready`, a); await Promise.all([ready(`http://127.0.0.1:${PANEL}/`, p), ready(`${env.SHOP}/`, s)])
-  ok = step(admin, { SETUP_LINK: link }, 'e2e/flow.cjs') && step(admin, {}, 'e2e/orders.cjs')
+  ok = step(admin, { SETUP_LINK: link }, 'e2e/flow.cjs') && step(admin, {}, 'e2e/orders.cjs') && step(admin, {}, 'e2e/business.cjs')
   if (stay) { process.stdout.write(`the panel: ${env.PANEL}\n`); await new Promise((r) => { process.once('SIGINT', r); process.once('SIGTERM', r) }) } else if (ok) ok = step(admin, {}, 'e2e/pages.cjs')
 } catch (e) { process.stderr.write(`${e.message}\n`); ok = false } finally {
   for (const { p, log, name } of started.reverse()) {

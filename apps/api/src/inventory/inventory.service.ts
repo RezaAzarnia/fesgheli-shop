@@ -11,12 +11,12 @@ import { type CountResult, countStock, moveStock, type Refused, STATE } from './
 
 const invalid = (field: string, code: string) => new AppError(422, 'VALIDATION_FAILED', 'Some fields are not valid', [{ field, code }])
 const TITLES = { UNKNOWN: 'Some fields are not valid', STOCK_MOVED: 'The stock has changed meanwhile', ALREADY_COUNTED: 'These goods were counted before', NOT_ENOUGH_STOCK: 'There are not enough goods', TOO_MANY: 'Some fields are not valid' } as const
-function refusal(list: Refused[]): AppError {
+export function refusal(list: Refused[]): AppError {
   const code = list[0]!.code, form = code === 'UNKNOWN' || code === 'TOO_MANY'
   return new AppError(form ? 422 : 409, form ? 'VALIDATION_FAILED' : code, TITLES[code], list.slice(0, 50).map((r) => ({ field: `items.${r.index}`, code: r.code })))
 }
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
-const operation = (key: string | undefined) => { if (!key || !UUID.test(key)) throw invalid('Idempotency-Key', key ? 'UUID' : 'MISSING'); return key.toLowerCase() }
+export const operation = (key: string | undefined) => { if (!key || !UUID.test(key)) throw invalid('Idempotency-Key', key ? 'UUID' : 'MISSING'); return key.toLowerCase() }
 const FROM = Prisma.sql`FROM stock_levels s JOIN product_variants v ON v.id = s.variant_id JOIN products p ON p.id = v.product_id JOIN colors c ON c.id = v.color_id JOIN sizes z ON z.id = v.size_id`
 const STOCK = Prisma.sql`SELECT s.variant_id AS "variantId", p.id AS "productId", p.name AS "productName", p.status AS "productStatus", c.name AS "colorName", z.label AS "sizeLabel", v.sku, v.barcode, v.is_active AS "isActive",
   s.on_hand AS "onHand", s.reserved, s.on_hand - s.reserved AS available, s.low_stock_threshold AS "lowStockThreshold", ${STATE} AS state, (s.counted_at IS NOT NULL OR EXISTS (SELECT 1 FROM inventory_movements m WHERE m.variant_id = s.variant_id)) AS counted, s.updated_at AS "updatedAt"

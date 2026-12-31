@@ -17,6 +17,14 @@ const CHECK = (
   </svg>
 )
 
+const COUPON_ERRORS: Record<string, string> = {
+  COUPON_INVALID: 'کد تخفیف نامعتبر یا منقضی است.',
+  COUPON_MIN_NOT_MET: 'مبلغ سفارش کمتر از حداقل خرید این کد تخفیف است.',
+  COUPON_EXHAUSTED: 'سقف استفاده از این کد تخفیف پر شده است.',
+  COUPON_LIMIT_REACHED: 'شما قبلاً از این کد تخفیف استفاده کرده‌اید.',
+  COUPON_NOT_APPLICABLE: 'این کد تخفیف روی این سفارش قابل اعمال نیست.',
+}
+
 function formatPostal(code: string) {
   const c = toEn(code)
   return toFa(c.length === 10 ? `${c.slice(0, 5)}-${c.slice(5)}` : c)
@@ -33,17 +41,23 @@ export function PaymentPage() {
   const [paying, setPaying] = useState(false)
   const [termsError, setTermsError] = useState(false)
   const [problem, setProblem] = useState('')
+  const [couponInput, setCouponInput] = useState('')
+  const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null)
+  const [couponBusy, setCouponBusy] = useState(false)
+  const [couponMessage, setCouponMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
   const addressId = choice?.addressId, methodId = choice?.methodId
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (coupon: string | null = appliedCoupon) => {
     if (!addressId || !methodId) return
     setFailed(null)
     try {
-      const q = await call<CheckoutDto>('GET', `/checkout?${new URLSearchParams({ addressId, methodId })}`)
+      const params = new URLSearchParams({ addressId, methodId, ...(coupon ? { couponCode: coupon } : {}) })
+      const q = await call<CheckoutDto>('GET', `/checkout?${params}`)
       setQuote(q)
       showCart(q.cart)
+      return q
     } catch (e) { setFailed(e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429 ? 'choice' : 'away') }
-  }, [addressId, methodId, showCart])
+  }, [addressId, methodId, appliedCoupon, showCart])
   useEffect(() => { void load() }, [load])
 
   if (!choice || failed === 'choice') return <Navigate to="/checkout/shipping" replace />
@@ -53,15 +67,60 @@ export function PaymentPage() {
   if (!paying && (quote.cart.count === 0 || !quote.cart.ready)) return <Navigate to="/cart" replace />
   if (!address || !method || quote.shippingIrr === null || quote.totalIrr === null) return <Navigate to="/checkout/shipping" replace />
   const { totalIrr, provider } = quote
-  const count = quote.cart.count, discount = toman(quote.cart.discountIrr), shipping = toman(quote.shippingIrr)
+  const count = quote.cart.count, discount = toman(quote.cart.discountIrr), couponDiscount = toman(quote.couponDiscountIrr ?? '0'), shipping = toman(quote.shippingIrr)
   const closed = !quote.open || provider === null
+
+  const onApplyCoupon = async () => {
+    const normalized = toEn(couponInput).trim().toUpperCase()
+    if (!normalized) {
+      setCouponMessage({ kind: 'err', text: 'کد تخفیف را وارد کنید.' })
+      return
+    }
+    if (!/^[A-Z0-9_-]{3,32}$/.test(normalized)) {
+      setCouponMessage({ kind: 'err', text: 'فرمت کد تخفیف درست نیست.' })
+      return
+    }
+    setCouponBusy(true)
+    setCouponMessage(null)
+    setProblem('')
+    try {
+      const q = await load(normalized)
+      if (!q) return
+      if (q.couponError) {
+        setAppliedCoupon(null)
+        setCouponMessage({ kind: 'err', text: COUPON_ERRORS[q.couponError] ?? 'کد تخفیف قابل استفاده نیست.' })
+      } else if (toman(q.couponDiscountIrr ?? '0') > 0 && q.couponCode) {
+        setAppliedCoupon(q.couponCode)
+        setCouponInput(q.couponCode)
+        setCouponMessage({ kind: 'ok', text: `کد ${q.couponCode} اعمال شد.` })
+      } else {
+        setAppliedCoupon(null)
+        setCouponMessage({ kind: 'err', text: 'این کد تخفیف روی این سفارش قابل اعمال نیست.' })
+      }
+    } finally {
+      setCouponBusy(false)
+    }
+  }
+
+  const onRemoveCoupon = () => {
+    setCouponMessage(null)
+    setCouponInput('')
+    setAppliedCoupon(null)
+  }
 
   const onPay = async () => {
     if (paying) return
     if (!choice.terms) return setTermsError(true)
     setPaying(true)
     setProblem('')
-    const order = { addressId: choice.addressId, methodId: choice.methodId, expectedTotalIrr: totalIrr, termsAccepted: true }
+    const activeCoupon = appliedCoupon && !quote.couponError && couponDiscount > 0 ? appliedCoupon : null
+    const order = {
+      addressId: choice.addressId,
+      methodId: choice.methodId,
+      expectedTotalIrr: totalIrr,
+      termsAccepted: true,
+      ...(activeCoupon ? { couponCode: activeCoupon } : {}),
+    }
     try {
       const placed = await call<PlacedDto>('POST', '/checkout/orders', order, { 'Idempotency-Key': orderKey(JSON.stringify([order, quote.cart.lines.map((l) => [l.variantId, l.qty])])) })
       dropOrderKey()
@@ -214,6 +273,47 @@ export function PaymentPage() {
                 </div>
                 <span className="text-[12px] bg-surface-container text-text-muted px-2.5 py-0.5 rounded-full font-semibold border border-border-warm/80">{toFa(count)} کالا</span>
               </div>
+              <div className="bg-surface-secondary rounded-xl p-3 border border-border-warm/70 flex flex-col gap-2">
+                <label htmlFor="checkout-coupon" className="text-[12px] font-semibold text-text-espresso">کد تخفیف</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="checkout-coupon"
+                    type="text"
+                    dir="ltr"
+                    maxLength={32}
+                    placeholder="مثلاً YAS10"
+                    disabled={couponBusy || paying || !!appliedCoupon}
+                    value={couponInput}
+                    onChange={(e) => { setCouponInput(e.target.value); if (couponMessage?.kind === 'err') setCouponMessage(null) }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !appliedCoupon) { e.preventDefault(); void onApplyCoupon() } }}
+                    className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-border-warm bg-surface-card text-[13px] text-text-espresso placeholder:text-text-muted/70 focus:outline-none focus:border-primary disabled:opacity-70"
+                  />
+                  {appliedCoupon ? (
+                    <button
+                      type="button"
+                      disabled={couponBusy || paying}
+                      onClick={() => void onRemoveCoupon()}
+                      className="h-9 px-3 rounded-lg border border-border-warm bg-surface-card hover:border-primary text-[12px] font-semibold text-primary transition-colors whitespace-nowrap disabled:opacity-60"
+                    >
+                      حذف کد
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={couponBusy || paying}
+                      onClick={() => void onApplyCoupon()}
+                      className="h-9 px-3.5 rounded-lg bg-primary hover:bg-accent-terracotta-deep text-on-primary text-[12px] font-semibold transition-colors whitespace-nowrap disabled:opacity-60"
+                    >
+                      {couponBusy ? '...' : 'اعمال'}
+                    </button>
+                  )}
+                </div>
+                {couponMessage && (
+                  <p className={`text-[12px] font-medium ${couponMessage.kind === 'ok' ? 'text-stock-in' : 'text-primary'}`} role={couponMessage.kind === 'err' ? 'alert' : 'status'}>
+                    {couponMessage.text}
+                  </p>
+                )}
+              </div>
               <div className="flex flex-col gap-2.5 text-[14px] py-1 border-b border-border-warm">
                 <div className="flex items-center justify-between text-text-muted">
                   <span>قیمت کالاها ({toFa(count)} قلم)</span>
@@ -231,6 +331,12 @@ export function PaymentPage() {
                   </span>
                   <span className="font-bold">{formatPrice(discount)}- تومان</span>
                 </div>
+                {couponDiscount > 0 && (
+                  <div className="flex items-center justify-between text-stock-in">
+                    <span>کد تخفیف {quote.couponCode && <span dir="ltr">({quote.couponCode})</span>}</span>
+                    <span className="font-bold">{formatPrice(couponDiscount)}- تومان</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-text-muted">
                   <span>هزینه ارسال</span>
                   {shipping === 0 ? (

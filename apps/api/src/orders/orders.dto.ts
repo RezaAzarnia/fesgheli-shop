@@ -21,6 +21,7 @@ export class CheckoutQueryDto {
   @ApiProperty({ required: false, format: 'uuid' }) @IsOptional() @Small() @IsUUID() methodId?: string
   @ApiProperty({ required: false, enum: PROVINCES, description: 'Of an address that is not saved yet' }) @IsOptional() @Clean() @IsIn(PROVINCES) province?: string
   @ApiProperty({ required: false, description: 'Belongs to province' }) @IsOptional() @Clean() @IsString() @MaxLength(60) city?: string
+  @ApiProperty({ required: false, description: 'Optional coupon code' }) @IsOptional() @Clean() @IsString() @MaxLength(32) couponCode?: string
 }
 export class CheckoutMethodDto {
   @ApiProperty() id!: string
@@ -36,12 +37,16 @@ export class CheckoutDto {
   @ApiProperty({ type: [CheckoutMethodDto], description: 'Those that reach the address or the place; without either none' }) methods!: CheckoutMethodDto[]
   @ApiProperty({ type: String, nullable: true, description: 'Rials. Of the chosen way' }) shippingIrr!: string | null
   @ApiProperty({ type: String, nullable: true, description: 'Rials. What is to be paid; send it back with the order' }) totalIrr!: string | null
+  @ApiProperty({ required: false, type: String, nullable: true }) couponCode?: string | null
+  @ApiProperty({ required: false, type: String }) couponDiscountIrr?: string
+  @ApiProperty({ required: false, type: String, nullable: true }) couponError?: string | null
 }
 export class PlaceOrderDto {
   @ApiProperty({ format: 'uuid' }) @Small() @IsUUID() addressId!: string
   @ApiProperty({ format: 'uuid' }) @Small() @IsUUID() methodId!: string
   @ApiProperty({ ...RIALS, description: 'The total the customer saw. Only compared: another one is refused with PRICE_CHANGED' }) @Matches(/^\d{1,15}$/) expectedTotalIrr!: string
   @ApiProperty({ description: 'Must be true' }) @Equals(true) termsAccepted!: boolean
+  @ApiProperty({ required: false, description: 'Optional coupon code' }) @IsOptional() @Clean() @IsString() @MaxLength(32) couponCode?: string
 }
 export class PlacedDto {
   @ApiProperty({ example: 'FES-100001' }) number!: string
@@ -94,6 +99,8 @@ export class OrderCardDto {
 export class OrderDto extends OrderCardDto {
   @ApiProperty(RIALS) itemsGrossIrr!: string
   @ApiProperty(RIALS) discountIrr!: string
+  @ApiProperty({ required: false, ...RIALS }) orderDiscountIrr?: string
+  @ApiProperty({ required: false, ...RIALS }) refundedIrr?: string
   @ApiProperty(RIALS) shippingIrr!: string
   @ApiProperty() shippingName!: string
   @ApiProperty({ ...RIALS, description: 'Received and not kept: to be given back' }) refundDueIrr!: string
@@ -162,6 +169,9 @@ export class AdminOrderDto extends AdminOrderRowDto {
   @ApiProperty({ type: [AdminItemDto] }) items!: AdminItemDto[]
   @ApiProperty(RIALS) itemsGrossIrr!: string
   @ApiProperty(RIALS) discountIrr!: string
+  @ApiProperty({ required: false, ...RIALS }) orderDiscountIrr?: string
+  @ApiProperty({ required: false, ...RIALS }) refundedIrr?: string
+  @ApiProperty({ required: false, enum: ['ONLINE', 'IN_STORE', 'EXCHANGE'] }) channel?: string
   @ApiProperty(RIALS) shippingIrr!: string
   @ApiProperty() shippingName!: string
   @ApiProperty(RIALS) receivedIrr!: string

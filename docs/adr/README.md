@@ -19,3 +19,4 @@
 | [0015](0015-simple-excel-and-count.md) | Excel and counting in one request, without jobs | Accepted; the code is reviewed with package 6 |
 | [0016](0016-second-factor-by-choice.md) | The second factor of staff is a choice | Accepted by the owner |
 | [0017](0017-orders-and-payments.md) | Orders, reservations and the test gateway | Accepted within the approved plan; reviewed at the end of phase 4 |
+| [0018](0018-daily-business.md) | Purchases, discounts, in-store sales, returns and reports | Accepted within the authorisation of the owner; reviewed at the end of phase 5 |

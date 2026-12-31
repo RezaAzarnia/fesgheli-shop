@@ -16,6 +16,8 @@ import Dashboard from './pages/Dashboard'
 const Setup = lazy(() => import('./pages/Setup')), Products = lazy(() => import('./pages/Products')), ProductNew = lazy(() => import('./pages/ProductNew')), ProductEdit = lazy(() => import('./pages/ProductEdit'))
 const Categories = lazy(() => import('./pages/Categories')), Collections = lazy(() => import('./pages/Collections')), Brands = lazy(() => import('./pages/Brands')), Colors = lazy(() => import('./pages/Colors')), Sizes = lazy(() => import('./pages/Sizes')), Attributes = lazy(() => import('./pages/Attributes'))
 const StockPage = lazy(() => import('./pages/Stock')), Moves = lazy(() => import('./pages/Moves')), Count = lazy(() => import('./pages/Count')), Excel = lazy(() => import('./pages/Excel'))
+const Purchases = lazy(() => import('./pages/Purchases')), PurchaseNew = lazy(() => import('./pages/PurchaseNew')), Suppliers = lazy(() => import('./pages/Suppliers')), Expenses = lazy(() => import('./pages/Expenses'))
+const InStoreSale = lazy(() => import('./pages/InStoreSale')), Coupons = lazy(() => import('./pages/Coupons')), Returns = lazy(() => import('./pages/Returns')), Reports = lazy(() => import('./pages/Reports')), Customers = lazy(() => import('./pages/Customers')), Messages = lazy(() => import('./pages/Messages'))
 const Orders = lazy(() => import('./pages/Orders')), OrderPage = lazy(() => import('./pages/OrderPage')), Shipping = lazy(() => import('./pages/Shipping'))
 const Settings = lazy(() => import('./pages/Settings')), StaffPage = lazy(() => import('./pages/Staff')), Audit = lazy(() => import('./pages/Audit')), Account = lazy(() => import('./pages/Account'))
 
@@ -99,8 +101,10 @@ function Inside() {
     <Route path="products" element={<Products />} /><Route path="products/new" element={<ProductNew />} /><Route path="products/:id" element={<ProductEdit />} />
     <Route path="categories" element={<Categories />} /><Route path="collections" element={<Collections />} /><Route path="brands" element={<Brands />} /><Route path="colors" element={<Colors />} /><Route path="sizes" element={<Sizes />} /><Route path="attributes" element={<Attributes />} />
     <Route path="stock" element={<StockPage />} /><Route path="stock/moves" element={<Moves />} /><Route path="stock/count" element={<Count />} /><Route path="excel" element={<Excel />} />
-    <Route path="orders" element={<Orders />} /><Route path="orders/:id" element={<OrderPage />} />
-    <Route path="settings" element={<Settings />} /><Route path="settings/shipping" element={<Shipping />} /><Route path="staff" element={<StaffPage />} /><Route path="audit" element={<Audit />} /><Route path="account" element={<Account />} />
+    <Route path="purchases" element={<Purchases />} /><Route path="purchases/new" element={<PurchaseNew />} /><Route path="suppliers" element={<Suppliers />} /><Route path="expenses" element={<Expenses />} />
+    <Route path="orders" element={<Orders />} /><Route path="orders/:id" element={<OrderPage />} /><Route path="in-store" element={<InStoreSale />} /><Route path="returns" element={<Returns />} />
+    <Route path="customers" element={<Customers />} /><Route path="coupons" element={<Coupons />} /><Route path="reports" element={<Reports />} />
+    <Route path="settings" element={<Settings />} /><Route path="settings/shipping" element={<Shipping />} /><Route path="settings/messages" element={<Messages />} /><Route path="staff" element={<StaffPage />} /><Route path="audit" element={<Audit />} /><Route path="account" element={<Account />} />
     <Route path="*" element={<Empty i="search" title="این صفحه پیدا نشد">نشانی را بررسی کنید یا از منو بروید.</Empty>} /></Route></Routes>
     {codeOpen && <Confirm phone={session.me.mfaEnabled} done={endCode} renew={() => void renew().catch(() => {})} />}{loginOpen && <Again done={again} leave={leave} />}</SessionContext>
 }

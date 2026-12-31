@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { Prisma } from '../generated/prisma/client.js'
 
 export type Reason = 'INITIAL' | 'RECEIPT' | 'ADJUSTMENT' | 'DAMAGE' | 'SALE' | 'RETURN' | 'COUNT'
@@ -8,6 +9,9 @@ export interface Refused { index: number; variantId: string; code: Refusal }
 const MOST = 1_000_000
 /** "s" is the stock row. The panel and the shop call the same goods "low". */
 export const STATE = Prisma.sql`CASE WHEN s.on_hand - s.reserved <= 0 THEN 'OUT' WHEN s.on_hand - s.reserved <= s.low_stock_threshold THEN 'LOW' ELSE 'IN_STOCK' END`
+
+/** The id of the operation that follows from another one, such as taking it back: always the same for it, so the ledger allows it once. Its version digit differs from every key of a browser. */
+export const derivedId = (what: string, id: string) => { const h = createHash('sha256').update(`${what}\n${id}`).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}` }
 
 /** The variants before their stock, as everywhere: a row of the ledger refers to its variant, and waiting for that only later could block two people for good. */
 export async function lockStock(tx: Prisma.TransactionClient, ids: string[]): Promise<void> {

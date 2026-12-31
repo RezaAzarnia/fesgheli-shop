@@ -10,6 +10,8 @@ const CODES: Record<string, string> = {
   TOO_MANY_ROWS: 'فایل بیش از اندازه ردیف دارد. یک دسته را انتخاب کنید.',
   STOCK_MOVED: 'موجودی در همین فاصله عوض شده است. عدد تازه را ببینید و دوباره ثبت کنید.', ALREADY_COUNTED: 'موجودی اولیه قبلاً ثبت شده است.', NOT_ENOUGH_STOCK: 'موجودی نمی‌تواند کمتر از صفر یا کمتر از تعداد رزروشده شود.', KEY_REUSED: 'این درخواست قبلاً با محتوای دیگری فرستاده شده است. دوباره شروع کنید.',
   PAYMENT_UNKNOWN: 'درگاه هنوز نگفته است که پول این سفارش پرداخت شده یا نه.', OUT_OF_STOCK: 'موجودی انبار برای این سفارش کافی نیست.',
+  REFUND_EXCEEDS_DUE: 'مبلغ بازپرداخت نمی‌تواند از مبلغ بدهکار به مشتری بیشتر باشد.',
+  COUPON_INVALID: 'کد تخفیف نامعتبر یا منقضی است.', COUPON_MIN_NOT_MET: 'مبلغ سفارش کمتر از حداقل خرید این کد تخفیف است.', COUPON_EXHAUSTED: 'سقف استفاده از این کد تخفیف پر شده است.', COUPON_LIMIT_REACHED: 'شما قبلاً از این کد تخفیف استفاده کرده‌اید.', COUPON_NOT_APPLICABLE: 'این کد تخفیف روی این سفارش قابل اعمال نیست.',
   VALIDATION_FAILED: 'بعضی خانه‌ها درست پر نشده است.', RATE_LIMITED: 'درخواست‌ها زیاد شد. کمی بعد دوباره بزنید.', BUSY: 'سرور مشغول فایل دیگری است. چند لحظه بعد دوباره بزنید.', MEDIA_UNAVAILABLE: 'جای نگهداری عکس روی سرور تنظیم نشده است.',
   REQUEST_TIMEOUT: 'کار بیش از اندازه طول کشید. دوباره بزنید.', UNAVAILABLE: 'سرویس موقتاً در دسترس نیست.', EMAIL_IN_USE: 'این ایمیل از قبل حساب دارد.', NOT_YOURSELF: 'این کار را روی حساب خودتان نمی‌توانید بکنید؛ مالک دیگری باید انجامش بدهد.', BAD_REQUEST: 'سرور این درخواست را نتوانست بخواند. صفحه را دوباره باز کنید.', BODY_TOO_LARGE: 'فایل بزرگ‌تر از اندازه‌ی مجاز است.', UNSUPPORTED_MEDIA_TYPE: 'نوع فایل پذیرفته نمی‌شود.',
 }
@@ -23,6 +25,7 @@ export const say = (e: ApiError) => CODES[e.code] ?? `${e.status >= 500 ? 'خط�
 export const faults = (e: ApiError): Record<string, string> => Object.fromEntries([...e.fields].reverse().map((f) => [f.field, FIELDS[f.code] ?? 'درست نیست.']))
 export const NEEDS: Record<string, string> = { primaryCategoryId: 'دسته‌ی اصلی', media: 'دست‌کم یک عکس آماده', variants: 'رنگ، سایز و قیمت', sizeChecked: 'تأیید سایز' }
 export const REASONS: Record<string, string> = { INITIAL: 'موجودی اولیه', RECEIPT: 'رسیدن کالا', ADJUSTMENT: 'اصلاح', DAMAGE: 'آسیب یا گم‌شدن', SALE: 'فروش', RETURN: 'برگشت', COUNT: 'انبارگردانی' }
+export const EXPENSES = { RENT: 'اجاره', SALARY: 'حقوق', PACKAGING: 'بسته‌بندی', SHIPPING: 'ارسال', ADVERTISING: 'تبلیغات', BILLS: 'قبض و اینترنت', OTHER: 'چیزهای دیگر' } as const
 export const GENDER = [['GIRLS', 'دخترانه'], ['BOYS', 'پسرانه'], ['UNISEX', 'یونی‌سکس']] as const
 export const GROUPS = [['FABRIC', 'پارچه'], ['SEASON', 'فصل'], ['OCCASION', 'مناسبت']] as const
 export const KINDS = [['AGE', 'سن'], ['NUMBER', 'عدد'], ['TEXT', 'حروف'], ['HEIGHT', 'قد'], ['FREE', 'آزاد (فری‌سایز)']] as const

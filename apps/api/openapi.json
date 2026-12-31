@@ -4411,6 +4411,680 @@
         ]
       }
     },
+    "/api/v1/admin/goods": {
+      "get": {
+        "operationId": "BusinessController_goods_v1",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Every word must be found: name, brand, category, colour, attribute, SKU, barcode",
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "required": false,
+            "in": "query",
+            "description": "A whole SKU or barcode, as a scanner sends it",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GoodsItemDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/suppliers": {
+      "get": {
+        "operationId": "BusinessController_suppliers_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      },
+      "post": {
+        "operationId": "BusinessController_addSupplier_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/suppliers/{id}": {
+      "put": {
+        "operationId": "BusinessController_changeSupplier_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/purchases": {
+      "get": {
+        "operationId": "BusinessController_list_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "supplierId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchasePageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      },
+      "post": {
+        "operationId": "BusinessController_record_v1",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A new UUID for each entry; the same one when it is sent again",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/purchases/{id}": {
+      "get": {
+        "operationId": "BusinessController_one_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/purchases/{id}/void": {
+      "post": {
+        "operationId": "BusinessController_void_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/expenses": {
+      "get": {
+        "operationId": "BusinessController_expenseList_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "RENT",
+                "SALARY",
+                "PACKAGING",
+                "SHIPPING",
+                "ADVERTISING",
+                "BILLS",
+                "OTHER"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "This day included",
+            "schema": {
+              "example": "2026-12-30",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpensePageDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      },
+      "post": {
+        "operationId": "BusinessController_spend_v1",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A new UUID for each entry; the same one when it is sent again",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/expenses/{id}": {
+      "put": {
+        "operationId": "BusinessController_correct_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
+    "/api/v1/admin/expenses/{id}/void": {
+      "post": {
+        "operationId": "BusinessController_voidExpense_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseVoidDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "tags": [
+          "daily business"
+        ]
+      }
+    },
     "/api/v1/admin/excel/products": {
       "get": {
         "operationId": "ExcelController_export_v1",
@@ -10211,6 +10885,582 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "GoodsItemDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "colorName": {
+            "type": "string"
+          },
+          "sizeLabel": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "barcode": {
+            "type": "string",
+            "nullable": true
+          },
+          "priceIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "forSale": {
+            "type": "boolean",
+            "description": "A published product and an offered variant"
+          },
+          "available": {
+            "type": "number",
+            "nullable": true,
+            "description": "Only with inventory.read"
+          }
+        },
+        "required": [
+          "variantId",
+          "productId",
+          "productName",
+          "colorName",
+          "sizeLabel",
+          "sku",
+          "barcode",
+          "priceIrr",
+          "forSale",
+          "available"
+        ]
+      },
+      "SupplierDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone",
+          "note",
+          "isActive",
+          "version"
+        ]
+      },
+      "SupplierInputDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "As it is dialled; a landline too"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "isActive"
+        ]
+      },
+      "SupplierUpdateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "As it is dialled; a landline too"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "number",
+            "description": "The version that was being looked at"
+          }
+        },
+        "required": [
+          "name",
+          "isActive",
+          "version"
+        ]
+      },
+      "PurchaseCardDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "example": "BUY-1001"
+          },
+          "boughtOn": {
+            "type": "string",
+            "example": "2026-12-30"
+          },
+          "supplierName": {
+            "type": "string",
+            "nullable": true
+          },
+          "invoiceNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "number",
+            "description": "Pieces of all lines"
+          },
+          "voided": {
+            "type": "boolean"
+          },
+          "priced": {
+            "type": "boolean",
+            "description": "Whether it was recorded with prices"
+          },
+          "totalIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Goods and extra costs. Only with costs.read; null: without prices",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "boughtOn",
+          "supplierName",
+          "invoiceNo",
+          "count",
+          "voided",
+          "priced"
+        ]
+      },
+      "PurchasePageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseCardDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
+      "PurchaseLineDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "colorName": {
+            "type": "string"
+          },
+          "sizeLabel": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "unitIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Only with costs.read",
+            "nullable": true
+          },
+          "landedIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "With its share of the extra costs. Only with costs.read",
+            "nullable": true
+          }
+        },
+        "required": [
+          "variantId",
+          "productId",
+          "productName",
+          "colorName",
+          "sizeLabel",
+          "sku",
+          "qty"
+        ]
+      },
+      "PurchaseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "example": "BUY-1001"
+          },
+          "boughtOn": {
+            "type": "string",
+            "example": "2026-12-30"
+          },
+          "supplierName": {
+            "type": "string",
+            "nullable": true
+          },
+          "invoiceNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "number",
+            "description": "Pieces of all lines"
+          },
+          "voided": {
+            "type": "boolean"
+          },
+          "priced": {
+            "type": "boolean",
+            "description": "Whether it was recorded with prices"
+          },
+          "totalIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Goods and extra costs. Only with costs.read; null: without prices",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseLineDto"
+            }
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "extraIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Only with costs.read",
+            "nullable": true
+          },
+          "staffName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "voidedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "voidedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "voidReason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "boughtOn",
+          "supplierName",
+          "invoiceNo",
+          "count",
+          "voided",
+          "priced",
+          "items",
+          "note",
+          "staffName",
+          "createdAt",
+          "voidedAt",
+          "voidedBy",
+          "voidReason"
+        ]
+      },
+      "PurchaseLineInputDto": {
+        "type": "object",
+        "properties": {
+          "variantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "unitIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Of one piece. For all lines or for none; only with costs.write",
+            "nullable": true
+          }
+        },
+        "required": [
+          "variantId",
+          "qty"
+        ]
+      },
+      "PurchaseInputDto": {
+        "type": "object",
+        "properties": {
+          "supplierId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "invoiceNo": {
+            "type": "string",
+            "nullable": true,
+            "description": "The number on the paper of the supplier"
+          },
+          "boughtOn": {
+            "type": "string",
+            "example": "2026-12-30",
+            "description": "A day in Tehran, not in the future"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "extraIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Transport and the like, spread over the lines by value. Only together with prices",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseLineInputDto"
+            }
+          }
+        },
+        "required": [
+          "boughtOn",
+          "items"
+        ]
+      },
+      "ExpenseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "spentOn": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "RENT",
+              "SALARY",
+              "PACKAGING",
+              "SHIPPING",
+              "ADVERTISING",
+              "BILLS",
+              "OTHER"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "amountIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "staffName": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "voidReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Taken back: it does not count"
+          }
+        },
+        "required": [
+          "id",
+          "spentOn",
+          "kind",
+          "title",
+          "amountIrr",
+          "staffName",
+          "version",
+          "voidReason"
+        ]
+      },
+      "ExpensePageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExpenseDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "sumIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "The sum of everything that was asked for, not only of this page; without what was taken back"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "sumIrr"
+        ]
+      },
+      "ExpenseInputDto": {
+        "type": "object",
+        "properties": {
+          "spentOn": {
+            "type": "string",
+            "example": "2026-12-30"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "RENT",
+              "SALARY",
+              "PACKAGING",
+              "SHIPPING",
+              "ADVERTISING",
+              "BILLS",
+              "OTHER"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "amountIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          }
+        },
+        "required": [
+          "spentOn",
+          "kind",
+          "title",
+          "amountIrr"
+        ]
+      },
+      "ExpenseUpdateDto": {
+        "type": "object",
+        "properties": {
+          "spentOn": {
+            "type": "string",
+            "example": "2026-12-30"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "RENT",
+              "SALARY",
+              "PACKAGING",
+              "SHIPPING",
+              "ADVERTISING",
+              "BILLS",
+              "OTHER"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "amountIrr": {
+            "type": "string",
+            "example": "450000",
+            "description": "Rials, as text. Whole tomans only"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "spentOn",
+          "kind",
+          "title",
+          "amountIrr",
+          "version"
+        ]
+      },
+      "ExpenseVoidDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "reason",
+          "version"
         ]
       },
       "RowChangeDto": {

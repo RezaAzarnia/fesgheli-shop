@@ -158,6 +158,15 @@ model StaffUser {
 
   @@index([roleCode])
   orderSteps OrderStatusHistory[]
+  purchases Purchase[] @relation("recorded")
+  purchasesVoided Purchase[] @relation("voided")
+  expenses Expense[] @relation("recorded")
+  expensesVoided Expense[] @relation("voided")
+  recordedOrders Order[] @relation("recordedOrder")
+  returnsRequested Return[] @relation("returnRequested")
+  returnsDecided Return[] @relation("returnDecided")
+  refundsRequested Refund[] @relation("refundRequested")
+  refundsApproved Refund[] @relation("refundApproved")
 
   @@map("staff_users")
 }
@@ -389,6 +398,8 @@ model ProductVariant {
   cartItems CartItem[]
   orderItems OrderItem[]
   reservations StockReservation[]
+  purchaseItems PurchaseItem[]
+  returnItems ReturnItem[]
 
   @@unique([productId, colorId, sizeId])
   @@index([sizeId])
@@ -548,8 +559,10 @@ model Cart {
   id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   customerId     String?    @unique @map("customer_id") @db.Uuid
   guestTokenHash Bytes?     @unique @map("guest_token_hash")
+  couponId       String?    @map("coupon_id") @db.Uuid
   updatedAt      DateTime   @default(now()) @map("updated_at") @db.Timestamptz(6)
   customer       Customer?  @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  coupon         Coupon?    @relation(fields: [couponId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   items          CartItem[]
 
   @@index([updatedAt])
@@ -614,57 +627,76 @@ model ShippingMethod {
 model Order {
   id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   number             String    @unique @default(dbgenerated("('FES-'::text || nextval('order_number_seq'::regclass))"))
-  customerId         String    @map("customer_id") @db.Uuid
+  channel            String    @default("ONLINE")
+  customerId         String?   @map("customer_id") @db.Uuid
   status             String    @default("PENDING_PAYMENT")
   idempotencyKey     String    @map("idempotency_key") @db.Uuid
   requestHash        Bytes     @map("request_hash")
   itemsGrossIrr      BigInt    @map("items_gross_irr")
   productDiscountIrr BigInt    @map("product_discount_irr")
+  orderDiscountIrr   BigInt    @default(0) @map("order_discount_irr")
+  couponId           String?   @map("coupon_id") @db.Uuid
   shippingIrr        BigInt    @map("shipping_irr")
   totalIrr           BigInt    @map("total_irr")
-  shipTo             Json      @map("ship_to")
-  shippingMethodId   String    @map("shipping_method_id") @db.Uuid
-  shippingName       String    @map("shipping_name")
-  termsAcceptedAt    DateTime  @map("terms_accepted_at") @db.Timestamptz(6)
+  shipTo             Json?     @map("ship_to")
+  shippingMethodId   String?   @map("shipping_method_id") @db.Uuid
+  shippingName       String?   @map("shipping_name")
+  inStoreMethod      String?   @map("in_store_method")
+  recordedBy         String?   @map("recorded_by") @db.Uuid
+  exchangeForOrderId String?   @map("exchange_for_order_id") @db.Uuid
+  termsAcceptedAt    DateTime? @map("terms_accepted_at") @db.Timestamptz(6)
   placedAt           DateTime  @default(now()) @map("placed_at") @db.Timestamptz(6)
   expiresAt          DateTime  @map("expires_at") @db.Timestamptz(6)
   receivedIrr        BigInt    @default(0) @map("received_irr")
   refundDueIrr       BigInt    @default(0) @map("refund_due_irr")
+  refundedIrr        BigInt    @default(0) @map("refunded_irr")
   paidAt             DateTime? @map("paid_at") @db.Timestamptz(6)
   shippedAt          DateTime? @map("shipped_at") @db.Timestamptz(6)
   deliveredAt        DateTime? @map("delivered_at") @db.Timestamptz(6)
   trackingCode       String?   @map("tracking_code")
   version            Int       @default(1)
 
-  customer     Customer             @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  method       ShippingMethod       @relation(fields: [shippingMethodId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  items        OrderItem[]
-  reservations StockReservation[]
-  history      OrderStatusHistory[]
-  payments     PaymentAttempt[]
+  customer        Customer?            @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  method          ShippingMethod?      @relation(fields: [shippingMethodId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  coupon          Coupon?              @relation(fields: [couponId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  recorder        StaffUser?           @relation("recordedOrder", fields: [recordedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  exchangeFor     Order?               @relation("exchangeOrder", fields: [exchangeForOrderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  exchangeOrders  Order[]              @relation("exchangeOrder")
+  items           OrderItem[]
+  reservations    StockReservation[]
+  history         OrderStatusHistory[]
+  payments        PaymentAttempt[]
+  returns         Return[]             @relation("returnOrder")
+  returnExchanges Return[]             @relation("returnExchangeOrder")
+  refunds         Refund[]
+  smsLogs         OrderSmsLog[]
 
   @@unique([customerId, idempotencyKey], map: "one_order_per_request")
   @@index([customerId, placedAt(sort: Desc)])
   @@index([status, placedAt(sort: Desc)])
   @@index([placedAt(sort: Desc)])
+  @@index([couponId])
+  @@index([channel, placedAt(sort: Desc)])
   @@map("orders")
 }
 
 model OrderItem {
-  orderId      String  @map("order_id") @db.Uuid
-  variantId    String  @map("variant_id") @db.Uuid
-  position     Int
-  productId    String  @map("product_id") @db.Uuid
-  colorId      String  @map("color_id") @db.Uuid
-  sku          String
-  name         String
-  colorName    String  @map("color_name")
-  sizeLabel    String  @map("size_label")
-  qty          Int
-  unitGrossIrr BigInt  @map("unit_gross_irr")
-  unitPriceIrr BigInt  @map("unit_price_irr")
-  lineTotalIrr BigInt  @map("line_total_irr")
-  unitCostIrr  BigInt? @map("unit_cost_irr")
+  orderId               String  @map("order_id") @db.Uuid
+  variantId             String  @map("variant_id") @db.Uuid
+  position              Int
+  productId             String  @map("product_id") @db.Uuid
+  colorId               String  @map("color_id") @db.Uuid
+  sku                   String
+  name                  String
+  colorName             String  @map("color_name")
+  sizeLabel             String  @map("size_label")
+  qty                   Int
+  unitGrossIrr          BigInt  @map("unit_gross_irr")
+  unitPriceIrr          BigInt  @map("unit_price_irr")
+  orderDiscountShareIrr BigInt  @default(0) @map("order_discount_share_irr")
+  lineTotalIrr          BigInt  @map("line_total_irr")
+  unitCostIrr           BigInt? @map("unit_cost_irr")
+  returnedQty           Int     @default(0) @map("returned_qty")
 
   order   Order          @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: NoAction)
@@ -742,4 +774,193 @@ model TestGatewayPayment {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@map("test_gateway_payments")
+}
+
+model Supplier {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String     @unique
+  phone     String?
+  note      String?
+  isActive  Boolean    @default(true) @map("is_active")
+  version   Int        @default(1)
+  purchases Purchase[]
+
+  @@map("suppliers")
+}
+
+/// Its id is the operation of its movements in the ledger. Changed only once: taken back (trigger void_once).
+model Purchase {
+  id          String         @id @db.Uuid
+  number      String         @unique @default(dbgenerated("('BUY-'::text || nextval('purchase_number_seq'::regclass))"))
+  requestHash Bytes          @map("request_hash")
+  supplierId  String?        @map("supplier_id") @db.Uuid
+  invoiceNo   String?        @map("invoice_no")
+  boughtOn    DateTime       @map("bought_on") @db.Date
+  note        String?
+  goodsIrr    BigInt?        @map("goods_irr")
+  extraIrr    BigInt?        @map("extra_irr")
+  staffId     String         @map("staff_id") @db.Uuid
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  voidedAt    DateTime?      @map("voided_at") @db.Timestamptz(6)
+  voidedBy    String?        @map("voided_by") @db.Uuid
+  voidReason  String?        @map("void_reason")
+  supplier    Supplier?      @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  staff       StaffUser      @relation("recorded", fields: [staffId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  voider      StaffUser?     @relation("voided", fields: [voidedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  items       PurchaseItem[]
+
+  @@index([createdAt(sort: Desc)])
+  @@index([supplierId])
+  @@map("purchases")
+}
+
+model PurchaseItem {
+  purchaseId    String         @map("purchase_id") @db.Uuid
+  variantId     String         @map("variant_id") @db.Uuid
+  position      Int
+  qty           Int
+  unitIrr       BigInt?        @map("unit_irr")
+  landedIrr     BigInt?        @map("landed_irr")
+  costBeforeIrr BigInt?        @map("cost_before_irr")
+  purchase      Purchase       @relation(fields: [purchaseId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  variant       ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([purchaseId, variantId])
+  @@index([variantId])
+  @@map("purchase_items")
+}
+
+model Expense {
+  id          String     @id @db.Uuid
+  requestHash Bytes      @map("request_hash")
+  spentOn     DateTime   @map("spent_on") @db.Date
+  kind        String
+  title       String
+  amountIrr   BigInt     @map("amount_irr")
+  staffId     String     @map("staff_id") @db.Uuid
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  version     Int        @default(1)
+  voidedAt    DateTime?  @map("voided_at") @db.Timestamptz(6)
+  voidedBy    String?    @map("voided_by") @db.Uuid
+  voidReason  String?    @map("void_reason")
+  staff       StaffUser  @relation("recorded", fields: [staffId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  voider      StaffUser? @relation("voided", fields: [voidedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([spentOn(sort: Desc)])
+  @@map("expenses")
+}
+
+model Coupon {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code               String   @unique
+  kind               String
+  percent            Int?
+  amountIrr          BigInt?  @map("amount_irr")
+  minGoodsIrr        BigInt   @default(0) @map("min_goods_irr")
+  maxDiscountIrr     BigInt?  @map("max_discount_irr")
+  maxUses            Int?     @map("max_uses")
+  maxUsesPerCustomer Int?     @map("max_uses_per_customer")
+  startsAt           DateTime @map("starts_at") @db.Timestamptz(6)
+  endsAt             DateTime @map("ends_at") @db.Timestamptz(6)
+  isActive           Boolean  @default(true) @map("is_active")
+  note               String?
+  version            Int      @default(1)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  carts              Cart[]
+  orders             Order[]
+
+  @@index([isActive, endsAt(sort: Desc)])
+  @@map("coupons")
+}
+
+model Return {
+  id              String       @id @db.Uuid
+  number          String       @unique @default(dbgenerated("('RET-'::text || nextval('return_number_seq'::regclass))"))
+  orderId         String       @map("order_id") @db.Uuid
+  requestHash     Bytes        @map("request_hash")
+  status          String       @default("PENDING")
+  reason          String
+  note            String?
+  refundIrr       BigInt       @map("refund_irr")
+  exchangeOrderId String?      @map("exchange_order_id") @db.Uuid
+  requestedBy     String       @map("requested_by") @db.Uuid
+  decidedBy       String?      @map("decided_by") @db.Uuid
+  decisionNote    String?      @map("decision_note")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  decidedAt       DateTime?    @map("decided_at") @db.Timestamptz(6)
+  order           Order        @relation("returnOrder", fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  exchangeOrder   Order?       @relation("returnExchangeOrder", fields: [exchangeOrderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  requester       StaffUser    @relation("returnRequested", fields: [requestedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  decider         StaffUser?   @relation("returnDecided", fields: [decidedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  items           ReturnItem[]
+  refunds         Refund[]
+
+  @@index([orderId])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("returns")
+}
+
+model ReturnItem {
+  returnId  String         @map("return_id") @db.Uuid
+  variantId String         @map("variant_id") @db.Uuid
+  qty       Int
+  sellable  Boolean        @default(true)
+  refundIrr BigInt         @map("refund_irr")
+  ret       Return         @relation(fields: [returnId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([returnId, variantId])
+  @@map("return_items")
+}
+
+model Refund {
+  id          String    @id @db.Uuid
+  orderId     String    @map("order_id") @db.Uuid
+  returnId    String?   @map("return_id") @db.Uuid
+  requestHash Bytes     @map("request_hash")
+  amountIrr   BigInt    @map("amount_irr")
+  method      String
+  reference   String?
+  note        String?
+  requestedBy String    @map("requested_by") @db.Uuid
+  approvedBy  String    @map("approved_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  ret         Return?   @relation(fields: [returnId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  requester   StaffUser @relation("refundRequested", fields: [requestedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  approver    StaffUser @relation("refundApproved", fields: [approvedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([orderId])
+  @@index([createdAt(sort: Desc)])
+  @@map("refunds")
+}
+
+model OrderSmsTemplate {
+  event     String        @id
+  body      String
+  isActive  Boolean       @default(false) @map("is_active")
+  version   Int           @default(1)
+  updatedAt DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
+  logs      OrderSmsLog[]
+
+  @@map("order_sms_templates")
+}
+
+model OrderSmsLog {
+  id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId    String           @map("order_id") @db.Uuid
+  event      String
+  status     String           @default("QUEUED")
+  body       String
+  provider   String?
+  providerId String?          @map("provider_id")
+  error      String?
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  sentAt     DateTime?        @map("sent_at") @db.Timestamptz(6)
+  order      Order            @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  template   OrderSmsTemplate @relation(fields: [event], references: [event], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([orderId, event])
+  @@index([createdAt(sort: Desc)])
+  @@map("order_sms_log")
 }

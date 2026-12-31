@@ -1,9 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common'
-import { createHash } from 'node:crypto'
 import { AppError } from '../common/problem.js'
 import type { Order, PaymentAttempt, Prisma } from '../generated/prisma/client.js'
 import { PrismaService } from '../infra/prisma.service.js'
-import { lockStock, moveStock } from '../inventory/ledger.js'
+import { derivedId, lockStock, moveStock } from '../inventory/ledger.js'
 import { type Answer, ask, type Gateway, GATEWAY } from './gateway.js'
 import type { OrderState } from './orders.dto.js'
 
@@ -26,8 +25,6 @@ export async function step(tx: Tx, o: Pick<Order, 'id' | 'status'>, to: OrderSta
   await tx.order.update({ where: { id: o.id }, data: { ...more, status: to, version: { increment: 1 } }, select: { id: true } })
   await tx.$executeRaw`INSERT INTO order_status_history (order_id, from_status, to_status, actor, staff_id, note) VALUES (${o.id}::uuid, ${o.status}, ${to}, ${by.kind}, ${by.staffId ?? null}::uuid, ${by.note ?? null})`
 }
-/** Another id than the order's own, always the same for this order: the ledger then takes the goods back once and never again. */
-const returnOf = (orderId: string) => { const h = createHash('sha256').update(`return\n${orderId}`).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}` }
 
 @Injectable()
 export class PaymentsService {
@@ -130,7 +127,7 @@ export class PaymentsService {
   /** Sold goods come back; what was received is owed. */
   async takeBack(tx: Tx, o: Order, by: Actor): Promise<void> {
     const items = await tx.orderItem.findMany({ where: { orderId: o.id }, select: { variantId: true, qty: true } })
-    const refused = await moveStock(tx, { id: returnOf(o.id), reason: 'RETURN', note: o.number, staffId: by.staffId ?? null }, items.map((i) => ({ variantId: i.variantId, delta: i.qty })))
+    const refused = await moveStock(tx, { id: derivedId('return', o.id), reason: 'RETURN', note: o.number, staffId: by.staffId ?? null }, items.map((i) => ({ variantId: i.variantId, delta: i.qty })))
     if (refused.length) throw new Error(`the goods of ${o.number} could not be put back: ${refused[0]!.code}`)
     await step(tx, o, 'CANCELLED', by, { refundDueIrr: o.receivedIrr })
   }

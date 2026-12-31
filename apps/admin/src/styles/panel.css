@@ -63,6 +63,11 @@ a.sitem:hover,button.sitem:hover{background:rgba(255,255,255,.85);color:var(--in
 .plainset{display:contents}fieldset.card{padding:22px 24px;gap:15px;min-inline-size:0}.spec{display:grid;grid-template-columns:1fr 2fr auto;gap:8px;align-items:center}
 .vtools{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:end}.vtools>.fld{flex:1 1 150px}
 @media (max-height:820px){.sitem{height:39px}.ssub a{height:31px}}
+/* purchases, sales, expenses */
+.picker{display:grid;gap:8px}.picker .sbox{max-width:none}.found{display:grid;max-height:330px;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:4px 12px}.found li{display:flex;align-items:center;gap:12px;padding:7px 0;min-width:0}.found li+li,.lines li+li{border-top:1px solid var(--line2)}
+.lines li{display:grid;grid-template-columns:minmax(0,1fr) 110px 190px auto;gap:12px;align-items:start;padding:12px 0}.lines li>.ib{margin-top:26px}.lines li:not(:has(>:nth-child(4))){grid-template-columns:minmax(0,1fr) 110px auto}.lines .cut b{display:block}.lines li>.cut{padding-top:24px}
+.end{margin-inline-start:auto}.tool .sum{padding-inline:10px}.gone :is(.f b,.mo){text-decoration:line-through;color:var(--ink2)}
+@media (max-width:760px){.lines li,.lines li:not(:has(>:nth-child(4))){grid-template-columns:90px minmax(0,1fr) auto}.lines li>.cut{grid-column:1/-1;padding:0}.found li{flex-wrap:wrap}.found .grow{flex-basis:100%}}
 /* orders */
 .stage.draft{--b2:#dfe4f8}@media (min-width:761px){.pipe ol:has(>:nth-child(4)){grid-template-columns:repeat(4,1fr)}.pipe ol:has(>:nth-child(4)) .top{padding-inline:26px 14px;gap:7px;font-size:12.5px}.pipe ol:has(>:nth-child(4)) .stage:first-child .top{padding-inline-start:16px}}
 .duo .stack16>.card+.card{margin-top:0}.blk{display:block}.gap{margin-bottom:14px}.owe{display:block}.oi .cut b{display:block}.pay{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.oi+.kv{border-top:1px solid var(--line);margin-top:6px}

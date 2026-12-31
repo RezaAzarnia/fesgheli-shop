@@ -12,6 +12,7 @@ import { lockStock } from '../inventory/ledger.js'
 import { JobQueue } from '../jobs/job-queue.js'
 import { CartService, readLines, stateOf, sums } from './cart.service.js'
 import { lockCustomer, reaches, shippingPrice } from './delivery.service.js'
+import { computeCouponDiscount, splitDiscount } from './discount.js'
 import { ordersSettle } from './order-jobs.js'
 import type { AdminOrderDto, AdminOrderPageDto, AdminOrdersQueryDto, CheckoutDto, CheckoutQueryDto, OrderAcceptDto, OrderCancelDto, OrderCardDto, OrderDto, OrderItemDto, OrderPageDto, OrdersQueryDto, OrderState, OrderStepDto, PlacedDto, PlaceOrderDto, ShipToDto } from './orders.dto.js'
 import { invalidState, lockOrder, newAttempt, PaymentsService, REVIEW_AFTER_MS, step } from './payments.service.js'
@@ -30,20 +31,48 @@ const WITH = { items: { orderBy: { position: 'asc' }, include: { product: { sele
 type Item = OrderItem & { product: { slug: string; status: string } }
 type Pictures = Awaited<ReturnType<CartService['pictures']>>
 
+const USED_COUPON_STATUSES = ['PENDING_PAYMENT', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'PAYMENT_REVIEW']
+const EMPTY_SHIP_TO: ShipToDto = { recipient: 'فروش حضوری', phone: '', province: '', city: '', street: '', postalCode: '', note: null, lat: null, lng: null }
+const shipToOf = (raw: Prisma.JsonValue | null): ShipToDto => (raw ? (raw as unknown as ShipToDto) : EMPTY_SHIP_TO)
+const cleanCoupon = (code: string | undefined): string | null => { const c = code?.trim().toUpperCase(); return c && /^[A-Z0-9_-]{3,32}$/.test(c) ? c : null }
+
 @Injectable()
 export class OrdersService {
   constructor(private readonly db: PrismaService, private readonly cart: CartService, private readonly pay: PaymentsService, private readonly queue: JobQueue, private readonly audit: AuditService) {}
+
+  private async evaluateCoupon(tx: Prisma.TransactionClient | PrismaService, code: string | null, customerId: string, goodsIrr: bigint, lock = false): Promise<{ id: string | null; code: string | null; discountIrr: bigint; error: string | null }> {
+    if (!code) return { id: null, code: null, discountIrr: 0n, error: null }
+    if (lock) await tx.$queryRaw`SELECT 1 FROM coupons WHERE code = ${code} FOR UPDATE`
+    const c = await tx.coupon.findUnique({ where: { code } })
+    const now = new Date()
+    if (!c || !c.isActive || c.startsAt > now || c.endsAt < now) return { id: null, code, discountIrr: 0n, error: 'COUPON_INVALID' }
+    if (goodsIrr < c.minGoodsIrr) return { id: null, code, discountIrr: 0n, error: 'COUPON_MIN_NOT_MET' }
+    if (c.maxUses !== null) {
+      const used = await tx.order.count({ where: { couponId: c.id, status: { in: USED_COUPON_STATUSES } } })
+      if (used >= c.maxUses) return { id: null, code, discountIrr: 0n, error: 'COUPON_EXHAUSTED' }
+    }
+    if (c.maxUsesPerCustomer !== null) {
+      const used = await tx.order.count({ where: { couponId: c.id, customerId, status: { in: USED_COUPON_STATUSES } } })
+      if (used >= c.maxUsesPerCustomer) return { id: null, code, discountIrr: 0n, error: 'COUPON_LIMIT_REACHED' }
+    }
+    const discountIrr = computeCouponDiscount(c, goodsIrr)
+    if (discountIrr <= 0n) return { id: null, code, discountIrr: 0n, error: 'COUPON_NOT_APPLICABLE' }
+    return { id: c.id, code: c.code, discountIrr, error: null }
+  }
 
   /** What the customer sees before ordering. Nothing is held back by it. */
   async checkout(customerId: string, q: CheckoutQueryDto): Promise<CheckoutDto> {
     const own = await this.db.cart.findUnique({ where: { customerId }, select: { id: true } }), lines = own ? await readLines(this.db, own.id) : [], { total } = sums(lines)
     const [all, address] = await Promise.all([this.db.shippingMethod.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }), q.addressId ? this.db.customerAddress.findFirst({ where: { id: q.addressId, customerId } }) : null])
     if (q.addressId && !address) throw none()
-    const place = address ?? (q.province ? { province: q.province, city: q.city ?? '' } : null), fit = place ? all.filter((m) => reaches(m, place)) : [], chosen = fit.find((m) => m.id === q.methodId), shipping = chosen ? shippingPrice(chosen, total) : null
+    const coupon = await this.evaluateCoupon(this.db, cleanCoupon(q.couponCode), customerId, total, false)
+    const afterCoupon = total - coupon.discountIrr
+    const place = address ?? (q.province ? { province: q.province, city: q.city ?? '' } : null), fit = place ? all.filter((m) => reaches(m, place)) : [], chosen = fit.find((m) => m.id === q.methodId), shipping = chosen ? shippingPrice(chosen, afterCoupon) : null
     return {
       open: this.pay.gateway !== null && all.length > 0, provider: this.pay.gateway?.name ?? null, cart: await this.cart.view(lines),
-      methods: fit.map((m) => ({ id: m.id, name: m.name, note: m.note, priceIrr: String(shippingPrice(m, total)), freeOverIrr: m.freeOverIrr === null ? null : String(m.freeOverIrr) })),
-      shippingIrr: shipping === null ? null : String(shipping), totalIrr: shipping === null ? null : String(total + shipping),
+      methods: fit.map((m) => ({ id: m.id, name: m.name, note: m.note, priceIrr: String(shippingPrice(m, afterCoupon)), freeOverIrr: m.freeOverIrr === null ? null : String(m.freeOverIrr) })),
+      shippingIrr: shipping === null ? null : String(shipping), totalIrr: shipping === null ? null : String(afterCoupon + shipping),
+      couponCode: coupon.code, couponDiscountIrr: String(coupon.discountIrr), couponError: coupon.error,
     }
   }
 
@@ -53,7 +82,7 @@ export class OrdersService {
    */
   async place(customerId: string, key: string | undefined, b: PlaceOrderDto, info: RequestInfo): Promise<PlacedDto> {
     if (!key || !UUID.test(key)) throw new AppError(422, 'VALIDATION_FAILED', 'Some fields are not valid', [{ field: 'Idempotency-Key', code: key ? 'UUID' : 'MISSING' }])
-    const gateway = this.pay.gateway, requestHash = sha256(JSON.stringify([b.addressId, b.methodId, b.expectedTotalIrr]))
+    const gateway = this.pay.gateway, askedCoupon = cleanCoupon(b.couponCode), requestHash = sha256(JSON.stringify([b.addressId, b.methodId, b.expectedTotalIrr, askedCoupon]))
     const order = await this.db.change(async (tx) => {
       await lockCustomer(tx, customerId)
       const old = await tx.order.findUnique({ where: { customerId_idempotencyKey: { customerId, idempotencyKey: key.toLowerCase() } }, select: { id: true, number: true, requestHash: true } })
@@ -69,12 +98,16 @@ export class OrdersService {
       if (bad.length) throw refuse(bad.every((x) => x.code === 'GONE') ? 'NOT_FOR_SALE' : 'OUT_OF_STOCK', 'Some goods cannot be ordered any more', bad)
       const a = await tx.customerAddress.findFirst({ where: { id: b.addressId, customerId } }); if (!a) throw none()
       const m = await tx.shippingMethod.findFirst({ where: { id: b.methodId, isActive: true } }); if (!m || !reaches(m, a)) throw refuse('METHOD_UNAVAILABLE', 'This way of sending is not available for the address')
-      const { gross, discount, total: goods } = sums(lines), shipping = shippingPrice(m, goods), total = goods + shipping
+      const { gross, discount, total: goods } = sums(lines)
+      const coupon = await this.evaluateCoupon(tx, askedCoupon, customerId, goods, true)
+      if (b.couponCode && coupon.error) throw refuse(coupon.error, 'This coupon cannot be used')
+      const afterCoupon = goods - coupon.discountIrr, shipping = shippingPrice(m, afterCoupon), total = afterCoupon + shipping
       if (String(total) !== b.expectedTotalIrr) throw refuse('PRICE_CHANGED', 'The total has changed', undefined, { totalIrr: String(total) })
+      const shares = splitDiscount(lines.map((l) => l.price * BigInt(l.qty)), coupon.discountIrr)
       const placedAt = new Date(), shipTo: ShipToDto = { recipient: a.recipient, phone: a.phone, province: a.province, city: a.city, street: a.street, postalCode: a.postalCode, note: a.note, lat: a.lat, lng: a.lng }, id = randomUUID()
-      const [o] = await tx.$queryRaw<{ number: string }[]>`INSERT INTO orders (id, customer_id, idempotency_key, request_hash, items_gross_irr, product_discount_irr, shipping_irr, total_irr, ship_to, shipping_method_id, shipping_name, terms_accepted_at, placed_at, expires_at)
-        VALUES (${id}::uuid, ${customerId}::uuid, ${key}::uuid, ${requestHash}, ${gross}, ${discount}, ${shipping}, ${total}, ${JSON.stringify(shipTo)}::jsonb, ${m.id}::uuid, ${m.name}, ${placedAt}, ${placedAt}, ${new Date(placedAt.getTime() + HOLD_MS)}) RETURNING number`
-      await tx.orderItem.createMany({ data: lines.map((l, position) => ({ orderId: id, variantId: l.variantId, position, productId: l.productId, colorId: l.colorId, sku: l.sku, name: l.name, colorName: l.colorName, sizeLabel: l.sizeLabel, qty: l.qty, unitGrossIrr: l.former ?? l.price, unitPriceIrr: l.price, lineTotalIrr: l.price * BigInt(l.qty), unitCostIrr: l.cost })) })
+      const [o] = await tx.$queryRaw<{ number: string }[]>`INSERT INTO orders (id, channel, customer_id, idempotency_key, request_hash, items_gross_irr, product_discount_irr, order_discount_irr, coupon_id, shipping_irr, total_irr, ship_to, shipping_method_id, shipping_name, terms_accepted_at, placed_at, expires_at)
+        VALUES (${id}::uuid, 'ONLINE', ${customerId}::uuid, ${key}::uuid, ${requestHash}, ${gross}, ${discount}, ${coupon.discountIrr}, ${coupon.id}::uuid, ${shipping}, ${total}, ${JSON.stringify(shipTo)}::jsonb, ${m.id}::uuid, ${m.name}, ${placedAt}, ${placedAt}, ${new Date(placedAt.getTime() + HOLD_MS)}) RETURNING number`
+      await tx.orderItem.createMany({ data: lines.map((l, position) => ({ orderId: id, variantId: l.variantId, position, productId: l.productId, colorId: l.colorId, sku: l.sku, name: l.name, colorName: l.colorName, sizeLabel: l.sizeLabel, qty: l.qty, unitGrossIrr: l.former ?? l.price, unitPriceIrr: l.price, orderDiscountShareIrr: shares[position]!, lineTotalIrr: l.price * BigInt(l.qty), unitCostIrr: l.cost })) })
       await tx.$executeRaw`INSERT INTO stock_reservations (order_id, variant_id, qty) SELECT ${id}::uuid, variant_id, qty FROM cart_items WHERE cart_id = ${cart.id}::uuid ORDER BY variant_id`
       await tx.$executeRaw`INSERT INTO order_status_history (order_id, to_status, actor) VALUES (${id}::uuid, 'PENDING_PAYMENT', 'CUSTOMER')`
       await newAttempt(tx, { id, totalIrr: total }, gateway.name)
@@ -98,7 +131,7 @@ export class OrdersService {
     // After the time an open attempt is not "unpaid": its last answer is still to come, and nobody may be told to buy again.
     const open = o.payments.filter((x) => x.status === 'REDIRECTED'), awaiting = open.some((x) => x.lastAnswer === 'UNKNOWN' || !inTime)
     return {
-      ...this.card(o, await this.cart.pictures(o.items)), itemsGrossIrr: String(o.itemsGrossIrr), discountIrr: String(o.productDiscountIrr), shippingIrr: String(o.shippingIrr), shippingName: o.shippingName, refundDueIrr: String(o.refundDueIrr),
+      ...this.card(o, await this.cart.pictures(o.items)), itemsGrossIrr: String(o.itemsGrossIrr), discountIrr: String(o.productDiscountIrr), orderDiscountIrr: String(o.orderDiscountIrr), shippingIrr: String(o.shippingIrr), shippingName: o.shippingName ?? 'فروش حضوری', refundDueIrr: String(o.refundDueIrr), refundedIrr: String(o.refundedIrr),
       payUntil: o.expiresAt, canPay: unpaid && inTime && this.pay.gateway !== null, awaiting, payOpen: unpaid && inTime && open.some((x) => x.lastAnswer !== 'UNKNOWN'), canCancel: unpaid,
       payment: p ? { provider: p.provider, reference: p.reference, maskedPan: p.maskedPan, paidAt: p.endedAt } : null, steps: o.history.map((h) => ({ status: h.toStatus as OrderState, at: h.createdAt })),
     }
@@ -135,10 +168,10 @@ export class OrdersService {
 
   async detail(me: StaffActor, id: string): Promise<AdminOrderDto> {
     const o = await this.db.order.findUnique({ where: { id }, include: { ...WITH, history: { orderBy: { id: 'asc' }, include: { staff: { select: { fullName: true } } } }, payments: { orderBy: { createdAt: 'asc' } } } }); if (!o) throw none()
-    const pii = me.permissions.has('customers.pii'), pictures = await this.cart.pictures(o.items), to = o.shipTo as unknown as ShipToDto
+    const pii = me.permissions.has('customers.pii'), pictures = await this.cart.pictures(o.items), to = shipToOf(o.shipTo)
     return {
-      ...this.row(o, o.items, pii), version: o.version, shipTo: pii ? to : { ...to, phone: maskPhone(to.phone), street: '***', postalCode: '***', note: null, lat: null, lng: null }, items: o.items.map((i) => ({ ...this.item(i, pictures), sku: i.sku })),
-      itemsGrossIrr: String(o.itemsGrossIrr), discountIrr: String(o.productDiscountIrr), shippingIrr: String(o.shippingIrr), shippingName: o.shippingName, receivedIrr: String(o.receivedIrr), payUntil: o.expiresAt, paidAt: o.paidAt, trackingCode: o.trackingCode,
+      ...this.row(o, o.items, pii), version: o.version, channel: o.channel, shipTo: pii ? to : { ...to, phone: maskPhone(to.phone), street: '***', postalCode: '***', note: null, lat: null, lng: null }, items: o.items.map((i) => ({ ...this.item(i, pictures), sku: i.sku })),
+      itemsGrossIrr: String(o.itemsGrossIrr), discountIrr: String(o.productDiscountIrr), orderDiscountIrr: String(o.orderDiscountIrr), refundedIrr: String(o.refundedIrr), shippingIrr: String(o.shippingIrr), shippingName: o.shippingName ?? 'فروش حضوری', receivedIrr: String(o.receivedIrr), payUntil: o.expiresAt, paidAt: o.paidAt, trackingCode: o.trackingCode,
       steps: o.history.map((h) => ({ status: h.toStatus as OrderState, at: h.createdAt, actor: h.actor, staffName: h.staff?.fullName ?? null, note: h.note })),
       payments: me.permissions.has('payments.read') ? o.payments.map((p) => ({ id: p.id, provider: p.provider, status: p.status, endedByUs: p.endedByUs, amountIrr: String(p.amountIrr), receivedIrr: p.receivedIrr === null ? null : String(p.receivedIrr), reference: p.reference, maskedPan: p.maskedPan, lastAnswer: p.lastAnswer, askedAt: p.askedAt, createdAt: p.createdAt })) : null,
     }
@@ -195,11 +228,11 @@ export class OrdersService {
   }
 
   private row(o: Order, items: { qty: number }[], pii: boolean) {
-    const to = o.shipTo as unknown as ShipToDto
-    return { id: o.id, number: o.number, status: o.status as OrderState, placedAt: o.placedAt, recipient: to.recipient, phone: pii ? to.phone : maskPhone(to.phone), city: to.city, count: items.reduce((n, i) => n + i.qty, 0), totalIrr: String(o.totalIrr), refundDueIrr: String(o.refundDueIrr) }
+    const to = shipToOf(o.shipTo)
+    return { id: o.id, number: o.number, status: o.status as OrderState, placedAt: o.placedAt, recipient: to.recipient, phone: to.phone ? (pii ? to.phone : maskPhone(to.phone)) : '', city: to.city, count: items.reduce((n, i) => n + i.qty, 0), totalIrr: String(o.totalIrr), refundDueIrr: String(o.refundDueIrr) }
   }
   private card(o: Order & { items: Item[] }, pictures: Pictures): OrderCardDto {
-    return { number: o.number, status: o.status as OrderState, placedAt: o.placedAt, count: o.items.reduce((n, i) => n + i.qty, 0), totalIrr: String(o.totalIrr), trackingCode: o.trackingCode, items: o.items.map((i) => this.item(i, pictures)), shipTo: o.shipTo as unknown as ShipToDto }
+    return { number: o.number, status: o.status as OrderState, placedAt: o.placedAt, count: o.items.reduce((n, i) => n + i.qty, 0), totalIrr: String(o.totalIrr), trackingCode: o.trackingCode, items: o.items.map((i) => this.item(i, pictures)), shipTo: shipToOf(o.shipTo) }
   }
   private item(i: Item, pictures: Pictures): OrderItemDto {
     return { variantId: i.variantId, slug: i.product.status === 'PUBLISHED' ? i.product.slug : null, name: i.name, colorName: i.colorName, sizeLabel: i.sizeLabel, qty: i.qty, unitGrossIrr: String(i.unitGrossIrr), unitPriceIrr: String(i.unitPriceIrr), lineTotalIrr: String(i.lineTotalIrr), picture: pictures(i.productId, i.colorId) }

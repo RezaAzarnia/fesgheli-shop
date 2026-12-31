@@ -53,3 +53,27 @@ export type Order = OrderRow & {
   steps: { status: OrderState; at: string; actor: 'CUSTOMER' | 'STAFF' | 'SYSTEM'; staffName: string | null; note: string | null }[]; payments: Attempt[] | null
 }
 export type Shipping = { id: string; name: string; note: string | null; priceIrr: string; freeOverIrr: string | null; province: string | null; city: string | null; sortOrder: number; isActive: boolean; version: number }
+
+export type Supplier = { id: string; name: string; phone: string | null; note: string | null; isActive: boolean; version: number }
+/** Something that can be chosen for a purchase or a sale. "available" is null without the right to see the stock. */
+export type Goods = { variantId: string; productId: string; productName: string; colorName: string; sizeLabel: string; sku: string; barcode: string | null; priceIrr: string; forSale: boolean; available: number | null }
+/** The figures are missing without the right to see buying prices, and null when it was recorded without them. */
+export type PurchaseCard = { id: string; number: string; boughtOn: string; supplierName: string | null; invoiceNo: string | null; count: number; voided: boolean; priced: boolean; totalIrr?: string | null }
+export type PurchasePage = { items: PurchaseCard[]; total: number }
+export type Purchase = PurchaseCard & { items: { variantId: string; productId: string; productName: string; colorName: string; sizeLabel: string; sku: string; qty: number; unitIrr?: string | null; landedIrr?: string | null }[]; note: string | null; extraIrr?: string | null; staffName: string; createdAt: string; voidedAt: string | null; voidedBy: string | null; voidReason: string | null }
+export type Expense = { id: string; spentOn: string; kind: keyof typeof import('./messages.ts').EXPENSES; title: string; amountIrr: string; staffName: string; version: number; voidReason: string | null }
+export type ExpensePage = { items: Expense[]; total: number; sumIrr: string }
+export type InStoreSale = { id: string; number: string; status: string; method: 'CASH' | 'CARD_TERMINAL'; count: number; itemsGrossIrr: string; discountIrr: string; totalIrr: string; placedAt: string; recordedByName: string; version: number }
+export type InStoreSalePage = { items: InStoreSale[]; total: number }
+export type Coupon = { id: string; code: string; kind: 'PERCENT' | 'FIXED'; percent: number | null; amountIrr: string | null; minGoodsIrr: string; maxDiscountIrr: string | null; maxUses: number | null; maxUsesPerCustomer: number | null; startsAt: string; endsAt: string; isActive: boolean; note: string | null; usedCount: number; version: number }
+export type ReturnItem = { variantId: string; productName: string; colorName: string; sizeLabel: string; qty: number; sellable: boolean; refundIrr: string }
+export type ReturnRow = { id: string; number: string; orderId: string; orderNumber: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; reason: string; note: string | null; refundIrr: string; requestedByName: string; decidedByName: string | null; decisionNote: string | null; createdAt: string; decidedAt: string | null; items: ReturnItem[] }
+export type ReturnPage = { items: ReturnRow[]; total: number }
+export type ChannelSummary = { orders: number; pieces: number; goodsIrr: string; shippingIrr: string; discountsIrr: string; refundsIrr: string; netSalesIrr: string }
+export type BestSeller = { variantId: string; productName: string; colorName: string; sizeLabel: string; sku: string; pieces: number; revenueIrr: string }
+export type SalesReport = { from: string; to: string; orders: number; pieces: number; goodsGrossIrr: string; discountsIrr: string; shippingIrr: string; refundsIrr: string; netSalesIrr: string; expensesIrr: string; cogsIrr?: string | null; unknownCostLines?: number; grossProfitIrr?: string | null; netProfitIrr?: string | null; online: ChannelSummary; inStore: ChannelSummary; byDay: { day: string; orders: number; netSalesIrr: string }[]; bestSellers: BestSeller[] }
+export type CustomerRow = { id: string; phone: string; fullName: string | null; status: string; orderCount: number; totalSpentIrr: string; createdAt: string }
+export type CustomerPage = { items: CustomerRow[]; total: number }
+export type SmsTemplate = { event: 'ORDER_PAID' | 'ORDER_SHIPPED' | 'ORDER_CANCELLED' | 'RETURN_APPROVED'; body: string; isActive: boolean; version: number; updatedAt: string }
+export type SmsLog = { id: string; orderId: string; orderNumber: string; event: SmsTemplate['event']; status: string; body: string; provider: string | null; error: string | null; createdAt: string; sentAt: string | null }
+export type SmsOverview = { provider: string; templates: SmsTemplate[]; logs: SmsLog[] }

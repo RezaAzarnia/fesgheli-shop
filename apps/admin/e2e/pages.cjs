@@ -1,6 +1,6 @@
 // Every page at four widths: it opens, nothing is wider than the screen, nothing is complained about. Then the menu: folded, by keyboard, on a phone.
 const { launch, watch, steps, expect, OUT } = require('./kit.cjs'), path = require('node:path'), { PANEL, STATE_FILE } = process.env
-const PAGES = ['', 'products', 'products/new', 'categories', 'collections', 'brands', 'colors', 'sizes', 'attributes', 'stock', 'stock/moves', 'stock/count', 'excel', 'orders', 'settings', 'settings/shipping', 'staff', 'audit', 'account']
+const PAGES = ['', 'products', 'products/new', 'categories', 'collections', 'brands', 'colors', 'sizes', 'attributes', 'stock', 'stock/moves', 'stock/count', 'excel', 'purchases', 'purchases/new', 'suppliers', 'expenses', 'orders', 'settings', 'settings/shipping', 'staff', 'audit', 'account']
 async function main() {
   const browser = await launch(), open = async (width, height) => watch(await (await browser.newContext({ viewport: { width, height }, locale: 'fa-IR', storageState: STATE_FILE })).newPage(), String(width)), list = []; let page
   steps.page = () => page
@@ -24,7 +24,7 @@ async function main() {
     await page.getByRole('button', { name: 'جمع کردن منو' }).click(); await page.waitForTimeout(400); const small = await s.boundingBox(); expect(small.width < 100, `folded it is ${small.width} wide`); await page.reload(); await calm(); expect((await s.boundingBox()).width < 100, 'not remembered')
     await s.getByRole('button', { name: 'محصولات' }).click(); const f = page.locator('.fly'); await f.waitFor(); const at = await f.boundingBox(); expect(at.x + at.width <= small.x + 2, 'the list covers the menu'); await page.screenshot({ path: path.join(OUT, '1440-folded.png') }); await f.getByRole('link', { name: 'رنگ‌ها' }).click(); await page.waitForURL(/colors/); await page.getByRole('button', { name: 'باز کردن منو' }).first().click(); await page.waitForTimeout(400); expect(await s.locator('a[aria-current=page]').textContent() === 'رنگ‌ها', 'the page is not marked')
   }])
-  list.push(['sections of later phases are named and cannot be opened', async () => { const l = page.locator('.later0'); expect(await l.count() === 4, `${await l.count()} of them`); expect(await page.locator('a.later0, button.later0').count() === 0, 'one can be pressed') }])
+  list.push(['sections of later phases are named and cannot be opened', async () => { const l = page.locator('.later0'); expect(await l.count() === 3, `${await l.count()} of them`); expect(await page.locator('a.later0, button.later0').count() === 0, 'one can be pressed') }])
   list.push(['Ctrl K finds a page and a product by keyboard alone', async () => { await page.keyboard.press('Control+k'); const i = page.getByRole('combobox'); await i.fill('انبارگر'); await page.keyboard.press('Enter'); await page.waitForURL(/stock\/count/); await page.keyboard.press('Control+k'); await i.fill('رامپر'); await page.getByRole('option', { name: /رامپر آزمایشی/ }).waitFor(); await page.keyboard.press('Enter'); await page.waitForURL(/products\/[0-9a-f-]{36}/) }])
   const ok = await steps(list); await browser.close(); process.exit(ok ? 0 : 1)
 }
